@@ -56,6 +56,10 @@ import {
 } from './serve/updates/serve-appimage-update'
 import { relocateThisServeSupervisor } from './serve/supervision/serve-supervisor-relocation'
 import {
+  SERVICE_ACCOUNT_REFUSAL_EXIT_CODE,
+  checkServiceAccountIsolation
+} from '../team/service-account-guard'
+import {
   noteServeSupervisorStart,
   restartThisServeSupervisorIfReplaced
 } from './serve/updates/serve-replaced-app-restart'
@@ -146,6 +150,12 @@ function spawnDetached(command: string, args: string[], options: SpawnOptions): 
 }
 
 export function serveOrcaApp(args: ServeOrcaAppArgs = {}): Promise<number> {
+  // orca-team: refuse to serve the team from the owner's (or any privileged) account.
+  const isolationRefusal = checkServiceAccountIsolation(process.env)
+  if (isolationRefusal) {
+    process.stderr.write(`orca serve: ${isolationRefusal}\n`)
+    return Promise.resolve(SERVICE_ACCOUNT_REFUSAL_EXIT_CODE)
+  }
   // Install the PID 1 reaper before spawning so orphaned descendants are collected.
   reexecThisServeUnderInitReaper()
   noteServeSupervisorStart()
