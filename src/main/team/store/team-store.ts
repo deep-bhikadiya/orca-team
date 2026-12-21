@@ -192,6 +192,12 @@ export class TeamStore {
   listSessionAccess(filter: { userId?: string; agentSessionId?: string } = {}) {
     return grants.listSessionAccess(this.db, filter)
   }
+  recordTerminalOwner(input: { handle: string; userId: string }) {
+    return grants.recordTerminalOwner(this.db, input, this.clock())
+  }
+  listTerminalOwners() {
+    return grants.listTerminalOwners(this.db)
+  }
   getSetting(key: string) {
     return grants.getSetting(this.db, key)
   }

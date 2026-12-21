@@ -37,3 +37,28 @@ export const TeamDeviceIdParams = lazyZodSchema(() =>
 export const TeamSessionIdParams = lazyZodSchema(() =>
   z.object({ sessionId: z.string().min(1).max(64) })
 )
+
+export const TeamProjectGrantParams = lazyZodSchema(() =>
+  z.object({
+    userId: z.string().min(1).max(64),
+    projectId: z.string().min(1).max(256),
+    level: z.enum(['view', 'use', 'manage']).default('use')
+  })
+)
+export const TeamProjectRevokeParams = lazyZodSchema(() =>
+  z.object({ userId: z.string().min(1).max(64), projectId: z.string().min(1).max(256) })
+)
+export const TeamProjectListParams = lazyZodSchema(() =>
+  z.object({ userId: z.string().min(1).max(64).optional() })
+)
+
+export const TeamSessionGrantParams = lazyZodSchema(() =>
+  z.object({
+    userId: z.string().min(1).max(64),
+    terminal: z.string().min(1).max(256),
+    level: z.enum(['view', 'control']).default('view')
+  })
+)
+export const TeamSessionRevokeAccessParams = lazyZodSchema(() =>
+  z.object({ userId: z.string().min(1).max(64), terminal: z.string().min(1).max(256) })
+)

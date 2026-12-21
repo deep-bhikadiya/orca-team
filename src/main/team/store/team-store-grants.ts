@@ -238,3 +238,30 @@ export function listAudit(
 export function pruneAudit(db: SyncDatabase, before: number): number {
   return Number(db.prepare('DELETE FROM audit_log WHERE at < ?').run(before).changes)
 }
+
+export type TeamTerminalOwner = { handle: string; userId: string; createdAt: number }
+
+export function recordTerminalOwner(
+  db: SyncDatabase,
+  input: { handle: string; userId: string },
+  now: number
+): void {
+  if (!input.handle || !input.userId) {
+    throw new TeamStoreError('invalid_argument', 'A terminal handle and person are required.')
+  }
+  db.prepare(
+    `INSERT INTO terminal_owners (handle, user_id, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(handle) DO NOTHING`
+  ).run(input.handle, input.userId, now)
+}
+
+export function listTerminalOwners(db: SyncDatabase): TeamTerminalOwner[] {
+  return db
+    .prepare('SELECT handle, user_id, created_at FROM terminal_owners ORDER BY created_at')
+    .all()
+    .map((row) => ({
+      handle: String(row.handle),
+      userId: String(row.user_id),
+      createdAt: Number(row.created_at)
+    }))
+}

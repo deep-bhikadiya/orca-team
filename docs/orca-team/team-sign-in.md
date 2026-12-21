@@ -77,3 +77,27 @@ otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA
 `ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
 team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
+
+## Project access
+
+Members see and work only in the projects an admin granted them; the owner and admins see every
+project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins grant and remove
+access with the `team.projects.grant`, `team.projects.revoke` and `team.projects.list` RPC methods
+until the admin console arrives.
+
+For a member, Orca refuses any call that names a project they were not granted, and keeps the
+project, worktree, terminal and agent lists to their projects. Two limits apply in this version:
+
+- Live sidebar streams are not narrowed yet, so a member's app may still show other projects' names;
+  opening or acting on them is refused.
+- Every member's terminals run as the same service account, so a member's shell can read other
+  checkouts on disk. Treat project access as an organizational boundary, not an OS one.
+
+## Session privacy
+
+Each terminal and agent session belongs to the person who started it, and stays theirs across server
+restarts. Other members can't read or drive it. The owner and admins can see every session, and an
+admin can let a member watch (`view`) or drive (`control`) someone else's session with the
+`team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
+manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
+which is where CLI agents run.

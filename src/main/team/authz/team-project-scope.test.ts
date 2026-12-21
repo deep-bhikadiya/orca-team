@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import type { RpcMethod } from '../../runtime/rpc/core'
+import type { TeamUser } from '../store/team-store-types'
+import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
+import { admitTeamProjectCall, projectsNamedBy } from './team-project-scope'
+
+const user = (id: string, role: TeamUser['role']): TeamUser => ({
+  id,
+  email: `${id}@example.com`,
+  displayName: id,
+  gitName: null,
+  gitEmail: null,
+  role,
+  status: 'active',
+  hasPassword: true,
+  createdAt: 0,
+  updatedAt: 0,
+  lastSignInAt: null
+})
+
+const method = (name: string, answer: unknown): RpcMethod =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a minimal unary method for the wrapper under test.
+  ({
+    name,
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async () => answer
+  }) as unknown as RpcMethod
+
+describe('team project scope', () => {
+  afterEach(() => setActiveTeamDirectory(null))
+
+  function setUp(): void {
+    const directory = new TeamDirectory()
+    directory.replace(
+      [user('mem', 'member'), user('adm', 'admin')],
+      [
+        {
+          deviceId: 'mem-device',
+          userId: 'mem',
+          label: null,
+          linkedAt: 0,
+          linkedBy: null,
+          revokedAt: null
+        },
+        {
+          deviceId: 'adm-device',
+          userId: 'adm',
+          label: null,
+          linkedAt: 0,
+          linkedBy: null,
+          revokedAt: null
+        }
+      ],
+      [{ userId: 'mem', projectId: 'repo-a' }],
+      {
+        owners: [
+          { handle: 'term-mine', userId: 'mem' },
+          { handle: 'term-shared', userId: 'adm' },
+          { handle: 'term-private', userId: 'adm' }
+        ],
+        grants: [{ userId: 'mem', agentSessionId: 'term-shared', level: 'view' }]
+      }
+    )
+    setActiveTeamDirectory(directory)
+  }
+  const memberScope = { kind: 'runtime-paired' as const, grants: [], teamDeviceIds: ['mem-device'] }
+  const adminScope = { kind: 'runtime-paired' as const, grants: [], teamDeviceIds: ['adm-device'] }
+
+  it('reads every way a call names a project', () => {
+    expect(
+      projectsNamedBy({
+        worktree: 'id:repo-a::/w/a',
+        worktreeId: 'repo-b::/w/b',
+        target: { worktree: 'id:repo-c::/x' },
+        repoId: 'repo-d',
+        folderWorkspaceId: 'f1'
+      }).sort()
+    ).toEqual(['folder:f1', 'repo-a', 'repo-b', 'repo-c', 'repo-d'])
+  })
+
+  it('refuses a member any call that names a project they were not granted', () => {
+    setUp()
+    const create = method('terminal.create', {})
+    expect(admitTeamProjectCall(memberScope, create, { worktree: 'id:repo-a::/w' })).toEqual({
+      method: create
+    })
+    expect(admitTeamProjectCall(memberScope, create, { worktree: 'id:repo-b::/w' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(adminScope, create, { worktree: 'id:repo-b::/w' })).toEqual({
+      method: create
+    })
+  })
+
+  it("keeps a member's lists to their projects and leaves admins' lists whole", async () => {
+    setUp()
+    const list = method('worktree.list', {
+      worktrees: [{ id: 'repo-a::/w/a' }, { id: 'repo-b::/w/b' }],
+      totalCount: 2
+    })
+    const run = async (scope: typeof memberScope) => {
+      const admitted = admitTeamProjectCall(scope, list, {})
+      if ('refusal' in admitted) {
+        throw new Error(admitted.refusal)
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler ignores its context.
+      return admitted.method.handler({}, {} as never)
+    }
+    expect(await run(memberScope)).toEqual({ worktrees: [{ id: 'repo-a::/w/a' }], totalCount: 1 })
+    expect(await run(adminScope)).toEqual({
+      worktrees: [{ id: 'repo-a::/w/a' }, { id: 'repo-b::/w/b' }],
+      totalCount: 2
+    })
+  })
+
+  it("keeps other people's sessions private unless an admin granted view or control", () => {
+    setUp()
+    const read = method('terminal.read', {})
+    const send = method('terminal.send', {})
+    expect(admitTeamProjectCall(memberScope, send, { terminal: 'term-mine' })).toEqual({
+      method: send
+    })
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-shared' })).toEqual({
+      method: read
+    })
+    expect(admitTeamProjectCall(memberScope, send, { terminal: 'term-shared' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-private' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-unknown' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(adminScope, send, { terminal: 'term-private' })).toEqual({
+      method: send
+    })
+  })
+})

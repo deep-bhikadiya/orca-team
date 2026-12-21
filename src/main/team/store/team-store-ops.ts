@@ -39,6 +39,8 @@ export const TEAM_STORE_OPS = [
   'grantSessionAccess',
   'revokeSessionAccess',
   'listSessionAccess',
+  'recordTerminalOwner',
+  'listTerminalOwners',
   'getSetting',
   'listSettings',
   'setSetting',

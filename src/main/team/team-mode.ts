@@ -1,6 +1,7 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
+import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamStartRecorder } from './attribution/team-attribution'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -78,8 +79,15 @@ export function startOrcaTeamMode(
     reloadDirectory: requestTeamDirectoryReload,
     publicAddress: address ?? null
   })
-  setTeamRuntime({ store, directory, admin })
-  setTeamStartRecorder((person) => {
+  const access = new TeamAccessService({ store, reloadDirectory: requestTeamDirectoryReload })
+  setTeamRuntime({ store, directory, admin, access })
+  setTeamStartRecorder((person, handle) => {
+    if (handle) {
+      directory.noteTerminalOwner(handle, person.id)
+      store
+        .recordTerminalOwner({ handle, userId: person.id })
+        .catch((error: unknown) => console.warn('[team] could not record a terminal owner:', error))
+    }
     store
       .appendAudit({
         actorUserId: person.id,
@@ -97,10 +105,19 @@ const RETRY_MAX_MS = 30_000
 
 export async function reloadTeamDirectory(
   directory: TeamDirectory,
-  store: Pick<TeamStoreRemote, 'listUsers' | 'listDevices'>
+  store: Pick<
+    TeamStoreRemote,
+    'listUsers' | 'listDevices' | 'listProjectAccess' | 'listTerminalOwners' | 'listSessionAccess'
+  >
 ): Promise<void> {
-  const [users, links] = await Promise.all([store.listUsers(true), store.listDevices()])
-  directory.replace(users, links)
+  const [users, links, projects, owners, grants] = await Promise.all([
+    store.listUsers(true),
+    store.listDevices(),
+    store.listProjectAccess(),
+    store.listTerminalOwners(),
+    store.listSessionAccess()
+  ])
+  directory.replace(users, links, projects, { owners, grants })
 }
 
 let requestReload: (() => void) | null = null
