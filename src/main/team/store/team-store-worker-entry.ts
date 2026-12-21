@@ -5,6 +5,9 @@ import { TeamStore } from './team-store'
 import { TeamStoreError } from './team-store-error'
 import { callTeamStoreOp, isTeamStoreOp } from './team-store-ops'
 import type { TeamStoreWorkerRequest, TeamStoreWorkerResponse } from './team-store-worker-protocol'
+import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
+
+installWorkerSendLedger('orca-team-store')
 
 const IDLE_SHRINK_MS = 30_000
 let idleShrinkTimer: ReturnType<typeof setTimeout> | undefined

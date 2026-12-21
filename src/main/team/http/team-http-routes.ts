@@ -1,0 +1,138 @@
+// Orca Team: the team API on Orca's pairing listener, under /team/api/.
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { TeamSignInError, type TeamSignInService } from '../auth/team-sign-in'
+import { TeamStoreError } from '../store/team-store-error'
+import type { TeamClientKind } from '../store/team-store-types'
+import {
+  TeamHttpError,
+  isDirectLocalRequest,
+  readTeamJsonBody,
+  requireString,
+  sendTeamJson,
+  teamClientAddress
+} from './team-http-request'
+import { TeamSignInThrottle } from './team-sign-in-throttle'
+
+export const TEAM_API_PREFIX = '/team/api/'
+
+type SignInClientKind = Exclude<TeamClientKind, 'pairing'>
+
+function clientKindOf(body: Record<string, unknown>): SignInClientKind {
+  const kind = body.clientKind ?? 'web'
+  if (kind === 'web' || kind === 'desktop' || kind === 'cli') {
+    return kind
+  }
+  throw new TeamHttpError(400, 'invalid_request', '"clientKind" must be web, desktop or cli.')
+}
+
+function optionalString(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key]
+  return typeof value === 'string' && value.length <= 120 ? value : undefined
+}
+
+const SIGN_IN_ERROR_STATUS: Record<TeamSignInError['code'], number> = {
+  invalid_credentials: 401,
+  not_set_up: 409,
+  already_set_up: 409,
+  invalid_request: 400,
+  offer_unavailable: 503
+}
+
+export function createTeamHttpRoutes(
+  service: TeamSignInService,
+  throttle = new TeamSignInThrottle()
+): (request: IncomingMessage, response: ServerResponse) => boolean {
+  async function route(
+    request: IncomingMessage,
+    response: ServerResponse,
+    path: string
+  ): Promise<void> {
+    if (path === 'status' && request.method === 'GET') {
+      sendTeamJson(response, 200, { teamMode: true, ...(await service.status()) })
+      return
+    }
+    if (request.method !== 'POST') {
+      throw new TeamHttpError(404, 'not_found', 'Not found.')
+    }
+    const body = await readTeamJsonBody(request)
+    if (path === 'setup-owner') {
+      if (!isDirectLocalRequest(request)) {
+        throw new TeamHttpError(
+          403,
+          'forbidden',
+          'Set up the owner from a shell on the server itself.'
+        )
+      }
+      const owner = await service.setUpOwner({
+        email: requireString(body, 'email'),
+        displayName: requireString(body, 'displayName', 120),
+        password: requireString(body, 'password', 1024)
+      })
+      sendTeamJson(response, 201, { user: { id: owner.id, email: owner.email, role: owner.role } })
+      return
+    }
+    if (path === 'sign-in' || path === 'invites/redeem') {
+      const email = requireString(body, 'email').trim().toLowerCase()
+      const keys = [`ip:${teamClientAddress(request)}`, `email:${email}`]
+      if (throttle.isBlocked(keys)) {
+        throw new TeamHttpError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
+      }
+      try {
+        const common = {
+          email,
+          password: requireString(body, 'password', 1024),
+          clientKind: clientKindOf(body),
+          deviceName: optionalString(body, 'deviceName')
+        }
+        const result =
+          path === 'sign-in'
+            ? await service.signIn(common)
+            : await service.redeemInvite({
+                ...common,
+                token: requireString(body, 'token', 200),
+                displayName: requireString(body, 'displayName', 120)
+              })
+        throttle.clear([`email:${email}`])
+        sendTeamJson(response, 200, result)
+      } catch (error) {
+        const failedAuth =
+          (error instanceof TeamSignInError && error.code === 'invalid_credentials') ||
+          (error instanceof TeamStoreError && error.code === 'invite_unusable')
+        if (failedAuth) {
+          throttle.recordFailure(keys)
+        }
+        throw error
+      }
+      return
+    }
+    throw new TeamHttpError(404, 'not_found', 'Not found.')
+  }
+
+  return (request, response) => {
+    const url = request.url ?? ''
+    if (!url.startsWith(TEAM_API_PREFIX)) {
+      return false
+    }
+    const path = url.slice(TEAM_API_PREFIX.length).split('?')[0]
+    route(request, response, path).catch((error: unknown) => {
+      if (error instanceof TeamHttpError) {
+        sendTeamJson(response, error.status, { error: error.code, message: error.message })
+      } else if (error instanceof TeamSignInError) {
+        sendTeamJson(response, SIGN_IN_ERROR_STATUS[error.code], {
+          error: error.code,
+          message: error.message
+        })
+      } else if (error instanceof TeamStoreError) {
+        const status = error.code === 'not_found' ? 404 : 400
+        sendTeamJson(response, status, { error: error.code, message: error.message })
+      } else {
+        console.warn('[team] team API request failed:', error)
+        sendTeamJson(response, 500, {
+          error: 'internal',
+          message: 'The team server could not answer.'
+        })
+      }
+    })
+    return true
+  }
+}

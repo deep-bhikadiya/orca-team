@@ -43,6 +43,7 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   ),
   'imessage-worker-entry': resolve('src/main/imessage/imessage-worker-entry.ts'),
   'bots-db-worker-entry': resolve('src/main/bots/db-worker/bots-db-worker-entry.ts'),
+  'team-store-worker-entry': resolve('src/main/team/store/team-store-worker-entry.ts'),
   'orchestration-reader-entry': resolve(
     'src/main/runtime/orchestration/db/reader-worker/orchestration-reader-entry.ts'
   ),

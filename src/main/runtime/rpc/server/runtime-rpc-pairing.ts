@@ -262,6 +262,8 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     createdByDeviceId?: string
     // Pre-allocated id for automatic Relay offers whose invite mints before persisting to orca-devices.json.
     deviceId?: string
+    // orca-team: always a new offer, never another person's pending one.
+    fresh?: boolean
   }):
     | PairingOfferUnavailable
     | {
@@ -294,7 +296,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       ] as const
       device = args.rotate
         ? deviceRegistry.rotatePendingDevice(...argsList)
-        : deviceRegistry.getOrCreatePendingDevice(...argsList)
+        : args.fresh
+          ? deviceRegistry.addDevice(...argsList)
+          : deviceRegistry.getOrCreatePendingDevice(...argsList)
     } catch (error) {
       console.error('[runtime] Failed to persist pairing credential:', error)
       return pairingUnavailable('device_registry_unavailable', DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE)

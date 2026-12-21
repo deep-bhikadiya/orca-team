@@ -6,6 +6,7 @@ import type { E2EEAuthenticatedDevice } from '../mobile-e2ee-authenticated-devic
 import { deviceTokenHashOf, hashPairingToken } from './device-token-hash'
 import { BOTS_SHARE_WORKSPACES_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { unshippedTestSwitchOn } from '../../../../../shared/app-lifecycle/unshipped-test-switch'
+import { activeTeamDirectory } from '../../../../team/authz/team-directory'
 
 /** Socket revoke/close uses deviceId; per-client drivers, dictation and file grants use clientId. */
 export type DevicePrincipal = {
@@ -51,7 +52,10 @@ export function callerScopeOf(device: DeviceEntry, hasUpgradeOrigin = false): Rp
         ...(hasUpgradeOrigin || device.ephemeral || device.delegatedBrowser
           ? { browser: true }
           : {}),
-        ...(isTestRelayRuntimeDevice(device) ? { relayCredentialSelf: true as const } : {})
+        ...(isTestRelayRuntimeDevice(device) ? { relayCredentialSelf: true as const } : {}),
+        ...(activeTeamDirectory()
+          ? { teamDeviceIds: [device.deviceId, device.forkedFrom, device.parentDeviceId] }
+          : {})
       }
 }
 
