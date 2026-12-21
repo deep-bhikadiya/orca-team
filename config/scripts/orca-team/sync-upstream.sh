@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge stablyai/orca main into this fork on a review branch and open a PR.
 #
-# Usage: scripts/orca-team/sync-upstream.sh [--no-pr]
+# Usage: config/scripts/orca-team/sync-upstream.sh [--no-pr | --continue]
 #
 # - Never touches main directly: work happens on orca-team/upstream-sync,
 #   cut from origin/main, so fork commits are kept and the PR checks run.
@@ -98,7 +98,7 @@ if ! git merge --no-ff --no-edit "upstream/$UPSTREAM_BRANCH" \
   git diff --name-only --diff-filter=U | sed 's/^/  /'
   echo
   echo "Resolve them (docs/orca-team/upstream-sync.md), 'git add' each file,"
-  echo "run the checks, then: scripts/orca-team/sync-upstream.sh --continue"
+  echo "run the checks, then: config/scripts/orca-team/sync-upstream.sh --continue"
   exit 1
 fi
 

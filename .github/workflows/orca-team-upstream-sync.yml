@@ -7,7 +7,7 @@ name: orca-team upstream sync
 # Contents, Pull requests and Workflows set to read and write. GITHUB_TOKEN cannot push upstream's
 # workflow file changes, this repo does not let it open PRs, and PRs it opens would not run checks.
 # Without the secret, or when the merge conflicts, the job opens (or updates) an issue instead and
-# you run scripts/orca-team/sync-upstream.sh locally. See docs/orca-team/upstream-sync.md.
+# you run config/scripts/orca-team/sync-upstream.sh locally. See docs/orca-team/upstream-sync.md.
 
 on:
   schedule:
@@ -125,7 +125,7 @@ jobs:
           Run this from a clean checkout of the fork, resolve any conflicts, then rerun it with \`--continue\`:
 
           \`\`\`bash
-          scripts/orca-team/sync-upstream.sh
+          config/scripts/orca-team/sync-upstream.sh
           \`\`\`
 
           Guide: \`docs/orca-team/upstream-sync.md\`. Last check: ${RUN_URL}"

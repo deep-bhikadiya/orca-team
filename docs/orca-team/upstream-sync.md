@@ -36,7 +36,7 @@ files, this repo does not allow it to open PRs, and PRs it opens do not trigger 
 From a clean checkout of the fork (a separate worktree is best, since it switches branches):
 
 ```bash
-scripts/orca-team/sync-upstream.sh
+config/scripts/orca-team/sync-upstream.sh
 ```
 
 It adds the `upstream` remote (push disabled), fetches both sides, creates
@@ -55,7 +55,7 @@ lines again.
 When the script stops on conflicts, the merge is left in progress on `orca-team/upstream-sync`.
 For each file listed:
 
-- **Our own files** (`src/main/team/`, `src/team-web/`, `docs/orca-team/`, `scripts/orca-team/`,
+- **Our own files** (`src/main/team/`, `src/team-web/`, `docs/orca-team/`, `config/scripts/orca-team/`,
   `.github/workflows/orca-team-*`): upstream should never touch these. Keep ours:
   `git checkout --ours <file>`.
 - **Upstream files we hooked into** (small edits so the team code can plug in): take upstream's
@@ -73,7 +73,7 @@ Then:
 ```bash
 git add <resolved files>
 pnpm typecheck && pnpm test   # or the subset the changed files need
-scripts/orca-team/sync-upstream.sh --continue
+config/scripts/orca-team/sync-upstream.sh --continue
 ```
 
 `--continue` refuses while conflicts remain, commits the merge, pushes and opens the PR. Write a
