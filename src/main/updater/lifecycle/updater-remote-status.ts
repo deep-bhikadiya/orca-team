@@ -16,6 +16,7 @@ import {
   type LinuxPackageType
 } from '../linux-package/linux-update-package-type'
 import { UpdaterNudge } from '../nudges/updater-nudge'
+import { isOrcaTeamForkBuild } from '../fork-update-lock'
 import type { UpdateInstallMode, UpdateInstallTrigger } from './updater-state'
 
 export abstract class UpdaterRemoteStatus extends UpdaterNudge {
@@ -36,6 +37,14 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
   }
 
   protected getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
+    // orca-team fork: a paired client must not be able to pull a stablyai/orca build onto this host.
+    if (isOrcaTeamForkBuild()) {
+      return {
+        installMode: this.updateInstallMode,
+        automatic: false,
+        reason: 'updates-disabled-by-policy'
+      }
+    }
     if (!app.isPackaged) {
       return {
         installMode: this.updateInstallMode,
