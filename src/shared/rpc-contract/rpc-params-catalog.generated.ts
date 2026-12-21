@@ -1142,9 +1142,11 @@ import {
 } from './structured-agent-session/structured-agent-session-subscribe-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
 import {
+  TeamDeviceIdParams,
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
+  TeamSessionIdParams,
   TeamSetRoleParams,
   TeamSetSettingParams,
   TeamSetStatusParams,
@@ -2537,6 +2539,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'ssh.updateTarget': SshTargetUpdate,
   'stats.summary': null,
   'status.get': StatusGetParams,
+  'team.devices.list': null,
+  'team.devices.revoke': TeamDeviceIdParams,
   'team.invites.create': TeamInviteCreateParams,
   'team.invites.list': TeamInviteListParams,
   'team.invites.revoke': TeamInviteRevokeParams,
@@ -2545,6 +2549,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.members.resetAccess': TeamUserIdParams,
   'team.members.setRole': TeamSetRoleParams,
   'team.members.setStatus': TeamSetStatusParams,
+  'team.sessions.list': null,
+  'team.sessions.revoke': TeamSessionIdParams,
   'team.settings.get': null,
   'team.settings.set': TeamSetSettingParams,
   'terminal.ackOutput': TerminalAckOutput,

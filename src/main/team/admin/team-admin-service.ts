@@ -2,7 +2,8 @@
 // open connections at once, and cuts a removed or reset person's devices off.
 import type { TeamPermission } from '../store/team-permissions'
 import type { TeamStoreRemote } from '../store/team-store-ops'
-import type { TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
+import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
+import type { PairingDeviceSummary } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 import { createTeamToken, hashTeamToken } from '../auth/team-secrets'
 
 import { TEAM_INVITE_MAX_HOURS } from '../../../shared/rpc-contract/team/team-admin-params'
@@ -17,8 +18,20 @@ export class TeamAdminError extends Error {
   }
 }
 
+export type TeamDeviceView = {
+  deviceId: string
+  name: string
+  /** Null for a device paired the old way (`orca pair`), which acts as the owner. */
+  userId: string | null
+  pairedAt: number | null
+  lastSeenAt: number | null
+  revokedAt: number | null
+}
+
 export type TeamAdminDeps = {
   store: TeamStoreRemote
+  /** Orca's own list of paired devices (names, last seen). */
+  listPairedDevices: () => PairingDeviceSummary[]
   /** Revokes Orca's own pairing row for a device, which also closes its open connections. */
   revokeDevice: (deviceId: string) => void
   reloadDirectory: () => void
@@ -142,6 +155,74 @@ export class TeamAdminService {
     return { invite, token, url: this.joinUrl(token) }
   }
 
+  /** Admins see every device; everyone else sees their own. */
+  async listDevices(actor: TeamUser): Promise<TeamDeviceView[]> {
+    const all = await this.can(actor, 'devices.manage')
+    const links = await this.deps.store.listDevices(all ? null : actor.id)
+    const paired = new Map(this.deps.listPairedDevices().map((device) => [device.deviceId, device]))
+    const views: TeamDeviceView[] = links.map((link) => ({
+      deviceId: link.deviceId,
+      name: paired.get(link.deviceId)?.name ?? link.label ?? link.deviceId,
+      userId: link.userId,
+      pairedAt: paired.get(link.deviceId)?.pairedAt ?? link.linkedAt,
+      lastSeenAt: paired.get(link.deviceId)?.lastSeenAt ?? null,
+      revokedAt: link.revokedAt
+    }))
+    if (all) {
+      const linked = new Set(links.map((link) => link.deviceId))
+      for (const device of paired.values()) {
+        if (!linked.has(device.deviceId) && device.scope === 'runtime') {
+          views.push({ ...device, userId: null, revokedAt: null })
+        }
+      }
+    }
+    return views
+  }
+
+  async revokeDevice(actor: TeamUser, deviceId: string): Promise<void> {
+    const link = (await this.deps.store.listDevices(null)).find(
+      (entry) => entry.deviceId === deviceId
+    )
+    const own = link?.userId === actor.id
+    // Old-style pairings act as the owner, so only the owner removes them.
+    const allowed = link ? own || (await this.can(actor, 'devices.manage')) : actor.role === 'owner'
+    if (!allowed) {
+      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
+    }
+    this.deps.revokeDevice(deviceId)
+    if (link) {
+      await this.deps.store.revokeDevice(deviceId)
+    }
+    await this.audit(actor, 'devices.revoked', 'device', deviceId)
+    this.deps.reloadDirectory()
+  }
+
+  /** Admins see every sign-in session; everyone else sees their own. */
+  async listSessions(actor: TeamUser): Promise<TeamAuthSession[]> {
+    const all = await this.can(actor, 'sessions.manage')
+    return this.deps.store.listSessions(all ? null : actor.id)
+  }
+
+  /** Ends a sign-in session and revokes the device it paired. */
+  async revokeSession(actor: TeamUser, sessionId: string): Promise<void> {
+    const session = (await this.deps.store.listSessions(null, true)).find(
+      (entry) => entry.id === sessionId
+    )
+    if (!session) {
+      throw new TeamAdminError('not_found', 'No such session.')
+    }
+    if (session.userId !== actor.id && !(await this.can(actor, 'sessions.manage'))) {
+      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
+    }
+    await this.deps.store.revokeSession(session.id, actor.id, 'revoked by admin')
+    if (session.deviceId) {
+      this.deps.revokeDevice(session.deviceId)
+      await this.deps.store.revokeDevice(session.deviceId)
+    }
+    await this.audit(actor, 'sessions.revoked', 'session', session.id)
+    this.deps.reloadDirectory()
+  }
+
   async getSettings(actor: TeamUser): Promise<Record<string, unknown>> {
     await this.require(actor, 'team.settings.manage')
     const settings = await this.deps.store.listSettings()
@@ -154,11 +235,12 @@ export class TeamAdminService {
     await this.audit(actor, 'team.settings.changed', 'setting', key)
   }
 
+  private async can(actor: TeamUser, permission: TeamPermission): Promise<boolean> {
+    return actor.status === 'active' && this.deps.store.userHasPermission(actor.id, permission)
+  }
+
   private async require(actor: TeamUser, permission: TeamPermission): Promise<void> {
-    if (
-      actor.status !== 'active' ||
-      !(await this.deps.store.userHasPermission(actor.id, permission))
-    ) {
+    if (!(await this.can(actor, permission))) {
       throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
     }
   }

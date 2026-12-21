@@ -27,7 +27,10 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 }
 
 export function startOrcaTeamMode(
-  rpc: Pick<TeamRuntimeRpcServer, 'createPairingOffer' | 'revokeTeamDevice'>,
+  rpc: Pick<
+    TeamRuntimeRpcServer,
+    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices'
+  >,
   userDataPath: string,
   pairingAddress: string | null,
   env: NodeJS.ProcessEnv = process.env
@@ -71,6 +74,7 @@ export function startOrcaTeamMode(
   const admin = new TeamAdminService({
     store,
     revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
+    listPairedDevices: () => rpc.listTeamPairedDevices(),
     reloadDirectory: requestTeamDirectoryReload,
     publicAddress: address ?? null
   })

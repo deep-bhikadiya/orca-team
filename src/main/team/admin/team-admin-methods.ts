@@ -2,11 +2,13 @@
 // 'workspace'); each handler checks the caller's team permissions itself.
 import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
 import {
+  TeamDeviceIdParams,
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
   TeamSetRoleParams,
   TeamSetSettingParams,
+  TeamSessionIdParams,
   TeamSetStatusParams,
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
@@ -107,6 +109,44 @@ export const TEAM_ADMIN_METHODS = [
       withActor(ctx, async (team, actor) => {
         await team.admin.setSetting(actor, params.key, params.value)
         return { saved: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.devices.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ devices: await team.admin.listDevices(actor) }))
+  }),
+  defineMethod({
+    name: 'team.devices.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamDeviceIdParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeDevice(actor, params.deviceId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.sessions.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ sessions: await team.admin.listSessions(actor) }))
+  }),
+  defineMethod({
+    name: 'team.sessions.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSessionIdParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeSession(actor, params.sessionId)
+        return { revoked: true }
       })
   })
 ]

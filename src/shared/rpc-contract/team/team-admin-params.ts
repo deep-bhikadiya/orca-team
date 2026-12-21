@@ -30,3 +30,10 @@ export const TeamSetStatusParams = lazyZodSchema(() =>
 export const TeamSetSettingParams = lazyZodSchema(() =>
   z.object({ key: z.string().min(1).max(100), value: z.unknown() })
 )
+
+export const TeamDeviceIdParams = lazyZodSchema(() =>
+  z.object({ deviceId: z.string().min(1).max(256) })
+)
+export const TeamSessionIdParams = lazyZodSchema(() =>
+  z.object({ sessionId: z.string().min(1).max(64) })
+)
