@@ -265,3 +265,40 @@ export function listTerminalOwners(db: SyncDatabase): TeamTerminalOwner[] {
       createdAt: Number(row.created_at)
     }))
 }
+
+export type TeamGithubConnection = {
+  userId: string
+  login: string
+  sealedToken: string
+  scopes: string | null
+  connectedAt: number
+}
+
+export function setGithubConnection(
+  db: SyncDatabase,
+  input: Omit<TeamGithubConnection, 'connectedAt'>,
+  now: number
+): void {
+  db.prepare(
+    `INSERT INTO user_github (user_id, login, sealed_token, scopes, connected_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET login = excluded.login, sealed_token = excluded.sealed_token,
+       scopes = excluded.scopes, connected_at = excluded.connected_at`
+  ).run(input.userId, input.login, input.sealedToken, input.scopes, now)
+}
+
+export function removeGithubConnection(db: SyncDatabase, userId: string): void {
+  db.prepare('DELETE FROM user_github WHERE user_id = ?').run(userId)
+}
+
+export function listGithubConnections(db: SyncDatabase): TeamGithubConnection[] {
+  return db
+    .prepare('SELECT user_id, login, sealed_token, scopes, connected_at FROM user_github')
+    .all()
+    .map((row) => ({
+      userId: String(row.user_id),
+      login: String(row.login),
+      sealedToken: String(row.sealed_token),
+      scopes: row.scopes === null ? null : String(row.scopes),
+      connectedAt: Number(row.connected_at)
+    }))
+}

@@ -101,3 +101,21 @@ admin can let a member watch (`view`) or drive (`control`) someone else's sessio
 `team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
 manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
 which is where CLI agents run.
+
+## Each person's own GitHub account
+
+Members connect their own GitHub account so `git` and `gh` in their sessions act as them. Create a
+fine-grained personal access token on GitHub (limit it to the team's organization and the
+repositories you work on), then connect it with the `team.github.connect` RPC method
+(`team.github.status` and `team.github.disconnect` too) until the admin console has a form for it.
+Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
+gives it only to that person's terminals and agents (`GH_TOKEN`, plus a git credential helper for
+github.com).
+
+A member who has not connected gets a clear "connect your GitHub account" error from git and `gh`,
+never the server account's GitHub login. The owner keeps the server's own GitHub setup until they
+connect a token. Removing or resetting a member forgets their token.
+
+Every member's sessions run as the same service account, so a determined member could read another
+running session's environment on the server. Keep tokens fine-grained and short-lived, and revoke a
+token on GitHub if you suspect misuse.

@@ -3,6 +3,7 @@
 import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
 import {
   TeamDeviceIdParams,
+  TeamGithubConnectParams,
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
@@ -210,6 +211,32 @@ export const TEAM_ADMIN_METHODS = [
       withActor(ctx, async (team, actor) => {
         await team.access.revokeSessionAccess(actor, params.userId, params.terminal)
         return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.github.status',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.github.status(actor))
+  }),
+  defineMethod({
+    name: 'team.github.connect',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamGithubConnectParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.github.connect(actor, params.token))
+  }),
+  defineMethod({
+    name: 'team.github.disconnect',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.github.disconnect(actor)
+        return { connected: false }
       })
   })
 ]

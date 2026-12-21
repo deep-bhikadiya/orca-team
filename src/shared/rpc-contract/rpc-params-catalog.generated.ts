@@ -1143,6 +1143,7 @@ import {
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
 import {
   TeamDeviceIdParams,
+  TeamGithubConnectParams,
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
@@ -2546,6 +2547,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'status.get': StatusGetParams,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,
+  'team.github.connect': TeamGithubConnectParams,
+  'team.github.disconnect': null,
+  'team.github.status': null,
   'team.invites.create': TeamInviteCreateParams,
   'team.invites.list': TeamInviteListParams,
   'team.invites.revoke': TeamInviteRevokeParams,

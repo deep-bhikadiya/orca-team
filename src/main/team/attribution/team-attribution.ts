@@ -39,6 +39,15 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
   }
 }
 
+let extraEnvFor: ((person: TeamDirectoryUser) => Record<string, string> | null) | null = null
+
+/** Team mode adds each person's own GitHub environment (token, or a refusal) to their sessions. */
+export function setTeamSessionEnv(
+  next: ((person: TeamDirectoryUser) => Record<string, string> | null) | null
+): void {
+  extraEnvFor = next
+}
+
 let recordStart: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null = null
 
 /** Team mode records each terminal or agent start in the audit log. */
@@ -61,5 +70,8 @@ export function withTeamAttribution<
     return args
   }
   recordStart?.(person, args.preAllocatedHandle)
-  return { ...args, env: { ...args.env, ...teamAttributionEnv(person) } }
+  return {
+    ...args,
+    env: { ...args.env, ...extraEnvFor?.(person), ...teamAttributionEnv(person) }
+  }
 }
