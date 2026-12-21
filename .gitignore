@@ -105,6 +105,9 @@ docs/**
 !docs/bug-reproductions/**
 !docs/STYLEGUIDE.md
 !docs/development.md
+# orca-team fork: operator docs.
+!docs/orca-team/
+!docs/orca-team/**
 !docs/styleguide/
 !docs/styleguide/**
 !docs/agents-md-refs/
