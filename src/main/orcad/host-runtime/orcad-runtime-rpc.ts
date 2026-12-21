@@ -2,6 +2,7 @@ import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadOptions } from '../serve-startup/orcad-start-contract'
 import { orcadCandidateUncommitted } from '../host-lifecycle/orcad-supervisor-channel'
+import { startOrcaTeamMode } from '../../team/team-mode'
 import { resolveOrcadWebClientRoot } from '../serve-startup/orcad-command-arguments'
 import {
   clearDesktopRuntimeFallbackPort,
@@ -16,7 +17,7 @@ export function createOrcadRuntimeRpcServer(
   onRemoteRuntimeClientReady?: () => void
 ): OrcaRuntimeRpcServer {
   clearDesktopRuntimeFallbackPort(userDataPath)
-  return new OrcaRuntimeRpcServer({
+  const server = new OrcaRuntimeRpcServer({
     runtime,
     userDataPath,
     enableWebSocket: true,
@@ -35,4 +36,6 @@ export function createOrcadRuntimeRpcServer(
     webClientRoot: resolveOrcadWebClientRoot(options.webClientRoot),
     ...orcadWsPortOptions(options.port)
   })
+  startOrcaTeamMode(server, userDataPath, options.pairingAddress ?? null)
+  return server
 }

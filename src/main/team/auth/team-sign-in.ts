@@ -1,0 +1,191 @@
+// Orca Team: per-person sign-in. A successful sign-in mints a short-lived pairing offer for that
+// person and links the device it creates to them, so every later call from that device is theirs.
+import type { TeamStoreRemote } from '../store/team-store-ops'
+import type { TeamClientKind, TeamUser } from '../store/team-store-types'
+import { TeamStoreError } from '../store/team-store-error'
+import {
+  createTeamToken,
+  hashTeamPassword,
+  hashTeamToken,
+  verifyTeamPassword
+} from './team-secrets'
+
+export const TEAM_OFFER_TTL_MS = 10 * 60_000
+export const TEAM_SESSION_TTL_MS = 30 * 24 * 60 * 60_000
+
+export type TeamPairingOffer = {
+  deviceId: string
+  pairingUrl: string
+  webClientUrl: string | null
+  offerExpiresAt: number | null
+}
+
+export type TeamOfferMinter = (args: {
+  name: string
+  offerTtlMs: number
+}) => TeamPairingOffer | null
+
+export type TeamSignInResult = {
+  user: Pick<TeamUser, 'id' | 'email' | 'displayName' | 'role'>
+  pairingUrl: string
+  webClientUrl: string | null
+  offerExpiresAt: number | null
+  sessionExpiresAt: number
+}
+
+export class TeamSignInError extends Error {
+  constructor(
+    readonly code:
+      | 'invalid_credentials'
+      | 'not_set_up'
+      | 'already_set_up'
+      | 'invalid_request'
+      | 'offer_unavailable',
+    message: string
+  ) {
+    super(message)
+    this.name = 'TeamSignInError'
+  }
+}
+
+const GENERIC_FAILURE = 'That email and password do not match an active team member.'
+
+export class TeamSignInService {
+  constructor(
+    private readonly store: TeamStoreRemote,
+    private readonly mintOffer: TeamOfferMinter,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  async status(): Promise<{ setUp: boolean }> {
+    return { setUp: (await this.store.getOwner()) !== null }
+  }
+
+  /** First-run only: creates the owner. The HTTP layer accepts this from the server itself only. */
+  async setUpOwner(input: {
+    email: string
+    displayName: string
+    password: string
+  }): Promise<TeamUser> {
+    if (await this.store.getOwner()) {
+      throw new TeamSignInError('already_set_up', 'This team already has an owner.')
+    }
+    const passwordHash = await hashTeamPassword(input.password)
+    try {
+      const owner = await this.store.createUser({
+        email: input.email,
+        displayName: input.displayName,
+        role: 'owner',
+        passwordHash
+      })
+      await this.store.appendAudit({
+        actorUserId: owner.id,
+        action: 'team.owner.created',
+        targetType: 'user',
+        targetId: owner.id
+      })
+      return owner
+    } catch (error) {
+      if (error instanceof TeamStoreError && error.code === 'owner_exists') {
+        throw new TeamSignInError('already_set_up', 'This team already has an owner.')
+      }
+      throw error
+    }
+  }
+
+  async signIn(input: {
+    email: string
+    password: string
+    clientKind: Exclude<TeamClientKind, 'pairing'>
+    deviceName?: string
+  }): Promise<TeamSignInResult> {
+    if (!(await this.store.getOwner())) {
+      throw new TeamSignInError('not_set_up', 'This team server has not been set up yet.')
+    }
+    const user = await this.store.getUserByEmail(input.email).catch(() => null)
+    const hash = user ? await this.store.getPasswordHash(user.id) : null
+    const passwordOk = await verifyTeamPassword(input.password, hash)
+    if (!user || !passwordOk || user.status !== 'active') {
+      if (user) {
+        await this.store.appendAudit({
+          actorUserId: user.id,
+          action: 'auth.sign_in.failed',
+          targetType: 'user',
+          targetId: user.id
+        })
+      }
+      throw new TeamSignInError('invalid_credentials', GENERIC_FAILURE)
+    }
+    return this.startSession(user, input.clientKind, input.deviceName)
+  }
+
+  /** Creates the member from an invite, then signs them in on this device. */
+  async redeemInvite(input: {
+    token: string
+    email: string
+    displayName: string
+    password: string
+    clientKind: Exclude<TeamClientKind, 'pairing'>
+    deviceName?: string
+  }): Promise<TeamSignInResult> {
+    const passwordHash = await hashTeamPassword(input.password)
+    const user = await this.store.redeemInvite({
+      tokenHash: hashTeamToken(input.token),
+      email: input.email,
+      displayName: input.displayName,
+      passwordHash
+    })
+    await this.store.appendAudit({
+      actorUserId: user.id,
+      action: 'members.invite.redeemed',
+      targetType: 'user',
+      targetId: user.id
+    })
+    return this.startSession(user, input.clientKind, input.deviceName)
+  }
+
+  private async startSession(
+    user: TeamUser,
+    clientKind: Exclude<TeamClientKind, 'pairing'>,
+    deviceName: string | undefined
+  ): Promise<TeamSignInResult> {
+    const label = `${user.displayName} · ${deviceName?.trim() || clientKind}`.slice(0, 80)
+    const offer = this.mintOffer({ name: label, offerTtlMs: TEAM_OFFER_TTL_MS })
+    if (!offer) {
+      throw new TeamSignInError(
+        'offer_unavailable',
+        'The server could not create a sign-in link right now.'
+      )
+    }
+    await this.store.linkDevice({
+      deviceId: offer.deviceId,
+      userId: user.id,
+      label,
+      linkedBy: user.id
+    })
+    const sessionExpiresAt = this.now() + TEAM_SESSION_TTL_MS
+    await this.store.createSession({
+      tokenHash: hashTeamToken(createTeamToken()),
+      userId: user.id,
+      clientKind,
+      expiresAt: sessionExpiresAt,
+      deviceId: offer.deviceId,
+      label
+    })
+    await this.store.recordSignIn(user.id)
+    await this.store.appendAudit({
+      actorUserId: user.id,
+      action: 'auth.sign_in',
+      actorDeviceId: offer.deviceId,
+      targetType: 'device',
+      targetId: offer.deviceId
+    })
+    return {
+      user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role },
+      pairingUrl: offer.pairingUrl,
+      webClientUrl: offer.webClientUrl,
+      offerExpiresAt: offer.offerExpiresAt,
+      sessionExpiresAt
+    }
+  }
+}
