@@ -229,6 +229,8 @@ export const electronViteConfig: UserConfig = {
       }
     },
     define: {
+      // orca-team fork: turns self-update off in src/main/updater/fork-update-lock.ts.
+      ORCA_TEAM_FORK_BUILD: 'true',
       ORCA_BUILD_IDENTITY: ORCA_BUILD_IDENTITY_LITERAL,
       ORCA_POSTHOG_WRITE_KEY: ORCA_POSTHOG_WRITE_KEY_LITERAL,
       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,

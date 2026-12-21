@@ -265,8 +265,6 @@ jobs:
             echo "::error::Expected version $EXPECTED_VERSION, got $version"
             exit 1
           fi
-          # The fork marker turns self-update off (src/main/updater/fork-update-lock.ts).
-          test -f "$app/Contents/Resources/orca-team-fork-build.json"
           if [[ -f "$app/Contents/Resources/app-update.yml" ]]; then
             cat "$app/Contents/Resources/app-update.yml"
             if grep -q stablyai "$app/Contents/Resources/app-update.yml"; then

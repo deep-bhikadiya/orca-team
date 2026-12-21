@@ -1033,11 +1033,6 @@ module.exports = {
         from: 'resources/darwin/bin/orca',
         to: 'bin/orca'
       },
-      // orca-team fork: src/main/updater/fork-update-lock.ts turns self-update off when this is present.
-      {
-        from: 'resources/darwin/orca-team-fork-build.json',
-        to: 'orca-team-fork-build.json'
-      },
       {
         from: 'node_modules/@agent-browser/cli-darwin-${arch}/bin/agent-browser',
         to: 'agent-browser-darwin-${arch}'
