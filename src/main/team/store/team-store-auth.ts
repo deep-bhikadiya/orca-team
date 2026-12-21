@@ -135,6 +135,19 @@ export function redeemInvite(
         existing.id
       )
       user = requireUser(db, existing.id)
+    } else if (
+      existing &&
+      existing.status === 'active' &&
+      !existing.hasPassword &&
+      invite.email === email
+    ) {
+      // An admin reset this person's access: the invite bound to their email sets a new password.
+      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+        redemption.passwordHash ?? null,
+        now,
+        existing.id
+      )
+      user = requireUser(db, existing.id)
     } else {
       user = createUser(
         db,

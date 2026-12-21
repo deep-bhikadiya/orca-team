@@ -1,4 +1,5 @@
-import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
+import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
+import { TeamRuntimeRpcServer } from '../../team/team-runtime-rpc-server'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadOptions } from '../serve-startup/orcad-start-contract'
 import { orcadCandidateUncommitted } from '../host-lifecycle/orcad-supervisor-channel'
@@ -17,7 +18,7 @@ export function createOrcadRuntimeRpcServer(
   onRemoteRuntimeClientReady?: () => void
 ): OrcaRuntimeRpcServer {
   clearDesktopRuntimeFallbackPort(userDataPath)
-  const server = new OrcaRuntimeRpcServer({
+  const server = new TeamRuntimeRpcServer({
     runtime,
     userDataPath,
     enableWebSocket: true,

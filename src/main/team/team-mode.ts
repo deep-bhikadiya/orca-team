@@ -1,5 +1,7 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
-import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
+import { TeamAdminService } from './admin/team-admin-service'
+import { setTeamRuntime } from './admin/team-runtime'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { setTeamHttpHandler } from './http/team-http-registry'
@@ -24,7 +26,7 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 }
 
 export function startOrcaTeamMode(
-  rpc: Pick<OrcaRuntimeRpcServer, 'createPairingOffer'>,
+  rpc: Pick<TeamRuntimeRpcServer, 'createPairingOffer' | 'revokeTeamDevice'>,
   userDataPath: string,
   pairingAddress: string | null,
   env: NodeJS.ProcessEnv = process.env
@@ -65,6 +67,13 @@ export function startOrcaTeamMode(
     directory.noteLink(deviceId, user)
   )
   setTeamHttpHandler(createTeamHttpRoutes(service))
+  const admin = new TeamAdminService({
+    store,
+    revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
+    reloadDirectory: requestTeamDirectoryReload,
+    publicAddress: address ?? null
+  })
+  setTeamRuntime({ store, directory, admin })
   return true
 }
 
