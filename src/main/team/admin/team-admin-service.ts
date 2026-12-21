@@ -36,6 +36,8 @@ export type TeamAdminDeps = {
   revokeDevice: (deviceId: string) => void
   reloadDirectory: () => void
   publicAddress: string | null
+  /** A person was removed or reset: forget what they connected (their GitHub token). */
+  onAccessEnded?: (userId: string) => void
   now?: () => number
 }
 
@@ -121,6 +123,7 @@ export class TeamAdminService {
     const updated = await this.deps.store.setUserStatus(target.id, status, actor.id)
     if (status === 'removed') {
       devices.forEach((deviceId) => this.deps.revokeDevice(deviceId))
+      this.deps.onAccessEnded?.(target.id)
     }
     await this.audit(
       actor,
@@ -142,6 +145,7 @@ export class TeamAdminService {
     const devices = await this.liveDeviceIds(target.id)
     await this.deps.store.resetUserAccess(target.id, actor.id)
     devices.forEach((deviceId) => this.deps.revokeDevice(deviceId))
+    this.deps.onAccessEnded?.(target.id)
     this.deps.reloadDirectory()
     const token = createTeamToken()
     const invite = await this.deps.store.createInvite({

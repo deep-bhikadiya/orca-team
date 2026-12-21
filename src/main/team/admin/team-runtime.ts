@@ -5,12 +5,14 @@ import type { TeamUser } from '../store/team-store-types'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { TeamAdminService } from './team-admin-service'
 import type { TeamAccessService } from './team-access-service'
+import type { TeamGithubAccounts } from '../github/team-github-accounts'
 
 export type TeamRuntime = {
   store: TeamStoreRemote
   directory: TeamDirectory
   admin: TeamAdminService
   access: TeamAccessService
+  github: TeamGithubAccounts
 }
 
 let current: TeamRuntime | null = null

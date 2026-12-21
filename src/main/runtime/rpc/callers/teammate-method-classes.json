@@ -1381,7 +1381,10 @@
     "team.projects.revoke",
     "team.sessionAccess.list",
     "team.sessionAccess.grant",
-    "team.sessionAccess.revoke"
+    "team.sessionAccess.revoke",
+    "team.github.status",
+    "team.github.connect",
+    "team.github.disconnect"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

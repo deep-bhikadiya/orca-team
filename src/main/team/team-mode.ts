@@ -3,7 +3,9 @@ import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
-import { setTeamStartRecorder } from './attribution/team-attribution'
+import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
+import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { setTeamHttpHandler } from './http/team-http-registry'
@@ -77,10 +79,22 @@ export function startOrcaTeamMode(
     revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
     listPairedDevices: () => rpc.listTeamPairedDevices(),
     reloadDirectory: requestTeamDirectoryReload,
-    publicAddress: address ?? null
+    publicAddress: address ?? null,
+    onAccessEnded: (userId) => {
+      github.forget(userId)
+      store.removeGithubConnection(userId).catch(() => {})
+    }
   })
   const access = new TeamAccessService({ store, reloadDirectory: requestTeamDirectoryReload })
-  setTeamRuntime({ store, directory, admin, access })
+  const github = new TeamGithubAccounts(store)
+  github
+    .load()
+    .catch((error: unknown) => console.warn('[team] could not load GitHub accounts:', error))
+  // An empty gh config: a session without its person's token never falls back to the server's login.
+  const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
+  mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
+  setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
+  setTeamRuntime({ store, directory, admin, access, github })
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)
