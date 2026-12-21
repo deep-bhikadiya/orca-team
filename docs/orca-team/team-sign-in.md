@@ -88,8 +88,8 @@ until the admin console arrives.
 For a member, Orca refuses any call that names a project they were not granted, and keeps the
 project, worktree, terminal and agent lists to their projects. Two limits apply in this version:
 
-- Live sidebar streams are not narrowed yet, so a member's app may still show other projects' names;
-  opening or acting on them is refused.
+- The live workspace layout and client event streams are narrowed too. Tab titles in the session tab
+  stream are not yet, so a member may see another project's terminal tab titles.
 - Every member's terminals run as the same service account, so a member's shell can read other
   checkouts on disk. Treat project access as an organizational boundary, not an OS one.
 

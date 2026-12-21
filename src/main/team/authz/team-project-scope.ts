@@ -6,24 +6,13 @@
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
-import { splitWorktreeId } from '../../../shared/worktree/id'
+import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
+import { withTeamStreamScope } from './team-stream-scope'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
-
-/** The project a worktree id or `id:` selector belongs to; undefined for anything else. */
-export function projectOfWorktree(value: string | undefined): string | undefined {
-  if (!value) {
-    return undefined
-  }
-  const id = value.startsWith('id:') ? value.slice(3) : value
-  if (id.startsWith('folder:')) {
-    return id.split('::')[0]
-  }
-  return splitWorktreeId(id)?.repoId || undefined
-}
 
 function projectOfRepoSelector(value: string | undefined): string | undefined {
   if (!value) {
@@ -145,8 +134,12 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
       }
     }
   }
+  if (isStreamingMethod(method)) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a streaming method stays a streaming method of the same signature.
+    return { method: withTeamStreamScope(method, member.has) as M }
+  }
   const filter = LISTS[method.name]
-  if (!filter || isStreamingMethod(method)) {
+  if (!filter) {
     return { method }
   }
   const handler: RpcMethod['handler'] = async (handlerParams, context) =>
