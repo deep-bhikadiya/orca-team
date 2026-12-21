@@ -1,0 +1,139 @@
+name: orca-team upstream sync
+
+# Merges stablyai/orca main into the fork on the orca-team/upstream-sync branch and opens a PR, so
+# fork commits are kept and the normal PR checks run before anything reaches main.
+#
+# Opening the PR needs the UPSTREAM_SYNC_TOKEN secret: a fine-grained token for this repo only with
+# Contents, Pull requests and Workflows set to read and write. GITHUB_TOKEN cannot push upstream's
+# workflow file changes, this repo does not let it open PRs, and PRs it opens would not run checks.
+# Without the secret, or when the merge conflicts, the job opens (or updates) an issue instead and
+# you run config/scripts/orca-team/sync-upstream.sh locally. See docs/orca-team/upstream-sync.md.
+
+on:
+  schedule:
+    # Mondays 04:00 UTC.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: orca-team-upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/stablyai/orca.git
+  UPSTREAM_BRANCH: main
+  SYNC_BRANCH: orca-team/upstream-sync
+  ISSUE_TITLE: 'Upstream sync needed: stablyai/orca'
+
+jobs:
+  sync:
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
+    steps:
+      - name: Check out fork main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          # The repo is several GB; fetch file contents only when the merge needs them.
+          filter: blob:none
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          persist-credentials: true
+
+      - name: Merge upstream into the sync branch
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream "$UPSTREAM_URL"
+          git config remote.upstream.promisor true
+          git config remote.upstream.partialclonefilter blob:none
+          git fetch --filter=blob:none upstream "$UPSTREAM_BRANCH"
+
+          behind="$(git rev-list --count "HEAD..upstream/$UPSTREAM_BRANCH")"
+          echo "behind=$behind" >> "$GITHUB_OUTPUT"
+          if [ "$behind" -eq 0 ]; then
+            echo "result=up-to-date" >> "$GITHUB_OUTPUT"
+            echo "Fork main already has everything from upstream." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git switch -C "$SYNC_BRANCH"
+          if git merge --no-ff --no-edit "upstream/$UPSTREAM_BRANCH" \
+            -m "chore(orca-team): merge upstream stablyai/orca $UPSTREAM_BRANCH"; then
+            echo "result=merged" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo 'conflicts<<EOF'
+              git diff --name-only --diff-filter=U
+              echo 'EOF'
+            } >> "$GITHUB_OUTPUT"
+            git merge --abort
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the sync branch and open the PR
+        if: steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          BEHIND: ${{ steps.merge.outputs.behind }}
+        run: |
+          set -euo pipefail
+          git push --force -u origin "$SYNC_BRANCH"
+          if [ "$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq length)" != "0" ]; then
+            echo "Updated the open sync PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          body="Merges ${BEHIND} new commits from stablyai/orca \`${UPSTREAM_BRANCH}\` into \`main\`.
+
+          Merge this PR with **Create a merge commit**, not squash or rebase, so the next sync only brings newer upstream commits. See \`docs/orca-team/upstream-sync.md\`."
+          gh pr create --base main --head "$SYNC_BRANCH" \
+            --title "chore(orca-team): merge upstream stablyai/orca $(date -u +%Y-%m-%d)" \
+            --body "$body" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Ask for a manual sync
+        if: >-
+          steps.merge.outputs.result == 'conflict' ||
+          (steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN != 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.merge.outputs.result }}
+          BEHIND: ${{ steps.merge.outputs.behind }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$RESULT" = conflict ]; then
+            reason="The merge conflicts in these files:
+
+          $(printf '%s\n' "$CONFLICTS" | sed 's/^/- `/; s/$/`/')"
+          else
+            reason="The merge is clean, but the \`UPSTREAM_SYNC_TOKEN\` secret is not set, so the workflow cannot push it or open the PR."
+          fi
+          body="stablyai/orca \`${UPSTREAM_BRANCH}\` has ${BEHIND} commits that fork \`main\` does not.
+
+          ${reason}
+
+          Run this from a clean checkout of the fork, resolve any conflicts, then rerun it with \`--continue\`:
+
+          \`\`\`bash
+          config/scripts/orca-team/sync-upstream.sh
+          \`\`\`
+
+          Guide: \`docs/orca-team/upstream-sync.md\`. Last check: ${RUN_URL}"
+          number="$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title \
+            --jq "map(select(.title == \"$ISSUE_TITLE\")) | .[0].number // empty")"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body "$body"
+          fi
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,88 @@
+# Keeping the fork up to date with upstream
+
+`deep-bhikadiya/orca-team` is a fork of `stablyai/orca`. We bring upstream changes in by **merging**
+upstream `main` into a review branch and opening a PR into our `main`. A merge keeps every fork
+commit as it is, so nothing of ours is lost, and the PR runs the usual checks before upstream code
+reaches `main`.
+
+Never rebase `main` onto upstream, never force-push `main`, and never use GitHub's "Discard commits"
+option on the "Sync fork" button: all three throw away fork commits.
+
+## The two ways to sync
+
+### Weekly workflow (automatic)
+
+`.github/workflows/orca-team-upstream-sync.yml` runs every Monday at 04:00 UTC and can be run by
+hand from the Actions tab ("orca-team upstream sync", "Run workflow"). It:
+
+1. merges upstream `main` into `orca-team/upstream-sync`, cut fresh from our `main`;
+2. if the merge is clean, pushes that branch and opens a PR (or updates the open one);
+3. if the merge conflicts, or the token below is missing, opens or updates the issue
+   "Upstream sync needed: stablyai/orca" with the conflicting files, for a manual sync.
+
+Pushing and opening the PR needs a repository secret named `UPSTREAM_SYNC_TOKEN`:
+
+1. Create a fine-grained personal access token at <https://github.com/settings/personal-access-tokens/new>.
+   Resource owner: `deep-bhikadiya`; repository access: only `deep-bhikadiya/orca-team`;
+   permissions: **Contents**, **Pull requests** and **Workflows**, each read and write.
+2. Add it under the repo's Settings, Secrets and variables, Actions, as `UPSTREAM_SYNC_TOKEN`
+   (or `gh secret set UPSTREAM_SYNC_TOKEN -R deep-bhikadiya/orca-team`).
+
+The built-in `GITHUB_TOKEN` is not enough: it cannot push commits that change upstream's workflow
+files, this repo does not allow it to open PRs, and PRs it opens do not trigger the PR checks.
+
+### Local script (manual, also for conflicts)
+
+From a clean checkout of the fork (a separate worktree is best, since it switches branches):
+
+```bash
+config/scripts/orca-team/sync-upstream.sh
+```
+
+It adds the `upstream` remote (push disabled), fetches both sides, creates
+`orca-team/upstream-sync` from `origin/main`, merges upstream `main`, pushes the branch and opens the
+PR with `gh`. Your `gh` login needs the `workflow` scope (`gh auth refresh -s workflow`).
+`--no-pr` pushes without opening a PR.
+
+## Merging the sync PR
+
+Use **Create a merge commit**. Squash or rebase merging replaces the merge with new commits, so git
+loses track of which upstream commits we already have, and the next sync conflicts on the same
+lines again.
+
+## Resolving conflicts
+
+When the script stops on conflicts, the merge is left in progress on `orca-team/upstream-sync`.
+For each file listed:
+
+- **Our own files** (`src/main/team/`, `src/team-web/`, `docs/orca-team/`, `config/scripts/orca-team/`,
+  `.github/workflows/orca-team-*`): upstream should never touch these. Keep ours:
+  `git checkout --ours <file>`.
+- **Upstream files we hooked into** (small edits so the team code can plug in): take upstream's
+  version of the file and put our hook back on top. Keep the hook as small as it was, and prefer
+  moving logic into `src/main/team/` over growing the hook. `git log -p origin/main -- <file>`
+  shows what we changed and why.
+- **Upstream files we never meant to change**: take theirs, `git checkout --theirs <file>`.
+- **Upstream workflow files** (`.github/workflows/` other than `orca-team-*`): always take upstream's
+  version. We do not edit or disable upstream workflows.
+- **Lockfiles** (`pnpm-lock.yaml`): take upstream's, then run `pnpm install` so it picks up any
+  dependencies we added, and commit the result.
+
+Then:
+
+```bash
+git add <resolved files>
+pnpm typecheck && pnpm test   # or the subset the changed files need
+config/scripts/orca-team/sync-upstream.sh --continue
+```
+
+`--continue` refuses while conflicts remain, commits the merge, pushes and opens the PR. Write a
+line in the PR description for each conflict you resolved by hand, so reviewers can check it.
+
+## Keeping future syncs easy
+
+- Put fork code in new files under `src/main/team/` and `src/team-web/`; touch upstream files only
+  for small, clearly marked hooks.
+- Sync often. A weekly merge of a few dozen commits is far easier than a quarterly one.
+- If upstream changes a file we hook into in a way that breaks the hook, fix it in the sync PR
+  rather than in a follow-up, so `main` never has a broken merge.
