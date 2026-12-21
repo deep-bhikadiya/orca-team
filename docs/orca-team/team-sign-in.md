@@ -34,12 +34,16 @@ Passwords need at least 10 characters. A second call answers `409`: there is onl
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
-- Desktop app: Settings → Remote Orca Servers → add the server with the pairing link.
-- CLI: `orca environment add --name team --pairing-code '<pairingUrl>'`.
-- Browser: the sign-in page arrives with the browser sign-in issue; until then use the desktop app.
+- Desktop app and CLI: open `https://code.sedani.digital/team/sign-in?for=app` in a browser (the
+  sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
+  Settings → Remote Orca Servers → Add server and paste it; in a terminal run
+  `orca environment add --name team --pairing-code '<code>'`.
+- Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
+  opens already connected as you.
 
-New members join through an invite (`POST /team/api/invites/redeem` with the invite token, email,
-display name and password); the admin console that creates invites arrives with the admin issue.
+New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
+password, and land in Orca Web signed in. Admins create invites with the `team.invites.create` RPC
+method until the admin console arrives.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
 the window passes.

@@ -12,8 +12,13 @@ import {
   teamClientAddress
 } from './team-http-request'
 import { TeamSignInThrottle } from './team-sign-in-throttle'
+import { redirectTo, sendTeamWebPage, type TeamWebPage } from './team-web-pages'
 
 export const TEAM_API_PREFIX = '/team/api/'
+const TEAM_PAGES = new Map<string, TeamWebPage>([
+  ['/team/sign-in', 'sign-in'],
+  ['/team/join', 'join']
+])
 
 type SignInClientKind = Exclude<TeamClientKind, 'pairing'>
 
@@ -110,6 +115,18 @@ export function createTeamHttpRoutes(
 
   return (request, response) => {
     const url = request.url ?? ''
+    const pathname = url.split('?')[0]
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const page = TEAM_PAGES.get(pathname)
+      if (page) {
+        sendTeamWebPage(response, page)
+        return true
+      }
+      if (pathname === '/') {
+        redirectTo(response, '/team/sign-in')
+        return true
+      }
+    }
     if (!url.startsWith(TEAM_API_PREFIX)) {
       return false
     }
