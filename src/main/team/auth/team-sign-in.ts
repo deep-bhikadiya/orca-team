@@ -20,9 +20,11 @@ export type TeamPairingOffer = {
   offerExpiresAt: number | null
 }
 
+/** Mints an offer only this user can be given: offers are never shared between people. */
 export type TeamOfferMinter = (args: {
   name: string
   offerTtlMs: number
+  userId: string
 }) => TeamPairingOffer | null
 
 export type TeamSignInResult = {
@@ -54,7 +56,8 @@ export class TeamSignInService {
   constructor(
     private readonly store: TeamStoreRemote,
     private readonly mintOffer: TeamOfferMinter,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly onDeviceLinked: (deviceId: string, user: TeamUser) => void = () => {}
   ) {}
 
   async status(): Promise<{ setUp: boolean }> {
@@ -150,7 +153,7 @@ export class TeamSignInService {
     deviceName: string | undefined
   ): Promise<TeamSignInResult> {
     const label = `${user.displayName} · ${deviceName?.trim() || clientKind}`.slice(0, 80)
-    const offer = this.mintOffer({ name: label, offerTtlMs: TEAM_OFFER_TTL_MS })
+    const offer = this.mintOffer({ name: label, offerTtlMs: TEAM_OFFER_TTL_MS, userId: user.id })
     if (!offer) {
       throw new TeamSignInError(
         'offer_unavailable',
@@ -163,6 +166,7 @@ export class TeamSignInService {
       label,
       linkedBy: user.id
     })
+    this.onDeviceLinked(offer.deviceId, user)
     const sessionExpiresAt = this.now() + TEAM_SESSION_TTL_MS
     await this.store.createSession({
       tokenHash: hashTeamToken(createTeamToken()),

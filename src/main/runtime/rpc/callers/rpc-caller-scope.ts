@@ -3,6 +3,7 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from '../server/runtime-rpc-mobile-method
 import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/bot-share-rpc-methods'
+import { denyTeamRpcCall } from '../../../team/authz/team-rpc-gate'
 
 export type RpcCallerScope =
   | { kind: 'owner' }
@@ -14,6 +15,8 @@ export type RpcCallerScope =
       browser?: true
       /** Test-only: a desktop paired over Relay keeps its own Relay credential, as a phone does. */
       relayCredentialSelf?: true
+      /** orca-team: ids that tie this device to a team member (itself, its fork source, its parent). */
+      teamDeviceIds?: readonly (string | undefined)[]
     }
   /** A teammate the owner shared one bot with, by the share row their device key signed in as. */
   | BotShareCallerScope
@@ -73,6 +76,13 @@ export function denyRpcMethodForCaller(
       ? teammateMethodClass(methodName) !== 'refused'
       : share !== undefined && share !== 'not-shared'
     return allowed ? null : `Method '${methodName}' is not available to a shared agent's teammates`
+  }
+  const teamDenial =
+    scope.kind === 'runtime-paired'
+      ? denyTeamRpcCall(scope.teamDeviceIds, methodName, permission)
+      : null
+  if (teamDenial) {
+    return teamDenial
   }
   if (scope.kind === 'owner' || permission === undefined) {
     return null

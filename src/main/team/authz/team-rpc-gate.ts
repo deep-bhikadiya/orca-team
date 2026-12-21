@@ -1,0 +1,36 @@
+// Orca Team: the role check every paired-device RPC passes before Orca's own per-method check.
+import type { RpcMethodPermission } from '../../runtime/rpc/callers/rpc-method-permission'
+import { activeTeamDirectory } from './team-directory'
+
+/** Members work in projects, terminals and agents, and manage only their own device credential. */
+const MEMBER_PERMISSIONS: ReadonlySet<RpcMethodPermission> = new Set(['workspace', 'device-self'])
+
+/** Returns a refusal for a team member's call, or null to let Orca's usual checks decide. */
+export function denyTeamRpcCall(
+  deviceIds: readonly (string | undefined)[] | undefined,
+  methodName: string,
+  permission: RpcMethodPermission | undefined
+): string | null {
+  const directory = activeTeamDirectory()
+  if (!directory || !deviceIds) {
+    return null
+  }
+  const principal = directory.principalFor(deviceIds)
+  if (principal.kind === 'owner-pairing') {
+    return null
+  }
+  if (principal.kind === 'unknown') {
+    return 'The team server is still loading its members. Try again in a moment.'
+  }
+  if (principal.status !== 'active') {
+    return 'This device or account no longer has access to the team server.'
+  }
+  if (
+    principal.role === 'member' &&
+    permission !== undefined &&
+    !MEMBER_PERMISSIONS.has(permission)
+  ) {
+    return `Method '${methodName}' is for team admins.`
+  }
+  return null
+}

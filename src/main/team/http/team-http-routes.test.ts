@@ -28,8 +28,8 @@ describe('team API', () => {
     const store = TeamStore.open(':memory:')
     stores.push(store)
     const minted: string[] = []
-    const service = new TeamSignInService(remote(store), ({ name }) => {
-      const deviceId = `device-${minted.length + 1}`
+    const service = new TeamSignInService(remote(store), ({ name, userId }) => {
+      const deviceId = `device-${minted.length + 1}-${userId}`
       minted.push(name)
       return {
         deviceId,
@@ -86,7 +86,8 @@ describe('team API', () => {
     await post('setup-owner', owner)
     const ok = await post('sign-in', { email: 'owner@example.com', password: owner.password })
     expect(ok.status).toBe(200)
-    expect(store.userIdForDevice('device-1')).toBe(store.getOwner()?.id)
+    const ownerId = store.getOwner()?.id
+    expect(store.userIdForDevice(`device-1-${ownerId}`)).toBe(ownerId)
     const bad = await post('sign-in', { email: 'owner@example.com', password: 'wrong password!' })
     expect(bad.status).toBe(401)
     expect(minted).toHaveLength(1)
