@@ -8,6 +8,9 @@ This folder holds the operator documentation. Code for team features lives in it
 
 | Guide                                              | What it covers                                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [go-live.md](go-live.md)                           | The order to switch the Mac mini to a team server, with checks                        |
+| [CHANGELOG.md](CHANGELOG.md)                       | What each Orca Team release adds                                                      |
+| [team-sign-in.md](team-sign-in.md)                 | Team mode: owner setup, sign-in, roles, projects, sessions, GitHub                    |
 | [release-and-rollback.md](release-and-rollback.md) | Building a release, installing it on the Mac mini, checking it, rolling back          |
 | [scripts/deploy-macos.sh](scripts/deploy-macos.sh) | The install-with-fallback script the operator runs on the Mac mini                    |
 | [service-user.md](service-user.md)                 | Running the server as the unprivileged `orca-agent` user, and rolling back            |
