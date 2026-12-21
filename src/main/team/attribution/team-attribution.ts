@@ -1,0 +1,61 @@
+// Orca Team: terminals and agents started for a person carry who they are, so git commits, `gh` and
+// audit entries name that person instead of the server's account.
+import { getActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
+import type { RpcCallerIdentity } from '../../runtime/rpc/callers/rpc-caller-identity'
+import {
+  activeTeamDirectory,
+  type TeamDirectory,
+  type TeamDirectoryUser
+} from '../authz/team-directory'
+
+export function teamPersonForCaller(
+  directory: TeamDirectory,
+  caller: RpcCallerIdentity | undefined
+): TeamDirectoryUser | undefined {
+  if (caller?.kind !== 'paired-device') {
+    // This host's own windows and CLI belong to the owner.
+    return directory.owner()
+  }
+  const principal = directory.principalForDevice(caller.deviceId)
+  if (principal.kind === 'owner-pairing') {
+    return directory.owner()
+  }
+  return principal.kind === 'member' && principal.status === 'active'
+    ? directory.user(principal.userId)
+    : undefined
+}
+
+export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, string> {
+  const name = person.gitName?.trim() || person.displayName
+  const email = person.gitEmail?.trim() || person.email
+  return {
+    ORCA_TEAM_USER_ID: person.id,
+    ORCA_TEAM_USER_EMAIL: person.email,
+    ORCA_TEAM_USER_NAME: person.displayName,
+    GIT_AUTHOR_NAME: name,
+    GIT_AUTHOR_EMAIL: email,
+    GIT_COMMITTER_NAME: name,
+    GIT_COMMITTER_EMAIL: email
+  }
+}
+
+let recordStart: ((person: TeamDirectoryUser) => void) | null = null
+
+/** Team mode records each terminal or agent start in the audit log. */
+export function setTeamStartRecorder(next: ((person: TeamDirectoryUser) => void) | null): void {
+  recordStart = next
+}
+
+/** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. */
+export function withTeamAttribution<T extends { env?: Record<string, string> }>(args: T): T {
+  const directory = activeTeamDirectory()
+  if (!directory) {
+    return args
+  }
+  const person = teamPersonForCaller(directory, getActiveRpcCaller())
+  if (!person) {
+    return args
+  }
+  recordStart?.(person)
+  return { ...args, env: { ...args.env, ...teamAttributionEnv(person) } }
+}

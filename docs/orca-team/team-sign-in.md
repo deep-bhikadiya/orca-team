@@ -68,3 +68,12 @@ keep pairing links to yourself.
 Remove `ORCA_TEAM_MODE` from the LaunchDaemon and restart. Accounts stay in
 `<userData>/orca-team/team.db` for when team mode is turned on again; devices linked to members then
 behave like any other paired device, so revoke them first if those people should lose access.
+
+## Who did what
+
+Every terminal and agent a person starts carries their identity: `GIT_AUTHOR_NAME`,
+`GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` (their git name and email if set,
+otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA_TEAM_USER_EMAIL` and
+`ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
+team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
+owner's identity.

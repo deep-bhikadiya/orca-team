@@ -25,6 +25,7 @@ import {
 } from '../surface/pane-start-statuses'
 import { TERMINAL_PANE_CLOSED } from '../../../../shared/workspace-layout/closed-pane-spawn-refusal'
 import { noteCallerOpenedTerminal } from '../../rpc/server/pairing/paired-terminal-creators'
+import { withTeamAttribution } from '../../../team/attribution/team-attribution'
 import { tabListOfPty } from '../../session-tabs/person/person-workspace-target'
 
 type Spawn = NonNullable<RuntimePtyController['spawn']>
@@ -212,7 +213,7 @@ export async function spawnInAdmittedPane(
     const looked = afterAdmission ? await afterAdmission() : undefined
     noteCallerOpenedTerminal(spawnArgs.preAllocatedHandle)
     // SAFETY: Callers require spawn; a lost capability during admission keeps the original failure.
-    return controller.spawn!(looked ? { ...spawnArgs, ...looked } : spawnArgs)
+    return controller.spawn!(withTeamAttribution(looked ? { ...spawnArgs, ...looked } : spawnArgs))
   }
   // A paired client can open the temporary pane as soon as admission publishes it.
   const { worktreeId, tabId, leafId } = args
