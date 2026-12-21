@@ -2,6 +2,7 @@
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { setTeamRuntime } from './admin/team-runtime'
+import { setTeamStartRecorder } from './attribution/team-attribution'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { setTeamHttpHandler } from './http/team-http-registry'
@@ -26,7 +27,10 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 }
 
 export function startOrcaTeamMode(
-  rpc: Pick<TeamRuntimeRpcServer, 'createPairingOffer' | 'revokeTeamDevice'>,
+  rpc: Pick<
+    TeamRuntimeRpcServer,
+    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices'
+  >,
   userDataPath: string,
   pairingAddress: string | null,
   env: NodeJS.ProcessEnv = process.env
@@ -70,10 +74,21 @@ export function startOrcaTeamMode(
   const admin = new TeamAdminService({
     store,
     revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
+    listPairedDevices: () => rpc.listTeamPairedDevices(),
     reloadDirectory: requestTeamDirectoryReload,
     publicAddress: address ?? null
   })
   setTeamRuntime({ store, directory, admin })
+  setTeamStartRecorder((person) => {
+    store
+      .appendAudit({
+        actorUserId: person.id,
+        action: 'terminal.started',
+        targetType: 'user',
+        targetId: person.id
+      })
+      .catch((error: unknown) => console.warn('[team] could not record a terminal start:', error))
+  })
   return true
 }
 

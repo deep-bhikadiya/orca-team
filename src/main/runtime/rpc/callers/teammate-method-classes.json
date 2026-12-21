@@ -1371,7 +1371,11 @@
     "team.members.setRole",
     "team.members.setStatus",
     "team.settings.get",
-    "team.settings.set"
+    "team.settings.set",
+    "team.devices.list",
+    "team.devices.revoke",
+    "team.sessions.list",
+    "team.sessions.revoke"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

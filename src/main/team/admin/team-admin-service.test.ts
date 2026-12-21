@@ -36,6 +36,10 @@ describe('team administration', () => {
     const admin = new TeamAdminService({
       store: remote(store),
       revokeDevice: (deviceId) => revoked.push(deviceId),
+      listPairedDevices: () => [
+        { deviceId: 'device-1', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'owner-cli', name: 'orca pair', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 }
+      ],
       reloadDirectory: () => {},
       publicAddress: 'https://code.example.com'
     })
@@ -101,5 +105,23 @@ describe('team administration', () => {
     expect(store.getUserByEmail('member@example.com')?.role).toBe('member')
     await admin.setStatus(owner, member.id, 'removed')
     expect(revoked).toEqual(['device-1', 'device-2'])
+  })
+
+  it('shows people their own devices, admins every device, and limits who revokes what', async () => {
+    const { admin, owner, revoked, join, store } = await setUp()
+    const member = await join('member', 'member@example.com')
+    const other = await join('member', 'other@example.com')
+    expect((await admin.listDevices(member)).map((device) => device.deviceId)).toEqual(['device-1'])
+    const all = (await admin.listDevices(owner)).map((device) => device.deviceId)
+    expect(all).toEqual(expect.arrayContaining(['device-1', 'device-2', 'owner-cli']))
+    await expect(admin.revokeDevice(other, 'device-1')).rejects.toThrow('permission')
+    await expect(admin.revokeDevice(member, 'owner-cli')).rejects.toThrow('permission')
+    await admin.revokeDevice(member, 'device-1')
+    expect(revoked).toEqual(['device-1'])
+    const [session] = await admin.listSessions(other)
+    await expect(admin.revokeSession(member, session.id)).rejects.toThrow('permission')
+    await admin.revokeSession(owner, session.id)
+    expect(revoked).toEqual(['device-1', 'device-2'])
+    expect(store.listSessions(other.id)).toEqual([])
   })
 })

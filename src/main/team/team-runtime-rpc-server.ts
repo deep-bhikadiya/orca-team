@@ -1,7 +1,13 @@
 // Orca Team: Orca's RPC server plus the one pairing action team administration needs.
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import type { PairingDeviceSummary } from '../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 
 export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
+  /** Orca's own list of paired devices, as the owner's Remote Orca Servers list shows them. */
+  listTeamPairedDevices(): PairingDeviceSummary[] {
+    return this.ownerPairingAdmin().listDevices().devices
+  }
+
   /** Revokes a device the way the owner's Remote Orca Servers list does, closing its connections. */
   revokeTeamDevice(deviceId: string): void {
     const { status } = this.ownerPairingAdmin().revokeDevice(deviceId)

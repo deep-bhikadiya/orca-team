@@ -8,16 +8,23 @@ export type TeamDevicePrincipal =
   /** Team mode is on but the directory has not loaded yet: refuse rather than guess. */
   | { kind: 'unknown' }
 
+export type TeamDirectoryUser = Pick<
+  TeamUser,
+  'id' | 'role' | 'status' | 'email' | 'displayName' | 'gitName' | 'gitEmail'
+>
+
 export class TeamDirectory {
   private loaded = false
-  private readonly users = new Map<string, Pick<TeamUser, 'id' | 'role' | 'status'>>()
+  private readonly users = new Map<string, TeamDirectoryUser>()
   private readonly links = new Map<string, Pick<TeamDeviceLink, 'userId' | 'revokedAt'>>()
+  /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
+  private readonly aliases = new Map<string, readonly (string | undefined)[]>()
 
   replace(users: readonly TeamUser[], links: readonly TeamDeviceLink[]): void {
     this.users.clear()
     this.links.clear()
     for (const user of users) {
-      this.users.set(user.id, { id: user.id, role: user.role, status: user.status })
+      this.users.set(user.id, directoryUser(user))
     }
     for (const link of links) {
       this.links.set(link.deviceId, { userId: link.userId, revokedAt: link.revokedAt })
@@ -26,9 +33,29 @@ export class TeamDirectory {
   }
 
   /** Records a link the moment sign-in makes it, before the next full reload. */
-  noteLink(deviceId: string, user: Pick<TeamUser, 'id' | 'role' | 'status'>): void {
-    this.users.set(user.id, { id: user.id, role: user.role, status: user.status })
+  noteLink(deviceId: string, user: TeamUser): void {
+    this.users.set(user.id, directoryUser(user))
     this.links.set(deviceId, { userId: user.id, revokedAt: null })
+  }
+
+  /** Remembers which ids decide a device, so code that knows only its id (attribution) finds its person. */
+  noteDeviceIds(deviceIds: readonly (string | undefined)[]): void {
+    const [own] = deviceIds
+    if (own && deviceIds.length > 1) {
+      this.aliases.set(own, deviceIds)
+    }
+  }
+
+  principalForDevice(deviceId: string): TeamDevicePrincipal {
+    return this.principalFor(this.aliases.get(deviceId) ?? [deviceId])
+  }
+
+  user(userId: string): TeamDirectoryUser | undefined {
+    return this.users.get(userId)
+  }
+
+  owner(): TeamDirectoryUser | undefined {
+    return [...this.users.values()].find((user) => user.role === 'owner')
   }
 
   /** The first id with a link decides: the device itself, then the row it forked from, then its parent. */
@@ -54,6 +81,11 @@ export class TeamDirectory {
     }
     return { kind: 'owner-pairing' }
   }
+}
+
+function directoryUser(user: TeamUser): TeamDirectoryUser {
+  const { id, role, status, email, displayName, gitName, gitEmail } = user
+  return { id, role, status, email, displayName, gitName, gitEmail }
 }
 
 let directory: TeamDirectory | null = null
