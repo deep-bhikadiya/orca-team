@@ -39,6 +39,7 @@ import type {
   UpdateInstallTrigger
 } from './updater-state'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { canSelfUpdate } from '../fork-update-lock'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null
@@ -196,7 +197,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       })
     }
 
-    if (!app.isPackaged) {
+    if (!canSelfUpdate()) {
       return
     }
 

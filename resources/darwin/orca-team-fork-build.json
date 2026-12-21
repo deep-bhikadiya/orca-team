@@ -1,0 +1,5 @@
+{
+  "fork": "deep-bhikadiya/orca-team",
+  "selfUpdate": false,
+  "reason": "Unsigned orca-team builds are installed by our own deploy script and must never replace themselves with stablyai/orca releases."
+}

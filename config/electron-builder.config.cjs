@@ -1018,6 +1018,8 @@ module.exports = {
       ...macTerminalHostSignIgnore
     ],
     extendInfo: macUsageDescriptions,
+    // orca-team fork CI: ad-hoc sign the whole bundle so unsigned Apple Silicon builds still launch.
+    ...(!isMacRelease && process.env.ORCA_MAC_ADHOC_SIGN === '1' ? { identity: '-' } : {}),
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
     hardenedRuntime: isMacRelease,
     // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
@@ -1030,6 +1032,11 @@ module.exports = {
       {
         from: 'resources/darwin/bin/orca',
         to: 'bin/orca'
+      },
+      // orca-team fork: src/main/updater/fork-update-lock.ts turns self-update off when this is present.
+      {
+        from: 'resources/darwin/orca-team-fork-build.json',
+        to: 'orca-team-fork-build.json'
       },
       {
         from: 'node_modules/@agent-browser/cli-darwin-${arch}/bin/agent-browser',
@@ -1194,10 +1201,11 @@ module.exports = {
   // Dual-arch builds need target node-pty rebuilds or Intel Macs get arm64 binaries and posix_spawnp failure.
   // beforeBuild performs targeted rebuild then returns false to skip optional cpu-features.
   npmRebuild: true,
+  // orca-team fork: never point packaged update metadata (app-update.yml) at stablyai/orca.
   publish: {
     provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
+    owner: 'deep-bhikadiya',
+    repo: devChannelRepo ? `orca-team-${devChannelRepo}` : 'orca-team',
     // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
     releaseType: devChannelRepo ? 'prerelease' : 'draft',
     ...getWindowsUpdateChannelPublishOptions()

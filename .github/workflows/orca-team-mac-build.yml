@@ -1,0 +1,328 @@
+name: orca-team macOS build
+
+# Unsigned Apple Silicon build of this fork, published as a GitHub Release.
+# Upstream release workflows need Stably's signing secrets and are locked to stablyai/orca; this one
+# uses only GITHUB_TOKEN and the local `pnpm build:mac` path (no Developer ID, no notarization).
+
+run-name: orca-team mac build ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: true
+        default: main
+        type: string
+      typecheck:
+        description: Run the full typecheck first (adds roughly 10 minutes)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orca-team-mac-build-${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-mac-arm64:
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    # Standard GitHub-hosted Apple Silicon runner: free for public repos. Never use *-xlarge (always billed).
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      # Unsigned build: no Developer ID lookup, no notarization, ad-hoc signature only.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ORCA_MAC_ADHOC_SIGN: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - name: Resolve build identity
+        id: identity
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          short="$(git rev-parse --short=7 HEAD)"
+          base="$(node -p "require('./package.json').version")"
+          semver='^[0-9]+\.[0-9]+\.[0-9]+(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$'
+          if [[ "$EVENT_NAME" == push ]]; then
+            release_tag="$REF_NAME"
+            prerelease=false
+            suffix="orcateam.$(printf '%s' "$REF_NAME" | tr -c '0-9A-Za-z.-' '-')"
+          else
+            release_tag="manual-$short"
+            prerelease=true
+            suffix="orcateam.g$short"
+          fi
+          # package.json versions are plain x.y.z upstream; join with '.' if it already has a prerelease part.
+          if [[ "$base" == *-* ]]; then version="$base.$suffix"; else version="$base-$suffix"; fi
+          if [[ ! "$version" =~ $semver ]]; then
+            echo "::warning::$version is not valid semver; falling back to the commit."
+            if [[ "$base" == *-* ]]; then version="$base.orcateam.g$short"; else version="$base-orcateam.g$short"; fi
+          fi
+          {
+            echo "sha=$sha"
+            echo "short=$short"
+            echo "version=$version"
+            echo "release_tag=$release_tag"
+            echo "prerelease=$prerelease"
+          } >>"$GITHUB_OUTPUT"
+          echo "Building $version from $sha for release $release_tag (prerelease=$prerelease)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Enable pnpm through Corepack
+        shell: bash
+        run: |
+          set -euo pipefail
+          # docs/development.md: corepack enable needs Corepack 0.34.5 or newer.
+          npm install -g corepack@latest
+          corepack enable pnpm
+          node --version
+          pnpm --version
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: config/.bun-version
+
+      # native/orca-terminal-host (required) and native/orca-sidecar are Rust crates built in beforePack.
+      - name: Ensure Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+          xcodebuild -version
+
+      - name: Locate caches
+        id: cache-paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "pnpm_store=$(pnpm store path --silent)" >>"$GITHUB_OUTPUT"
+          echo "electron_versions=$(node -p "const d = require('./package.json').devDependencies; 'electron' + d.electron + '-builder' + d['electron-builder']")" >>"$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.cache-paths.outputs.pnpm_store }}
+          key: orca-team-pnpm-store-macos-arm64-${{ hashFiles('pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
+          restore-keys: |
+            orca-team-pnpm-store-macos-arm64-
+
+      - name: Cache Electron and electron-builder downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: orca-team-electron-macos-arm64-${{ steps.cache-paths.outputs.electron_versions }}
+
+      # Swift helpers are rebuilt only when their sources change (same inputs as the upstream release cache).
+      - name: Cache macOS native helpers
+        id: macos-native-helpers
+        uses: actions/cache@v5
+        with:
+          path: |
+            native/computer-use-macos/.build/release
+            native/keyboard-layout-macos/.build/release
+            native/menu-bar-macos/.build/release
+            native/notification-status-macos/.build/release
+            native/process-footprint-macos/.build/release
+            native/socket-owner-macos/.build/release
+            native/worktree-cow-clone/.build
+          key: orca-team-macos-native-helpers-${{ hashFiles('native/*-macos/**', 'native/worktree-cow-clone/**', 'config/scripts/native-build/macos/**', 'config/scripts/native-build/build-worktree-cow-clone.mjs', 'config/scripts/native-build/posix/build-provider-exec.mjs', 'resources/build/entitlements.computer-use.mac.plist', 'resources/build/icon.icns') }}
+
+      # beforePack reuses a stamped binary only when its fingerprint still matches, otherwise it rebuilds.
+      - name: Cache Rust helpers
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            native/orca-sidecar/target
+            native/orca-sidecar/.build
+            native/orca-terminal-host/target
+            native/orca-terminal-host/.build
+          key: orca-team-rust-macos-arm64-${{ hashFiles('native/orca-sidecar/**', 'native/orca-terminal-host/**', 'config/scripts/native-build/*.mjs') }}
+          restore-keys: |
+            orca-team-rust-macos-arm64-
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash .github/scripts/install-desktop-dependencies.sh; then exit 0; fi
+            echo "::warning::Dependency install attempt $attempt failed; retrying in 30s."
+            sleep 30
+          done
+          exit 1
+
+      - name: Install mobile dependencies (for the bundled mobile web client)
+        run: pnpm -C mobile install --frozen-lockfile
+
+      - name: Typecheck
+        if: github.event_name == 'workflow_dispatch' && inputs.typecheck
+        run: pnpm run typecheck:ci
+
+      # Same as `pnpm build:mac` (build:desktop -> build:native -> ensure:electron-runtime -> build-mac-local),
+      # split into steps; typecheck is opt-in above.
+      - name: Build desktop assets
+        run: pnpm run build:desktop:assets
+
+      - name: Build native helpers
+        run: pnpm run build:native
+        env:
+          ORCA_REUSE_MACOS_NATIVE_HELPERS: ${{ steps.macos-native-helpers.outputs.cache-hit == 'true' && '1' || '' }}
+
+      # Optional: upstream ships a Bun AOT runtime, but packaging does not require it unless
+      # ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME=1 (never set here). The action is continue-on-error inside.
+      - name: Build Bun AOT runtime
+        uses: ./.github/actions/build-bun-aot-runtime-asset
+        with:
+          out-dir: ${{ runner.temp }}/bun-aot-runtime
+
+      - name: Use the Bun AOT runtime when it built
+        shell: bash
+        run: |
+          bin="$RUNNER_TEMP/bun-aot-runtime/orca-runtime-darwin-arm64"
+          if [[ -f "$bin" ]]; then
+            echo "ORCA_BUNDLED_BUN_AOT_RUNTIME=$bin" >>"$GITHUB_ENV"
+            echo "Bundling $bin"
+          else
+            echo "::warning::Bun AOT runtime did not build; packaging without it (the app falls back to its Node runtime)."
+          fi
+
+      - name: Prepare Electron native runtime
+        run: pnpm run ensure:electron-runtime
+
+      - name: Package Orca.app (unsigned, arm64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # hdiutil occasionally fails with "Resource busy" on hosted runners; retry once.
+          for attempt in 1 2; do
+            if node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg --arm64 --publish never; then exit 0; fi
+            echo "::warning::Packaging attempt $attempt failed."
+            sleep 20
+          done
+          exit 1
+        env:
+          ORCA_LOCAL_BUILD_VERSION: ${{ steps.identity.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ steps.identity.outputs.sha }}
+
+      - name: Verify app bundle
+        id: verify
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ steps.identity.outputs.version }}
+        run: |
+          set -euo pipefail
+          app="dist/mac-arm64/Orca.app"
+          test -d "$app"
+          echo "app=$app" >>"$GITHUB_OUTPUT"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature|TeamIdentifier|flags'
+          archs="$(lipo -archs "$app/Contents/MacOS/Orca")"
+          if [[ "$archs" != arm64 ]]; then
+            echo "::error::Expected an arm64-only executable, got: $archs"
+            exit 1
+          fi
+          echo "Info.plist version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+          version="$(node -p "require('./$app/Contents/Resources/app.asar.unpacked/out/package.json').version")"
+          echo "Packaged app version: $version"
+          if [[ "$version" != "$EXPECTED_VERSION" ]]; then
+            echo "::error::Expected version $EXPECTED_VERSION, got $version"
+            exit 1
+          fi
+          # The fork marker turns self-update off (src/main/updater/fork-update-lock.ts).
+          test -f "$app/Contents/Resources/orca-team-fork-build.json"
+          if [[ -f "$app/Contents/Resources/app-update.yml" ]]; then
+            cat "$app/Contents/Resources/app-update.yml"
+            if grep -q stablyai "$app/Contents/Resources/app-update.yml"; then
+              echo "::error::app-update.yml still points at stablyai"
+              exit 1
+            fi
+          fi
+          # Launch the signed main executable (as Node) to prove macOS accepts the ad-hoc signature.
+          ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/Orca" -e "console.log('electron', process.versions.electron, process.arch)"
+
+      - name: Collect release assets
+        shell: bash
+        env:
+          APP: ${{ steps.verify.outputs.app }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          # ditto keeps the framework symlinks and extended attributes that a plain zip would break.
+          ditto -c -k --sequesterRsrc --keepParent "$APP" release-assets/orca-team-macos-arm64.zip
+          shopt -s nullglob
+          dmgs=(dist/*.dmg)
+          if (( ${#dmgs[@]} > 0 )); then
+            cp "${dmgs[0]}" release-assets/orca-team-macos-arm64.dmg
+          fi
+          cd release-assets
+          shasum -a 256 orca-team-macos-arm64.* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -la
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.identity.outputs.release_tag }}
+          SHA: ${{ steps.identity.outputs.sha }}
+          VERSION: ${{ steps.identity.outputs.version }}
+          PRERELEASE: ${{ steps.identity.outputs.prerelease }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          notes="Unsigned Apple Silicon build of orca-team.
+
+          - Version: \`$VERSION\`
+          - Commit: \`$SHA\`
+          - Built by: $RUN_URL
+
+          Ad-hoc signed, not notarized. Self-update is disabled in this build.
+          If macOS blocks it after a browser download, run: \`xattr -dr com.apple.quarantine /Applications/Orca.app\`"
+          assets=(release-assets/*)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$notes"
+          elif [[ "$PRERELEASE" == true ]]; then
+            gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
+              --target "$SHA" --title "$TAG" --notes "$notes" --prerelease
+          else
+            gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "$TAG" --notes "$notes" --latest
+          fi
