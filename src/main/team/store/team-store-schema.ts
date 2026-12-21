@@ -1,0 +1,135 @@
+// Orca Team: the team file's forward-only migrations by `user_version`, each one transaction. Append
+// steps; never edit a shipped one.
+import type SyncDatabase from '../../sqlite/sync-database'
+import type { SqliteMigration } from '../../sqlite/sqlite-schema-write-floor'
+import { DEFAULT_ROLE_PERMISSIONS } from './team-permissions'
+
+const TEAM_STORE_V1 = `
+  CREATE TABLE roles (
+    name TEXT PRIMARY KEY,
+    rank INTEGER NOT NULL,
+    built_in INTEGER NOT NULL DEFAULT 1
+  );
+  INSERT INTO roles (name, rank, built_in) VALUES ('owner', 300, 1), ('admin', 200, 1), ('member', 100, 1);
+
+  CREATE TABLE role_permissions (
+    role TEXT NOT NULL REFERENCES roles(name) ON DELETE CASCADE,
+    permission TEXT NOT NULL,
+    PRIMARY KEY (role, permission)
+  ) WITHOUT ROWID;
+
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    display_name TEXT NOT NULL,
+    git_name TEXT,
+    git_email TEXT,
+    role TEXT NOT NULL REFERENCES roles(name),
+    status TEXT NOT NULL CHECK (status IN ('active','suspended','removed')),
+    password_hash TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    last_sign_in_at INTEGER
+  );
+  -- At most one owner row; the store keeps it at exactly one once bootstrapped.
+  CREATE UNIQUE INDEX users_single_owner ON users(role) WHERE role = 'owner';
+  CREATE TRIGGER users_owner_stays_active BEFORE UPDATE OF status ON users
+    WHEN NEW.role = 'owner' AND NEW.status <> 'active'
+    BEGIN SELECT RAISE(ABORT, 'team_owner_must_stay_active'); END;
+  CREATE TRIGGER users_owner_not_deleted BEFORE DELETE ON users
+    WHEN OLD.role = 'owner'
+    BEGIN SELECT RAISE(ABORT, 'team_owner_cannot_be_deleted'); END;
+
+  CREATE TABLE invites (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    email TEXT COLLATE NOCASE,
+    role TEXT NOT NULL CHECK (role IN ('admin','member')) REFERENCES roles(name),
+    created_by TEXT NOT NULL REFERENCES users(id),
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    redeemed_by TEXT REFERENCES users(id),
+    redeemed_at INTEGER,
+    revoked_at INTEGER
+  );
+
+  CREATE TABLE auth_sessions (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    user_id TEXT NOT NULL REFERENCES users(id),
+    device_id TEXT,
+    client_kind TEXT NOT NULL CHECK (client_kind IN ('web','desktop','cli','pairing')),
+    label TEXT,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    revoked_by TEXT REFERENCES users(id),
+    revoke_reason TEXT
+  );
+  CREATE INDEX auth_sessions_user ON auth_sessions(user_id, revoked_at);
+
+  CREATE TABLE device_links (
+    device_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id),
+    label TEXT,
+    linked_at INTEGER NOT NULL,
+    linked_by TEXT REFERENCES users(id),
+    revoked_at INTEGER
+  );
+  CREATE INDEX device_links_user ON device_links(user_id);
+
+  CREATE TABLE project_access (
+    user_id TEXT NOT NULL REFERENCES users(id),
+    project_id TEXT NOT NULL,
+    level TEXT NOT NULL CHECK (level IN ('view','use','manage')),
+    granted_by TEXT REFERENCES users(id),
+    granted_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, project_id)
+  ) WITHOUT ROWID;
+
+  CREATE TABLE session_access (
+    user_id TEXT NOT NULL REFERENCES users(id),
+    agent_session_id TEXT NOT NULL,
+    level TEXT NOT NULL CHECK (level IN ('view','control')),
+    granted_by TEXT REFERENCES users(id),
+    granted_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, agent_session_id)
+  ) WITHOUT ROWID;
+
+  CREATE TABLE team_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    updated_by TEXT REFERENCES users(id)
+  ) WITHOUT ROWID;
+
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    actor_user_id TEXT,
+    actor_device_id TEXT,
+    action TEXT NOT NULL,
+    target_type TEXT,
+    target_id TEXT,
+    detail TEXT
+  );
+  CREATE INDEX audit_log_actor ON audit_log(actor_user_id, id);
+  -- Append-only: retention may delete old rows, nothing rewrites them.
+  CREATE TRIGGER audit_log_append_only BEFORE UPDATE ON audit_log
+    BEGIN SELECT RAISE(ABORT, 'team_audit_log_is_append_only'); END;
+`
+
+function applyTeamStoreV1(db: SyncDatabase): void {
+  db.exec(TEAM_STORE_V1)
+  const insert = db.prepare('INSERT INTO role_permissions (role, permission) VALUES (?, ?)')
+  for (const [role, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    for (const permission of permissions) {
+      insert.run(role, permission)
+    }
+  }
+}
+
+export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
+  { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 }
+]
