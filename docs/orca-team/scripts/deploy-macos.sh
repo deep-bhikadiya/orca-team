@@ -10,22 +10,30 @@ RELEASE="${ORCA_TEAM_RELEASE:-latest}"
 APP_PATH="${ORCA_APP_PATH:-/Applications/Orca.app}"
 PREVIOUS_PATH="${APP_PATH%.app}.previous.app"
 SERVICE_LABEL="${ORCA_SERVICE_LABEL:-com.stablyai.orca.serve}"
+# Full launchd target; set to system/com.sedani.orca-team.serve (with sudo) once the service-user daemon is installed.
+SERVICE_TARGET="${ORCA_SERVICE_TARGET:-}"
 HEALTH_URL="${ORCA_HEALTH_URL:-https://code.sedani.digital/web-index.html}"
 HEALTH_TIMEOUT_SECONDS=90
 
 log() { printf '[orca-team deploy] %s\n' "$*"; }
 fail() { log "ERROR: $*"; exit 1; }
 
-service_target() { printf 'gui/%s/%s' "$(id -u)" "$SERVICE_LABEL"; }
+service_target() {
+  if [[ -n "$SERVICE_TARGET" ]]; then
+    printf '%s' "$SERVICE_TARGET"
+  else
+    printf 'gui/%s/%s' "$(id -u)" "$SERVICE_LABEL"
+  fi
+}
 
 stop_service() {
-  log "stopping ${SERVICE_LABEL}"
+  log "stopping $(service_target)"
   launchctl kill SIGTERM "$(service_target)" 2>/dev/null || true
   sleep 3
 }
 
 start_service() {
-  log "starting ${SERVICE_LABEL}"
+  log "starting $(service_target)"
   launchctl kickstart -k "$(service_target)"
 }
 

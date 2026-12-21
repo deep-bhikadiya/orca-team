@@ -48,7 +48,8 @@ Options (environment variables):
 | --- | --- | --- |
 | `ORCA_TEAM_RELEASE` | `latest` | A tag such as `v0.1.0` to install a specific release |
 | `ORCA_APP_PATH` | `/Applications/Orca.app` | Where the app lives |
-| `ORCA_SERVICE_LABEL` | `com.stablyai.orca.serve` | The launchd label of the Orca server |
+| `ORCA_SERVICE_LABEL` | `com.stablyai.orca.serve` | The launchd label of the Orca server (in the owner's GUI domain) |
+| `ORCA_SERVICE_TARGET` | unset | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |
 | `ORCA_HEALTH_URL` | `https://code.sedani.digital/web-index.html` | The page that must answer 200 |
 
 User data is not touched: it stays in the same `~/Library/Application Support` folder because the
