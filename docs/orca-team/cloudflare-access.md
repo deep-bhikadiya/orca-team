@@ -27,7 +27,7 @@ Restrict it to your account: `chmod 600 ~/.config/orca-team/edge-access.json`.
 Every WebSocket connection to a remote Orca server (pairing, requests, subscriptions) then carries
 `CF-Access-Client-Id` and `CF-Access-Client-Secret`, but only when the server's host name matches an
 entry exactly and the connection uses `wss://` or `https://`. The token is never sent to another
-host or over plain `ws://`. The file is re-read when it changes, so no restart is needed.
+host or over plain `ws://`. Changes to the file are picked up within a few seconds, so no restart is needed.
 
 ## Operator setup (Cloudflare Zero Trust dashboard)
 

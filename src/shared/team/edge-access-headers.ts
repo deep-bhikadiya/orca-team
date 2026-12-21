@@ -1,5 +1,5 @@
 import WebSocket, { type ClientOptions } from 'ws'
-import { readFileSync, statSync } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,8 +8,17 @@ export const TEAM_EDGE_ACCESS_FILE_ENV = 'ORCA_TEAM_EDGE_ACCESS_FILE'
 
 export type EdgeAccessEntry = { host: string; clientId: string; clientSecret: string }
 
-type CachedFile = { path: string; mtimeMs: number; size: number; entries: EdgeAccessEntry[] }
-let cached: CachedFile | null = null
+const REFRESH_INTERVAL_MS = 5_000
+
+type EdgeAccessCache = {
+  path: string
+  mtimeMs: number
+  size: number
+  entries: EdgeAccessEntry[]
+  checkedAt: number
+}
+let cache: EdgeAccessCache | null = null
+let refreshing: Promise<void> | null = null
 
 export function defaultEdgeAccessFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return (
@@ -75,35 +84,37 @@ export function edgeAccessHeadersFor(
   return { 'CF-Access-Client-Id': entry.clientId, 'CF-Access-Client-Secret': entry.clientSecret }
 }
 
-function loadEntries(path: string): EdgeAccessEntry[] {
-  let stat: { mtimeMs: number; size: number }
-  try {
-    stat = statSync(path)
-  } catch {
-    cached = null
-    return []
+/** Re-reads the token file off the calling thread; callers use the last loaded entries meanwhile. */
+export function refreshEdgeAccessEntries(path = defaultEdgeAccessFilePath()): Promise<void> {
+  refreshing ??= (async () => {
+    try {
+      const info = await stat(path)
+      if (cache?.path === path && cache.mtimeMs === info.mtimeMs && cache.size === info.size) {
+        cache.checkedAt = Date.now()
+        return
+      }
+      const entries = parseEdgeAccessFile(await readFile(path, 'utf8'))
+      cache = { path, mtimeMs: info.mtimeMs, size: info.size, entries, checkedAt: Date.now() }
+    } catch {
+      cache = { path, mtimeMs: -1, size: -1, entries: [], checkedAt: Date.now() }
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+function currentEntries(): EdgeAccessEntry[] {
+  const path = defaultEdgeAccessFilePath()
+  if (!cache || cache.path !== path || Date.now() - cache.checkedAt > REFRESH_INTERVAL_MS) {
+    void refreshEdgeAccessEntries(path)
   }
-  if (
-    cached &&
-    cached.path === path &&
-    cached.mtimeMs === stat.mtimeMs &&
-    cached.size === stat.size
-  ) {
-    return cached.entries
-  }
-  let entries: EdgeAccessEntry[] = []
-  try {
-    entries = parseEdgeAccessFile(readFileSync(path, 'utf8'))
-  } catch {
-    entries = []
-  }
-  cached = { path, mtimeMs: stat.mtimeMs, size: stat.size, entries }
-  return entries
+  return cache?.path === path ? cache.entries : []
 }
 
 /** Adds Cloudflare Access service-token headers when the endpoint's host is configured. */
 export function withTeamEdgeHeaders(endpoint: string, options: ClientOptions = {}): ClientOptions {
-  const headers = edgeAccessHeadersFor(endpoint, loadEntries(defaultEdgeAccessFilePath()))
+  const headers = edgeAccessHeadersFor(endpoint, currentEntries())
   if (!headers) {
     return options
   }
@@ -114,3 +125,6 @@ export function withTeamEdgeHeaders(endpoint: string, options: ClientOptions = {
 export function openTeamEdgeWebSocket(endpoint: string, options?: ClientOptions): WebSocket {
   return new WebSocket(endpoint, withTeamEdgeHeaders(endpoint, options))
 }
+
+// Load at startup so the first remote connection already carries the token.
+void refreshEdgeAccessEntries()
