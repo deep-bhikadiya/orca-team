@@ -5,7 +5,7 @@
 Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
 GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
 
-- **Tagged release:** push a tag such as `v0.1.0` from `main`. The workflow builds an unsigned,
+- **Tagged release:** push a tag such as `orca-team-v0.1.0` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an unsigned,
   ad-hoc signed Apple Silicon `Orca.app` and publishes a GitHub Release marked latest.
 - **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or
   `gh workflow run orca-team-mac-build.yml -f ref=main`). It publishes a `manual-<sha>` prerelease.
@@ -46,7 +46,7 @@ Options (environment variables):
 
 | Variable              | Default                                      | Meaning                                                                                                     |
 | --------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `v0.1.0` to install a specific release                                                        |
+| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.0` to install a specific release                                                        |
 | `ORCA_APP_PATH`       | `/Applications/Orca.app`                     | Where the app lives                                                                                         |
 | `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`                    | The launchd label of the Orca server (in the owner's GUI domain)                                            |
 | `ORCA_SERVICE_TARGET` | unset                                        | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |

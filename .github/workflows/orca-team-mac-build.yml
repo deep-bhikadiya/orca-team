@@ -9,7 +9,8 @@ run-name: orca-team mac build ${{ github.event_name == 'workflow_dispatch' && in
 on:
   push:
     tags:
-      - 'v*'
+      # orca-team-v* so mirrored upstream vX.Y.Z tags never start a fork release build.
+      - 'orca-team-v*'
   workflow_dispatch:
     inputs:
       ref:
