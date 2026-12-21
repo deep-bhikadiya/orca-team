@@ -1,0 +1,24 @@
+# Orca Team changelog
+
+## v0.1.0
+
+First team release, on top of stock Orca (appId `com.stablyai.orca`, same data location).
+
+- Fork build: unsigned Apple Silicon release from `orca-team-v*` tags; fork builds never update to
+  stock Orca. Deploy and rollback script.
+- Team mode (`ORCA_TEAM_MODE=1`): per-person accounts, owner setup from the server itself, invites
+  with expiry and role, sign-in from the browser, desktop app and CLI, rate-limited sign-in.
+- Roles: owner, admins and members. Members can't change settings, accounts, plugins, updates or
+  other people's access. Suspend, remove and reset cut access at once.
+- Admin tools over RPC: members, roles, invites, devices, sign-in sessions, team settings, audit log.
+- Per-project access for members, including the live sidebar streams; private sessions with
+  admin-granted view or control.
+- Attribution: each person's terminals and agents commit as them; starts are audited.
+- Each member's own GitHub account in their sessions, with no fallback to the server's login.
+- Isolation: the server runs as the unprivileged `orca-agent` user and refuses to start from an admin
+  account when configured.
+- Shared Claude and OpenAI setup on the server: managed logins or server-level API keys.
+- Cloudflare Access service tokens for the desktop app and CLI.
+
+Known limits: session tab titles aren't narrowed per project yet, and every member's sessions share
+one service account, so project and session boundaries are organizational, not OS-level.
