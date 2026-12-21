@@ -76,7 +76,9 @@ export function checkServiceAccountIsolation(
   if (facts.uid === 0) {
     return 'Orca Team must not run as root.'
   }
-  const privileged = facts.groups.filter((group) => PRIVILEGED_GROUPS.has(group) || group === '<unknown>')
+  const privileged = facts.groups.filter(
+    (group) => PRIVILEGED_GROUPS.has(group) || group === '<unknown>'
+  )
   if (privileged.length > 0) {
     return `The service account "${required}" must be unprivileged, but it belongs to: ${privileged.join(', ')}.`
   }
