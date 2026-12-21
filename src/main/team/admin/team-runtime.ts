@@ -1,0 +1,57 @@
+// Orca Team: the running team layer that RPC handlers reach. Null whenever team mode is off.
+import type { TeamDirectory } from '../authz/team-directory'
+import type { TeamStoreRemote } from '../store/team-store-ops'
+import type { TeamUser } from '../store/team-store-types'
+import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
+import type { TeamAdminService } from './team-admin-service'
+
+export type TeamRuntime = {
+  store: TeamStoreRemote
+  directory: TeamDirectory
+  admin: TeamAdminService
+}
+
+let current: TeamRuntime | null = null
+
+export function setTeamRuntime(next: TeamRuntime | null): void {
+  current = next
+}
+
+export function requireTeamRuntime(): TeamRuntime {
+  if (!current) {
+    throw new Error('Team mode is not on for this Orca server.')
+  }
+  return current
+}
+
+/** The person behind an RPC call: the owner for local calls and devices paired the old way. */
+export async function resolveTeamActor(
+  runtime: TeamRuntime,
+  scope: RpcCallerScope | undefined
+): Promise<TeamUser> {
+  const owner = async (): Promise<TeamUser> => {
+    const user = await runtime.store.getOwner()
+    if (!user) {
+      throw new Error('This team server has no owner yet.')
+    }
+    return user
+  }
+  if (!scope || scope.kind === 'owner') {
+    return owner()
+  }
+  if (scope.kind !== 'runtime-paired') {
+    throw new Error('Team administration needs a signed-in desktop, browser or CLI.')
+  }
+  const principal = runtime.directory.principalFor(scope.teamDeviceIds ?? [])
+  if (principal.kind === 'owner-pairing') {
+    return owner()
+  }
+  if (principal.kind !== 'member') {
+    throw new Error('The team server is still loading its members.')
+  }
+  const user = await runtime.store.getUser(principal.userId)
+  if (!user || user.status !== 'active' || principal.status !== 'active') {
+    throw new Error('This device or account no longer has access to the team server.')
+  }
+  return user
+}

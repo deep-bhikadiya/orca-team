@@ -261,6 +261,10 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     async () => (await import('./terminal/terminal-daemon')).TERMINAL_DAEMON_METHODS
   ),
   group(
+    ['team.'],
+    async () => (await import('../../../team/admin/team-admin-methods')).TEAM_ADMIN_METHODS
+  ),
+  group(
     ['agentActivity.'],
     async () => (await import('./workspaces/agent-activity-methods')).AGENT_ACTIVITY_METHODS
   ),

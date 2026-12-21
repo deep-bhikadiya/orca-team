@@ -1141,6 +1141,15 @@ import {
   SubscribeParams
 } from './structured-agent-session/structured-agent-session-subscribe-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
+import {
+  TeamInviteCreateParams,
+  TeamInviteListParams,
+  TeamInviteRevokeParams,
+  TeamSetRoleParams,
+  TeamSetSettingParams,
+  TeamSetStatusParams,
+  TeamUserIdParams
+} from './team/team-admin-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
 import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
 import {
@@ -2528,6 +2537,16 @@ export const RPC_PARAMS_BY_METHOD = {
   'ssh.updateTarget': SshTargetUpdate,
   'stats.summary': null,
   'status.get': StatusGetParams,
+  'team.invites.create': TeamInviteCreateParams,
+  'team.invites.list': TeamInviteListParams,
+  'team.invites.revoke': TeamInviteRevokeParams,
+  'team.me': null,
+  'team.members.list': null,
+  'team.members.resetAccess': TeamUserIdParams,
+  'team.members.setRole': TeamSetRoleParams,
+  'team.members.setStatus': TeamSetStatusParams,
+  'team.settings.get': null,
+  'team.settings.set': TeamSetSettingParams,
   'terminal.ackOutput': TerminalAckOutput,
   'terminal.adoptOrphans': TerminalAdoptOrphans,
   'terminal.agentId': TerminalAgentId,
