@@ -89,7 +89,9 @@ line in the PR description for each conflict you resolved by hand, so reviewers 
 
 ## Release tags
 
-A fork does not get upstream's tags, but upstream's "cross-version wire compatibility" check needs
-the newest stable `vX.Y.Z` release tag to compare against. The script and the workflow mirror that
-one tag into the fork on each sync. Plain `vX.Y.Z` tags therefore mean upstream releases here; our
-own releases are tagged `orca-team-vX.Y.Z` (see `release-and-rollback.md`).
+A fork does not get upstream's tags, but upstream's "cross-version wire compatibility" checks need
+them: they compare against the newest stable `vX.Y.Z` release and pin some older ones. Each sync
+runs `config/scripts/orca-team/mirror-upstream-tags.sh`, which creates every missing stable upstream
+tag in the fork through the GitHub API (and moves any tag upstream has moved). It can also be run on
+its own. Plain `vX.Y.Z` tags therefore mean upstream releases here; our own releases are tagged
+`orca-team-vX.Y.Z` (see `release-and-rollback.md`).
