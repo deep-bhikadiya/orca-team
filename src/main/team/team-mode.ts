@@ -97,10 +97,14 @@ const RETRY_MAX_MS = 30_000
 
 export async function reloadTeamDirectory(
   directory: TeamDirectory,
-  store: Pick<TeamStoreRemote, 'listUsers' | 'listDevices'>
+  store: Pick<TeamStoreRemote, 'listUsers' | 'listDevices' | 'listProjectAccess'>
 ): Promise<void> {
-  const [users, links] = await Promise.all([store.listUsers(true), store.listDevices()])
-  directory.replace(users, links)
+  const [users, links, projects] = await Promise.all([
+    store.listUsers(true),
+    store.listDevices(),
+    store.listProjectAccess()
+  ])
+  directory.replace(users, links, projects)
 }
 
 let requestReload: (() => void) | null = null

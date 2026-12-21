@@ -1375,7 +1375,10 @@
     "team.devices.list",
     "team.devices.revoke",
     "team.sessions.list",
-    "team.sessions.revoke"
+    "team.sessions.revoke",
+    "team.projects.list",
+    "team.projects.grant",
+    "team.projects.revoke"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

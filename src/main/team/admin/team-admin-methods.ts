@@ -6,6 +6,9 @@ import {
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
+  TeamProjectGrantParams,
+  TeamProjectListParams,
+  TeamProjectRevokeParams,
   TeamSetRoleParams,
   TeamSetSettingParams,
   TeamSessionIdParams,
@@ -146,6 +149,35 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, async (team, actor) => {
         await team.admin.revokeSession(actor, params.sessionId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.projects.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectListParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => ({
+        grants: await team.admin.listProjectAccess(actor, params.userId)
+      }))
+  }),
+  defineMethod({
+    name: 'team.projects.grant',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectGrantParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.admin.grantProject(actor, params))
+  }),
+  defineMethod({
+    name: 'team.projects.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectRevokeParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeProject(actor, params.userId, params.projectId)
         return { revoked: true }
       })
   })

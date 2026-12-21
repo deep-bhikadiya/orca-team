@@ -1,6 +1,12 @@
 // Orca Team: who each paired device belongs to, kept in memory so RPC admission can check it on every
 // call without waiting on the store. Devices with no link were paired by the owner (`orca pair`).
-import type { TeamDeviceLink, TeamRole, TeamUser, TeamUserStatus } from '../store/team-store-types'
+import type {
+  TeamDeviceLink,
+  TeamProjectAccess,
+  TeamRole,
+  TeamUser,
+  TeamUserStatus
+} from '../store/team-store-types'
 
 export type TeamDevicePrincipal =
   | { kind: 'owner-pairing' }
@@ -19,10 +25,21 @@ export class TeamDirectory {
   private readonly links = new Map<string, Pick<TeamDeviceLink, 'userId' | 'revokedAt'>>()
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
   private readonly aliases = new Map<string, readonly (string | undefined)[]>()
+  private readonly projects = new Map<string, Set<string>>()
 
-  replace(users: readonly TeamUser[], links: readonly TeamDeviceLink[]): void {
+  replace(
+    users: readonly TeamUser[],
+    links: readonly TeamDeviceLink[],
+    projectAccess: readonly Pick<TeamProjectAccess, 'userId' | 'projectId'>[] = []
+  ): void {
     this.users.clear()
     this.links.clear()
+    this.projects.clear()
+    for (const grant of projectAccess) {
+      const granted = this.projects.get(grant.userId) ?? new Set<string>()
+      granted.add(grant.projectId)
+      this.projects.set(grant.userId, granted)
+    }
     for (const user of users) {
       this.users.set(user.id, directoryUser(user))
     }
@@ -52,6 +69,11 @@ export class TeamDirectory {
 
   user(userId: string): TeamDirectoryUser | undefined {
     return this.users.get(userId)
+  }
+
+  /** The projects (repo ids, or `folder:<id>`) a member was granted. */
+  projectsOf(userId: string): ReadonlySet<string> {
+    return this.projects.get(userId) ?? new Set()
   }
 
   owner(): TeamDirectoryUser | undefined {

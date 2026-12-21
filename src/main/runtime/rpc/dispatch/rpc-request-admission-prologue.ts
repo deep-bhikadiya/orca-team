@@ -41,6 +41,7 @@ import {
 } from '../../../bots/team-share/teammate-call-admission'
 import { rpcCallContext } from '../rpc-call-context'
 import { teammateHomeFirst } from '../../../bots/team-share/teammate-home-first'
+import { admitTeamProjectCall } from '../../../team/authz/team-project-scope'
 
 const HOST_WINDOW_REFUSAL =
   "A teammate's pages and navigation stay on their own computer, never on the host's window."
@@ -116,7 +117,10 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     }
     const admitted = { method, request, caller, params: parsedParams.value }
     if (callerScope.kind !== 'bot-share') {
-      return admitted
+      const team = admitTeamProjectCall(callerScope, method, admitted.params)
+      return 'refusal' in team
+        ? reject(errorResponse(request.id, meta, 'forbidden', team.refusal))
+        : { ...admitted, method: team.method }
     }
     // Every teammate call, either tier: nothing it opens, focuses or drives lands on the host's window.
     // A browser call's bucket (`TEAMMATE_BROWSER_METHODS`) and list are decided once, here.

@@ -2,7 +2,14 @@
 // open connections at once, and cuts a removed or reset person's devices off.
 import type { TeamPermission } from '../store/team-permissions'
 import type { TeamStoreRemote } from '../store/team-store-ops'
-import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
+import type {
+  TeamAuthSession,
+  TeamInvite,
+  TeamProjectAccess,
+  TeamProjectAccessLevel,
+  TeamRole,
+  TeamUser
+} from '../store/team-store-types'
 import type { PairingDeviceSummary } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 import { createTeamToken, hashTeamToken } from '../auth/team-secrets'
 
@@ -220,6 +227,34 @@ export class TeamAdminService {
       await this.deps.store.revokeDevice(session.deviceId)
     }
     await this.audit(actor, 'sessions.revoked', 'session', session.id)
+    this.deps.reloadDirectory()
+  }
+
+  async listProjectAccess(actor: TeamUser, userId?: string): Promise<TeamProjectAccess[]> {
+    if (userId !== actor.id) {
+      await this.require(actor, 'access.projects.manage')
+    }
+    return this.deps.store.listProjectAccess(userId ? { userId } : {})
+  }
+
+  async grantProject(
+    actor: TeamUser,
+    input: { userId: string; projectId: string; level: TeamProjectAccessLevel }
+  ): Promise<TeamProjectAccess> {
+    await this.require(actor, 'access.projects.manage')
+    const grant = await this.deps.store.grantProjectAccess({ ...input, grantedBy: actor.id })
+    await this.audit(actor, 'access.project.granted', 'user', input.userId, {
+      projectId: input.projectId,
+      level: input.level
+    })
+    this.deps.reloadDirectory()
+    return grant
+  }
+
+  async revokeProject(actor: TeamUser, userId: string, projectId: string): Promise<void> {
+    await this.require(actor, 'access.projects.manage')
+    await this.deps.store.revokeProjectAccess(userId, projectId)
+    await this.audit(actor, 'access.project.revoked', 'user', userId, { projectId })
     this.deps.reloadDirectory()
   }
 
