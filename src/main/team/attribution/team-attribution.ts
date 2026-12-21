@@ -39,15 +39,19 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
   }
 }
 
-let recordStart: ((person: TeamDirectoryUser) => void) | null = null
+let recordStart: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null = null
 
 /** Team mode records each terminal or agent start in the audit log. */
-export function setTeamStartRecorder(next: ((person: TeamDirectoryUser) => void) | null): void {
+export function setTeamStartRecorder(
+  next: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null
+): void {
   recordStart = next
 }
 
 /** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. */
-export function withTeamAttribution<T extends { env?: Record<string, string> }>(args: T): T {
+export function withTeamAttribution<
+  T extends { env?: Record<string, string>; preAllocatedHandle?: string }
+>(args: T): T {
   const directory = activeTeamDirectory()
   if (!directory) {
     return args
@@ -56,6 +60,6 @@ export function withTeamAttribution<T extends { env?: Record<string, string> }>(
   if (!person) {
     return args
   }
-  recordStart?.(person)
+  recordStart?.(person, args.preAllocatedHandle)
   return { ...args, env: { ...args.env, ...teamAttributionEnv(person) } }
 }

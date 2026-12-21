@@ -130,6 +130,18 @@ function applyTeamStoreV1(db: SyncDatabase): void {
   }
 }
 
+/** Who started each terminal, so a member's terminals stay theirs across restarts. A new table: older
+ *  builds ignore it, so it does not raise the write floor. */
+const TEAM_STORE_V2 = `
+  CREATE TABLE terminal_owners (
+    handle TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id),
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX terminal_owners_user ON terminal_owners(user_id);
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
-  { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 }
+  { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) }
 ]

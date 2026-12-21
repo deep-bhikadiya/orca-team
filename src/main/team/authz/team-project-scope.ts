@@ -50,7 +50,19 @@ export function projectsNamedBy(params: unknown): string[] {
   return named.filter((project): project is string => project !== undefined)
 }
 
-type Membership = { has: (project: string | undefined) => boolean }
+type Membership = {
+  has: (project: string | undefined) => boolean
+  /** Theirs, granted view or control, or null: another person's terminal (or one nobody recorded). */
+  terminal: (handle: string | undefined) => 'owner' | 'view' | 'control' | null
+}
+
+/** Calls that only look at a terminal; everything else on one needs it to be theirs or `control`. */
+const TERMINAL_VIEW_METHODS: ReadonlySet<string> = new Set([
+  'terminal.read',
+  'terminal.show',
+  'terminal.wait',
+  'terminal.list'
+])
 
 /** The project test for a restricted member's call; null when the caller sees every project. */
 export function teamProjectMembership(scope: RpcCallerScope | undefined): Membership | null {
@@ -63,7 +75,10 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
     return null
   }
   const granted = directory.projectsOf(principal.userId)
-  return { has: (project) => project !== undefined && granted.has(project) }
+  return {
+    has: (project) => project !== undefined && granted.has(project),
+    terminal: (handle) => (handle ? directory.terminalAccess(principal.userId, handle) : null)
+  }
 }
 
 type Filter = (result: unknown, member: Membership) => unknown
@@ -96,7 +111,10 @@ const LISTS: Readonly<Record<string, Filter>> = {
   'folderWorkspace.list': keepRows('folderWorkspaces', (row) =>
     text(row.id) ? `folder:${text(row.id)}` : undefined
   ),
-  'terminal.list': keepRows('terminals', (row) => projectOfWorktree(text(row.worktreeId))),
+  'terminal.list': (result, member) =>
+    keepRows('terminals', (row) =>
+      member.terminal(text(row.handle)) ? projectOfWorktree(text(row.worktreeId)) : undefined
+    )(result, member),
   'agent.list': keepRows('agents', (row) => projectOfWorktree(text(row.worktreeId)))
 }
 
@@ -114,6 +132,18 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   }
   if (projectsNamedBy(params).some((project) => !member.has(project))) {
     return { refusal: 'You do not have access to that project. Ask a team admin to add you.' }
+  }
+  const handle = isRow(params) ? text(params.terminal) : undefined
+  if (handle !== undefined) {
+    const access = member.terminal(handle)
+    if (access === null || (access === 'view' && !TERMINAL_VIEW_METHODS.has(method.name))) {
+      return {
+        refusal:
+          access === 'view'
+            ? 'You can watch this session but not control it.'
+            : "This is another person's session. Ask a team admin for access."
+      }
+    }
   }
   const filter = LISTS[method.name]
   if (!filter || isStreamingMethod(method)) {

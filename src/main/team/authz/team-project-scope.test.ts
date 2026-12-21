@@ -53,7 +53,15 @@ describe('team project scope', () => {
           revokedAt: null
         }
       ],
-      [{ userId: 'mem', projectId: 'repo-a' }]
+      [{ userId: 'mem', projectId: 'repo-a' }],
+      {
+        owners: [
+          { handle: 'term-mine', userId: 'mem' },
+          { handle: 'term-shared', userId: 'adm' },
+          { handle: 'term-private', userId: 'adm' }
+        ],
+        grants: [{ userId: 'mem', agentSessionId: 'term-shared', level: 'view' }]
+      }
     )
     setActiveTeamDirectory(directory)
   }
@@ -104,6 +112,30 @@ describe('team project scope', () => {
     expect(await run(adminScope)).toEqual({
       worktrees: [{ id: 'repo-a::/w/a' }, { id: 'repo-b::/w/b' }],
       totalCount: 2
+    })
+  })
+
+  it("keeps other people's sessions private unless an admin granted view or control", () => {
+    setUp()
+    const read = method('terminal.read', {})
+    const send = method('terminal.send', {})
+    expect(admitTeamProjectCall(memberScope, send, { terminal: 'term-mine' })).toEqual({
+      method: send
+    })
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-shared' })).toEqual({
+      method: read
+    })
+    expect(admitTeamProjectCall(memberScope, send, { terminal: 'term-shared' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-private' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(memberScope, read, { terminal: 'term-unknown' })).toHaveProperty(
+      'refusal'
+    )
+    expect(admitTeamProjectCall(adminScope, send, { terminal: 'term-private' })).toEqual({
+      method: send
     })
   })
 })

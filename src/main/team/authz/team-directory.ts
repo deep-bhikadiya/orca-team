@@ -14,6 +14,8 @@ export type TeamDevicePrincipal =
   /** Team mode is on but the directory has not loaded yet: refuse rather than guess. */
   | { kind: 'unknown' }
 
+type TerminalGrant = { userId: string; agentSessionId: string; level: 'view' | 'control' }
+
 export type TeamDirectoryUser = Pick<
   TeamUser,
   'id' | 'role' | 'status' | 'email' | 'displayName' | 'gitName' | 'gitEmail'
@@ -26,15 +28,30 @@ export class TeamDirectory {
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
   private readonly aliases = new Map<string, readonly (string | undefined)[]>()
   private readonly projects = new Map<string, Set<string>>()
+  private readonly terminalOwners = new Map<string, string>()
+  /** `${userId}\n${handle}` → the access an admin granted to someone else's terminal. */
+  private readonly terminalGrants = new Map<string, 'view' | 'control'>()
 
   replace(
     users: readonly TeamUser[],
     links: readonly TeamDeviceLink[],
-    projectAccess: readonly Pick<TeamProjectAccess, 'userId' | 'projectId'>[] = []
+    projectAccess: readonly Pick<TeamProjectAccess, 'userId' | 'projectId'>[] = [],
+    terminals: {
+      owners?: readonly { handle: string; userId: string }[]
+      grants?: readonly TerminalGrant[]
+    } = {}
   ): void {
     this.users.clear()
     this.links.clear()
     this.projects.clear()
+    this.terminalOwners.clear()
+    this.terminalGrants.clear()
+    for (const owner of terminals.owners ?? []) {
+      this.terminalOwners.set(owner.handle, owner.userId)
+    }
+    for (const grant of terminals.grants ?? []) {
+      this.terminalGrants.set(`${grant.userId}\n${grant.agentSessionId}`, grant.level)
+    }
     for (const grant of projectAccess) {
       const granted = this.projects.get(grant.userId) ?? new Set<string>()
       granted.add(grant.projectId)
@@ -74,6 +91,20 @@ export class TeamDirectory {
   /** The projects (repo ids, or `folder:<id>`) a member was granted. */
   projectsOf(userId: string): ReadonlySet<string> {
     return this.projects.get(userId) ?? new Set()
+  }
+
+  noteTerminalOwner(handle: string, userId: string): void {
+    if (!this.terminalOwners.has(handle)) {
+      this.terminalOwners.set(handle, userId)
+    }
+  }
+
+  /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included). */
+  terminalAccess(userId: string, handle: string): 'owner' | 'view' | 'control' | null {
+    if (this.terminalOwners.get(handle) === userId) {
+      return 'owner'
+    }
+    return this.terminalGrants.get(`${userId}\n${handle}`) ?? null
   }
 
   owner(): TeamDirectoryUser | undefined {

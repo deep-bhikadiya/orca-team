@@ -92,3 +92,12 @@ project, worktree, terminal and agent lists to their projects. Two limits apply 
   opening or acting on them is refused.
 - Every member's terminals run as the same service account, so a member's shell can read other
   checkouts on disk. Treat project access as an organizational boundary, not an OS one.
+
+## Session privacy
+
+Each terminal and agent session belongs to the person who started it, and stays theirs across server
+restarts. Other members can't read or drive it. The owner and admins can see every session, and an
+admin can let a member watch (`view`) or drive (`control`) someone else's session with the
+`team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
+manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
+which is where CLI agents run.
