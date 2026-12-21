@@ -34,8 +34,10 @@ Passwords need at least 10 characters. A second call answers `409`: there is onl
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
-- Desktop app: Settings → Remote Orca Servers → add the server with the pairing link.
-- CLI: `orca environment add --name team --pairing-code '<pairingUrl>'`.
+- Desktop app and CLI: open `https://code.sedani.digital/team/sign-in?for=app` in a browser (the
+  sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
+  Settings → Remote Orca Servers → Add server and paste it; in a terminal run
+  `orca environment add --name team --pairing-code '<code>'`.
 - Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
   opens already connected as you.
 

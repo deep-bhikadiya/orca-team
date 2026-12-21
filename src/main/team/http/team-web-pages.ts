@@ -14,6 +14,10 @@ input { box-sizing: border-box; width: 100%; padding: 9px 10px; border-radius: 8
 button { margin-top: 20px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 #error { color: #d33; font-size: 13px; min-height: 18px; margin-top: 12px; }
+a { color: inherit; font-size: 13px; opacity: .7; }
+textarea { box-sizing: border-box; width: 100%; height: 96px; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: 12px ui-monospace, monospace; word-break: break-all; }
+ol { padding-left: 18px; margin: 12px 0 0; font-size: 13px; }
+[hidden] { display: none !important; }
 `
 
 const SIGN_IN_BODY = `
@@ -27,7 +31,17 @@ const SIGN_IN_BODY = `
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button id="submit" type="submit">Sign in</button>
     <div id="error" role="alert"></div>
+    <p><a id="mode-link" href="/team/sign-in?for=app">Signing in from the Orca desktop app or CLI?</a></p>
   </form>
+  <section id="code" hidden>
+    <p class="lead">Your sign-in code works once, for the next 10 minutes.</p>
+    <textarea id="pairing" readonly aria-label="Sign-in code"></textarea>
+    <button id="copy" type="button">Copy code</button>
+    <ol>
+      <li>Desktop app: Settings → Remote Orca Servers → Add server, then paste the code.</li>
+      <li>CLI: <code>orca environment add --name team --pairing-code '&lt;code&gt;'</code></li>
+    </ol>
+  </section>
 </main>`
 
 const JOIN_BODY = `
@@ -52,6 +66,14 @@ const form = document.getElementById('form');
 const error = document.getElementById('error');
 const submit = document.getElementById('submit');
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+// The desktop app and CLI pair with a code; the browser opens Orca Web directly.
+const forApp = new URLSearchParams(location.search).get('for') === 'app';
+const modeLink = document.getElementById('mode-link');
+if (modeLink && forApp) {
+  modeLink.textContent = 'Signing in from this browser?';
+  modeLink.href = '/team/sign-in';
+  document.querySelector('p.lead').textContent = 'Get a one-time code to connect the Orca desktop app or CLI as you.';
+}
 if (document.body.dataset.page === 'join' && !invite) {
   error.textContent = 'This invite link is incomplete. Ask your admin for a new one.';
   submit.disabled = true;
@@ -61,7 +83,7 @@ form.addEventListener('submit', async (event) => {
   error.textContent = '';
   submit.disabled = true;
   const body = Object.fromEntries(new FormData(form));
-  body.clientKind = 'web';
+  body.clientKind = forApp ? 'desktop' : 'web';
   if (invite) body.token = invite;
   try {
     const path = invite ? 'invites/redeem' : 'sign-in';
@@ -73,8 +95,16 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Sign-in failed.');
+    history.replaceState(null, '', location.pathname + location.search);
+    if (forApp) {
+      form.hidden = true;
+      document.getElementById('pairing').value = result.pairingUrl;
+      document.getElementById('code').hidden = false;
+      document.getElementById('copy').addEventListener('click', () =>
+        navigator.clipboard.writeText(result.pairingUrl));
+      return;
+    }
     if (!result.webClientUrl) throw new Error('This server has no browser client. Use the Orca desktop app.');
-    history.replaceState(null, '', location.pathname);
     location.replace(result.webClientUrl);
   } catch (e) {
     error.textContent = e.message;
