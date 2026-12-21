@@ -73,7 +73,7 @@ settings and paired devices. The owner's copy is left in place for rollback.
 
    A LaunchDaemon with `UserName` runs as `orca-agent` without anyone logging in as that user.
 
-6. **Sign the shared AI providers in as `orca-agent`** (see the shared providers guide once it lands),
+6. **Sign the shared AI providers in as `orca-agent`** (see [shared-providers.md](shared-providers.md)),
    for example `sudo -u orca-agent -H claude` and `sudo -u orca-agent -H codex login`.
 
 ## Checking it
