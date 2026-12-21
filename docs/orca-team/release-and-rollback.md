@@ -1,0 +1,81 @@
+# Release and rollback
+
+## Building a release
+
+Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
+GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
+
+- **Tagged release:** push a tag such as `orca-team-v0.1.0` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an unsigned,
+  ad-hoc signed Apple Silicon `Orca.app` and publishes a GitHub Release marked latest.
+- **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or
+  `gh workflow run orca-team-mac-build.yml -f ref=main`). It publishes a `manual-<sha>` prerelease.
+
+Each release carries:
+
+| Asset                       | Use                                                                 |
+| --------------------------- | ------------------------------------------------------------------- |
+| `orca-team-macos-arm64.zip` | The app; stable name so `releases/latest/download/...` always works |
+| `SHA256SUMS.txt`            | Checksums the deploy script verifies                                |
+
+## Deploying on the Mac mini
+
+Run on the Mac mini as `sedanidigitalmacserver`, from a Terminal on that machine:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/deep-bhikadiya/orca-team/main/docs/orca-team/scripts/deploy-macos.sh -o ~/orca-team-deploy.sh
+```
+
+```bash
+bash ~/orca-team-deploy.sh
+```
+
+The script:
+
+1. Downloads `releases/latest/download/orca-team-macos-arm64.zip` and `SHA256SUMS.txt`, and stops if
+   the checksum does not match.
+2. Unzips into a temporary folder and clears the quarantine attribute (the build is ad-hoc signed,
+   not notarized).
+3. Stops the `com.stablyai.orca.serve` launchd service.
+4. Moves the current `/Applications/Orca.app` to `/Applications/Orca.previous.app` (replacing any
+   older fallback) and moves the new build into place.
+5. Starts the service again and waits up to 90 seconds for
+   `https://code.sedani.digital/web-index.html` to answer with HTTP 200.
+6. If the check fails, it puts the previous app back, restarts the service and exits non-zero.
+
+Options (environment variables):
+
+| Variable              | Default                                      | Meaning                                                                                                     |
+| --------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.0` to install a specific release                                              |
+| `ORCA_APP_PATH`       | `/Applications/Orca.app`                     | Where the app lives                                                                                         |
+| `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`                    | The launchd label of the Orca server (in the owner's GUI domain)                                            |
+| `ORCA_SERVICE_TARGET` | unset                                        | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |
+| `ORCA_HEALTH_URL`     | `https://code.sedani.digital/web-index.html` | The page that must answer 200                                                                               |
+
+User data is not touched: it stays in the same `~/Library/Application Support` folder because the
+appId does not change, so paired devices keep working.
+
+### Homebrew
+
+The stock app was installed with the `stablyai/orca/orca` cask. After the fork is installed, do not
+run `brew upgrade --cask orca` or `brew upgrade --greedy`: Homebrew would replace the fork with stock
+Orca. If that happens, run the deploy script again.
+
+## Rolling back
+
+To go back to the app that was running before the last deploy:
+
+```bash
+bash ~/orca-team-deploy.sh --rollback
+```
+
+This swaps `/Applications/Orca.previous.app` back into place and restarts the service. To return to
+stock Orca entirely, reinstall the cask with `brew reinstall --cask stablyai/orca/orca` and restart
+the service; the data folder is shared, so pairings carry over.
+
+## Checking a release by hand
+
+- `https://code.sedani.digital/web-index.html` loads.
+- A paired desktop client reconnects with `orca pair --address https://code.sedani.digital`.
+- The app's About window shows the fork version, and Check for Updates reports no update
+  available, because fork builds never pull stock Orca.

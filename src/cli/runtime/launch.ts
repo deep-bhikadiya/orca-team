@@ -55,6 +55,7 @@ import {
   withServeAppImageRelaunch
 } from './serve/updates/serve-appimage-update'
 import { relocateThisServeSupervisor } from './serve/supervision/serve-supervisor-relocation'
+import { runTeamServePreflight } from '../team/team-serve-preflight'
 import {
   noteServeSupervisorStart,
   restartThisServeSupervisorIfReplaced
@@ -146,6 +147,10 @@ function spawnDetached(command: string, args: string[], options: SpawnOptions): 
 }
 
 export function serveOrcaApp(args: ServeOrcaAppArgs = {}): Promise<number> {
+  const teamRefusal = runTeamServePreflight()
+  if (teamRefusal !== null) {
+    return Promise.resolve(teamRefusal)
+  }
   // Install the PID 1 reaper before spawning so orphaned descendants are collected.
   reexecThisServeUnderInitReaper()
   noteServeSupervisorStart()

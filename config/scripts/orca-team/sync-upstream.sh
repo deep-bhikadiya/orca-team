@@ -3,6 +3,8 @@
 #
 # Usage: config/scripts/orca-team/sync-upstream.sh [--no-pr | --continue]
 #
+# Also mirrors upstream's newest stable vX.Y.Z tag into the fork (upstream checks need it).
+#
 # - Never touches main directly: work happens on orca-team/upstream-sync,
 #   cut from origin/main, so fork commits are kept and the PR checks run.
 # - On conflicts it stops with the merge in progress so you can resolve
@@ -43,6 +45,29 @@ fi
 # Never push to upstream by accident.
 git remote set-url --push upstream DISABLED
 
+# Upstream checks (daemon protocol crossing) compare against the newest stable vX.Y.Z tag, and a
+# fork does not get upstream's tags. Mirror the newest one; fork releases use orca-team-v* tags.
+mirror_latest_release_tag() {
+  local line tag sha
+  line="$(git ls-remote --tags upstream 'v*' |
+    sed -nE 's#^([0-9a-f]+)[[:space:]]+refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)\^\{\}$#\2 \1#p' |
+    sort -t. -k1,1V -k2,2n -k3,3n | tail -1)"
+  if [ -z "$line" ]; then
+    line="$(git ls-remote --tags --refs upstream 'v*' |
+      sed -nE 's#^([0-9a-f]+)[[:space:]]+refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$#\2 \1#p' |
+      sort -t. -k1,1V -k2,2n -k3,3n | tail -1)"
+  fi
+  [ -n "$line" ] || return 0
+  tag="${line%% *}"
+  sha="${line##* }"
+  if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "Mirroring upstream release tag $tag."
+  gh api -X POST "repos/$FORK_REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" >/dev/null ||
+    echo "Could not mirror $tag; the cross-version wire check needs it." >&2
+}
+
 push_and_pr() {
   git push --force -u origin "$SYNC_BRANCH"
   if [ "$open_pr" -eq 0 ]; then
@@ -82,6 +107,7 @@ fi
 
 git fetch origin "$BASE_BRANCH"
 git fetch upstream "$UPSTREAM_BRANCH"
+mirror_latest_release_tag
 
 behind="$(git rev-list --count "origin/$BASE_BRANCH..upstream/$UPSTREAM_BRANCH")"
 if [ "$behind" -eq 0 ]; then

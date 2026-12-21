@@ -86,3 +86,10 @@ line in the PR description for each conflict you resolved by hand, so reviewers 
 - Sync often. A weekly merge of a few dozen commits is far easier than a quarterly one.
 - If upstream changes a file we hook into in a way that breaks the hook, fix it in the sync PR
   rather than in a follow-up, so `main` never has a broken merge.
+
+## Release tags
+
+A fork does not get upstream's tags, but upstream's "cross-version wire compatibility" check needs
+the newest stable `vX.Y.Z` release tag to compare against. The script and the workflow mirror that
+one tag into the fork on each sync. Plain `vX.Y.Z` tags therefore mean upstream releases here; our
+own releases are tagged `orca-team-vX.Y.Z` (see `release-and-rollback.md`).
