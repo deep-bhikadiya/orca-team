@@ -36,10 +36,12 @@ person:
 
 - Desktop app: Settings → Remote Orca Servers → add the server with the pairing link.
 - CLI: `orca environment add --name team --pairing-code '<pairingUrl>'`.
-- Browser: the sign-in page arrives with the browser sign-in issue; until then use the desktop app.
+- Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
+  opens already connected as you.
 
-New members join through an invite (`POST /team/api/invites/redeem` with the invite token, email,
-display name and password); the admin console that creates invites arrives with the admin issue.
+New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
+password, and land in Orca Web signed in. Admins create invites with the `team.invites.create` RPC
+method until the admin console arrives.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
 the window passes.
