@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { accessSync, constants } from 'node:fs'
+import { accessSync, constants, readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { delimiter } from 'node:path'
 
@@ -38,12 +37,24 @@ export function readServiceAccountFacts(): ServiceAccountFacts {
   }
 }
 
+/** Group names for this process's gids from /etc/group (directory-service groups are reported as gid numbers). */
+export function groupNamesFor(gids: readonly number[], etcGroup: string): string[] {
+  const names = new Map<number, string>()
+  for (const line of etcGroup.split('\n')) {
+    const [name, , gid] = line.split(':')
+    if (name && gid && !name.startsWith('#') && !names.has(Number(gid))) {
+      names.set(Number(gid), name)
+    }
+  }
+  return gids.map((gid) => names.get(gid) ?? `gid:${gid}`)
+}
+
 function readGroupNames(): string[] {
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' || !process.getgroups) {
     return []
   }
   try {
-    return execFileSync('id', ['-Gn'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean)
+    return groupNamesFor(process.getgroups(), readFileSync('/etc/group', 'utf8'))
   } catch {
     // Unknown groups must not pass the guard as "unprivileged".
     return ['<unknown>']
@@ -77,7 +88,7 @@ export function checkServiceAccountIsolation(
     return 'Orca Team must not run as root.'
   }
   const privileged = facts.groups.filter(
-    (group) => PRIVILEGED_GROUPS.has(group) || group === '<unknown>'
+    (group) => PRIVILEGED_GROUPS.has(group) || group === '<unknown>' || group === 'gid:0'
   )
   if (privileged.length > 0) {
     return `The service account "${required}" must be unprivileged, but it belongs to: ${privileged.join(', ')}.`

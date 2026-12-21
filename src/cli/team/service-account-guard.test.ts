@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { checkServiceAccountIsolation, type ServiceAccountFacts } from './service-account-guard'
+import {
+  checkServiceAccountIsolation,
+  groupNamesFor,
+  type ServiceAccountFacts
+} from './service-account-guard'
 
 const facts = (overrides: Partial<ServiceAccountFacts> = {}): ServiceAccountFacts => ({
   platform: 'darwin',
@@ -42,5 +46,11 @@ describe('service account isolation guard', () => {
     expect(
       checkServiceAccountIsolation({}, () => facts({ username: 'owner', groups: ['admin'] }))
     ).toBeNull()
+  })
+
+  it('maps gids to names from /etc/group and keeps unknown gids visible', () => {
+    expect(
+      groupNamesFor([20, 80, 4242], '# c\nwheel:*:0:root\nstaff:*:20:root\nadmin:*:80:root\n')
+    ).toEqual(['staff', 'admin', 'gid:4242'])
   })
 })
