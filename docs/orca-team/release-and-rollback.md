@@ -46,7 +46,7 @@ Options (environment variables):
 
 | Variable              | Default                                      | Meaning                                                                                                     |
 | --------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.0` to install a specific release                                                        |
+| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.0` to install a specific release                                              |
 | `ORCA_APP_PATH`       | `/Applications/Orca.app`                     | Where the app lives                                                                                         |
 | `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`                    | The launchd label of the Orca server (in the owner's GUI domain)                                            |
 | `ORCA_SERVICE_TARGET` | unset                                        | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |
