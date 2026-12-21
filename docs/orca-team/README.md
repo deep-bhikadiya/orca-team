@@ -6,10 +6,14 @@ Remote Orca Server into a self-hosted, multi-user team server for Sedani Digital
 This folder holds the operator documentation. Code for team features lives in its own modules
 (`src/main/team/`, `src/team-web/`) so the fork stays mergeable with upstream.
 
-| Guide                                              | What it covers                                                               |
-| -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [release-and-rollback.md](release-and-rollback.md) | Building a release, installing it on the Mac mini, checking it, rolling back |
-| [scripts/deploy-macos.sh](scripts/deploy-macos.sh) | The install-with-fallback script the operator runs on the Mac mini           |
+| Guide                                              | What it covers                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [release-and-rollback.md](release-and-rollback.md) | Building a release, installing it on the Mac mini, checking it, rolling back          |
+| [scripts/deploy-macos.sh](scripts/deploy-macos.sh) | The install-with-fallback script the operator runs on the Mac mini                    |
+| [service-user.md](service-user.md)                 | Running the server as the unprivileged `orca-agent` user, and rolling back            |
+| [shared-providers.md](shared-providers.md)         | One shared Claude and OpenAI setup for every member: login or API keys                |
+| [cloudflare-access.md](cloudflare-access.md)       | Cloudflare Access in front of code.sedani.digital, service tokens for desktop and CLI |
+| [upstream-sync.md](upstream-sync.md)               | Merging stablyai/orca into the fork                                                   |
 
 Compatibility rules every release keeps:
 
