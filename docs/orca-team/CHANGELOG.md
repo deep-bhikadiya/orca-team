@@ -1,5 +1,11 @@
 # Orca Team changelog
 
+## v0.1.4
+
+- New: `orca-team reset-owner-password` sets a new owner password from the server itself.
+- Fix: a change to someone's projects, role or status now applies to their open windows at once.
+  Before, windows already open kept receiving a project that was taken away until they reconnected.
+
 ## v0.1.3
 
 - New: the team server can run in Docker, as an alternative to the `orca-agent` LaunchDaemon. The

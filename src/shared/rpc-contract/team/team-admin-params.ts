@@ -5,6 +5,10 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 export const TEAM_INVITE_MAX_HOURS = 24 * 30
 
 export const TeamUserIdParams = lazyZodSchema(() => z.object({ userId: z.string().min(1).max(64) }))
+// The same limits as the sign-in API, so no password is set that it would then refuse.
+export const TeamOwnerPasswordParams = lazyZodSchema(() =>
+  z.object({ password: z.string().max(1024).regex(/\S/, 'The password cannot be blank.') })
+)
 export const TeamInviteCreateParams = lazyZodSchema(() =>
   z.object({
     role: z.enum(['admin', 'member']),

@@ -217,17 +217,18 @@ export function setUserStatus(
   })
 }
 
-/** Signs the user out everywhere and clears their password, so they must set a new one. */
+/** Signs the user out everywhere, and clears their password unless a new one is given. */
 export function resetUserAccess(
   db: SyncDatabase,
   id: string,
   actorId: string | null,
-  now: number
+  now: number,
+  passwordHash: string | null = null
 ): TeamUser {
   return inTeamTransaction(db, () => {
     requireUser(db, id)
     revokeUserAccess(db, id, actorId, 'reset', now)
-    db.prepare('UPDATE users SET password_hash = NULL, updated_at = ? WHERE id = ?').run(now, id)
+    setPasswordHash(db, id, passwordHash, now)
     return requireUser(db, id)
   })
 }

@@ -5,7 +5,7 @@
 Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
 GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
 
-- **Tagged release:** push a tag such as `orca-team-v0.1.3` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an
+- **Tagged release:** push a tag such as `orca-team-v0.1.4` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an
   ad-hoc signed Apple Silicon `Orca.app` and the Linux arm64 server, checks both, and publishes them
   together as the latest GitHub Release.
 - **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or

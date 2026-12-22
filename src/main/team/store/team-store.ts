@@ -103,8 +103,8 @@ export class TeamStore {
   setUserStatus(id: string, status: TeamUserStatus, actorId: string | null) {
     return users.setUserStatus(this.db, id, status, actorId, this.clock())
   }
-  resetUserAccess(id: string, actorId: string | null) {
-    return users.resetUserAccess(this.db, id, actorId, this.clock())
+  resetUserAccess(id: string, actorId: string | null, passwordHash?: string) {
+    return users.resetUserAccess(this.db, id, actorId, this.clock(), passwordHash)
   }
   transferOwnership(fromId: string, toId: string) {
     return users.transferOwnership(this.db, fromId, toId, this.clock())

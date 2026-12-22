@@ -4,7 +4,7 @@ import type { TeamPermission } from '../store/team-permissions'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
 import type { PairingDeviceSummary } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
-import { createTeamToken, hashTeamToken } from '../auth/team-secrets'
+import { createTeamToken, hashTeamPassword, hashTeamToken } from '../auth/team-secrets'
 
 import { TEAM_INVITE_MAX_HOURS } from '../../../shared/rpc-contract/team/team-admin-params'
 
@@ -157,6 +157,24 @@ export class TeamAdminService {
     })
     await this.audit(actor, 'members.access.reset', 'user', target.id)
     return { invite, token, url: this.joinUrl(token) }
+  }
+
+  /**
+   * Sets the owner's password and signs them out everywhere. Only for `requireServerCall` callers.
+   * The GitHub connection stays: the owner keeps the account, unlike a person an admin cuts off.
+   */
+  async resetOwnerPassword(password: string): Promise<TeamUser> {
+    const owner = await this.deps.store.getOwner()
+    if (!owner) {
+      throw new TeamAdminError('not_found', 'This team server has no owner yet.')
+    }
+    const passwordHash = await hashTeamPassword(password)
+    const devices = await this.liveDeviceIds(owner.id)
+    await this.deps.store.resetUserAccess(owner.id, owner.id, passwordHash)
+    devices.forEach((deviceId) => this.deps.revokeDevice(deviceId))
+    this.deps.reloadDirectory()
+    await this.audit(owner, 'team.owner.password_reset', 'user', owner.id, { from: 'server' })
+    return owner
   }
 
   /** Admins see every device; everyone else sees their own. */
