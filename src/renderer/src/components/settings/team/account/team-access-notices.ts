@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useAppStore } from '@/store/index'
+import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   TeamAccessNotice,
@@ -56,7 +58,10 @@ function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
           const { notices, cursor } = result as TeamAccessNoticesFrame
           // A transport that reconnects by itself asks with its first cursor again.
           const last = seen() ?? 0
-          notices.filter(({ at }) => at > last).forEach(showNotice)
+          for (const notice of notices.filter(({ at }) => at > last)) {
+            showNotice(notice)
+            void leaveLostProject(notice)
+          }
           localStorage.setItem(key, String(Math.max(last, cursor)))
         },
         onError: reopen,
@@ -76,6 +81,32 @@ function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
     stopped = true
     clearTimeout(timer)
     opened?.unsubscribe()
+  }
+}
+
+/** Closes the open project if this change took it away: its tabs would stay as an empty page. */
+async function leaveLostProject(notice: TeamAccessNotice): Promise<void> {
+  const demoted = notice.kind === 'role-changed' && notice.role === 'member'
+  if (notice.kind !== 'project-removed' && !demoted) {
+    return
+  }
+  if (demoted) {
+    // The notice names no projects, so what is left of the list decides.
+    await useAppStore.getState().fetchReposForAllHosts()
+  }
+  const { activeWorktreeId, repos, folderWorkspaces, setActiveWorktree } = useAppStore.getState()
+  if (!activeWorktreeId) {
+    return
+  }
+  const folder = activeWorktreeId.startsWith('folder:') ? activeWorktreeId.split('::')[0] : null
+  const open = folder ?? getRepoIdFromWorktreeId(activeWorktreeId)
+  const lost =
+    notice.kind === 'project-removed'
+      ? open === notice.projectId
+      : !repos.some(({ id }) => id === open) &&
+        !folderWorkspaces.some(({ id }) => `folder:${id}` === open)
+  if (lost) {
+    setActiveWorktree(null)
   }
 }
 
