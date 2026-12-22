@@ -35,6 +35,20 @@ export type TeamInvite = {
   revokedAt: number | null
 }
 
+/** One signed-in browser or app, with the sign-in that made it. */
+export type TeamDevice = {
+  deviceId: string
+  name: string
+  /** Null for a device paired the old way (`orca pair`), which acts as the owner. */
+  userId: string | null
+  person: string | null
+  signedInAt: number
+  lastSeenAt: number | null
+  /** The one this call came through. */
+  current: boolean
+  canEnd: boolean
+}
+
 export type TeamProjectAccess = {
   userId: string
   projectId: string

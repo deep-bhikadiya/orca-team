@@ -61,8 +61,8 @@ sudo -u orca-agent env ORCA_USER_DATA_PATH="/Users/orca-agent/Library/Applicatio
 It ends every sign-in of the owner and the devices linked to them, closes their open connections, and
 adds an entry to the audit log. The owner's GitHub connection stays. Devices paired the old way
 (`orca pair`) also stay, because they don't use the password. If someone else had access, check both:
-GitHub at `/team/github`, and devices with `orca-team call team.devices.list` (the old-style ones have
-no `userId`), then remove one with `orca-team call team.devices.revoke '{"deviceId":"DEVICE_ID"}'`.
+GitHub at `/team/github`, and devices in Orca under **Settings › Team** (the old-style ones are listed as
+**Paired without signing in**), or with `orca-team call team.devices.list`.
 
 ## Signing in
 
@@ -94,6 +94,10 @@ owner resets theirs [on the server](#resetting-the-owners-password).
 In the browser, **Log out** is there and at the end of the menu on the Settings icon. It ends this
 sign-in on the server, so the old connection is refused, and clears everything Orca keeps in this
 browser, its display preferences included. Your other browsers and devices stay signed in.
+
+**Your devices** on the same page lists the browsers and apps you are signed in on. Disconnecting one
+ends its sign-in and cuts it off at once. Admins see everyone's under **Settings › Team** and can
+disconnect them too, except the owner's: only the owner can end those, and devices paired the old way.
 
 ## What each role may do
 
