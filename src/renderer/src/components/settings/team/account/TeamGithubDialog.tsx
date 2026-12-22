@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { connectTeamGithub, type TeamGithubStatus } from './team-account-client'
 
@@ -79,7 +80,8 @@ export function TeamGithubDialog({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void window.api.shell.openUrl(NEW_TOKEN_URL)}
+              // The person's own browser is where they are signed in to GitHub.
+              onClick={() => openAppHttpLink(NEW_TOKEN_URL, { destination: 'system' })}
             >
               <ExternalLink aria-hidden="true" />
               {t('settings.teamAccount.github.createToken', 'Create a token on GitHub')}

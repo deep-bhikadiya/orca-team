@@ -69,10 +69,9 @@ export function TeamGithubGroup({ host }: { host: TeamHost }): React.JSX.Element
       await show(readTeamGithub(target))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      if (mounted.current) {
-        setBusy(false)
-      }
+    }
+    if (mounted.current) {
+      setBusy(false)
     }
   }
 
