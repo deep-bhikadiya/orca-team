@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -353,11 +354,13 @@ export function ChatBehaviorSetting({
         forceVisible={forceVisible}
         className="max-w-none"
       >
-        <NativeChatShellEnvironmentSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
+        <TeamAdminOnly target={hostScope.target}>
+          <NativeChatShellEnvironmentSetting
+            settings={settings}
+            updateSettings={updateSettings}
+            hostScope={hostScope}
+          />
+        </TeamAdminOnly>
       </SearchableSetting>
     </SettingsGroup>
   )

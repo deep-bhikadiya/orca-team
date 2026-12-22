@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useCallback, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -96,7 +97,14 @@ export function GiteaServerUrlForm({
       : ''
     : localSavedUrl
   const value = draft ?? savedUrl
-  const disabled = !target || saving || remoteLoading || remoteUnsupported || remoteLoadError
+  const adminsOnly = useTeamAdminsOnlyNote({ target: target ?? undefined })
+  const disabled =
+    adminsOnly !== null ||
+    !target ||
+    saving ||
+    remoteLoading ||
+    remoteUnsupported ||
+    remoteLoadError
 
   const handleSubmit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
@@ -172,6 +180,7 @@ export function GiteaServerUrlForm({
           {t('settings.integrations.gitea.saveServerUrl', 'Save')}
         </Button>
       </div>
+      {adminsOnly ? <p className="text-xs text-muted-foreground">{adminsOnly}</p> : null}
       {envOverrideActive ? (
         <p className="text-xs text-muted-foreground">
           <Trans

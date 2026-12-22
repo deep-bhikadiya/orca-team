@@ -31,7 +31,7 @@ export function denyTeamRpcCall(
     permission !== undefined &&
     !MEMBER_PERMISSIONS.has(permission)
   ) {
-    return `Method '${methodName}' is for team admins.`
+    return `Only team admins can do this (${methodName}).`
   }
   return null
 }

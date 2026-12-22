@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { ArrowRight, Files } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Button } from '@/components/ui/button'
@@ -64,12 +65,17 @@ export function ArtifactsSettingsPane({
     : { enabled: settings.artifactSharingEnabled === true, blockedByTeam: localTeamBlocked }
   const teamBlocked = sharing?.blockedByTeam === true
   const sharingEnabled = !teamBlocked && sharing?.enabled === true
-  const canChangeSharing = !isWebClient && hostScope.available && sharing?.blockedByTeam === false
+  const adminsOnly = useTeamAdminsOnlyNote({ target: hostScope.target })
+  const canChangeSharing =
+    !adminsOnly && !isWebClient && hostScope.available && sharing?.blockedByTeam === false
   const showEnableInstructions = !sharingEnabled && (canChangeSharing || isWebClient)
 
   useOrcaProfileAuthStatusRefresh()
 
   function publishingDescription(): string {
+    if (adminsOnly) {
+      return adminsOnly
+    }
     if (teamBlocked) {
       return t('settings.artifacts.teamDisabled', 'Artifact sharing is turned off by your team.')
     }

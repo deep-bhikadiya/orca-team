@@ -117,6 +117,10 @@ Changes reach open windows at once, and Orca says what happened:
 | admin  | yes                         | yes                                                                  |
 | member | yes                         | no                                                                   |
 
+In Settings, a member sees the server's own settings turned off, with **Only team admins can change
+this**. What only affects their own app, such as appearance and shortcuts, stays theirs. This follows
+their role at once, also in open windows.
+
 The owner chooses more in Orca under **Settings › Team** (**What each role may do**): whether admins may
 invite, suspend, remove or reset people, change roles, choose projects, share terminals, disconnect
 devices and read the activity log, and whether members may invite people or read that log. The server
