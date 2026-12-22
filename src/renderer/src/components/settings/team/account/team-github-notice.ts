@@ -13,7 +13,7 @@ export const dismissTeamGithubNotice = (userId: string): void => {
   toast.dismiss(toastId(userId))
 }
 
-/** Once per person: answered or closed, it stays away, and Settings › Your account still says it. */
+/** Shown when Orca opens until the person connects or closes it; Settings › Your account still says it. */
 export function useTeamGithubNotice(enabled: boolean): void {
   const hosts = useTeamHosts(enabled)
   useEffect(() => {
