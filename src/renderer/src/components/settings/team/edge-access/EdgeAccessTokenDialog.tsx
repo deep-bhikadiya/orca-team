@@ -161,7 +161,7 @@ function EdgeAccessTokenForm({
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            className="font-mono"
+            variant="code"
             value={clientId}
             onChange={(event) => setClientId(event.target.value)}
           />

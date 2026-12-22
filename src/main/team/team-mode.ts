@@ -2,9 +2,12 @@
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
+import { TeamRoleService } from './admin/team-role-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
+import { TeamAccounts } from './accounts/team-accounts'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -35,7 +38,12 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 export function startOrcaTeamMode(
   rpc: Pick<
     TeamRuntimeRpcServer,
-    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices' | 'reconnectTeamMembers'
+    | 'createPairingOffer'
+    | 'revokeTeamDevice'
+    | 'listTeamPairedDevices'
+    | 'reconnectTeamMembers'
+    | 'listTeamProjectFolders'
+    | 'onTeamProjectsChanged'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -72,7 +80,21 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   setActiveTeamDirectory(directory)
-  keepTeamDirectoryFresh(directory, store, (userIds) => rpc.reconnectTeamMembers(userIds))
+  const serverAccounts = areTeamAccountsEnabled(env)
+    ? new TeamAccounts({
+        store,
+        directory,
+        projectFolders: () => rpc.listTeamProjectFolders(),
+        userDataPath
+      })
+    : undefined
+  const syncAccounts = (): void => void serverAccounts?.sync()
+  keepTeamDirectoryFresh(directory, store, syncAccounts, (userIds) =>
+    rpc.reconnectTeamMembers(userIds)
+  )
+  if (serverAccounts) {
+    rpc.onTeamProjectsChanged(syncAccounts)
+  }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
@@ -114,14 +136,21 @@ export function startOrcaTeamMode(
   // An empty gh config: a session without its person's token never falls back to the server's login.
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
-  setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
+  setTeamSessionEnv((person) => ({
+    ...teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir),
+    // Left empty, the start is refused rather than run as the server.
+    ...(serverAccounts && { [TEAM_ACCOUNT_ENV]: String(serverAccounts.accountOf(person.id) ?? '') })
+  }))
+  const roles = new TeamRoleService({ store, reloadDirectory: requestTeamDirectoryReload })
   setTeamRuntime({
     store,
     directory,
     admin,
     access,
     account,
+    roles,
     github,
+    serverAccounts,
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)
@@ -166,17 +195,24 @@ export async function reloadTeamDirectory(
   directory: TeamDirectory,
   store: Pick<
     TeamStoreRemote,
-    'listUsers' | 'listDevices' | 'listProjectAccess' | 'listTerminalOwners' | 'listSessionAccess'
+    | 'listUsers'
+    | 'listDevices'
+    | 'listProjectAccess'
+    | 'listTerminalOwners'
+    | 'listSessionAccess'
+    | 'permissionsForRole'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants] = await Promise.all([
+  const [users, links, projects, owners, grants, admin, member] = await Promise.all([
     store.listUsers(true),
     store.listDevices(),
     store.listProjectAccess(),
     store.listTerminalOwners(),
-    store.listSessionAccess()
+    store.listSessionAccess(),
+    store.permissionsForRole('admin'),
+    store.permissionsForRole('member')
   ])
-  return directory.replace(users, links, projects, { owners, grants })
+  return directory.replace(users, links, projects, { owners, grants }, { admin, member })
 }
 
 let requestReload: (() => void) | null = null
@@ -193,6 +229,7 @@ export function requestTeamDirectoryReload(): void {
 function keepTeamDirectoryFresh(
   directory: TeamDirectory,
   store: TeamStoreRemote,
+  onLoaded: () => void,
   onAccessChanged: (userIds: readonly string[]) => void
 ): void {
   let retryMs = RETRY_FIRST_MS
@@ -200,6 +237,7 @@ function keepTeamDirectoryFresh(
     reloadTeamDirectory(directory, store).then(
       (changed) => {
         retryMs = RETRY_FIRST_MS
+        onLoaded()
         if (changed.length > 0) {
           onAccessChanged(changed)
         }

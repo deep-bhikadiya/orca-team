@@ -61,8 +61,8 @@ sudo -u orca-agent env ORCA_USER_DATA_PATH="/Users/orca-agent/Library/Applicatio
 It ends every sign-in of the owner and the devices linked to them, closes their open connections, and
 adds an entry to the audit log. The owner's GitHub connection stays. Devices paired the old way
 (`orca pair`) also stay, because they don't use the password. If someone else had access, check both:
-GitHub at `/team/github`, and devices with `orca-team call team.devices.list` (the old-style ones have
-no `userId`), then remove one with `orca-team call team.devices.revoke '{"deviceId":"DEVICE_ID"}'`.
+GitHub at `/team/github`, and devices in Orca under **Settings › Team** (the old-style ones are listed as
+**Paired without signing in**), or with `orca-team call team.devices.list`.
 
 ## Signing in
 
@@ -95,6 +95,10 @@ In the browser, **Log out** is there and at the end of the menu on the Settings 
 sign-in on the server, so the old connection is refused, and clears everything Orca keeps in this
 browser, its display preferences included. Your other browsers and devices stay signed in.
 
+**Your devices** on the same page lists the browsers and apps you are signed in on. Disconnecting one
+ends its sign-in and cuts it off at once. Admins see everyone's under **Settings › Team** and can
+disconnect them too, except the owner's: only the owner can end those, and devices paired the old way.
+
 ## What each role may do
 
 | Role   | Projects, terminals, agents | Settings, accounts, skills, plugins, updates, SSH, server management |
@@ -102,6 +106,12 @@ browser, its display preferences included. Your other browsers and devices stay 
 | owner  | yes                         | yes                                                                  |
 | admin  | yes                         | yes                                                                  |
 | member | yes                         | no                                                                   |
+
+The owner chooses more in Orca under **Settings › Team** (**What each role may do**): whether admins may
+invite, suspend, remove or reset people, change roles, choose projects, share terminals, disconnect
+devices and read the activity log, and whether members may invite people or read that log. The server
+checks each of these on every call, and a change reaches open windows at once. The owner can always do
+everything, and only the owner can change this.
 
 Suspended or removed people and revoked devices are refused on every call, including on
 connections that are already open, as soon as the change is made through the team server.
@@ -124,6 +134,10 @@ otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA
 `ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
 team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
+
+**Settings › Team** has an **Activity** list for people who may read it: who signed in, invited or changed
+someone, gave access to a project, or started a session, newest first. Filter it by person to see what
+they did and what was done to them.
 
 ## Project access
 
@@ -148,11 +162,23 @@ project, worktree, terminal and agent lists to their projects. Two limits apply 
 ## Session privacy
 
 Each terminal and agent session belongs to the person who started it, and stays theirs across server
-restarts. Other members can't read or drive it. The owner and admins can see every session, and an
-admin can let a member watch (`view`) or drive (`control`) someone else's session with the
-`team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
-manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
-which is where CLI agents run.
+restarts. Other members see the tab with that person's name, but can't read, type in or close it. The
+owner and admins can use every session.
+
+An admin can share a session: right-click its tab, choose **Share with a Teammate…** and pick **Can
+view** or **Can type** for each member. Members need the project first (Settings › Team). **No access**
+takes it away again. The change reaches an open Orca at once, and the member's terminal says whose
+session it is and whether they can type. Someone who only views can't change the terminal's size
+either. Scripts can use `team.sessionAccess.grant`, `team.sessionAccess.revoke` and
+`team.sessionAccess.list`.
+
+The same goes for what a session leaves behind. A member's session history, notifications and transcripts
+cover only sessions they can see: terminals that are theirs or shared with them, and chats in their
+projects. Older sessions with no open terminal can't be tied to a person, so only the owner and admins
+find them in the session history.
+
+Structured agent chats follow in a later change; this covers terminal sessions, which is where CLI
+agents run.
 
 ## Each person's own GitHub account
 
@@ -161,15 +187,17 @@ Members connect their own GitHub account so `git` and `gh` in their sessions act
 1. On GitHub, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new).
    Limit it to the repositories you work on, and give it read and write access to Contents and Pull
    requests.
-2. Open `/team/github` on the team address, for example `https://team.example.com/team/github`. The
-   sign-in page links to it.
-3. Enter your team email and password, paste the token and choose **Connect**. The page says which
-   GitHub account is connected.
-4. Open a new terminal. Terminals and agents that were already open keep the old setting.
+2. In Orca, open **Settings › Your account** and choose **Connect** under GitHub. Paste the token. The
+   page then says which GitHub account is connected.
+3. Open a new terminal. Terminals and agents that were already open keep the old setting.
 
-The same page checks the connection and disconnects it. It asks for the team password every time and
-does not sign the browser in, so nobody can connect an account for somebody else. Failed attempts count
-toward the same limit as sign-in.
+The same place replaces the token or disconnects it. The token is never shown again. Until they
+connect or close the notice, Orca tells a member or admin when it opens that GitHub is missing.
+
+Without Orca open, `/team/github` on the team address does the same, for example
+`https://team.example.com/team/github`; the sign-in page links to it. It asks for the team email and
+password every time and does not sign the browser in, so nobody can connect an account for somebody
+else. Failed attempts count toward the same limit as sign-in.
 
 Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
 gives it only to that person's terminals and agents (`GH_TOKEN`, plus a git credential helper for

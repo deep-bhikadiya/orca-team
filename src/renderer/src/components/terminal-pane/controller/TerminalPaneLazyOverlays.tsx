@@ -11,6 +11,7 @@ import { startWslHostAndReloadProjects } from '@/runtime/hosts/wsl/wsl-host-user
 import { paneHostConnectTarget } from './pane-host-connect-target'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { parseWslUncPath } from '../../../../../shared/file-access/wsl-paths'
+import { TEAM_OTHERS_SESSION } from '../../../../../shared/team/team-records'
 
 const TerminalSearch = lazy(() => import('@/components/terminal-pane/search/TerminalSearch'))
 const AgentSessionContinuationDialog = lazy(() =>
@@ -131,6 +132,7 @@ export function TerminalPaneLazyOverlays({
       isActive &&
       !showSshReconnectOverlay &&
       !errorReplacedByStartCard &&
+      !visibleTerminalError.error.includes(TEAM_OTHERS_SESSION) &&
       activePane
         ? createPortal(
             <Suspense fallback={null}>

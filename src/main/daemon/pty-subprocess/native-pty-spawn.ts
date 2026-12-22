@@ -14,6 +14,7 @@ import type { WindowsShellSpawnAttempt } from '../../providers/shell-launch/wind
 import { prepareUnifiedPtyHost, spawnUnifiedPty } from '../../pty/rust-pty-host/pty-backend'
 import { takePtySpawnRetirement } from '../../pty/rust-pty-host/rust-pty-spawn-retirement'
 import { assignHostProcessToKillOnCloseJob } from '../../windows/windows-pty-job'
+import { launchAsPerson } from '../../team/accounts/account-launch'
 import { wrapPtySpawnInTerminalScope } from '../process-scopes/terminal-scopes-runtime'
 import { spawnConptyWithInputReader, type ConptyStartupEvents } from './conpty-startup-input-reader'
 
@@ -71,14 +72,15 @@ export async function spawnNativeDaemonPty(args: {
     args.signal?.throwIfAborted()
     args.assertCreateAllowed?.()
     assertWslDistroAllowed(shellPath, shellArgs)
-    const tcc = wrapShellSpawnForMacosTccAttribution(shellPath, shellArgs, args.env)
+    const person = await launchAsPerson({ file: shellPath, args: shellArgs, env: args.env })
+    const tcc = wrapShellSpawnForMacosTccAttribution(person.file, person.args, person.env)
     // Establish the host job before any host launch so Windows hosts inherit kill-on-close membership.
     if (process.platform === 'win32') {
       assignHostProcessToKillOnCloseJob()
     }
     // Connect/launch the terminal host before wrapping so Linux terminal scopes bind to its slice.
     const preparedRustHost = await prepareUnifiedPtyHost(args.signal)
-    const wrapped = wrapPtySpawnInTerminalScope(tcc.file, tcc.args, args.env)
+    const wrapped = wrapPtySpawnInTerminalScope(tcc.file, tcc.args, person.env)
     args.signal?.throwIfAborted()
     args.assertCreateAllowed?.()
     const attempt = Promise.withResolvers<PtyCreationDisposition>()
@@ -119,7 +121,7 @@ export async function spawnNativeDaemonPty(args: {
     }
     reportsChildExitStatus = hostReportsChildExitStatus(tcc.file)
     try {
-      args.onMacosTccSpawnStrategy?.(tcc.file === shellPath ? 'direct' : 'wrapped')
+      args.onMacosTccSpawnStrategy?.(tcc.file === person.file ? 'direct' : 'wrapped')
     } catch {
       /* Diagnostics cannot revoke an owned child. */
     }

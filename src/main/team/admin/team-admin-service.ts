@@ -3,7 +3,9 @@
 import type { TeamPermission } from '../store/team-permissions'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
-import type { PairingDeviceSummary } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
+import { TEAM_PEOPLE_READERS } from '../../../shared/team/team-role-permissions'
+import type { TeamDevice } from '../../../shared/team/team-records'
+import { mayEndDevice, signedInDevices, type TeamPairedDevice } from './team-paired-devices'
 import { createTeamToken, hashTeamPassword, hashTeamToken } from '../auth/team-secrets'
 
 import { TEAM_INVITE_MAX_HOURS } from '../../../shared/rpc-contract/team/team-admin-params'
@@ -18,20 +20,10 @@ export class TeamAdminError extends Error {
   }
 }
 
-export type TeamDeviceView = {
-  deviceId: string
-  name: string
-  /** Null for a device paired the old way (`orca pair`), which acts as the owner. */
-  userId: string | null
-  pairedAt: number | null
-  lastSeenAt: number | null
-  revokedAt: number | null
-}
-
 export type TeamAdminDeps = {
   store: TeamStoreRemote
   /** Orca's own list of paired devices (names, last seen). */
-  listPairedDevices: () => PairingDeviceSummary[]
+  listPairedDevices: () => TeamPairedDevice[]
   /** Revokes Orca's own pairing row for a device, which also closes its open connections. */
   revokeDevice: (deviceId: string) => void
   reloadDirectory: () => void
@@ -55,7 +47,10 @@ export class TeamAdminService {
   }
 
   async listMembers(actor: TeamUser): Promise<TeamUser[]> {
-    await this.require(actor, 'members.manage')
+    const allowed = await Promise.all(TEAM_PEOPLE_READERS.map((one) => this.can(actor, one)))
+    if (!allowed.includes(true)) {
+      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
+    }
     return this.deps.store.listUsers(true)
   }
 
@@ -92,6 +87,10 @@ export class TeamAdminService {
 
   async revokeInvite(actor: TeamUser, inviteId: string): Promise<void> {
     await this.require(actor, 'members.invite')
+    const invite = (await this.deps.store.listInvites()).find((entry) => entry.id === inviteId)
+    if (invite?.role === 'admin') {
+      await this.require(actor, 'members.roles.manage')
+    }
     await this.deps.store.revokeInvite(inviteId)
     await this.audit(actor, 'members.invite.revoked', 'invite', inviteId)
   }
@@ -177,43 +176,49 @@ export class TeamAdminService {
     return owner
   }
 
-  /** Admins see every device; everyone else sees their own. */
-  async listDevices(actor: TeamUser): Promise<TeamDeviceView[]> {
+  /** The devices that can still connect: everyone's for an admin, else the caller's own. */
+  async listDevices(actor: TeamUser, currentDeviceId: string | null = null): Promise<TeamDevice[]> {
     const all = await this.can(actor, 'devices.manage')
-    const links = await this.deps.store.listDevices(all ? null : actor.id)
-    const paired = new Map(this.deps.listPairedDevices().map((device) => [device.deviceId, device]))
-    const views: TeamDeviceView[] = links.map((link) => ({
-      deviceId: link.deviceId,
-      name: paired.get(link.deviceId)?.name ?? link.label ?? link.deviceId,
-      userId: link.userId,
-      pairedAt: paired.get(link.deviceId)?.pairedAt ?? link.linkedAt,
-      lastSeenAt: paired.get(link.deviceId)?.lastSeenAt ?? null,
-      revokedAt: link.revokedAt
-    }))
-    if (all) {
-      const linked = new Set(links.map((link) => link.deviceId))
-      for (const device of paired.values()) {
-        if (!linked.has(device.deviceId) && device.scope === 'runtime') {
-          views.push({ ...device, userId: null, revokedAt: null })
-        }
+    const [links, users] = await Promise.all([
+      this.deps.store.listDevices(),
+      this.deps.store.listUsers(true)
+    ])
+    const linkOf = new Map(links.map((link) => [link.deviceId, link]))
+    const people = new Map(users.map((user) => [user.id, user]))
+    return signedInDevices(this.deps.listPairedDevices()).flatMap((device): TeamDevice[] => {
+      const link = linkOf.get(device.deviceId)
+      if (link?.revokedAt != null || (!all && link?.userId !== actor.id)) {
+        return []
       }
-    }
-    return views
+      const person = link ? people.get(link.userId) : undefined
+      return [
+        {
+          deviceId: device.deviceId,
+          name: device.name,
+          userId: link?.userId ?? null,
+          person: person?.displayName ?? null,
+          signedInAt: device.pairedAt,
+          lastSeenAt: device.lastSeenAt,
+          current: device.deviceId === currentDeviceId,
+          canEnd: mayEndDevice(actor, link?.userId, person?.role)
+        }
+      ]
+    })
   }
 
   async revokeDevice(actor: TeamUser, deviceId: string): Promise<void> {
     const link = (await this.deps.store.listDevices(null)).find(
       (entry) => entry.deviceId === deviceId
     )
-    const own = link?.userId === actor.id
-    // Old-style pairings act as the owner, so only the owner removes them.
-    const allowed = link ? own || (await this.can(actor, 'devices.manage')) : actor.role === 'owner'
-    if (!allowed) {
-      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
-    }
+    await this.requireMayEnd(actor, link?.userId, 'devices.manage')
     this.deps.revokeDevice(deviceId)
     if (link) {
       await this.deps.store.revokeDevice(deviceId)
+      for (const session of await this.deps.store.listSessions(link.userId)) {
+        if (session.deviceId === deviceId) {
+          await this.deps.store.revokeSession(session.id, actor.id, 'device ended')
+        }
+      }
     }
     await this.audit(actor, 'devices.revoked', 'device', deviceId)
     this.deps.reloadDirectory()
@@ -233,9 +238,7 @@ export class TeamAdminService {
     if (!session) {
       throw new TeamAdminError('not_found', 'No such session.')
     }
-    if (session.userId !== actor.id && !(await this.can(actor, 'sessions.manage'))) {
-      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
-    }
+    await this.requireMayEnd(actor, session.userId, 'sessions.manage')
     await this.deps.store.revokeSession(session.id, actor.id, 'revoked by admin')
     if (session.deviceId) {
       this.deps.revokeDevice(session.deviceId)
@@ -264,6 +267,20 @@ export class TeamAdminService {
   private async require(actor: TeamUser, permission: TeamPermission): Promise<void> {
     if (!(await this.can(actor, permission))) {
       throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
+    }
+  }
+
+  private async requireMayEnd(
+    actor: TeamUser,
+    userId: string | undefined,
+    permission: TeamPermission
+  ): Promise<void> {
+    const person = userId === undefined ? null : await this.deps.store.getUser(userId)
+    if (userId !== actor.id) {
+      await this.require(actor, permission)
+    }
+    if (!mayEndDevice(actor, userId, person?.role)) {
+      throw new TeamAdminError('forbidden', "Only the owner can end the owner's devices.")
     }
   }
 

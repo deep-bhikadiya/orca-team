@@ -1,0 +1,16 @@
+# Runs each person's terminals and agents under their own account inside the container.
+# The entrypoint needs root to set this up and gives it up before the server starts. After that, only the
+# small helper orca-as can change account; no-new-privileges is off so that it can.
+services:
+  orca:
+    user: '0:0'
+    cap_add: [SETUID, SETGID, SETPCAP, KILL]
+    security_opt: !override []
+    environment:
+      ORCA_TEAM_ACCOUNTS: '1'
+    volumes:
+      - people:/people
+
+volumes:
+  # Each person's own home folder.
+  people:

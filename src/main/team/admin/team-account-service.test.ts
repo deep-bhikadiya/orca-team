@@ -100,7 +100,7 @@ describe('team account', () => {
     const { mia, revoked, change, matches } = await setUp()
     const guesses = await Promise.all(Array.from({ length: 12 }, () => change('a-wrong-guess')))
     expect(guesses.every((guess) => !guess.ok)).toBe(true)
-    expect(store.listAudit({ actorUserId: mia.id })).toHaveLength(10)
+    expect(store.listAudit({ personId: mia.id })).toHaveLength(10)
     expect((await change('first-password')).ok).toBe(false)
     expect(await matches('first-password')).toBe(true)
     expect(revoked).toEqual([])

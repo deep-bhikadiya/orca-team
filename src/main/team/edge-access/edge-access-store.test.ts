@@ -19,7 +19,7 @@ const TOKEN = { endpoint: ENDPOINT, clientId: 'made-up.access', clientSecret: 'm
 function secretStore(gap: string | null = null): SecretStore {
   return {
     isEncryptionAvailable: () => true,
-    encryptString: (text) => Buffer.from(text).map((byte) => byte ^ 0x5a),
+    encryptString: (text) => Buffer.from(Buffer.from(text).map((byte) => byte ^ 0x5a)),
     decryptString: (cipher) => Buffer.from(cipher.map((byte) => byte ^ 0x5a)).toString(),
     describeProtectionGap: () => gap
   }
