@@ -113,6 +113,11 @@ export class TeamSignInService {
     clientKind: Exclude<TeamClientKind, 'pairing'>
     deviceName?: string
   }): Promise<TeamSignInResult> {
+    return this.startSession(await this.authenticate(input), input.clientKind, input.deviceName)
+  }
+
+  /** The active person with this email and password. Starts no session and links no device. */
+  async authenticate(input: { email: string; password: string }): Promise<TeamUser> {
     if (!(await this.store.getOwner())) {
       throw new TeamSignInError('not_set_up', 'This team server has not been set up yet.')
     }
@@ -130,7 +135,7 @@ export class TeamSignInService {
       }
       throw new TeamSignInError('invalid_credentials', GENERIC_FAILURE)
     }
-    return this.startSession(user, input.clientKind, input.deviceName)
+    return user
   }
 
   /** Creates the member from an invite, then signs them in on this device. */

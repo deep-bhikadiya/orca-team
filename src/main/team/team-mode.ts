@@ -74,8 +74,14 @@ export function startOrcaTeamMode(
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
+  const github = new TeamGithubAccounts(store)
   setTeamHttpHandler(
-    createTeamHttpRoutes(service, undefined, parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]))
+    createTeamHttpRoutes(
+      service,
+      undefined,
+      parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]),
+      github
+    )
   )
   const admin = new TeamAdminService({
     store,
@@ -89,7 +95,6 @@ export function startOrcaTeamMode(
     }
   })
   const access = new TeamAccessService({ store, reloadDirectory: requestTeamDirectoryReload })
-  const github = new TeamGithubAccounts(store)
   github
     .load()
     .catch((error: unknown) => console.warn('[team] could not load GitHub accounts:', error))

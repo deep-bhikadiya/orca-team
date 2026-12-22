@@ -23,8 +23,22 @@ async function unseal(sealed: string): Promise<string> {
   return store.decryptStringAsync ? store.decryptStringAsync(cipher) : store.decryptString(cipher)
 }
 
+/** A token that could not be connected. The message never holds the token. */
+export class TeamGithubError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TeamGithubError'
+  }
+}
+
+const UNREACHABLE = 'GitHub could not check that token right now. Try again in a few minutes.'
+
 /** Asks GitHub who the token belongs to; refuses tokens GitHub rejects. */
 export const checkGithubToken: GithubTokenCheck = async (token) => {
+  // Checked first because fetch repeats a header value it can't send, the token, in its error.
+  if (!/^[\w-]+$/.test(token)) {
+    throw new TeamGithubError('That does not look like a GitHub token.')
+  }
   const response = await fetch('https://api.github.com/user', {
     headers: {
       authorization: `Bearer ${token}`,
@@ -32,9 +46,13 @@ export const checkGithubToken: GithubTokenCheck = async (token) => {
       'user-agent': 'orca-team'
     },
     signal: AbortSignal.timeout(15_000)
+  }).catch(() => {
+    throw new TeamGithubError(UNREACHABLE)
   })
   if (!response.ok) {
-    throw new Error('GitHub did not accept that token.')
+    throw new TeamGithubError(
+      response.status === 401 ? 'GitHub did not accept that token.' : UNREACHABLE
+    )
   }
   const body: unknown = await response.json()
   const login =
@@ -42,7 +60,7 @@ export const checkGithubToken: GithubTokenCheck = async (token) => {
       ? body.login
       : null
   if (!login) {
-    throw new Error('GitHub did not say who that token belongs to.')
+    throw new TeamGithubError('GitHub did not say who that token belongs to.')
   }
   return { login, scopes: response.headers.get('x-oauth-scopes') }
 }
@@ -118,7 +136,7 @@ export class TeamGithubAccounts {
 }
 
 const NOT_CONNECTED =
-  'Connect your GitHub account in Orca Team (team.github.connect) to use GitHub from this session.'
+  'Connect your GitHub account to use GitHub from this session: open /team/github on your Orca Team address, then start a new terminal.'
 
 /** The GitHub environment for one person's session: their own token, or a refusal that never falls
  *  back to the server account's GitHub login. Null for the owner without a token: their server's
