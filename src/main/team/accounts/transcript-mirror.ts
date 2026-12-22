@@ -64,6 +64,12 @@ async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void>
 }
 
 const followed = new Set<string>()
+/** The server's name for each conversation, and the account it belongs to. */
+const owners = new Map<string, number>()
+
+export function transcriptOwner(path: string): number | undefined {
+  return owners.get(path)
+}
 
 async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
   const stat = await lstat(path).catch(() => null)
@@ -85,6 +91,9 @@ async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
   const known = await lstat(own).catch(() => null)
   // An existing name for someone else's conversation, or for this one already.
   if (known && (known.ino === stat.ino || known.uid !== tree.uid)) {
+    if (known.ino === stat.ino) {
+      owners.set(own, tree.uid)
+    }
     return
   }
   if (isNew) {
@@ -95,7 +104,12 @@ async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
   await link(path, fresh)
   const linked = await lstat(fresh)
   // The path may have become something else since; what was linked can't.
-  await (linked.isFile() && linked.uid === tree.uid ? rename(fresh, own) : unlink(fresh))
+  if (linked.isFile() && linked.uid === tree.uid) {
+    owners.set(own, tree.uid)
+    await rename(fresh, own)
+  } else {
+    await unlink(fresh)
+  }
 }
 
 /** Agents save files for their own account only, whatever the folder says. */
