@@ -1,6 +1,7 @@
 import {
   ArrowUpCircle,
   Info,
+  KeyRound,
   Monitor,
   RefreshCw,
   Server,
@@ -26,6 +27,8 @@ type RuntimeServerRowMenuProps = {
   showMakeLocalDefault?: boolean
   /** null hides the item; otherwise whether the route is already linked. */
   sshAccessLinked: boolean | null
+  /** Orca Team: absent when no Cloudflare Access token can apply to this server. */
+  onEdgeAccess?: () => void
   detailsExpanded: boolean
   actionBusy: boolean
   isBusy: boolean
@@ -51,6 +54,7 @@ export function RuntimeServerRowMenuItems({
   showMakeDefault,
   showMakeLocalDefault = false,
   sshAccessLinked,
+  onEdgeAccess,
   detailsExpanded,
   actionBusy,
   isBusy,
@@ -109,6 +113,12 @@ export function RuntimeServerRowMenuItems({
           {sshAccessLinked
             ? t('auto.components.settings.serverList.sshAccessLinked', 'SSH route…')
             : t('auto.components.settings.serverList.sshAccess', 'Connect through SSH…')}
+        </DropdownMenuItem>
+      ) : null}
+      {onEdgeAccess ? (
+        <DropdownMenuItem onSelect={onEdgeAccess}>
+          <KeyRound />
+          {t('settings.edgeAccess.menu', 'Cloudflare Access token…')}
         </DropdownMenuItem>
       ) : null}
       {onCheckForUpdates ? (

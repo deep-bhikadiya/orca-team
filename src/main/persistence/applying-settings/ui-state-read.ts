@@ -38,7 +38,7 @@ import {
 import { stripMainOwnedTelemetryMarkerFromUI } from './ui-interaction-merge'
 
 export function getPersistedUI(
-  state: PersistedState,
+  state: Pick<PersistedState, 'ui'>,
   activeView: PersistedState['ui']['activeView']
 ): PersistedState['ui'] {
   const uiState = stripMainOwnedTelemetryMarkerFromUI(state.ui)

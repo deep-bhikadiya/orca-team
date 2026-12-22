@@ -1,3 +1,4 @@
+import { withoutCallersView } from '../../team/views/team-person-views'
 import { activityMarkRegistryForStore } from './activity-marks/activity-mark-registry'
 import { publishEveryonesActivityMarkChanges } from './activity-marks/teammate-activity-marks'
 import {
@@ -37,7 +38,7 @@ export abstract class OrcaRuntimeWithWindowlessReadMarks extends OrcaRuntimeWith
     if (!this.store) {
       throw new Error('runtime_unavailable')
     }
-    await updateStoreUIWithHookTrust(this.store, updates)
+    await updateStoreUIWithHookTrust(this.store, withoutCallersView(updates))
     return this.getUIState()
   }
 

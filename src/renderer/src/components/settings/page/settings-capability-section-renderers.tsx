@@ -1,6 +1,7 @@
 import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { AccountsPane } from '../accounts/AccountsPane'
+import { TeamAccountsPane } from '../team/TeamAccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
@@ -145,7 +146,7 @@ export function renderAccountsSettingsSection(
           wslCapabilitiesLoading={terminal.localWindowsRuntimeCapabilities.isLoading}
         />
       ) : (
-        <AccountsPane
+        <TeamAccountsPane
           key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
           nativeAccounts={model.nativeAccounts}
           onAccountLocationChange={model.releaseNativeAccounts}

@@ -6,6 +6,7 @@ import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
 import { TeamAccessNotices, addStoppedNotices } from './admin/team-access-notices'
 import { TeamRoleService } from './admin/team-role-service'
+import { TeamPersonViews, setTeamPersonViews } from './views/team-person-views'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
@@ -99,8 +100,10 @@ export function startOrcaTeamMode(
           addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project))
       })
     : undefined
+  const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
+  setTeamPersonViews(views)
   const syncAccounts = (): void => void serverAccounts?.sync()
-  keepTeamDirectoryFresh(directory, store, syncAccounts, (userIds) =>
+  keepTeamDirectoryFresh(directory, store, views.load(), syncAccounts, (userIds) =>
     rpc.reconnectTeamMembers(userIds)
   )
   if (serverAccounts) {
@@ -254,6 +257,7 @@ export function requestTeamDirectoryReload(): void {
 function keepTeamDirectoryFresh(
   directory: TeamDirectory,
   store: TeamStoreRemote,
+  ready: Promise<void>,
   onLoaded: () => void,
   onAccessChanged: (userIds: readonly string[]) => void
 ): void {
@@ -276,5 +280,5 @@ function keepTeamDirectoryFresh(
     )
   }
   requestReload = reload
-  reload()
+  void ready.then(reload)
 }

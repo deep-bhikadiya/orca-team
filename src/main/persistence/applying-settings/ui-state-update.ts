@@ -50,7 +50,7 @@ import {
 } from './ui-interaction-merge'
 
 export type UIUpdateOperations = {
-  state: PersistedState
+  state: Pick<PersistedState, 'ui'>
   removeRetainedBlob: (
     slot: Parameters<ProtectedSecretPersistence['removeRetainedBlob']>[0]
   ) => void

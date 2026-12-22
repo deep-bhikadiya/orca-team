@@ -203,6 +203,8 @@ export function RuntimeHostAccessForm({
           id="runtime-server-verification-error"
           failure={failure}
           endpoint={parsed.ok ? parsed.value.displayEndpoint : null}
+          dialed={parsed.ok ? parsed.value.pairing.endpoint : null}
+          onEdgeAccessChanged={() => onSubmit(tunnelOverrideEnabled)}
         />
       ) : null}
 

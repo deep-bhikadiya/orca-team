@@ -2574,6 +2574,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.projects.grant': TeamProjectGrantParams,
   'team.projects.list': TeamProjectListParams,
   'team.projects.revoke': TeamProjectRevokeParams,
+  'team.providerKeys': null,
   'team.roles.get': null,
   'team.roles.setPermission': TeamRolePermissionParams,
   'team.sessionAccess.grant': TeamSessionGrantParams,

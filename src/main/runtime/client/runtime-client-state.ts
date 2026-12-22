@@ -1,4 +1,5 @@
 import { clientOnboardingUI } from './client-onboarding-ui'
+import { callersView, recordFeature, withoutCallersView } from '../../team/views/team-person-views'
 import type { RuntimeBrowserClientPage } from '../browser/client-pages/runtime-browser-client-page'
 import { TEAMMATE_HOMES_SESSION_PARTITION } from '../../../shared/workspace-session/teammate-homes-session-partition'
 import { toWireWorkspaceId } from '../session-tabs/person/person-workspace-target'
@@ -249,7 +250,7 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
     if (!this.store?.getUI) {
       throw new Error('runtime_unavailable')
     }
-    return clientOnboardingUI(this.store.getUI(), this.authoritativeWindowId)
+    return clientOnboardingUI(callersView(this.store.getUI()), this.authoritativeWindowId)
   }
 
   getWorkspaceSessionForHost(hostId: ExecutionHostId): WorkspaceSessionState | null {
@@ -260,7 +261,7 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
     if (!this.store?.getUI || !this.store.updateUI) {
       throw new Error('runtime_unavailable')
     }
-    this.store.updateUI(updates)
+    this.store.updateUI(withoutCallersView(updates))
     return this.getUIState()
   }
 
@@ -313,10 +314,7 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
   }
 
   recordFeatureInteraction(id: FeatureInteractionId): PersistedUIState {
-    if (!this.store?.recordFeatureInteraction) {
-      throw new Error('runtime_unavailable')
-    }
-    return clientOnboardingUI(this.store.recordFeatureInteraction(id), this.authoritativeWindowId)
+    return clientOnboardingUI(recordFeature(this.store, id), this.authoritativeWindowId)
   }
 
   getClientSettings() {

@@ -143,9 +143,12 @@ works on the Mac. Set these up again:
 ## AI sign-ins and API keys
 
 [shared-providers.md](shared-providers.md) explains the two ways to share providers and when a personal
-plan may not be shared. In the container the commands are:
+plan may not be shared.
 
-**Shared login.** Each command prints a link or a code to finish in your own browser:
+**Shared login.** The owner or an admin adds the accounts in Orca under **Settings › AI provider
+accounts**, with **+** next to Claude or Codex: open the page it shows, sign in, and for Claude paste the
+code back. The same page chooses the default, signs in again and removes an account. The container's
+command line does the same; each command prints a link or a code to finish in your own browser:
 
 ```bash
 docker compose exec -u orca orca orca-ide account add --agent claude

@@ -14,6 +14,7 @@ import type {
   TeamDevice,
   TeamInvite,
   TeamProjectAccess,
+  TeamProviderKeys,
   TeamRole,
   TeamSessionAccess,
   TeamSessionAccessLevel,
@@ -202,3 +203,6 @@ export const setTeamSessionAccess = (
   level
     ? callRuntimeRpc(target, 'team.sessionAccess.grant', { userId, terminal, level }, TIMEOUT)
     : callRuntimeRpc(target, 'team.sessionAccess.revoke', { userId, terminal }, TIMEOUT)
+
+export const readTeamProviderKeys = (target: RuntimeClientTarget): Promise<TeamProviderKeys> =>
+  callRuntimeRpc(target, 'team.providerKeys', undefined, { ...TIMEOUT, background: true })
