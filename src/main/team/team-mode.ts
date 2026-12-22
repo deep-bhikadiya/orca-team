@@ -1,5 +1,11 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
-import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
+import { TeamAdminService } from './admin/team-admin-service'
+import { TeamAccessService } from './admin/team-access-service'
+import { setTeamRuntime } from './admin/team-runtime'
+import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
+import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { setTeamHttpHandler } from './http/team-http-registry'
@@ -24,7 +30,10 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 }
 
 export function startOrcaTeamMode(
-  rpc: Pick<OrcaRuntimeRpcServer, 'createPairingOffer'>,
+  rpc: Pick<
+    TeamRuntimeRpcServer,
+    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices'
+  >,
   userDataPath: string,
   pairingAddress: string | null,
   env: NodeJS.ProcessEnv = process.env
@@ -65,6 +74,43 @@ export function startOrcaTeamMode(
     directory.noteLink(deviceId, user)
   )
   setTeamHttpHandler(createTeamHttpRoutes(service))
+  const admin = new TeamAdminService({
+    store,
+    revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
+    listPairedDevices: () => rpc.listTeamPairedDevices(),
+    reloadDirectory: requestTeamDirectoryReload,
+    publicAddress: address ?? null,
+    onAccessEnded: (userId) => {
+      github.forget(userId)
+      store.removeGithubConnection(userId).catch(() => {})
+    }
+  })
+  const access = new TeamAccessService({ store, reloadDirectory: requestTeamDirectoryReload })
+  const github = new TeamGithubAccounts(store)
+  github
+    .load()
+    .catch((error: unknown) => console.warn('[team] could not load GitHub accounts:', error))
+  // An empty gh config: a session without its person's token never falls back to the server's login.
+  const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
+  mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
+  setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
+  setTeamRuntime({ store, directory, admin, access, github })
+  setTeamStartRecorder((person, handle) => {
+    if (handle) {
+      directory.noteTerminalOwner(handle, person.id)
+      store
+        .recordTerminalOwner({ handle, userId: person.id })
+        .catch((error: unknown) => console.warn('[team] could not record a terminal owner:', error))
+    }
+    store
+      .appendAudit({
+        actorUserId: person.id,
+        action: 'terminal.started',
+        targetType: 'user',
+        targetId: person.id
+      })
+      .catch((error: unknown) => console.warn('[team] could not record a terminal start:', error))
+  })
   return true
 }
 
@@ -73,10 +119,19 @@ const RETRY_MAX_MS = 30_000
 
 export async function reloadTeamDirectory(
   directory: TeamDirectory,
-  store: Pick<TeamStoreRemote, 'listUsers' | 'listDevices'>
+  store: Pick<
+    TeamStoreRemote,
+    'listUsers' | 'listDevices' | 'listProjectAccess' | 'listTerminalOwners' | 'listSessionAccess'
+  >
 ): Promise<void> {
-  const [users, links] = await Promise.all([store.listUsers(true), store.listDevices()])
-  directory.replace(users, links)
+  const [users, links, projects, owners, grants] = await Promise.all([
+    store.listUsers(true),
+    store.listDevices(),
+    store.listProjectAccess(),
+    store.listTerminalOwners(),
+    store.listSessionAccess()
+  ])
+  directory.replace(users, links, projects, { owners, grants })
 }
 
 let requestReload: (() => void) | null = null

@@ -1,0 +1,242 @@
+// Orca Team: team administration over Orca's RPC. Callable by every signed-in person (permission
+// 'workspace'); each handler checks the caller's team permissions itself.
+import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
+import {
+  TeamDeviceIdParams,
+  TeamGithubConnectParams,
+  TeamInviteCreateParams,
+  TeamInviteListParams,
+  TeamInviteRevokeParams,
+  TeamProjectGrantParams,
+  TeamProjectListParams,
+  TeamProjectRevokeParams,
+  TeamSetRoleParams,
+  TeamSetSettingParams,
+  TeamSessionGrantParams,
+  TeamSessionIdParams,
+  TeamSessionRevokeAccessParams,
+  TeamSetStatusParams,
+  TeamUserIdParams
+} from '../../../shared/rpc-contract/team/team-admin-params'
+import type { TeamUser } from '../store/team-store-types'
+import { requireTeamRuntime, resolveTeamActor, type TeamRuntime } from './team-runtime'
+
+async function withActor<T>(
+  ctx: RpcContext,
+  run: (team: TeamRuntime, actor: TeamUser) => Promise<T>
+): Promise<T> {
+  const team = requireTeamRuntime()
+  return run(team, await resolveTeamActor(team, ctx.callerScope))
+}
+
+export const TEAM_ADMIN_METHODS = [
+  defineMethod({
+    name: 'team.me',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.admin.me(actor))
+  }),
+  defineMethod({
+    name: 'team.members.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ members: await team.admin.listMembers(actor) }))
+  }),
+  defineMethod({
+    name: 'team.members.setRole',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSetRoleParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.admin.setRole(actor, params.userId, params.role))
+  }),
+  defineMethod({
+    name: 'team.members.setStatus',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSetStatusParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.admin.setStatus(actor, params.userId, params.status))
+  }),
+  defineMethod({
+    name: 'team.members.resetAccess',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamUserIdParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.admin.resetAccess(actor, params.userId))
+  }),
+  defineMethod({
+    name: 'team.invites.create',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamInviteCreateParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.admin.createInvite(actor, params))
+  }),
+  defineMethod({
+    name: 'team.invites.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamInviteListParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => ({
+        invites: await team.admin.listInvites(actor, params.includeClosed)
+      }))
+  }),
+  defineMethod({
+    name: 'team.invites.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamInviteRevokeParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeInvite(actor, params.inviteId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.settings.get',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ settings: await team.admin.getSettings(actor) }))
+  }),
+  defineMethod({
+    name: 'team.settings.set',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSetSettingParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.setSetting(actor, params.key, params.value)
+        return { saved: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.devices.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ devices: await team.admin.listDevices(actor) }))
+  }),
+  defineMethod({
+    name: 'team.devices.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamDeviceIdParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeDevice(actor, params.deviceId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.sessions.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({ sessions: await team.admin.listSessions(actor) }))
+  }),
+  defineMethod({
+    name: 'team.sessions.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSessionIdParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.admin.revokeSession(actor, params.sessionId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.projects.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectListParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => ({
+        grants: await team.access.listProjectAccess(actor, params.userId)
+      }))
+  }),
+  defineMethod({
+    name: 'team.projects.grant',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectGrantParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.access.grantProject(actor, params))
+  }),
+  defineMethod({
+    name: 'team.projects.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamProjectRevokeParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.access.revokeProject(actor, params.userId, params.projectId)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.sessionAccess.list',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => ({
+        grants: await team.access.listSessionAccess(actor)
+      }))
+  }),
+  defineMethod({
+    name: 'team.sessionAccess.grant',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSessionGrantParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.access.grantSessionAccess(actor, params))
+  }),
+  defineMethod({
+    name: 'team.sessionAccess.revoke',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamSessionRevokeAccessParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.access.revokeSessionAccess(actor, params.userId, params.terminal)
+        return { revoked: true }
+      })
+  }),
+  defineMethod({
+    name: 'team.github.status',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.github.status(actor))
+  }),
+  defineMethod({
+    name: 'team.github.connect',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamGithubConnectParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, (team, actor) => team.github.connect(actor, params.token))
+  }),
+  defineMethod({
+    name: 'team.github.disconnect',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) =>
+      withActor(ctx, async (team, actor) => {
+        await team.github.disconnect(actor)
+        return { connected: false }
+      })
+  })
+]

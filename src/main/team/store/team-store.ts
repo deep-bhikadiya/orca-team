@@ -192,6 +192,21 @@ export class TeamStore {
   listSessionAccess(filter: { userId?: string; agentSessionId?: string } = {}) {
     return grants.listSessionAccess(this.db, filter)
   }
+  recordTerminalOwner(input: { handle: string; userId: string }) {
+    return grants.recordTerminalOwner(this.db, input, this.clock())
+  }
+  listTerminalOwners() {
+    return grants.listTerminalOwners(this.db)
+  }
+  setGithubConnection(input: Omit<grants.TeamGithubConnection, 'connectedAt'>) {
+    return grants.setGithubConnection(this.db, input, this.clock())
+  }
+  removeGithubConnection(userId: string) {
+    return grants.removeGithubConnection(this.db, userId)
+  }
+  listGithubConnections() {
+    return grants.listGithubConnections(this.db)
+  }
   getSetting(key: string) {
     return grants.getSetting(this.db, key)
   }

@@ -34,12 +34,16 @@ Passwords need at least 10 characters. A second call answers `409`: there is onl
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
-- Desktop app: Settings → Remote Orca Servers → add the server with the pairing link.
-- CLI: `orca environment add --name team --pairing-code '<pairingUrl>'`.
-- Browser: the sign-in page arrives with the browser sign-in issue; until then use the desktop app.
+- Desktop app and CLI: open `https://code.sedani.digital/team/sign-in?for=app` in a browser (the
+  sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
+  Settings → Remote Orca Servers → Add server and paste it; in a terminal run
+  `orca environment add --name team --pairing-code '<code>'`.
+- Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
+  opens already connected as you.
 
-New members join through an invite (`POST /team/api/invites/redeem` with the invite token, email,
-display name and password); the admin console that creates invites arrives with the admin issue.
+New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
+password, and land in Orca Web signed in. Admins create invites with the `team.invites.create` RPC
+method until the admin console arrives.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
 the window passes.
@@ -64,3 +68,54 @@ keep pairing links to yourself.
 Remove `ORCA_TEAM_MODE` from the LaunchDaemon and restart. Accounts stay in
 `<userData>/orca-team/team.db` for when team mode is turned on again; devices linked to members then
 behave like any other paired device, so revoke them first if those people should lose access.
+
+## Who did what
+
+Every terminal and agent a person starts carries their identity: `GIT_AUTHOR_NAME`,
+`GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` (their git name and email if set,
+otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA_TEAM_USER_EMAIL` and
+`ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
+team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
+owner's identity.
+
+## Project access
+
+Members see and work only in the projects an admin granted them; the owner and admins see every
+project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins grant and remove
+access with the `team.projects.grant`, `team.projects.revoke` and `team.projects.list` RPC methods
+until the admin console arrives.
+
+For a member, Orca refuses any call that names a project they were not granted, and keeps the
+project, worktree, terminal and agent lists to their projects. Two limits apply in this version:
+
+- The live workspace layout and client event streams are narrowed too. Tab titles in the session tab
+  stream are not yet, so a member may see another project's terminal tab titles.
+- Every member's terminals run as the same service account, so a member's shell can read other
+  checkouts on disk. Treat project access as an organizational boundary, not an OS one.
+
+## Session privacy
+
+Each terminal and agent session belongs to the person who started it, and stays theirs across server
+restarts. Other members can't read or drive it. The owner and admins can see every session, and an
+admin can let a member watch (`view`) or drive (`control`) someone else's session with the
+`team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
+manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
+which is where CLI agents run.
+
+## Each person's own GitHub account
+
+Members connect their own GitHub account so `git` and `gh` in their sessions act as them. Create a
+fine-grained personal access token on GitHub (limit it to the team's organization and the
+repositories you work on), then connect it with the `team.github.connect` RPC method
+(`team.github.status` and `team.github.disconnect` too) until the admin console has a form for it.
+Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
+gives it only to that person's terminals and agents (`GH_TOKEN`, plus a git credential helper for
+github.com).
+
+A member who has not connected gets a clear "connect your GitHub account" error from git and `gh`,
+never the server account's GitHub login. The owner keeps the server's own GitHub setup until they
+connect a token. Removing or resetting a member forgets their token.
+
+Every member's sessions run as the same service account, so a determined member could read another
+running session's environment on the server. Keep tokens fine-grained and short-lived, and revoke a
+token on GitHub if you suspect misuse.

@@ -130,6 +130,31 @@ function applyTeamStoreV1(db: SyncDatabase): void {
   }
 }
 
+/** Who started each terminal, so a member's terminals stay theirs across restarts. A new table: older
+ *  builds ignore it, so it does not raise the write floor. */
+const TEAM_STORE_V2 = `
+  CREATE TABLE terminal_owners (
+    handle TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id),
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX terminal_owners_user ON terminal_owners(user_id);
+`
+
+/** Each person's own GitHub connection. The token is sealed by the host's secret store before it is
+ *  written; this file never holds it in the clear. */
+const TEAM_STORE_V3 = `
+  CREATE TABLE user_github (
+    user_id TEXT PRIMARY KEY REFERENCES users(id),
+    login TEXT NOT NULL,
+    sealed_token TEXT NOT NULL,
+    scopes TEXT,
+    connected_at INTEGER NOT NULL
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
-  { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 }
+  { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V3, apply: (db) => db.exec(TEAM_STORE_V3) }
 ]

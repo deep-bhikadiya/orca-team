@@ -238,3 +238,67 @@ export function listAudit(
 export function pruneAudit(db: SyncDatabase, before: number): number {
   return Number(db.prepare('DELETE FROM audit_log WHERE at < ?').run(before).changes)
 }
+
+export type TeamTerminalOwner = { handle: string; userId: string; createdAt: number }
+
+export function recordTerminalOwner(
+  db: SyncDatabase,
+  input: { handle: string; userId: string },
+  now: number
+): void {
+  if (!input.handle || !input.userId) {
+    throw new TeamStoreError('invalid_argument', 'A terminal handle and person are required.')
+  }
+  db.prepare(
+    `INSERT INTO terminal_owners (handle, user_id, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(handle) DO NOTHING`
+  ).run(input.handle, input.userId, now)
+}
+
+export function listTerminalOwners(db: SyncDatabase): TeamTerminalOwner[] {
+  return db
+    .prepare('SELECT handle, user_id, created_at FROM terminal_owners ORDER BY created_at')
+    .all()
+    .map((row) => ({
+      handle: String(row.handle),
+      userId: String(row.user_id),
+      createdAt: Number(row.created_at)
+    }))
+}
+
+export type TeamGithubConnection = {
+  userId: string
+  login: string
+  sealedToken: string
+  scopes: string | null
+  connectedAt: number
+}
+
+export function setGithubConnection(
+  db: SyncDatabase,
+  input: Omit<TeamGithubConnection, 'connectedAt'>,
+  now: number
+): void {
+  db.prepare(
+    `INSERT INTO user_github (user_id, login, sealed_token, scopes, connected_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET login = excluded.login, sealed_token = excluded.sealed_token,
+       scopes = excluded.scopes, connected_at = excluded.connected_at`
+  ).run(input.userId, input.login, input.sealedToken, input.scopes, now)
+}
+
+export function removeGithubConnection(db: SyncDatabase, userId: string): void {
+  db.prepare('DELETE FROM user_github WHERE user_id = ?').run(userId)
+}
+
+export function listGithubConnections(db: SyncDatabase): TeamGithubConnection[] {
+  return db
+    .prepare('SELECT user_id, login, sealed_token, scopes, connected_at FROM user_github')
+    .all()
+    .map((row) => ({
+      userId: String(row.user_id),
+      login: String(row.login),
+      sealedToken: String(row.sealed_token),
+      scopes: row.scopes === null ? null : String(row.scopes),
+      connectedAt: Number(row.connected_at)
+    }))
+}

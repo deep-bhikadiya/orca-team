@@ -92,6 +92,7 @@ import { STRUCTURED_AGENT_SESSION_AGENTS_METHODS } from './structured-sessions/c
 import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { AGENT_ACTIVITY_METHODS } from './workspaces/agent-activity-methods'
 import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
+import { TEAM_ADMIN_METHODS } from '../../../team/admin/team-admin-methods'
 import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { WINDOW_OWNERSHIP_METHODS } from './window-ownership/window-ownership'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
@@ -196,6 +197,7 @@ const SERVICE_RPC_METHODS = [
   ...TERMINAL_ORPHAN_METHODS,
   ...TERMINAL_METHODS,
   ...TERMINAL_DAEMON_METHODS,
+  ...TEAM_ADMIN_METHODS,
   ...CLIENT_UI_METHODS,
   ...WINDOW_OWNERSHIP_METHODS,
   ...NATIVE_CHAT_METHODS
