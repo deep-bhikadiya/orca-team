@@ -1161,6 +1161,7 @@ import {
   TeamSetStatusParams,
   TeamUserIdParams
 } from './team/team-admin-params'
+import { TeamAuditListParams } from './team/team-audit-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
 import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
 import {
@@ -2551,6 +2552,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'status.get': StatusGetParams,
   'team.account.changePassword': TeamChangePasswordParams,
   'team.account.signOut': null,
+  'team.audit.list': TeamAuditListParams,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,
   'team.github.connect': TeamGithubConnectParams,

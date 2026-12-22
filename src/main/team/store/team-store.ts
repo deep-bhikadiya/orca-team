@@ -226,7 +226,7 @@ export class TeamStore {
   appendAudit(input: grants.TeamAuditInput) {
     return grants.appendAudit(this.db, input, this.clock())
   }
-  listAudit(options: { limit?: number; beforeId?: number; actorUserId?: string } = {}) {
+  listAudit(options: { limit?: number; beforeId?: number; personId?: string } = {}) {
     return grants.listAudit(this.db, options)
   }
   pruneAudit(before: number) {

@@ -4,6 +4,7 @@ import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/fo
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type {
+  TeamActivityPage,
   TeamDevice,
   TeamInvite,
   TeamProjectAccess,
@@ -67,19 +68,45 @@ export const readTeamDevices = async (target: RuntimeClientTarget): Promise<Team
 export const endTeamDevice = (target: RuntimeClientTarget, deviceId: string): Promise<unknown> =>
   callRuntimeRpc(target, 'team.devices.revoke', { deviceId }, TIMEOUT)
 
-/** Every project on the server, and the ids this person was granted. */
-export async function readTeamProjects(
+/** One page of the activity log, newest first. */
+export const readTeamActivity = (
   target: RuntimeClientTarget,
-  userId: string
-): Promise<{ projects: TeamProject[]; granted: ReadonlySet<string> }> {
-  const [{ repos }, { folderWorkspaces }, { grants }] = await Promise.all([
+  input: { beforeId?: number; userId?: string }
+): Promise<TeamActivityPage> => callRuntimeRpc(target, 'team.audit.list', input, TIMEOUT)
+
+export const readTeamProjectNames = async (
+  target: RuntimeClientTarget
+): Promise<ReadonlyMap<string, string>> =>
+  new Map((await listTeamProjects(target)).map((project) => [project.id, project.name]))
+
+async function listTeamProjects(target: RuntimeClientTarget): Promise<TeamProject[]> {
+  const [{ repos }, { folderWorkspaces }] = await Promise.all([
     callRuntimeRpc<{ repos: Repo[] }>(target, 'repo.list', { deferInlineIcons: true }, TIMEOUT),
     callRuntimeRpc<{ folderWorkspaces: FolderWorkspace[] }>(
       target,
       'folderWorkspace.list',
       undefined,
       TIMEOUT
-    ),
+    )
+  ])
+  return [
+    ...repos.map((repo) => ({ id: repo.id, name: repo.displayName, path: repo.path })),
+    // The server names a folder workspace's project this way.
+    ...folderWorkspaces.map((folder) => ({
+      id: `folder:${folder.id}`,
+      name: folder.name,
+      path: folder.folderPath
+    }))
+  ].toSorted((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Every project on the server, and the ids this person was granted. */
+export async function readTeamProjects(
+  target: RuntimeClientTarget,
+  userId: string
+): Promise<{ projects: TeamProject[]; granted: ReadonlySet<string> }> {
+  const [projects, { grants }] = await Promise.all([
+    listTeamProjects(target),
     callRuntimeRpc<{ grants: TeamProjectAccess[] }>(
       target,
       'team.projects.list',
@@ -88,15 +115,7 @@ export async function readTeamProjects(
     )
   ])
   return {
-    projects: [
-      ...repos.map((repo) => ({ id: repo.id, name: repo.displayName, path: repo.path })),
-      // The server names a folder workspace's project this way.
-      ...folderWorkspaces.map((folder) => ({
-        id: `folder:${folder.id}`,
-        name: folder.name,
-        path: folder.folderPath
-      }))
-    ].toSorted((a, b) => a.name.localeCompare(b.name)),
+    projects,
     granted: new Set(grants.map((grant) => grant.projectId))
   }
 }
