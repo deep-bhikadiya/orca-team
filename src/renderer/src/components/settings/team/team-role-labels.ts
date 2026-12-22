@@ -31,7 +31,10 @@ export function teamPermissionHint(permission: TeamRoleChoice, t: Translate): st
       return t('settings.team.roles.rolesHint', 'Make someone an admin, or a member again.')
     case 'devices.manage':
       return t('settings.team.roles.devicesHint', "Except the owner's.")
-    default:
+    case 'access.projects.manage':
+    case 'access.sessions.manage':
+    case 'members.manage':
+    case 'team.audit.read':
       return null
   }
 }
