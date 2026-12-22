@@ -129,6 +129,10 @@ otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA
 team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
 
+**Settings › Team** has an **Activity** list for people who may read it: who signed in, invited or changed
+someone, gave access to a project, or started a session, newest first. Filter it by person to see what
+they did and what was done to them.
+
 ## Project access
 
 Members see and work only in the projects an admin granted them or they

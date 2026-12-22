@@ -3,6 +3,7 @@ import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
+import { listTeamActivity, TEAM_ACTIVITY_PAGE } from './team-audit-service'
 import { TEAM_ADMIN_METHODS } from './team-admin-methods'
 import { setTeamRuntime, type TeamRuntime } from './team-runtime'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
@@ -161,6 +162,42 @@ describe('team administration', () => {
     await admin.revokeSession(owner, session.id)
     expect(revoked).toEqual(['device-1', 'device-2'])
     expect(store.listSessions(other.id)).toEqual([])
+  })
+
+  it('reads the activity log to admins only, a page at a time, with what was done to a person', async () => {
+    const { admin, owner, join, store } = await setUp()
+    const member = await join('member', 'member@example.com')
+    const boss = await join('admin', 'admin@example.com')
+    await expect(listTeamActivity(remote(store), member, {})).rejects.toThrow('permission')
+    await admin.setRole(owner, member.id, 'admin')
+    const read = (options: { beforeId?: number; userId?: string }) =>
+      listTeamActivity(remote(store), boss, options)
+    expect((await read({ userId: member.id })).entries).toMatchObject([
+      {
+        action: 'members.role.changed',
+        actor: { name: 'Owner' },
+        target: { id: member.id, name: 'member@example.com' },
+        detail: { to: 'admin' }
+      },
+      { action: 'auth.sign_in', actor: { id: member.id }, target: { id: member.id } },
+      { action: 'members.invite.redeemed', actor: { id: member.id } }
+    ])
+    store.appendAudit({
+      action: 'access.session.granted',
+      actorUserId: owner.id,
+      detail: { terminal: 'handle', level: 'view' }
+    })
+    expect((await read({})).entries[0].detail).toEqual({ level: 'view' })
+    for (let index = 0; index < TEAM_ACTIVITY_PAGE; index++) {
+      store.appendAudit({ action: 'terminal.started', actorUserId: owner.id })
+    }
+    const first = await read({})
+    expect(first.entries).toHaveLength(TEAM_ACTIVITY_PAGE)
+    expect(first.more).toBe(true)
+    const next = await read({ beforeId: first.entries.at(-1)?.id })
+    expect(next.more).toBe(false)
+    expect(next.entries[0].action).toBe('access.session.granted')
+    expect(next.entries.at(-1)?.action).toBe('team.owner.created')
   })
 
   it('resets the owner password only for a call the server’s own socket stamped', async () => {
