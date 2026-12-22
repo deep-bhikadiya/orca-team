@@ -34,21 +34,18 @@ export async function shareSignIn(
   await mkdir(shared, { recursive: true })
   await chmod(shared, 0o777)
   const own = join(folder, file)
-  await moveBehindLink(own, join(shared, file), always)
+  const update = async (signedOutHere: boolean): Promise<void> => {
+    if (signedOutHere && !(await settled(own))) {
+      // Signed out, or the account was removed: the shared copy must not outlive that.
+      await rm(join(shared, file), { force: true })
+    }
+    await moveBehindLink(own, join(shared, file), always)
+  }
+  await update(!always)
   await openToAll(shared)
   // Each tool saves its sign-in for its own account only, and a new sign-in may replace the link.
   onFolderChange(shared, () => openToAll(shared))
-  onFolderChange(
-    folder,
-    async () => {
-      if (!(await settled(own))) {
-        // Signed out, or the account was removed: the shared copy must not outlive that.
-        await rm(join(shared, file), { force: true })
-      }
-      await moveBehindLink(own, join(shared, file), always)
-    },
-    file
-  )
+  onFolderChange(folder, () => update(true), file)
 }
 
 /** Moves a sign-in saved in one of the server's folders to the shared one and leaves a link behind. */
@@ -93,7 +90,8 @@ async function settled(path: string): Promise<Stats | null> {
 }
 
 async function openToAll(folder: string): Promise<void> {
-  for (const name of await readdir(folder)) {
+  // The folder goes away with its account.
+  for (const name of await readdir(folder).catch(() => [])) {
     const path = join(folder, name)
     const stat = await lstat(path).catch(() => null)
     if (!stat?.isFile() || (stat.mode & 0o066) === 0o066) {
