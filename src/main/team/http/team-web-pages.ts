@@ -2,6 +2,7 @@
 // posts to the team API and then opens Orca Web with the one-time pairing link it gets back.
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
+import { GITHUB_PAGE_BODY, GITHUB_PAGE_SCRIPT } from './team-github-page'
 
 const STYLE = `
 :root { color-scheme: light dark; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -12,8 +13,12 @@ p.lead { margin: 0 0 20px; opacity: .7; }
 label { display: block; font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
 input { box-sizing: border-box; width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; }
 button { margin-top: 20px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
+button.secondary { margin-top: 8px; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); }
 button:disabled { opacity: .5; cursor: default; }
 #error { color: #d33; font-size: 13px; min-height: 18px; margin-top: 12px; }
+#result { font-size: 13px; margin-top: 12px; }
+.help { font-size: 13px; opacity: .7; margin: 6px 0 0; }
+.help a { opacity: 1; }
 a { color: inherit; font-size: 13px; opacity: .7; }
 textarea { box-sizing: border-box; width: 100%; height: 96px; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: 12px ui-monospace, monospace; word-break: break-all; }
 ol { padding-left: 18px; margin: 12px 0 0; font-size: 13px; }
@@ -32,6 +37,7 @@ const SIGN_IN_BODY = `
     <button id="submit" type="submit">Sign in</button>
     <div id="error" role="alert"></div>
     <p><a id="mode-link" href="/team/sign-in?for=app">Signing in from the Orca desktop app or CLI?</a></p>
+    <p><a href="/team/github">Connect your GitHub account</a></p>
   </form>
   <section id="code" hidden>
     <p class="lead">Your sign-in code works once, for the next 10 minutes.</p>
@@ -60,7 +66,7 @@ const JOIN_BODY = `
   </form>
 </main>`
 
-// One script for both pages: the invite token is read from the fragment, which browsers never send.
+// One script for signing in and joining: the invite token is read from the fragment, which browsers never send.
 const SCRIPT = `
 const form = document.getElementById('form');
 const error = document.getElementById('error');
@@ -113,9 +119,16 @@ form.addEventListener('submit', async (event) => {
 });
 `
 
-export type TeamWebPage = 'sign-in' | 'join'
+export type TeamWebPage = 'sign-in' | 'join' | 'github'
+
+const PAGES: Record<TeamWebPage, { title: string; body: string; script: string }> = {
+  'sign-in': { title: 'Sign in', body: SIGN_IN_BODY, script: SCRIPT },
+  join: { title: 'Join the team', body: JOIN_BODY, script: SCRIPT },
+  github: { title: 'Your GitHub account', body: GITHUB_PAGE_BODY, script: GITHUB_PAGE_SCRIPT }
+}
 
 export function sendTeamWebPage(response: ServerResponse, page: TeamWebPage): void {
+  const { title, body, script } = PAGES[page]
   const nonce = randomUUID().replace(/-/g, '')
   const html = `<!doctype html>
 <html lang="en">
@@ -123,11 +136,11 @@ export function sendTeamWebPage(response: ServerResponse, page: TeamWebPage): vo
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${page === 'join' ? 'Join the team' : 'Sign in'} · Orca</title>
+<title>${title} · Orca</title>
 <style nonce="${nonce}">${STYLE}</style>
 </head>
-<body data-page="${page}">${page === 'join' ? JOIN_BODY : SIGN_IN_BODY}
-<script nonce="${nonce}">${SCRIPT}</script>
+<body data-page="${page}">${body}
+<script nonce="${nonce}">${script}</script>
 </body>
 </html>`
   response.writeHead(200, {

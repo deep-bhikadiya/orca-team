@@ -1,5 +1,6 @@
 // Orca Team: the team API on Orca's pairing listener, under /team/api/.
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { TeamGithubError, type TeamGithubAccounts } from '../github/team-github-accounts'
 import { TeamSignInError, type TeamSignInService } from '../auth/team-sign-in'
 import { TeamStoreError } from '../store/team-store-error'
 import type { TeamClientKind } from '../store/team-store-types'
@@ -18,8 +19,11 @@ import { redirectTo, sendTeamWebPage, type TeamWebPage } from './team-web-pages'
 export const TEAM_API_PREFIX = '/team/api/'
 const TEAM_PAGES = new Map<string, TeamWebPage>([
   ['/team/sign-in', 'sign-in'],
-  ['/team/join', 'join']
+  ['/team/join', 'join'],
+  ['/team/github', 'github']
 ])
+
+const GITHUB_ACTIONS = new Set(['status', 'connect', 'disconnect'])
 
 type SignInClientKind = Exclude<TeamClientKind, 'pairing'>
 
@@ -47,8 +51,35 @@ const SIGN_IN_ERROR_STATUS: Record<TeamSignInError['code'], number> = {
 export function createTeamHttpRoutes(
   service: TeamSignInService,
   throttle = new TeamSignInThrottle(),
-  isTrustedProxy: TrustedProxies = parseTrustedProxies(undefined)
+  isTrustedProxy: TrustedProxies = parseTrustedProxies(undefined),
+  github: Pick<TeamGithubAccounts, 'connect' | 'disconnect' | 'status'> | null = null
 ): (request: IncomingMessage, response: ServerResponse) => boolean {
+  /** Runs one attempt that proves who someone is, within the limits on failed attempts. */
+  async function limitFailures<T>(
+    request: IncomingMessage,
+    body: Record<string, unknown>,
+    attempt: (credentials: { email: string; password: string }) => Promise<T>
+  ): Promise<T> {
+    const email = requireString(body, 'email').trim().toLowerCase()
+    const keys = [`ip:${teamClientAddress(request, isTrustedProxy)}`, `email:${email}`]
+    if (throttle.isBlocked(keys)) {
+      throw new TeamHttpError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
+    }
+    try {
+      const result = await attempt({ email, password: requireString(body, 'password', 1024) })
+      throttle.clear([`email:${email}`])
+      return result
+    } catch (error) {
+      const failedAuth =
+        (error instanceof TeamSignInError && error.code === 'invalid_credentials') ||
+        (error instanceof TeamStoreError && error.code === 'invite_unusable')
+      if (failedAuth) {
+        throttle.recordFailure(keys)
+      }
+      throw error
+    }
+  }
+
   async function route(
     request: IncomingMessage,
     response: ServerResponse,
@@ -79,37 +110,35 @@ export function createTeamHttpRoutes(
       return
     }
     if (path === 'sign-in' || path === 'invites/redeem') {
-      const email = requireString(body, 'email').trim().toLowerCase()
-      const keys = [`ip:${teamClientAddress(request, isTrustedProxy)}`, `email:${email}`]
-      if (throttle.isBlocked(keys)) {
-        throw new TeamHttpError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
-      }
-      try {
+      const result = await limitFailures(request, body, (credentials) => {
         const common = {
-          email,
-          password: requireString(body, 'password', 1024),
+          ...credentials,
           clientKind: clientKindOf(body),
           deviceName: optionalString(body, 'deviceName')
         }
-        const result =
-          path === 'sign-in'
-            ? await service.signIn(common)
-            : await service.redeemInvite({
-                ...common,
-                token: requireString(body, 'token', 200),
-                displayName: requireString(body, 'displayName', 120)
-              })
-        throttle.clear([`email:${email}`])
-        sendTeamJson(response, 200, result)
-      } catch (error) {
-        const failedAuth =
-          (error instanceof TeamSignInError && error.code === 'invalid_credentials') ||
-          (error instanceof TeamStoreError && error.code === 'invite_unusable')
-        if (failedAuth) {
-          throttle.recordFailure(keys)
-        }
-        throw error
+        return path === 'sign-in'
+          ? service.signIn(common)
+          : service.redeemInvite({
+              ...common,
+              token: requireString(body, 'token', 200),
+              displayName: requireString(body, 'displayName', 120)
+            })
+      })
+      sendTeamJson(response, 200, result)
+      return
+    }
+    const githubAction = path.startsWith('github/') ? path.slice('github/'.length) : ''
+    if (github && GITHUB_ACTIONS.has(githubAction)) {
+      const person = await limitFailures(request, body, (credentials) =>
+        service.authenticate(credentials)
+      )
+      if (githubAction === 'connect') {
+        await github.connect(person, requireString(body, 'token', 500))
+      } else if (githubAction === 'disconnect') {
+        await github.disconnect(person)
       }
+      const { connected, login } = await github.status(person)
+      sendTeamJson(response, 200, { connected, login })
       return
     }
     throw new TeamHttpError(404, 'not_found', 'Not found.')
@@ -141,6 +170,8 @@ export function createTeamHttpRoutes(
           error: error.code,
           message: error.message
         })
+      } else if (error instanceof TeamGithubError) {
+        sendTeamJson(response, 400, { error: 'github_refused', message: error.message })
       } else if (error instanceof TeamStoreError) {
         const status = error.code === 'not_found' ? 404 : 400
         sendTeamJson(response, status, { error: error.code, message: error.message })

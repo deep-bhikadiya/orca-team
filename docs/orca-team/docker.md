@@ -72,6 +72,7 @@ The current server keeps running on port 6768 while you set this one up on 6769.
    address here, signing in on the trial would send you to the server that is still running.
 
    Check the limits too. They cover everybody's terminals and agents together.
+   `ORCA_TEAM_MEMORY` must stay below Docker's own memory limit; see [Disk and memory](#disk-and-memory).
 
 3. **Build and start it.** The build downloads the server for this release and stops if its checksum is
    wrong:
@@ -98,8 +99,7 @@ The current server keeps running on port 6768 while you set this one up on 6769.
 
    Always write `-u orca`. With the firewall on, `docker compose exec` without it opens a root shell.
 
-5. **Sign in** at `http://127.0.0.1:6769/` in a browser on the Mac, open a terminal and run `whoami`. It
-   prints `orca`. From another computer, forward the port first with
+5. **Sign in** at `http://127.0.0.1:6769/` in a browser on the Mac. From another computer, forward the port first with
    `ssh -L 6769:127.0.0.1:6769 you@your-mac` and open the same address there.
 
 6. **Add the AI providers**, [below](#ai-sign-ins-and-api-keys).
@@ -114,7 +114,9 @@ The current server keeps running on port 6768 while you set this one up on 6769.
    docker compose exec -u orca orca git clone https://github.com/example/project.git /workspaces/project
    ```
 
-   Then add each folder in Orca. `gh auth login` here is the server's own account, used by the owner's
+   Then add each one in Orca: **Add project** → **Browse folder**, type `/workspaces/project`, press
+   Return, **Select folder**, **Add Git Project**. Open a terminal in it and run `whoami`. It prints
+   `orca`. `gh auth login` here is the server's own account, used by the owner's
    sessions. Members use their own; see [team-sign-in.md](team-sign-in.md).
 
 Leave invites until after the switch: an invite link contains the address set at the time.
@@ -175,7 +177,15 @@ ORCA_TEAM_PROVIDER_ENV_FILE=/home/orca/.config/orca-team/providers.env
 ```
 
 The server refuses to start if the file is missing, belongs to another user or can be read by others.
-After a later change to the keys, run `docker compose restart`. Don't put keys in `.env` itself: Docker
+After a later change to the keys, run `docker compose restart && docker compose up -d --wait`, which also
+tells you if the server refused to start. If it did, fix the file's permissions with the command below,
+or empty the setting in `.env` and run `docker compose up -d --wait` again.
+
+```bash
+docker compose run --rm orca chmod 600 /home/orca/.config/orca-team/providers.env
+```
+
+Don't put keys in `.env` itself: Docker
 shows those values to anyone who can run `docker inspect`.
 
 ### The sealing key
@@ -292,7 +302,7 @@ change, because the container takes over the same port.
    docker compose exec -u orca orca orca-team invite --email member@example.com
    ```
 
-   The link works once, for 72 hours; `--hours` changes that. Add `--role admin` for an admin. A new member sees no projects until you grant them. Get the member's
+   The link works once, for 72 hours; `--hours` changes that. Add `--role admin` for an admin. A new member sees no projects until you grant them. After they have joined, get the member's
    id and the project's id, then grant it:
 
    ```bash
@@ -300,14 +310,17 @@ change, because the container takes over the same port.
    ```
 
    ```bash
-   docker compose exec -u orca orca orca-ide repo list --json
+   docker compose exec -u orca orca sh -c "orca-ide repo list --json | jq -r '.result.repos[] | .id + \"  \" + .path'"
    ```
 
    ```bash
    docker compose exec -u orca orca orca-team call team.projects.grant '{"userId":"USER_ID","projectId":"PROJECT_ID"}'
    ```
 
-6. **Pair desktop apps, phones and the CLI again.** Pairings with the Mac server don't work here.
+   Each member then connects their own GitHub account at `https://team.example.com/team/github`.
+
+6. **Pair desktop apps, phones and the CLI again.** Pairings with the Mac server don't work here. See
+   [team-sign-in.md](team-sign-in.md) for the desktop app and the CLI.
 
 Then go through the checks in [go-live.md](go-live.md). `whoami` prints `orca` instead of `orca-agent`.
 
@@ -365,10 +378,11 @@ server may change its data in a way the older one can't read.
 The server never updates itself, and it refuses an update started from a paired app. Claude Code and
 Codex come with the image, so they are upgraded with it.
 
-**Going back to the version before.** Its image is still on the Mac:
+**Going back to the version before.** Its image is still on the Mac. This puts its folder back too, so
+that later commands use the same version:
 
 ```bash
-cd ~/orca-team-server/orca-team-docker.previous && docker compose up -d --wait
+cd ~/orca-team-server && rm -rf orca-team-docker.newer && mv orca-team-docker orca-team-docker.newer && mv orca-team-docker.previous orca-team-docker && cd orca-team-docker && docker compose up -d --wait
 ```
 
 If the older server can't read the data, [restore](#restore) the backup you took before the upgrade.
@@ -379,6 +393,8 @@ When the new version has proved itself, `docker image ls orca-team-server` shows
 
 The backup holds every sign-in, the sealing key and all repositories in readable form. Keep it as
 carefully as the server itself.
+
+Run all the steps in the same Terminal window, because the second one uses `IMAGE` from the first.
 
 1. Note the image name, make a private folder, and stop the server so the databases are complete:
 
@@ -404,7 +420,8 @@ be kept only on this Mac.
 ## Restore
 
 This replaces everything in the three volumes. On a new Mac, first set up the bundle of the same version
-with your saved `.env` and run `docker compose build`, then start at step 2.
+with your saved `.env` and run `docker compose build`, then start at step 2. The backup file must be in
+`~/orca-team-backups`. Run all the steps in the same Terminal window.
 
 1. Remove the current volumes. This can't be undone, so take a backup of them first if they still hold
    anything:
@@ -509,15 +526,17 @@ Logs are limited to five files of 10 MB.
 
 ## When something is wrong
 
-| What you see                                            | What to do                                                                                                                                                |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy .env.example to .env first`                       | You are in another folder, or `.env` is missing                                                                                                           |
-| `port is already allocated` or `address already in use` | The Mac server still runs, or `ORCA_TEAM_PORT` is taken                                                                                                   |
-| `Pool overlaps with other one on this address space`    | Another Docker network uses 172.30.68.0/24. Set both `ORCA_TEAM_SUBNET` and `ORCA_TEAM_GATEWAY` in `.env`, for example `172.30.69.0/24` and `172.30.69.1` |
-| `the firewall rules could not be applied`               | The server stays off on purpose. Check that `COMPOSE_FILE` names both files, in that order                                                                |
-| Too many failed sign-ins for everyone at once           | The server sees all visitors as one address. Check that `ORCA_TEAM_GATEWAY` is the gateway shown by `docker network inspect orca-team_team`               |
-| `another container is already running a server`         | Two containers use the same volumes. Stop the other one                                                                                                   |
-| The container restarts over and over                    | Read `docker compose logs --tail 50`. After 6 failures in 15 minutes the server refuses to start again. Fix the cause, then run the two commands below    |
+| What you see                                            | What to do                                                                                                                                                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no configuration file provided: not found`             | You are in another folder. Go to `orca-team-docker`                                                                                                                                                 |
+| `copy .env.example to .env first` or `set it in .env`   | `.env` is missing or not complete                                                                                                                                                                   |
+| `port is already allocated` or `address already in use` | The Mac server still runs, or `ORCA_TEAM_PORT` is taken                                                                                                                                             |
+| `Pool overlaps with other one on this address space`    | Another Docker network uses 172.30.68.0/24. Set both `ORCA_TEAM_SUBNET` and `ORCA_TEAM_GATEWAY` in `.env`, for example `172.30.69.0/24` and `172.30.69.1`                                           |
+| `the firewall rules could not be applied`               | The server stays off on purpose. Check `ORCA_TEAM_FIREWALL_ALLOW`: it takes IPv4 addresses and ranges only                                                                                          |
+| `ORCA_TEAM_FIREWALL=1 needs compose.firewall.yaml`      | `COMPOSE_FILE` must name both files, with `compose.yaml` first                                                                                                                                      |
+| Too many failed sign-ins for everyone at once           | The server sees all visitors as one address. Check that `ORCA_TEAM_GATEWAY` is the gateway shown by `docker network inspect orca-team_team`                                                         |
+| `another container is already running a server`         | Two containers use the same volumes. Stop the other one                                                                                                                                             |
+| The container restarts over and over                    | Read `docker compose logs --tail 50`. After 6 failures in 15 minutes the server refuses to start again. Fix the cause, then run the two commands below. Ignore the log's advice to run `orca serve` |
 
 ```bash
 docker compose stop && docker compose run --rm orca rm -f /data/profile/serve-supervisor-brake.json
