@@ -20,13 +20,16 @@ test -f "$SERVER/orcad/team-store-worker-entry.js"
 mkdir -p "$SERVER/out"
 cp -R "$WEB" "$SERVER/out/web"
 echo "orca-team $TAG" >>"$SERVER/VERSION"
-COPYFILE_DISABLE=1 tar -czf "$OUT/$NAME" -C "$WORK" "$(basename "$SERVER")"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/$NAME" -C "$WORK" "$(basename "$SERVER")"
 
 SHA="$(shasum -a 256 "$OUT/$NAME" | awk '{print $1}')"
 BUNDLE="$WORK/orca-team-docker"
 cp -R "$ROOT/config/docker/orca-team" "$BUNDLE"
 sed -i.bak -e "s|@VERSION@|$TAG|" -e "s|@SERVER_URL@|$BASE_URL/$NAME|" -e "s|@SERVER_SHA256@|$SHA|" "$BUNDLE/.env.example"
 rm "$BUNDLE/.env.example.bak"
-! grep -q '@' <(grep '^ORCA_TEAM_\(VERSION\|SERVER\)' "$BUNDLE/.env.example")
-COPYFILE_DISABLE=1 tar -czf "$OUT/orca-team-docker.tar.gz" -C "$WORK" orca-team-docker
+if grep -nE '^ORCA_TEAM_(VERSION|SERVER).*@' "$BUNDLE/.env.example"; then
+  echo "::error::the Docker bundle still has an unfilled setting" >&2
+  exit 1
+fi
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/orca-team-docker.tar.gz" -C "$WORK" orca-team-docker
 ls -l "$OUT"
