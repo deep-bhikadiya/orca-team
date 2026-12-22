@@ -1,23 +1,46 @@
 // Orca Team: the team store's records as callers see them. Electron-free, so the worker, its client and
 // tests share one shape.
 
-export {
-  TEAM_PROJECT_ACCESS_LEVELS,
-  TEAM_ROLES,
-  TEAM_USER_STATUSES,
-  type TeamInvite,
-  type TeamProjectAccess,
-  type TeamProjectAccessLevel,
-  type TeamRole,
-  type TeamUser,
-  type TeamUserStatus
-} from '../../../shared/team/team-records'
+export const TEAM_ROLES = ['owner', 'admin', 'member'] as const
+export type TeamRole = (typeof TEAM_ROLES)[number]
+
+export const TEAM_USER_STATUSES = ['active', 'suspended', 'removed'] as const
+export type TeamUserStatus = (typeof TEAM_USER_STATUSES)[number]
+
+export const TEAM_PROJECT_ACCESS_LEVELS = ['view', 'use', 'manage'] as const
+export type TeamProjectAccessLevel = (typeof TEAM_PROJECT_ACCESS_LEVELS)[number]
 
 export const TEAM_SESSION_ACCESS_LEVELS = ['view', 'control'] as const
 export type TeamSessionAccessLevel = (typeof TEAM_SESSION_ACCESS_LEVELS)[number]
 
 export const TEAM_CLIENT_KINDS = ['web', 'desktop', 'cli', 'pairing'] as const
 export type TeamClientKind = (typeof TEAM_CLIENT_KINDS)[number]
+
+export type TeamUser = {
+  id: string
+  email: string
+  displayName: string
+  gitName: string | null
+  gitEmail: string | null
+  role: TeamRole
+  status: TeamUserStatus
+  hasPassword: boolean
+  createdAt: number
+  updatedAt: number
+  lastSignInAt: number | null
+}
+
+export type TeamInvite = {
+  id: string
+  email: string | null
+  role: Exclude<TeamRole, 'owner'>
+  createdBy: string
+  createdAt: number
+  expiresAt: number
+  redeemedBy: string | null
+  redeemedAt: number | null
+  revokedAt: number | null
+}
 
 export type TeamAuthSession = {
   id: string
@@ -40,6 +63,14 @@ export type TeamDeviceLink = {
   linkedAt: number
   linkedBy: string | null
   revokedAt: number | null
+}
+
+export type TeamProjectAccess = {
+  userId: string
+  projectId: string
+  level: TeamProjectAccessLevel
+  grantedBy: string | null
+  grantedAt: number
 }
 
 export type TeamSessionAccess = {
