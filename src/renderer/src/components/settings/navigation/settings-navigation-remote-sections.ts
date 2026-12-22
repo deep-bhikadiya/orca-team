@@ -11,6 +11,7 @@ import { buildSettingsProjectList } from '@/components/settings/navigation/setti
 import { getSettingsGroupSectionId } from '@/components/settings/navigation/settings-project-tree'
 import { groupSettingsCheckoutsByHost } from './settings-checkout-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
+import { getTeamPaneSearchEntries } from '@/components/settings/team/team-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import {
@@ -29,6 +30,7 @@ import {
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  Users,
   Wrench
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
@@ -39,7 +41,8 @@ export function buildRemoteSettingsSections(
     isWebClient,
     isDev,
     optInOnlyExperiments,
-    accountSelfDeleteAvailable = false
+    accountSelfDeleteAvailable = false,
+    teamAvailable = false
   }: SettingsNavigationBuildOptions,
   runtimeEnvironmentsSearchEntry: SettingsNavSection['searchEntries'][number],
   t: Translate = translate
@@ -74,6 +77,21 @@ export function buildRemoteSettingsSections(
       searchEntries: [runtimeEnvironmentsSearchEntry, ...getWslHostsSearchEntries()],
       group: 'remote'
     },
+    ...(teamAvailable
+      ? [
+          {
+            id: 'team',
+            title: t('settings.team.title', 'Team'),
+            description: t(
+              'settings.team.description',
+              'Who can use this server, and which projects.'
+            ),
+            icon: Users,
+            searchEntries: getTeamPaneSearchEntries(t),
+            group: 'remote'
+          }
+        ]
+      : []),
     ...(showDesktopOnlySettings && isMac
       ? [
           {
