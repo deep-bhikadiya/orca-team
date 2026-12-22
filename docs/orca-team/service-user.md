@@ -8,6 +8,9 @@ credentials or other projects.
 The Cloudflare tunnel keeps running as the owner and still points at `http://127.0.0.1:6768`, so the
 public URL does not change.
 
+To keep the team off the Mac altogether, run the server in a Linux container instead:
+[docker.md](docker.md). It needs someone logged in to the Mac's desktop, which this setup does not.
+
 ## How the code enforces it
 
 When `ORCA_TEAM_SERVICE_USER` is set, `orca serve` refuses to start (exit code 78) unless:

@@ -5,19 +5,28 @@
 Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
 GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
 
-- **Tagged release:** push a tag such as `orca-team-v0.1.3` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an unsigned,
-  ad-hoc signed Apple Silicon `Orca.app` and publishes a GitHub Release marked latest.
+- **Tagged release:** push a tag such as `orca-team-v0.1.3` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an
+  ad-hoc signed Apple Silicon `Orca.app` and the Linux arm64 server, checks both, and publishes them
+  together as the latest GitHub Release.
 - **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or
-  `gh workflow run orca-team-mac-build.yml -f ref=main`). It publishes a `manual-<sha>` prerelease.
+  `gh workflow run orca-team-mac-build.yml -f ref=main`). It builds and checks the same files and publishes nothing.
+- **When GitHub has no macOS runner:** build the app on a Mac from the tag, zip it, and wait for the tag
+  run's `pack-linux-arm64` job. Then publish both with
+  `config/scripts/orca-team/publish-release.sh <tag> dist/orca-team-macos-arm64.zip`.
 
 Each release carries:
 
-| Asset                       | Use                                                                 |
-| --------------------------- | ------------------------------------------------------------------- |
-| `orca-team-macos-arm64.zip` | The app; stable name so `releases/latest/download/...` always works |
-| `SHA256SUMS.txt`            | Checksums the deploy script verifies                                |
+| Asset                                 | Use                                                                                                 |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `orca-team-macos-arm64.zip`           | The app; stable name so `releases/latest/download/...` always works                                 |
+| `orca-team-server-linux-arm64.tar.gz` | The Linux server, with the web client                                                               |
+| `orca-team-docker.tar.gz`             | Dockerfile and Compose files that install exactly this release's server; see [docker.md](docker.md) |
+| `SHA256SUMS.txt`                      | Checksums for all of them                                                                           |
 
 ## Deploying on the Mac mini
+
+This is for the server that runs directly on macOS. For the Docker setup, see
+[Upgrading](docker.md#upgrading) in docker.md.
 
 Run on the Mac mini as `sedanidigitalmacserver`, from a Terminal on that machine:
 

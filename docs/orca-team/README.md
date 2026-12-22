@@ -14,6 +14,7 @@ This folder holds the operator documentation. Code for team features lives in it
 | [release-and-rollback.md](release-and-rollback.md) | Building a release, installing it on the Mac mini, checking it, rolling back          |
 | [scripts/deploy-macos.sh](scripts/deploy-macos.sh) | The install-with-fallback script the operator runs on the Mac mini                    |
 | [service-user.md](service-user.md)                 | Running the server as the unprivileged `orca-agent` user, and rolling back            |
+| [docker.md](docker.md)                             | Running the server in a Docker container instead: setup, switching over, backups      |
 | [shared-providers.md](shared-providers.md)         | One shared Claude and OpenAI setup for every member: login or API keys                |
 | [cloudflare-access.md](cloudflare-access.md)       | Cloudflare Access in front of code.sedani.digital, service tokens for desktop and CLI |
 | [upstream-sync.md](upstream-sync.md)               | Merging stablyai/orca into the fork                                                   |

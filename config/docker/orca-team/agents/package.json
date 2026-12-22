@@ -1,0 +1,9 @@
+{
+  "name": "orca-team-agents",
+  "private": true,
+  "description": "Agent CLIs in the Orca Team image, pinned",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.355",
+    "@openai/codex": "0.179.0"
+  }
+}

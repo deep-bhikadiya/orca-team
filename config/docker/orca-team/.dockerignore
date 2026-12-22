@@ -1,0 +1,6 @@
+*
+!agents/package.json
+!agents/package-lock.json
+!entrypoint.sh
+!firewall.sh
+!orca-team.mjs
