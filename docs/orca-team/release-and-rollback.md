@@ -19,6 +19,9 @@ Each release carries:
 
 ## Deploying on the Mac mini
 
+This is for the server that runs directly on macOS. For the Docker setup, see
+[Upgrading](docker.md#upgrading) in docker.md.
+
 Run on the Mac mini as `sedanidigitalmacserver`, from a Terminal on that machine:
 
 ```bash
