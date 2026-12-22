@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { launchAsPerson } from './account-launch'
+import { launchAsPerson, personLaunch } from './account-launch'
 
 const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
 
-describe('launchAsPerson', () => {
+describe('starting a program as a person', () => {
   it("starts the program through the helper, with the person's own home", () => {
-    const started = launchAsPerson(
+    const started = personLaunch(
       launch({
         ORCA_TEAM_ACCOUNT: '20002',
         ORCA_TEAM_USER_NAME: 'Mia',
@@ -14,7 +14,7 @@ describe('launchAsPerson', () => {
         PATH: '/data/profile/cli/bin:/home/orca/.local/bin:/usr/bin',
         ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
       }),
-      true
+      '/data/profile'
     )
     expect([started.file, ...started.args]).toEqual([
       '/usr/local/lib/orca-team/orca-as',
@@ -29,7 +29,7 @@ describe('launchAsPerson', () => {
       USER: 'p20002',
       LOGNAME: 'p20002',
       TMPDIR: '/people/20002/tmp',
-      PATH: '/data/profile/cli/bin:/people/20002/home/.local/bin:/usr/bin',
+      PATH: '/people/.tools/cli/bin:/people/20002/home/.local/bin:/usr/bin',
       ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
     })
   })
@@ -37,13 +37,13 @@ describe('launchAsPerson', () => {
   it('never falls back to the server account', () => {
     for (const account of [undefined, '', '0', '10001', '20001 ', '-20001', '99999']) {
       expect(() =>
-        launchAsPerson(launch(account === undefined ? {} : { ORCA_TEAM_ACCOUNT: account }), true)
+        personLaunch(launch(account === undefined ? {} : { ORCA_TEAM_ACCOUNT: account }), '')
       ).toThrow(/whose account/)
     }
   })
 
-  it('changes nothing where people have no own accounts', () => {
+  it('changes nothing where people have no own accounts', async () => {
     const plain = launch({ HOME: '/home/orca' })
-    expect(launchAsPerson(plain, false)).toBe(plain)
+    expect(await launchAsPerson(plain)).toBe(plain)
   })
 })

@@ -72,7 +72,7 @@ export async function spawnNativeDaemonPty(args: {
     args.signal?.throwIfAborted()
     args.assertCreateAllowed?.()
     assertWslDistroAllowed(shellPath, shellArgs)
-    const person = launchAsPerson({ file: shellPath, args: shellArgs, env: args.env })
+    const person = await launchAsPerson({ file: shellPath, args: shellArgs, env: args.env })
     const tcc = wrapShellSpawnForMacosTccAttribution(person.file, person.args, person.env)
     // Establish the host job before any host launch so Windows hosts inherit kill-on-close membership.
     if (process.platform === 'win32') {

@@ -2,6 +2,7 @@
 // and by its terminal daemon, so it knows a person only by the account number in the program's
 // environment, which the server sets last.
 import { join } from 'node:path'
+import { publishServerTools, withPublishedTools } from './server-tools'
 
 const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
 /** The account a program is to run as. Set by the server only. */
@@ -9,6 +10,7 @@ export const TEAM_ACCOUNT_ENV = 'ORCA_TEAM_ACCOUNT'
 export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
 export const PEOPLE_ROOT = '/people'
+export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 
 /** What the server's own home stands for in these must become the person's. */
 const HOME_KEYS = [
@@ -31,18 +33,31 @@ export const personHome = (uid: number | string): string => join(personFolder(ui
 export const personTmp = (uid: number | string): string => join(personFolder(uid), 'tmp')
 
 /** The same launch, as the person it is for. Refuses when nobody is named: never the server's account. */
-export function launchAsPerson(launch: Launch, enabled = areTeamAccountsEnabled()): Launch {
-  if (!enabled) {
+export async function launchAsPerson(launch: Launch): Promise<Launch> {
+  if (!areTeamAccountsEnabled()) {
     return launch
   }
+  // This process's own setting: a client can set the launch's, and everyone runs these tools.
+  const userDataPath = process.env.ORCA_USER_DATA_PATH ?? ''
+  if (userDataPath) {
+    await publishServerTools(userDataPath, PEOPLE_TOOLS)
+  }
+  return personLaunch(launch, userDataPath)
+}
+
+export function personLaunch(launch: Launch, userDataPath: string): Launch {
   const uid = launch.env[TEAM_ACCOUNT_ENV]
   if (!uid || !/^[2-5]\d{4}$/.test(uid)) {
     throw new Error('This could not be started: the server does not know whose account to use.')
   }
+  const published = (text: string): string =>
+    userDataPath ? withPublishedTools(text, userDataPath, PEOPLE_TOOLS) : text
   return {
     file: ORCA_AS,
-    args: [uid, '--', launch.file, ...launch.args],
-    env: personEnv(launch.env, uid)
+    args: [uid, '--', launch.file, ...launch.args].map(published),
+    env: Object.fromEntries(
+      Object.entries(personEnv(launch.env, uid)).map(([key, value]) => [key, published(value)])
+    )
   }
 }
 

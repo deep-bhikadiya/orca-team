@@ -4,8 +4,9 @@ import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
 import { TeamProjectFolders } from './team-project-folders'
-import { SERVER_HOME } from './account-launch'
-import { openHookEndpoints, openServerTools, preparePersonHome } from './team-homes'
+import { PEOPLE_TOOLS, SERVER_HOME } from './account-launch'
+import { publishServerTools } from './server-tools'
+import { preparePersonHome } from './team-homes'
 
 /** Where a project must be for people's own accounts to open it. */
 const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
@@ -13,7 +14,6 @@ const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
-  private toolsOpen = false
 
   constructor(
     private readonly deps: {
@@ -52,11 +52,8 @@ export class TeamAccounts {
 
   private async update(): Promise<void> {
     const accounts = await this.deps.store.ensureUserAccounts()
-    if (!this.toolsOpen) {
-      await openServerTools(this.deps.userDataPath)
-      this.toolsOpen = true
-    }
-    await openHookEndpoints(this.deps.userDataPath)
+    // Terminals from before a restart read here where to report agent status now.
+    await publishServerTools(this.deps.userDataPath, PEOPLE_TOOLS)
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
         await preparePersonHome(uid)
