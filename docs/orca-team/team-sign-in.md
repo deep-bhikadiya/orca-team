@@ -124,6 +124,9 @@ Devices paired the old way (`orca pair`, or the desktop's Remote Orca Servers pa
 are not linked to anyone and keep full owner access. That is the bootstrap and recovery path, so
 keep pairing links to yourself.
 
+Tool servers (**Settings › MCP servers**) and SSH hosts are set up once for everyone on the server.
+Members see and use them; only the owner and admins add, change, sign in to or remove them.
+
 ## Rolling back
 
 Remove `ORCA_TEAM_MODE` from the LaunchDaemon and restart. Accounts stay in
@@ -156,18 +159,18 @@ an admin can give other people access to it. Adding a folder that belongs to a p
 an SSH host isn't given to the member automatically; an admin grants it.
 
 For a member, Orca refuses any call that names a project they were not granted, and keeps the
-project, worktree, terminal and agent lists to their projects. Two limits apply in this version:
+project, worktree, terminal and agent lists to their projects, live updates included. Pages in Orca's
+browser belong to the project they were opened in: a member reaches one by its page or workspace only in
+their projects.
 
-- The live workspace layout and client event streams are narrowed too. Tab titles in the session tab
-  stream are not yet, so a member may see another project's terminal tab titles.
-- Every member's terminals run as the same service account, so a member's shell can read other
-  checkouts on disk. Treat project access as an organizational boundary, not an OS one.
+Every member's terminals run as the same service account, so a member's shell can read other
+checkouts on disk. Treat project access as an organizational boundary, not an OS one.
 
 ## Session privacy
 
 Each terminal and agent session belongs to the person who started it, and stays theirs across server
-restarts. Other members see the tab with that person's name, but can't read, type in or close it. The
-owner and admins can use every session.
+restarts. Other members see the tab with that person's name, but can't read, type in or close it, and see
+neither what it is working on nor whether it needs an answer. The owner and admins can use every session.
 
 An admin can share a session: right-click its tab, choose **Share with a Teammate…** and pick **Can
 view** or **Can type** for each member. Members need the project first (Settings › Team). **No access**
@@ -180,6 +183,10 @@ The same goes for what a session leaves behind. A member's session history, noti
 cover only sessions they can see: terminals that are theirs or shared with them, and chats in their
 projects. Older sessions with no open terminal can't be tied to a person, so only the owner and admins
 find them in the session history.
+
+Work that agents hand to each other follows the sessions too: a member reaches a run, task or worker
+through a session they can see, and changes it only with a session they can type in. Only the owner and
+admins can act on all of it at once.
 
 Structured agent chats follow in a later change; this covers terminal sessions, which is where CLI
 agents run.

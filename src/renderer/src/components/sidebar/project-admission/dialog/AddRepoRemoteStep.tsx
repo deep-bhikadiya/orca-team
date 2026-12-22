@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useId, useState } from 'react'
 import { FolderOpen, Plus } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -48,6 +49,9 @@ export function RemoteStep({
   const t = useTranslate()
   const hostPathFieldId = useId()
   const [browsing, setBrowsing] = useState(false)
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: server ? { kind: 'environment', environmentId: server.environmentId } : null
+  })
   const [addingServerHost, setAddingServerHost] = useState(false)
   const targetRows = useBoundedHostRows(
     sshTargets,
@@ -136,6 +140,8 @@ export function RemoteStep({
             variant="outline"
             size="sm"
             className="h-7 text-xs"
+            disabled={adminsOnly !== null}
+            title={adminsOnly ?? undefined}
             onClick={() => setAddingServerHost(true)}
           >
             <Plus className="size-3.5" />

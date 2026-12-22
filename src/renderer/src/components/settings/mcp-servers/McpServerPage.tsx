@@ -1,6 +1,6 @@
 // Settings › MCP servers › one server: its sign-in or connection status, its own details, which
 // agents and workspaces get it, and Remove. A plugin's server keeps its details and stays; its switches still work.
-import { SettingsBackButton, SettingsSubpageHeading } from '../navigation/SettingsBackButton'
+import { SettingsSubpageHeading } from '../navigation/SettingsBackButton'
 import React, { useEffect, useRef, useState } from 'react'
 import { Ellipsis, Loader2, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
-import { BotToolLogo } from '@/components/bots/apps/BotToolLogo'
 import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -37,6 +36,8 @@ import {
   mcpServerUnreadable
 } from './mcp-server-words'
 import { McpKeyMissingRow, McpStatusLine } from './McpServerRows'
+import { McpServerPageHeading } from './McpServerPageHeading'
+import { McpServerControls } from './McpServersLock'
 import { McpServerLaunchGroup } from './McpServerLaunchGroup'
 import { McpServerAgentsGroup } from './McpServerAgentsGroup'
 import { McpServerWorkspacesGroup } from './McpServerWorkspacesGroup'
@@ -313,32 +314,32 @@ export function McpServerPage({
           </Button>
         </div>
       ) : null}
-      <div className="flex items-center gap-4 pb-2">
-        <SettingsBackButton label={backLabel} onBack={onBack} />
-        <BotToolLogo name={server.name} detail={server.detail} size="lg" />
-        <div className="min-w-0 space-y-1">
-          <h2 className="truncate text-2xl leading-tight font-semibold" title={title ?? undefined}>
-            {title}
-          </h2>
-          <p
-            className="truncate font-mono text-xs text-muted-foreground"
-            title={plugin ? subtitle : server.detail}
-          >
-            {subtitle}
-          </p>
-        </div>
-      </div>
+      <McpServerPageHeading
+        name={server.name}
+        detail={server.detail}
+        title={title}
+        subtitle={subtitle}
+        subtitleTooltip={plugin ? subtitle : server.detail}
+        backLabel={backLabel}
+        onBack={onBack}
+      />
       {keyMissing ? (
-        <McpKeyMissingRow
-          onEnterKey={!plugin ? () => setHeaderPromptCount((count) => count + 1) : undefined}
-        />
+        <McpServerControls>
+          <McpKeyMissingRow
+            onEnterKey={!plugin ? () => setHeaderPromptCount((count) => count + 1) : undefined}
+          />
+        </McpServerControls>
       ) : server.signIn ? (
-        <SignInRow
-          target={target}
-          hostName={hostName}
-          server={server}
-          onSignIn={() => setSigningIn({ id: server.id, name: server.name, detail: server.detail })}
-        />
+        <McpServerControls>
+          <SignInRow
+            target={target}
+            hostName={hostName}
+            server={server}
+            onSignIn={() =>
+              setSigningIn({ id: server.id, name: server.name, detail: server.detail })
+            }
+          />
+        </McpServerControls>
       ) : (
         <ConnectionCheckRow
           server={server}
@@ -355,47 +356,49 @@ export function McpServerPage({
           }}
         />
       )}
-      <McpServerLaunchGroup
-        target={target}
-        server={server}
-        platform={platform}
-        readOnly={plugin}
-        promptHeaderCount={headerPromptCount}
-        onSaved={(updated) => onTitle(mcpServerTitle(updated.name))}
-      />
-      {agents && agents.length > 0 ? (
-        <McpServerAgentsGroup
+      <McpServerControls>
+        <McpServerLaunchGroup
           target={target}
           server={server}
-          agents={agents}
-          agentFiles={list.agentFiles}
-          agentProblems={list.agentProblems}
+          platform={platform}
+          readOnly={plugin}
+          promptHeaderCount={headerPromptCount}
+          onSaved={(updated) => onTitle(mcpServerTitle(updated.name))}
         />
-      ) : null}
-      <McpServerWorkspacesGroup
-        target={target}
-        server={server}
-        workspaces={workspaces}
-        loading={workspacesCatalog.loading}
-        retrying={workspacesCatalog.retrying}
-        onRetry={workspacesCatalog.canRetry ? workspacesCatalog.retry : undefined}
-      />
-      {plugin ? null : (
-        <div>
-          <Button
-            variant="ghost-destructive"
-            size="sm"
-            className="-ml-3"
-            disabled={removing}
-            onClick={() => void remove()}
-          >
-            <Trash2 />
-            {removing
-              ? t('settings.mcpServers.remove.removing', 'Removing…')
-              : t('settings.mcpServers.remove.button', 'Remove server')}
-          </Button>
-        </div>
-      )}
+        {agents && agents.length > 0 ? (
+          <McpServerAgentsGroup
+            target={target}
+            server={server}
+            agents={agents}
+            agentFiles={list.agentFiles}
+            agentProblems={list.agentProblems}
+          />
+        ) : null}
+        <McpServerWorkspacesGroup
+          target={target}
+          server={server}
+          workspaces={workspaces}
+          loading={workspacesCatalog.loading}
+          retrying={workspacesCatalog.retrying}
+          onRetry={workspacesCatalog.canRetry ? workspacesCatalog.retry : undefined}
+        />
+        {plugin ? null : (
+          <div>
+            <Button
+              variant="ghost-destructive"
+              size="sm"
+              className="-ml-3"
+              disabled={removing}
+              onClick={() => void remove()}
+            >
+              <Trash2 />
+              {removing
+                ? t('settings.mcpServers.remove.removing', 'Removing…')
+                : t('settings.mcpServers.remove.button', 'Remove server')}
+            </Button>
+          </div>
+        )}
+      </McpServerControls>
       <McpServerSignInDialog
         target={target}
         hostName={hostName}
