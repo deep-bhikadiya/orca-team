@@ -219,18 +219,22 @@ export function appendAudit(db: SyncDatabase, input: TeamAuditInput, now: number
   return Number(result.lastInsertRowid)
 }
 
-/** Newest first; pass the last id seen as `beforeId` for the next page. */
+/** Newest first; pass the last id seen as `beforeId` for the next page. `personId` keeps what that
+ *  person did or had done to them. */
 export function listAudit(
   db: SyncDatabase,
-  options: { limit?: number; beforeId?: number; actorUserId?: string } = {}
+  options: { limit?: number; beforeId?: number; personId?: string } = {}
 ): TeamAuditEntry[] {
   const limit = Math.min(Math.max(Math.trunc(options.limit ?? 100), 1), 1000)
   return db
     .prepare(
-      `SELECT * FROM audit_log WHERE (?1 IS NULL OR id < ?1) AND (?2 IS NULL OR actor_user_id = ?2)
+      `SELECT * FROM audit_log WHERE (?1 IS NULL OR id < ?1) AND (?2 IS NULL
+         OR actor_user_id = ?2 OR (target_type = 'user' AND target_id = ?2)
+         OR (target_type = 'device' AND target_id IN (SELECT device_id FROM device_links WHERE user_id = ?2))
+         OR (target_type = 'session' AND target_id IN (SELECT id FROM auth_sessions WHERE user_id = ?2)))
        ORDER BY id DESC LIMIT ?3`
     )
-    .all(options.beforeId ?? null, options.actorUserId ?? null, limit)
+    .all(options.beforeId ?? null, options.personId ?? null, limit)
     .map(toAuditEntry)
 }
 
