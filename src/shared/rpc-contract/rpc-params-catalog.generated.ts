@@ -1163,6 +1163,7 @@ import {
   TeamUserIdParams
 } from './team/team-admin-params'
 import { TeamAuditListParams } from './team/team-audit-params'
+import { TeamRolePermissionParams } from './team/team-role-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
 import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
 import {
@@ -2572,6 +2573,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.projects.grant': TeamProjectGrantParams,
   'team.projects.list': TeamProjectListParams,
   'team.projects.revoke': TeamProjectRevokeParams,
+  'team.roles.get': null,
+  'team.roles.setPermission': TeamRolePermissionParams,
   'team.sessionAccess.grant': TeamSessionGrantParams,
   'team.sessionAccess.list': null,
   'team.sessionAccess.revoke': TeamSessionRevokeAccessParams,

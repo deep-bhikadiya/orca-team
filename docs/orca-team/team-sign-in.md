@@ -107,6 +107,12 @@ disconnect them too, except the owner's: only the owner can end those, and devic
 | admin  | yes                         | yes                                                                  |
 | member | yes                         | no                                                                   |
 
+The owner chooses more in Orca under **Settings › Team** (**What each role may do**): whether admins may
+invite, suspend, remove or reset people, change roles, choose projects, share terminals, disconnect
+devices and read the activity log, and whether members may invite people or read that log. The server
+checks each of these on every call, and a change reaches open windows at once. The owner can always do
+everything, and only the owner can change this.
+
 Suspended or removed people and revoked devices are refused on every call, including on
 connections that are already open, as soon as the change is made through the team server.
 

@@ -23,6 +23,7 @@ import {
 } from '../../../shared/rpc-contract/team/team-admin-params'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import { TEAM_AUDIT_METHODS } from './team-audit-methods'
+import { TEAM_ROLE_METHODS } from './team-role-methods'
 import type { TeamUser } from '../store/team-store-types'
 import { describeTeamTerminals } from './team-terminal-people'
 import {
@@ -44,6 +45,7 @@ async function withActor<T>(
 export const TEAM_ADMIN_METHODS = [
   ...TEAM_ACCOUNT_METHODS,
   ...TEAM_AUDIT_METHODS,
+  ...TEAM_ROLE_METHODS,
   defineMethod({
     name: 'team.me',
     permission: 'workspace',

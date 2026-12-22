@@ -17,7 +17,9 @@ export function getTeamPaneSearchEntries(t: Translate = translate): SettingsSear
         ...translateSearchKeyword('settings.team.search.projects', 'projects'),
         ...translateSearchKeyword('settings.team.search.devices', 'devices'),
         ...translateSearchKeyword('settings.team.search.activity', 'activity'),
-        ...translateSearchKeyword('settings.team.search.auditLog', 'audit log')
+        ...translateSearchKeyword('settings.team.search.auditLog', 'audit log'),
+        ...translateSearchKeyword('settings.team.search.permissions', 'permissions'),
+        ...translateSearchKeyword('settings.team.search.roles', 'roles')
       ]
     }
   ]

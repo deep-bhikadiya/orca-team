@@ -3,6 +3,7 @@
 import type { TeamPermission } from '../store/team-permissions'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
+import { TEAM_PEOPLE_READERS } from '../../../shared/team/team-role-permissions'
 import type { TeamDevice } from '../../../shared/team/team-records'
 import { mayEndDevice, signedInDevices, type TeamPairedDevice } from './team-paired-devices'
 import { createTeamToken, hashTeamPassword, hashTeamToken } from '../auth/team-secrets'
@@ -46,7 +47,10 @@ export class TeamAdminService {
   }
 
   async listMembers(actor: TeamUser): Promise<TeamUser[]> {
-    await this.require(actor, 'members.manage')
+    const allowed = await Promise.all(TEAM_PEOPLE_READERS.map((one) => this.can(actor, one)))
+    if (!allowed.includes(true)) {
+      throw new TeamAdminError('forbidden', 'You do not have permission to do that.')
+    }
     return this.deps.store.listUsers(true)
   }
 
@@ -83,6 +87,10 @@ export class TeamAdminService {
 
   async revokeInvite(actor: TeamUser, inviteId: string): Promise<void> {
     await this.require(actor, 'members.invite')
+    const invite = (await this.deps.store.listInvites()).find((entry) => entry.id === inviteId)
+    if (invite?.role === 'admin') {
+      await this.require(actor, 'members.roles.manage')
+    }
     await this.deps.store.revokeInvite(inviteId)
     await this.audit(actor, 'members.invite.revoked', 'invite', inviteId)
   }

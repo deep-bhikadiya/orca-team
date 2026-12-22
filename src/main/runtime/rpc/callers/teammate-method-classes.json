@@ -1376,6 +1376,8 @@
     "team.members.setStatus",
     "team.owner.setupCode",
     "team.owner.resetPassword",
+    "team.roles.get",
+    "team.roles.setPermission",
     "team.settings.get",
     "team.settings.set",
     "team.devices.list",

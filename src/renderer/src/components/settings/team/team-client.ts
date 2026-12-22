@@ -3,6 +3,12 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import {
+  TEAM_ADMIN_CHOICES,
+  TEAM_PEOPLE_READERS,
+  type TeamRoleChoice,
+  type TeamRoleChoices
+} from '../../../../../shared/team/team-role-permissions'
 import type {
   TeamActivityPage,
   TeamDevice,
@@ -21,17 +27,30 @@ export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = { id: string; name: string; path: string }
 export type AssignableTeamRole = Exclude<TeamRole, 'owner'>
 
-export const canManageTeam = (me: TeamMe): boolean => me.permissions.includes('members.manage')
+export const teamAllows = (me: TeamMe, permission: TeamRoleChoice): boolean =>
+  me.permissions.includes(permission)
+
+/** Whether the Team page has anything for this person. */
+export const canManageTeam = (me: TeamMe): boolean =>
+  TEAM_ADMIN_CHOICES.some((permission) => teamAllows(me, permission))
+
+export const canListTeamPeople = (me: TeamMe): boolean =>
+  TEAM_PEOPLE_READERS.some((permission) => teamAllows(me, permission))
 
 export const readTeamMe = (target: RuntimeClientTarget): Promise<TeamMe> =>
   callRuntimeRpc(target, 'team.me', undefined, { ...TIMEOUT, background: true })
 
 export async function readTeamPeople(
-  target: RuntimeClientTarget
+  target: RuntimeClientTarget,
+  can: { list: boolean; invite: boolean }
 ): Promise<{ members: TeamUser[]; invites: TeamInvite[] }> {
   const [{ members }, { invites }] = await Promise.all([
-    callRuntimeRpc<{ members: TeamUser[] }>(target, 'team.members.list', undefined, TIMEOUT),
-    callRuntimeRpc<{ invites: TeamInvite[] }>(target, 'team.invites.list', {}, TIMEOUT)
+    can.list
+      ? callRuntimeRpc<{ members: TeamUser[] }>(target, 'team.members.list', undefined, TIMEOUT)
+      : { members: [] },
+    can.invite
+      ? callRuntimeRpc<{ invites: TeamInvite[] }>(target, 'team.invites.list', {}, TIMEOUT)
+      : { invites: [] }
   ])
   return { members: members.filter((member) => member.status !== 'removed'), invites }
 }
@@ -69,6 +88,23 @@ export const readTeamDevices = async (target: RuntimeClientTarget): Promise<Team
 
 export const endTeamDevice = (target: RuntimeClientTarget, deviceId: string): Promise<unknown> =>
   callRuntimeRpc(target, 'team.devices.revoke', { deviceId }, TIMEOUT)
+
+export const readTeamRoles = async (target: RuntimeClientTarget): Promise<TeamRoleChoices> =>
+  (await callRuntimeRpc<{ roles: TeamRoleChoices }>(target, 'team.roles.get', undefined, TIMEOUT))
+    .roles
+
+export const setTeamRolePermission = async (
+  target: RuntimeClientTarget,
+  input: { role: keyof TeamRoleChoices; permission: TeamRoleChoice; allowed: boolean }
+): Promise<TeamRoleChoices> =>
+  (
+    await callRuntimeRpc<{ roles: TeamRoleChoices }>(
+      target,
+      'team.roles.setPermission',
+      input,
+      TIMEOUT
+    )
+  ).roles
 
 /** One page of the activity log, newest first. */
 export const readTeamActivity = (

@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { TeamStoreError } from './team-store-error'
+import { userHasPermission } from './team-store-grants'
 import {
   INVITE_COLUMNS,
   SESSION_COLUMNS,
@@ -139,7 +140,9 @@ export function redeemInvite(
       existing &&
       existing.status === 'active' &&
       !existing.hasPassword &&
-      invite.email === email
+      invite.email === email &&
+      // Anyone allowed to invite can name this email, but only a reset may hand the account over.
+      userHasPermission(db, invite.createdBy, 'members.manage')
     ) {
       // An admin reset this person's access: the invite bound to their email sets a new password.
       db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(

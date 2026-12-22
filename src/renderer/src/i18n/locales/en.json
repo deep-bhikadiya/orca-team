@@ -3550,7 +3550,9 @@
         "projects": "projects",
         "devices": "devices",
         "activity": "activity",
-        "auditLog": "audit log"
+        "auditLog": "audit log",
+        "permissions": "permissions",
+        "roles": "roles"
       },
       "devices": {
         "this": "This device",
@@ -3613,7 +3615,33 @@
         "github": "{{actor}} connected the GitHub account {{login}}",
         "githubGone": "{{actor}} disconnected their GitHub account",
         "terminal": "{{actor}} started a terminal or agent",
-        "other": "{{actor}}: {{action}}"
+        "other": "{{actor}}: {{action}}",
+        "adminOn": "{{actor}} turned on for admins: {{permission}}",
+        "adminOff": "{{actor}} turned off for admins: {{permission}}",
+        "memberOn": "{{actor}} turned on for members: {{permission}}",
+        "memberOff": "{{actor}} turned off for members: {{permission}}"
+      },
+      "noInvites": "Nobody is waiting to join.",
+      "roles": {
+        "admins": "Admins",
+        "members": "Members",
+        "always": "Always",
+        "never": "Never",
+        "title": "What each role may do",
+        "description": "You can always do everything. Changes apply at once.",
+        "work": "Use projects, terminals and agents",
+        "workHint": "Members only in the projects they were given.",
+        "server": "See every project and session, and change Orca's settings",
+        "invite": "Invite people",
+        "people": "Suspend, remove and reset people",
+        "roles": "Change roles",
+        "projects": "Choose members' projects",
+        "sessions": "Share someone's terminal with a member",
+        "devices": "See and disconnect everyone's devices",
+        "activity": "Read the activity log",
+        "inviteHint": "As members. Inviting an admin also needs “Change roles”.",
+        "rolesHint": "Make someone an admin, or a member again.",
+        "devicesHint": "Except the owner's."
       }
     },
     "teamAccount": {
