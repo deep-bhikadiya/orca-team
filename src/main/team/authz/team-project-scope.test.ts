@@ -119,7 +119,7 @@ describe('team project scope', () => {
         { projects: [], selectors: [selector], chats: [], agents: [] },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
         runtime as unknown as Parameters<typeof namesOtherProject>[1],
-        { has: (project) => project === 'repo-a', terminal: () => null }
+        { has: (project) => project === 'repo-a', terminal: () => null, isAnothers: () => false }
       )
     expect(await reaches('path:/w/a')).toBe(false)
     expect(await reaches('path:/w/b')).toBe(true)

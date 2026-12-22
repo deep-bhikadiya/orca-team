@@ -11,7 +11,8 @@ import { namedInCall, namesOtherProject, type NamedInCall } from './team-named-p
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
-import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import { actsInAnothersChat } from './team-chat-scope'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
   admitSessionContent,
@@ -205,6 +206,9 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
     return { refusal: REFUSAL }
+  }
+  if (actsInAnothersChat(called.name, named.chats, member)) {
+    return { refusal: TEAM_OTHERS_CHAT }
   }
   const method = checkedFirst(withSessionContent(called, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
