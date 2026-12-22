@@ -4,8 +4,10 @@
 // A project is a repo id, or `folder:<id>` for a folder workspace. With one shared service account a
 // member's shell can still read other checkouts on disk; this narrows what Orca shows and does for them.
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
-import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
+import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
+import { TeamAdminError } from '../admin/team-admin-service'
+import { namedInCall, namesOtherProject, type NamedInCall } from './team-named-projects'
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
@@ -14,31 +16,6 @@ import { withTeamStreamScope } from './team-stream-scope'
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
-
-function projectOfRepoSelector(value: string | undefined): string | undefined {
-  if (!value) {
-    return undefined
-  }
-  return value.startsWith('id:') ? value.slice(3) : value
-}
-
-/** Every project a call's params name, by the field names Orca's methods use for them. */
-export function projectsNamedBy(params: unknown): string[] {
-  if (!isRow(params)) {
-    return []
-  }
-  const target = isRow(params.target) ? params.target : {}
-  const named = [
-    projectOfWorktree(text(params.worktreeId)),
-    projectOfWorktree(text(params.worktree)),
-    projectOfWorktree(text(target.worktree)),
-    projectOfRepoSelector(text(params.repoId)),
-    projectOfRepoSelector(text(params.repo)),
-    projectOfRepoSelector(text(params.projectId)),
-    text(params.folderWorkspaceId) ? `folder:${text(params.folderWorkspaceId)}` : undefined
-  ]
-  return named.filter((project): project is string => project !== undefined)
-}
 
 type Membership = {
   userId: string
@@ -104,11 +81,60 @@ const LISTS: Readonly<Record<string, Filter>> = {
   'folderWorkspace.list': keepRows('folderWorkspaces', (row) =>
     text(row.id) ? `folder:${text(row.id)}` : undefined
   ),
-  'terminal.list': (result, member) =>
-    keepRows('terminals', (row) =>
+  'terminal.list': (result, member) => {
+    const kept = keepRows('terminals', (row) =>
       member.terminal(text(row.handle)) ? projectOfWorktree(text(row.worktreeId)) : undefined
-    )(result, member),
+    )(result, member)
+    if (!isRow(kept)) {
+      return kept
+    }
+    const { visualLayouts, topologyRevisions, ...rest } = kept
+    return {
+      ...rest,
+      ...(Array.isArray(visualLayouts)
+        ? {
+            visualLayouts: visualLayouts.filter(
+              (row) => isRow(row) && member.has(projectOfWorktree(text(row.worktreeId)))
+            )
+          }
+        : {}),
+      ...(isRow(topologyRevisions)
+        ? {
+            topologyRevisions: Object.fromEntries(
+              Object.entries(topologyRevisions).filter(([id]) => member.has(projectOfWorktree(id)))
+            )
+          }
+        : {})
+    }
+  },
+  'projectHostSetup.list': keepRows('setups', (row) => text(row.repoId)),
+  'session.tabs.listAll': keepRows('snapshots', (row) => projectOfWorktree(text(row.worktree))),
   'agent.list': keepRows('agents', (row) => projectOfWorktree(text(row.worktreeId)))
+}
+
+const REFUSAL = 'You do not have access to that project. Ask a team admin to add you.'
+
+/** Settles, before the call runs, what only the runtime can say belongs to another project. */
+function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
+  method: M,
+  named: NamedInCall,
+  member: Membership
+): M {
+  if (named.selectors.length + named.chats.length + named.agents.length === 0) {
+    return method
+  }
+  const check = async (runtime: RpcContext['runtime']): Promise<void> => {
+    if (await namesOtherProject(named, runtime, member)) {
+      throw new TeamAdminError('forbidden', REFUSAL)
+    }
+  }
+  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
+    await check(context.runtime)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
+    return (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
+  return { ...method, handler } as M
 }
 
 export type TeamProjectAdmission<M> = { method: M } | { refusal: string }
@@ -116,16 +142,18 @@ export type TeamProjectAdmission<M> = { method: M } | { refusal: string }
 /** Refuses a call naming a project the member was not granted, and narrows the lists they read. */
 export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   scope: RpcCallerScope | undefined,
-  method: M,
+  called: M,
   params: unknown
 ): TeamProjectAdmission<M> {
   const member = teamProjectMembership(scope)
   if (!member) {
-    return { method }
+    return { method: called }
   }
-  if (projectsNamedBy(params).some((project) => !member.has(project))) {
-    return { refusal: 'You do not have access to that project. Ask a team admin to add you.' }
+  const named = namedInCall(called.name, params)
+  if (named.projects.some((project) => !member.has(project))) {
+    return { refusal: REFUSAL }
   }
+  const method = checkedFirst(called, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
     const access = member.terminal(handle)

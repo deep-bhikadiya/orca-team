@@ -4,6 +4,9 @@
 
 - New: a member who creates, clones or adds a project gets access to it at once. Folders of projects
   they don't have are refused.
+- Fixed: a hand-made call could reach a project the member wasn't given, by naming a workspace by its
+  path or branch, or an agent chat by its id. Live tab and chat updates no longer include other
+  projects either.
 
 ## v0.1.4
 

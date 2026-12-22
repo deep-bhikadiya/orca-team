@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { RpcMethod } from '../../runtime/rpc/core'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
-import { admitTeamProjectCall, projectsNamedBy } from './team-project-scope'
+import { namedInCall, namesOtherProject } from './team-named-projects'
+import { admitTeamProjectCall } from './team-project-scope'
 
 const user = (id: string, role: TeamUser['role']): TeamUser => ({
   id,
@@ -69,15 +70,61 @@ describe('team project scope', () => {
   const adminScope = { kind: 'runtime-paired' as const, grants: [], teamDeviceIds: ['adm-device'] }
 
   it('reads every way a call names a project', () => {
-    expect(
-      projectsNamedBy({
-        worktree: 'id:repo-a::/w/a',
-        worktreeId: 'repo-b::/w/b',
-        target: { worktree: 'id:repo-c::/x' },
-        repoId: 'repo-d',
-        folderWorkspaceId: 'f1'
-      }).sort()
-    ).toEqual(['folder:f1', 'repo-a', 'repo-b', 'repo-c', 'repo-d'])
+    const named = namedInCall('agent.launch', {
+      worktree: 'id:repo-a::/w/a',
+      worktreeIds: ['repo-b::/w/b'],
+      target: { create: { repo: 'id:repo-c', parentWorktree: 'path:/w/x' } },
+      items: [{ workspaceId: 'repo-d::/w/d' }, { workspaceKey: 'worktree:repo-e::/w/e' }],
+      workspace: 'branch:main',
+      projectId: 'repo-f',
+      folderWorkspaceId: 'f1',
+      sessionId: 'chat-1'
+    })
+    expect(named.projects.sort()).toEqual([
+      'folder:f1',
+      'repo-a',
+      'repo-b',
+      'repo-c',
+      'repo-d',
+      'repo-e',
+      'repo-f'
+    ])
+    expect(named.selectors.sort()).toEqual(['branch:main', 'path:/w/x'])
+    expect(named.chats).toEqual(['chat-1'])
+  })
+
+  it("leaves other services' own workspaces and projects alone", () => {
+    expect(namedInCall('linear.createIssue', { workspaceId: 'a1b2', projectId: 'c3d4' })).toEqual({
+      projects: [],
+      selectors: [],
+      chats: [],
+      agents: []
+    })
+  })
+
+  it('looks up whose workspace a path, branch or name is', async () => {
+    const runtime = {
+      showManagedWorktree: async (selector: string) => {
+        if (selector === 'branch:main') {
+          throw new Error('selector_ambiguous')
+        }
+        if (selector === 'name:gone') {
+          throw new Error('selector_not_found')
+        }
+        return { id: selector === 'path:/w/a' ? 'repo-a::/w/a' : 'repo-b::/w/b' }
+      }
+    }
+    const reaches = (selector: string): Promise<boolean> =>
+      namesOtherProject(
+        { projects: [], selectors: [selector], chats: [], agents: [] },
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        { has: (project) => project === 'repo-a', terminal: () => null }
+      )
+    expect(await reaches('path:/w/a')).toBe(false)
+    expect(await reaches('path:/w/b')).toBe(true)
+    expect(await reaches('branch:main')).toBe(true)
+    expect(await reaches('name:gone')).toBe(false)
   })
 
   it('refuses a member any call that names a project they were not granted', () => {
