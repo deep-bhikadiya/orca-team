@@ -133,5 +133,5 @@ on again as above, so that the server sets the access lists anew.
 | A log line says a folder "is owned by account …, so it stays closed" | Someone made that folder by hand. Add it again from Orca, or give it back to the server with the command below, then restart. |
 
 ```bash
-docker compose run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint chown orca -hR orca:orca /workspaces/example
+docker compose run --rm --no-deps --user 0 --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown orca -hR orca:orca /workspaces/example
 ```
