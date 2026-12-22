@@ -68,6 +68,7 @@ const REMOTE_SECURITY_SECTIONS = new Set([
   'servers',
   'ssh',
   'team',
+  'team-account',
   'developer-permissions',
   'privacy'
 ])
@@ -165,6 +166,7 @@ const LazyRemoteSecurityGroup = lazyWithPreload(() =>
           {m.renderServersSettingsSection(context, t)}
           {m.renderSshSettingsSection(context, t)}
           {m.renderTeamSettingsSection(context)}
+          {m.renderTeamAccountSettingsSection(context)}
           {m.renderPrivacySettingsSection(context, t)}
           {m.renderDeveloperPermissionsSettingsSection(context, t)}
         </>

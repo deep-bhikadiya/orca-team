@@ -1,6 +1,7 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
+import { TeamAccountService } from './admin/team-account-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
@@ -8,6 +9,7 @@ import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
+import { TeamSignInThrottle } from './http/team-sign-in-throttle'
 import { setTeamHttpHandler } from './http/team-http-registry'
 import { TEAM_TRUSTED_PROXIES_ENV, parseTrustedProxies } from './http/team-trusted-proxies'
 import { TeamStoreWorkerClient } from './store/team-store-client'
@@ -75,10 +77,11 @@ export function startOrcaTeamMode(
     directory.noteLink(deviceId, user)
   )
   const github = new TeamGithubAccounts(store)
+  const throttle = new TeamSignInThrottle()
   setTeamHttpHandler(
     createTeamHttpRoutes(
       service,
-      undefined,
+      throttle,
       parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]),
       github
     )
@@ -99,6 +102,12 @@ export function startOrcaTeamMode(
     reloadDirectory: requestTeamDirectoryReload,
     noteProjects: (userId, projectIds) => directory.noteProjects(userId, projectIds)
   })
+  const account = new TeamAccountService({
+    store,
+    throttle,
+    revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),
+    reloadDirectory: requestTeamDirectoryReload
+  })
   github
     .load()
     .catch((error: unknown) => console.warn('[team] could not load GitHub accounts:', error))
@@ -111,6 +120,7 @@ export function startOrcaTeamMode(
     directory,
     admin,
     access,
+    account,
     github,
     ownerSetupCode: () => service.ownerSetupCode()
   })

@@ -15,6 +15,7 @@ import {
   readStoredWebRuntimeEnvironment,
   saveStoredWebRuntimeEnvironment
 } from './pairing/web-runtime-environment'
+import { followTeamSignOut } from './team/team-browser-sign-in'
 import { installWebPreloadApi } from './web-preload-api'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
@@ -29,6 +30,7 @@ import.meta.hot?.dispose(disposeOsFileDropGuard)
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
 installAppKeyboardRouter()
+followTeamSignOut()
 const App = lazy(() => import('../App'))
 
 function WebRoot(): React.JSX.Element {

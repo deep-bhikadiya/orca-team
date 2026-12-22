@@ -11,6 +11,7 @@ import { buildSettingsProjectList } from '@/components/settings/navigation/setti
 import { getSettingsGroupSectionId } from '@/components/settings/navigation/settings-project-tree'
 import { groupSettingsCheckoutsByHost } from './settings-checkout-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
+import { getTeamAccountPaneSearchEntries } from '@/components/settings/team/account/team-account-search'
 import { getTeamPaneSearchEntries } from '@/components/settings/team/team-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -30,6 +31,7 @@ import {
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  UserRound,
   Users,
   Wrench
 } from 'lucide-react'
@@ -42,7 +44,8 @@ export function buildRemoteSettingsSections(
     isDev,
     optInOnlyExperiments,
     accountSelfDeleteAvailable = false,
-    teamAvailable = false
+    teamAvailable = false,
+    teamAccountAvailable = false
   }: SettingsNavigationBuildOptions,
   runtimeEnvironmentsSearchEntry: SettingsNavSection['searchEntries'][number],
   t: Translate = translate
@@ -77,6 +80,21 @@ export function buildRemoteSettingsSections(
       searchEntries: [runtimeEnvironmentsSearchEntry, ...getWslHostsSearchEntries()],
       group: 'remote'
     },
+    ...(teamAccountAvailable
+      ? [
+          {
+            id: 'team-account',
+            title: t('settings.teamAccount.title', 'Your account'),
+            description: t(
+              'settings.teamAccount.description',
+              'Who you are on this team server, and your password.'
+            ),
+            icon: UserRound,
+            searchEntries: getTeamAccountPaneSearchEntries(t),
+            group: 'remote'
+          }
+        ]
+      : []),
     ...(teamAvailable
       ? [
           {

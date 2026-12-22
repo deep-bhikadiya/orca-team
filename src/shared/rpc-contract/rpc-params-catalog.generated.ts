@@ -1142,6 +1142,7 @@ import {
   SubscribeParams
 } from './structured-agent-session/structured-agent-session-subscribe-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
+import { TeamChangePasswordParams } from './team/team-account-params'
 import {
   TeamDeviceIdParams,
   TeamGithubConnectParams,
@@ -2549,6 +2550,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'ssh.updateTarget': SshTargetUpdate,
   'stats.summary': null,
   'status.get': StatusGetParams,
+  'team.account.changePassword': TeamChangePasswordParams,
+  'team.account.signOut': null,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,
   'team.github.connect': TeamGithubConnectParams,
