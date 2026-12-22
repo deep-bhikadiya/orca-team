@@ -11,6 +11,7 @@ export const TEAM_STORE_OPS = [
   'getPasswordHash',
   'updateUserProfile',
   'setPasswordHash',
+  'changePassword',
   'recordSignIn',
   'setUserRole',
   'setUserStatus',

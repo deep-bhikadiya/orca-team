@@ -3,6 +3,7 @@ import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import { withTeamAttribution } from './team-attribution'
+import { withTeamGitEnv } from './team-git-env'
 
 const person = (id: string, role: TeamUser['role'], extra: Partial<TeamUser> = {}): TeamUser => ({
   id,
@@ -70,5 +71,21 @@ describe('team attribution', () => {
     expect(paired.env?.ORCA_TEAM_USER_ID).toBe('owner')
     setActiveTeamDirectory(null)
     expect(withTeamAttribution({ env: { A: '1' } })).toEqual({ env: { A: '1' } })
+  })
+
+  it('runs the Git writes Orca makes for a person under their name, and leaves other Git alone', () => {
+    directory().noteDeviceIds(['ana-browser', 'ana-offer', undefined])
+    const options = { env: { KEEP: '1' } }
+    const as = (caller: Parameters<typeof runWithActiveRpcCaller>[0], args: string[]) =>
+      runWithActiveRpcCaller(caller, () => withTeamGitEnv(args, options))
+    const ana = { kind: 'paired-device', deviceId: 'ana-browser' } as const
+    expect(as(ana, ['commit', '-m', 'x']).env).toMatchObject({
+      KEEP: '1',
+      GIT_AUTHOR_NAME: 'Ana B',
+      GIT_COMMITTER_NAME: 'Ana B'
+    })
+    expect(as(ana, ['status'])).toBe(options)
+    expect(as({ kind: 'local-cli' }, ['commit', '-m', 'x'])).toBe(options)
+    expect(as(undefined, ['fetch'])).toBe(options)
   })
 })

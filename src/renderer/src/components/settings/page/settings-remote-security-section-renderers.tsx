@@ -5,6 +5,7 @@ import { RuntimeServersPageProvider } from '../runtime-environments/runtime-serv
 import { SshPane } from '../ssh/SshPane'
 import { SshHostsHeaderSlot, SshHostsHeaderSlotProvider } from '../ssh/ssh-hosts-header-slot'
 import { SettingsSection } from '../section-layout/SettingsSection'
+import { TeamAccountSettingsSection } from '../team/account/TeamAccountSettingsSection'
 import { TeamSettingsSection } from '../team/TeamSettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -77,6 +78,19 @@ export function renderTeamSettingsSection(context: SettingsRenderContext): React
       mounted={view.isSectionMounted('team')}
       picked={model.settingsHostScope.target}
       searchEntries={navigation.getSectionSearchEntries('team')}
+    />
+  )
+}
+
+export function renderTeamAccountSettingsSection(
+  context: SettingsRenderContext
+): React.JSX.Element {
+  const { model, navigation, view } = context
+  return (
+    <TeamAccountSettingsSection
+      mounted={view.isSectionMounted('team-account')}
+      picked={model.settingsHostScope.target}
+      searchEntries={navigation.getSectionSearchEntries('team-account')}
     />
   )
 }

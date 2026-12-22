@@ -3549,6 +3549,39 @@
         "admin": "admin",
         "projects": "projects"
       }
+    },
+    "teamAccount": {
+      "title": "Your account",
+      "description": "Who you are on this team server, and your password.",
+      "signedInAs": "Signed in as",
+      "password": {
+        "title": "Password",
+        "hint": "Changing it signs you out on your other browsers and devices.",
+        "change": "Change password",
+        "tooShort": "Use at least {{count}} characters.",
+        "mismatch": "The two new passwords differ.",
+        "changed": "Password changed",
+        "changedDetail": "Your other browsers and devices were signed out.",
+        "description": "You stay signed in here. Your other browsers and devices are signed out.",
+        "current": "Current password",
+        "next": "New password",
+        "again": "New password again"
+      },
+      "search": {
+        "password": "password",
+        "email": "email",
+        "role": "role",
+        "signedIn": "signed in",
+        "logOut": "log out"
+      },
+      "logOut": {
+        "action": "Log out",
+        "unsaved": "Log out without saving?",
+        "unsavedDetail": "Some open files have changes that are not saved. Logging out discards them.",
+        "unreachable": "The server didn't answer",
+        "unreachableDetail": "You can still log out here, but the server keeps this sign-in until it is ended there.",
+        "anyway": "Log out here"
+      }
     }
   },
   "menu": {

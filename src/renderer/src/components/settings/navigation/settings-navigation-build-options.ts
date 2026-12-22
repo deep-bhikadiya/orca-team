@@ -35,6 +35,8 @@ export type SettingsNavigationBuildOptions = {
   mcpServersAvailable?: boolean
   /** Connected to a team server this person administers. */
   teamAvailable?: boolean
+  /** Connected to a team server, whatever this person's role. */
+  teamAccountAvailable?: boolean
   /** At least one remote host is configured or a default worktree host is saved. */
   defaultWorktreeHostAvailable?: boolean
   /** Settings › Agents › Prompt cache timer is enabled, revealing Timer duration. */

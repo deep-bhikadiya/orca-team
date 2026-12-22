@@ -26,7 +26,8 @@ import {
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
-import { useTeamHost } from '@/components/settings/team/use-team-host'
+import { canManageTeam } from '@/components/settings/team/team-client'
+import { useTeamHosts } from '@/components/settings/team/use-team-host'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
 import {
   getOptInOnlyExperimentVisibility,
@@ -132,7 +133,9 @@ export function useSettingsNavigationMetadata(
     isWebClient ? { kind: 'local' } : runtimeTarget,
     isWebClient ? undefined : pickedHost
   )
-  const teamAvailable = useTeamHost(enabled) !== null
+  const teamHosts = useTeamHosts(enabled)
+  const teamAccountAvailable = teamHosts.length > 0
+  const teamAvailable = teamHosts.some((host) => canManageTeam(host.me))
   const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
     isWindows,
     isWebClient,
@@ -170,6 +173,7 @@ export function useSettingsNavigationMetadata(
               accountSelfDeleteAvailable,
               mcpServersAvailable,
               teamAvailable,
+              teamAccountAvailable,
               defaultWorktreeHostAvailable,
               promptCacheTimerEnabled,
               showZcodeCliSetup,
@@ -212,6 +216,7 @@ export function useSettingsNavigationMetadata(
       accountSelfDeleteAvailable,
       mcpServersAvailable,
       teamAvailable,
+      teamAccountAvailable,
       defaultWorktreeHostAvailable,
       promptCacheTimerEnabled,
       showZcodeCliSetup,

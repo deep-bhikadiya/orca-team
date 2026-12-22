@@ -36,6 +36,13 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
     members: ['general', 'advanced', 'dev']
   },
   {
+    id: 'team-account',
+    group: 'top',
+    titleKey: 'settings.teamAccount.title',
+    titleDefault: 'Your account',
+    members: ['team-account']
+  },
+  {
     id: 'plugins',
     group: 'top',
     titleKey: 'settings.pages.plugins',
