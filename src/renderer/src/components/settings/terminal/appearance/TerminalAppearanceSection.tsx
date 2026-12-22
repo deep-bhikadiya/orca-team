@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { Cat } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
@@ -271,14 +272,16 @@ export function TerminalAppearanceSection({
 
       {showThemeCatalog ? (
         onServer ? (
-          <ServerTerminalThemeSection
-            key={`server-theme-${runtimeTargetEnvironmentId(hostScope.target) ?? 'remote'}-${preferredThemeTarget ?? 'manual'}`}
-            hostScope={hostScope}
-            settings={settings}
-            systemPrefersDark={systemPrefersDark}
-            previewFontFamily={previewFontFamily}
-            preferredTarget={preferredThemeTarget}
-          />
+          <TeamAdminOnly target={hostScope.target}>
+            <ServerTerminalThemeSection
+              key={`server-theme-${runtimeTargetEnvironmentId(hostScope.target) ?? 'remote'}-${preferredThemeTarget ?? 'manual'}`}
+              hostScope={hostScope}
+              settings={settings}
+              systemPrefersDark={systemPrefersDark}
+              previewFontFamily={previewFontFamily}
+              preferredTarget={preferredThemeTarget}
+            />
+          </TeamAdminOnly>
         ) : (
           <TerminalThemeCatalogSection
             key={`theme-catalog-${preferredThemeTarget ?? 'manual'}`}

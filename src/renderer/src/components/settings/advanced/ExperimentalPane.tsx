@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
@@ -305,18 +306,20 @@ export function ExperimentalPane({
             className="space-y-3 py-3"
             id="experimental-slack-question-cards"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 shrink space-y-0.5">
-                <Label>{slackQuestionCardsTitle}</Label>
-                <p className="text-xs text-muted-foreground">{slackQuestionCardsCopy}</p>
+            <TeamAdminOnly target={hostScope.target}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 shrink space-y-0.5">
+                  <Label>{slackQuestionCardsTitle}</Label>
+                  <p className="text-xs text-muted-foreground">{slackQuestionCardsCopy}</p>
+                </div>
+                <Switch
+                  aria-label={slackQuestionCardsTitle}
+                  checked={slackQuestionCardsEnabled}
+                  disabled={slackQuestionCardsDisabled}
+                  onCheckedChange={(checked) => void slackQuestionCards.update(checked)}
+                />
               </div>
-              <Switch
-                aria-label={slackQuestionCardsTitle}
-                checked={slackQuestionCardsEnabled}
-                disabled={slackQuestionCardsDisabled}
-                onCheckedChange={(checked) => void slackQuestionCards.update(checked)}
-              />
-            </div>
+            </TeamAdminOnly>
           </SearchableSetting>
         ) : null}
       </SettingsGroup>

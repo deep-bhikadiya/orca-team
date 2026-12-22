@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { UnsealedCredentialNotice } from '../../provider-accounts/UnsealedCredentialNotice'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, LoaderCircle, Unlink } from 'lucide-react'
@@ -153,7 +154,7 @@ function BitbucketHostIntegrationCard({
   connection,
   connectionLoadError,
   unreachableNote,
-  writeBlockedNote,
+  writeBlockedNote: hostBlockedNote,
   checking,
   rechecking,
   connect,
@@ -174,6 +175,7 @@ function BitbucketHostIntegrationCard({
   reloadConnection: () => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const writeBlockedNote = useTeamAdminsOnlyNote({ target, onServer: true }) ?? hostBlockedNote
   const accountScope = usePreflightHostScope(
     card.host,
     { kind: 'local' },
@@ -370,9 +372,7 @@ function BitbucketHostIntegrationCard({
               {connectionLoadError}
             </p>
           ) : null}
-          {writeBlockedNote ? (
-            <p className="text-xs text-muted-foreground">{writeBlockedNote}</p>
-          ) : null}
+          {writeBlockedNote && <p className="text-xs text-muted-foreground">{writeBlockedNote}</p>}
           {credentialStatusKnown && !writeBlockedNote ? (
             <BitbucketCardNote status={status} storedCredential={storedCredential} />
           ) : null}

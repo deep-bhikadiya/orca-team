@@ -1,3 +1,4 @@
+import { useTeamMemberHosts } from '@/runtime/team/team-admins-only'
 import { useMemo } from 'react'
 import { isRuntimeHostPairingRefused } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { RemoteServerUpdateEntry } from '../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
@@ -47,8 +48,14 @@ const selectRefusedIds = (state: AppState, statuses: RuntimeStatuses): string =>
 export function useRemoteServerUpdates(): Entries {
   const entries = useAppStoreKey('remoteServerUpdates')
   const refusedIds = useAppStoreWithHostStatuses(selectRefusedIds)
-  return useMemo(
+  const isTeamMemberOn = useTeamMemberHosts()
+  const shown = useMemo(
     () => withoutRefusedRemoteServerUpdates(entries, refusedIds),
     [entries, refusedIds]
   )
+  // Only its admins may update a team server.
+  const mayUpdate = [...shown].filter(
+    ([environmentId]) => !isTeamMemberOn({ kind: 'environment', environmentId })
+  )
+  return mayUpdate.length === shown.size ? shown : new Map(mayUpdate)
 }
