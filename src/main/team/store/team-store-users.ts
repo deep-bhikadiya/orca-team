@@ -233,6 +233,37 @@ export function resetUserAccess(
   })
 }
 
+/** Swaps the password a person just proved they know and ends their sign-ins and devices, all but
+ *  `keepDeviceId`. Names the devices it ended. */
+export function changePassword(
+  db: SyncDatabase,
+  id: string,
+  change: { fromHash: string; toHash: string; keepDeviceId: string | null },
+  now: number
+): string[] {
+  return inTeamTransaction(db, () => {
+    // An admin may have reset them since the check: that must not be undone here.
+    if (getPasswordHash(db, id) !== change.fromHash) {
+      throw new TeamStoreError('invalid_argument', 'Your password was changed somewhere else.')
+    }
+    setPasswordHash(db, id, change.toHash, now)
+    db.prepare(
+      `UPDATE auth_sessions SET revoked_at = ?, revoked_by = ?, revoke_reason = 'password changed'
+       WHERE user_id = ? AND revoked_at IS NULL AND device_id IS NOT ?`
+    ).run(now, id, id, change.keepDeviceId)
+    const ended = db
+      .prepare(
+        'SELECT device_id FROM device_links WHERE user_id = ? AND revoked_at IS NULL AND device_id IS NOT ?'
+      )
+      .all(id, change.keepDeviceId)
+      .map((row) => String(row.device_id))
+    db.prepare(
+      'UPDATE device_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND device_id IS NOT ?'
+    ).run(now, id, change.keepDeviceId)
+    return ended
+  })
+}
+
 /** Hands the owner role to an active member; the old owner becomes an admin. */
 export function transferOwnership(
   db: SyncDatabase,

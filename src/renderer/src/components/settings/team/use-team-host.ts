@@ -1,4 +1,4 @@
-// Orca Team: finds the connected team server this person administers.
+// Orca Team: finds the connected team servers and who this person is on each.
 import { useEffect, useMemo, useState } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
@@ -11,8 +11,26 @@ export type TeamHost = { target: RuntimeClientTarget; me: TeamMe }
 
 const NO_HOSTS: ReadonlyMap<string, TeamHost> = new Map()
 
-/** The team server to manage: the picked host if it is one, else the first paired one. */
+/** The picked host if it is one of these team servers, else the first. */
+export function pickTeamHost(
+  hosts: readonly TeamHost[],
+  picked?: RuntimeClientTarget
+): TeamHost | null {
+  const wanted = picked && getRuntimeTargetHostId(picked)
+  return hosts.find((host) => getRuntimeTargetHostId(host.target) === wanted) ?? hosts[0] ?? null
+}
+
+/** The team server to manage: the picked host if this person administers it, else the first such. */
 export function useTeamHost(enabled: boolean, picked?: RuntimeClientTarget): TeamHost | null {
+  const hosts = useTeamHosts(enabled)
+  return pickTeamHost(
+    hosts.filter((host) => canManageTeam(host.me)),
+    picked
+  )
+}
+
+/** Every connected team server this person has an account on. */
+export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
   // A browser is served by its one server, which answers its local calls.
   const isWebClient = isWebClientLocation()
   const hostIds = useAppStoreKey('runtimeEnvironments', (environments) =>
@@ -36,9 +54,8 @@ export function useTeamHost(enabled: boolean, picked?: RuntimeClientTarget): Tea
     }
     let live = true
     const probe = (target: RuntimeClientTarget): void => {
-      // Any other Orca server refuses the call, which means the same as not being an admin.
+      // Any other Orca server refuses the call.
       void readTeamMe(target)
-        .then((me) => (canManageTeam(me) ? me : null))
         .catch(() => null)
         .then((me) => {
           if (live) {
@@ -67,9 +84,8 @@ export function useTeamHost(enabled: boolean, picked?: RuntimeClientTarget): Tea
     }
   }, [enabled, targets])
 
-  const wanted = isWebClient || !picked ? null : getRuntimeTargetHostId(picked)
-  return useMemo(() => {
-    const known = targets.flatMap((target) => hosts.get(getRuntimeTargetHostId(target)) ?? [])
-    return (wanted && hosts.get(wanted)) || known[0] || null
-  }, [hosts, targets, wanted])
+  return useMemo(
+    () => targets.flatMap((target) => hosts.get(getRuntimeTargetHostId(target)) ?? []),
+    [hosts, targets]
+  )
 }

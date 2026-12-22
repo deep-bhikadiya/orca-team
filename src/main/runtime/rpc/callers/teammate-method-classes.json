@@ -1363,6 +1363,7 @@
     "worktree.persistSortOrder",
     "worktree.releaseBotHome",
     "worktree.resolveCallerParent",
+    "team.account.changePassword",
     "team.invites.create",
     "team.invites.list",
     "team.invites.revoke",

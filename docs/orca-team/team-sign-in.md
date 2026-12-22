@@ -69,6 +69,13 @@ link in Orca under **Settings › Team** (**Invite**), and manage people there a
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
 the window passes.
 
+## Your account
+
+**Settings › Your account** shows who you are signed in as and your role. **Change password** there
+asks for the current one, and signs you out on your other browsers and devices. Wrong guesses count
+toward the same limit as sign-in. If you forgot your password, ask an admin to reset your access; the
+owner resets theirs [on the server](#resetting-the-owners-password).
+
 ## What each role may do
 
 | Role   | Projects, terminals, agents | Settings, accounts, skills, plugins, updates, SSH, server management |

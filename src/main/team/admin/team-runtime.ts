@@ -4,6 +4,7 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamUser } from '../store/team-store-types'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { TeamAdminService } from './team-admin-service'
+import type { TeamAccountService } from './team-account-service'
 import type { TeamAccessService } from './team-access-service'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
 
@@ -12,6 +13,7 @@ export type TeamRuntime = {
   directory: TeamDirectory
   admin: TeamAdminService
   access: TeamAccessService
+  account: TeamAccountService
   github: TeamGithubAccounts
 }
 
@@ -68,4 +70,15 @@ export async function resolveTeamActor(
     throw new Error('This device or account no longer has access to the team server.')
   }
   return user
+}
+
+/** The linked device a call came through: the one its sign-in made. Null for the server's own calls
+ *  and devices paired the old way. */
+export function callerTeamDeviceId(
+  runtime: TeamRuntime,
+  scope: RpcCallerScope | undefined
+): string | null {
+  return scope?.kind === 'runtime-paired'
+    ? runtime.directory.linkedDeviceId(scope.teamDeviceIds ?? [])
+    : null
 }

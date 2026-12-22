@@ -133,6 +133,11 @@ export class TeamDirectory {
     return [...this.users.values()].find((user) => user.role === 'owner')
   }
 
+  /** The device a sign-in linked, among the ids that decide a device. */
+  linkedDeviceId(deviceIds: readonly (string | undefined)[]): string | null {
+    return deviceIds.find((deviceId) => deviceId && this.links.has(deviceId)) ?? null
+  }
+
   /** The first id with a link decides: the device itself, then the row it forked from, then its parent. */
   principalFor(deviceIds: readonly (string | undefined)[]): TeamDevicePrincipal {
     if (!this.loaded) {

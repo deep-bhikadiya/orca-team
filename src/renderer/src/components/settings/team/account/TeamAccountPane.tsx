@@ -1,0 +1,52 @@
+// Settings › Your account: the signed-in person on a team server. Each part is its own group.
+import React, { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { SettingsGroup } from '../../section-layout/SettingsGroup'
+import { teamRoleLabel } from '../TeamMemberRow'
+import type { TeamHost } from '../use-team-host'
+import { TeamPasswordDialog } from './TeamPasswordDialog'
+
+export function TeamAccountPane({ host }: { host: TeamHost }): React.JSX.Element {
+  const { target, me } = host
+  const t = useTranslate()
+  const [changingPassword, setChangingPassword] = useState(false)
+  return (
+    <div className="space-y-6">
+      <SettingsGroup title={t('settings.teamAccount.signedInAs', 'Signed in as')}>
+        <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{me.user.displayName}</span>
+            <span className="block truncate text-xs text-muted-foreground">{me.user.email}</span>
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {teamRoleLabel(me.user.role, t)}
+          </span>
+        </div>
+        <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">
+              {t('settings.teamAccount.password.title', 'Password')}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {t(
+                'settings.teamAccount.password.hint',
+                'Changing it signs you out on your other browsers and devices.'
+              )}
+            </span>
+          </span>
+          <Button variant="outline" size="sm" onClick={() => setChangingPassword(true)}>
+            {t('settings.teamAccount.password.change', 'Change password')}
+          </Button>
+        </div>
+      </SettingsGroup>
+      {changingPassword ? (
+        <TeamPasswordDialog
+          target={target}
+          email={me.user.email}
+          onClose={() => setChangingPassword(false)}
+        />
+      ) : null}
+    </div>
+  )
+}
