@@ -11,6 +11,7 @@ const run = (id: string, handle: string) => ({
   coordinator_orca_session_id: null
 })
 const RUNS = [run('run-mine', 'term_mine'), run('run-theirs', 'term_theirs')]
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the reads the checks make.
 const runtime = {
   getTerminalHandleForPaneKey: () => null,
   getExistingOrchestrationDb: () => ({
@@ -19,7 +20,7 @@ const runtime = {
     getDispatchContextById: () => undefined,
     getRemoteDispatchAttachment: () => undefined
   })
-} as unknown as OrcaRuntimeService // oxlint-disable-line typescript/consistent-type-assertions -- SAFETY: the reads the checks make.
+} as unknown as OrcaRuntimeService
 
 const member: SessionReach = {
   has: (project) => project === 'repo-a',
