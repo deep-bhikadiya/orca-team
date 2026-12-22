@@ -15,6 +15,8 @@ import type {
   TeamInvite,
   TeamProjectAccess,
   TeamRole,
+  TeamSessionAccess,
+  TeamSessionAccessLevel,
   TeamUser
 } from '../../../../../shared/team/team-records'
 
@@ -165,3 +167,38 @@ export const setTeamProjectAccess = (
   granted
     ? callRuntimeRpc(target, 'team.projects.grant', { userId, projectId }, TIMEOUT)
     : callRuntimeRpc(target, 'team.projects.revoke', { userId, projectId }, TIMEOUT)
+
+/** Who could be given a session of this project, and the access each terminal already has. */
+export async function readTeamSharing(
+  target: RuntimeClientTarget,
+  projectId: string | null
+): Promise<{ members: TeamUser[]; inProject: ReadonlySet<string>; grants: TeamSessionAccess[] }> {
+  const [{ members }, { grants: projects }, { grants }] = await Promise.all([
+    callRuntimeRpc<{ members: TeamUser[] }>(target, 'team.members.list', undefined, TIMEOUT),
+    callRuntimeRpc<{ grants: TeamProjectAccess[] }>(target, 'team.projects.list', {}, TIMEOUT),
+    callRuntimeRpc<{ grants: TeamSessionAccess[] }>(
+      target,
+      'team.sessionAccess.list',
+      undefined,
+      TIMEOUT
+    )
+  ])
+  return {
+    // The owner and admins can already use every session.
+    members: members.filter((member) => member.role === 'member' && member.status === 'active'),
+    inProject: new Set(
+      projects.filter((grant) => grant.projectId === projectId).map((grant) => grant.userId)
+    ),
+    grants
+  }
+}
+
+export const setTeamSessionAccess = (
+  target: RuntimeClientTarget,
+  userId: string,
+  terminal: string,
+  level: TeamSessionAccessLevel | null
+): Promise<unknown> =>
+  level
+    ? callRuntimeRpc(target, 'team.sessionAccess.grant', { userId, terminal, level }, TIMEOUT)
+    : callRuntimeRpc(target, 'team.sessionAccess.revoke', { userId, terminal }, TIMEOUT)

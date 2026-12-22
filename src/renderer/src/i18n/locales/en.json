@@ -36334,5 +36334,25 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL distro '{{distro}}' is not running.",
     "startAndRetry": "Start and retry"
+  },
+  "team": {
+    "session": {
+      "startedBy": "Started by {{name}}",
+      "private": "This is {{name}}’s session",
+      "askAdmin": "Ask a team admin to share it with you.",
+      "sharedView": "{{name}}’s session · View only",
+      "sharedControl": "{{name}}’s session · You can type",
+      "share": "Share with a Teammate…"
+    },
+    "share": {
+      "title": "Share “{{session}}”",
+      "description": "Only the person who started it, the owner and admins can use a session until you share it.",
+      "empty": "There is nobody else to share it with.",
+      "needsProject": "Give them this project first",
+      "accessFor": "Access for {{name}}",
+      "none": "No access",
+      "view": "Can view",
+      "control": "Can type"
+    }
   }
 }

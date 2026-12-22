@@ -18,6 +18,7 @@ import { TerminalPaneMobileDriverPortals } from '../mobile-driver/TerminalPaneMo
 import { TerminalPaneProcessExitPortals } from '../process-exit/TerminalPaneProcessExitPortals'
 import { TerminalPaneSshReconnectPortals } from '../pty-transport/recovery/ssh/TerminalPaneSshReconnectPortals'
 import { TerminalPaneRecoveryPortals } from '../pty-transport/remote-runtime/recovery/TerminalPaneRecoveryPortals'
+import { TeamSessionPanePortals } from '../../team-sessions/TeamSessionPanePortals'
 import { TerminalUrlHover } from '../links/http/TerminalUrlHover'
 import { TerminalPaneLazyOverlays } from './TerminalPaneLazyOverlays'
 import type { TerminalPaneController } from './use-terminal-pane-controller'
@@ -343,6 +344,10 @@ export function TerminalPaneSurface({
       <TerminalPaneRecoveryPortals controller={controller} />
       <TerminalPaneSleepingPortals controller={controller} />
       <TerminalPaneMobileDriverPortals controller={controller} />
+      <TeamSessionPanePortals
+        panes={managedPanes}
+        ptyIdOf={(paneId) => paneTransportsRef.current.get(paneId)?.getPtyId()}
+      />
       <CloseTerminalDialog
         open={pendingCloseConfirmation !== null}
         copyKind={pendingCloseConfirmation?.copyKind}

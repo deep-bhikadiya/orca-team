@@ -11,17 +11,27 @@ import { namedInCall, namesOtherProject, type NamedInCall } from './team-named-p
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
+import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { withTeamStreamScope } from './team-stream-scope'
+import {
+  admitSessionContent,
+  carriesSessionContent,
+  narrowSessionContent
+} from './team-session-content'
+import {
+  endsAnothersSession,
+  terminalsEndedBy,
+  withTeamTerminalStreams,
+  type TerminalReach
+} from './team-terminal-scope'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-type Membership = {
+type Membership = TerminalReach & {
   userId: string
   has: (project: string | undefined) => boolean
-  /** Theirs, granted view or control, or null: another person's terminal (or one nobody recorded). */
-  terminal: (handle: string | undefined) => 'owner' | 'view' | 'control' | null
 }
 
 /** Calls that only look at a terminal; everything else on one needs it to be theirs or `control`. */
@@ -47,7 +57,10 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
     userId,
     // Read on every use: a stream outlives the grants it was opened with.
     has: (project) => project !== undefined && directory.projectsOf(userId).has(project),
-    terminal: (handle) => (handle ? directory.terminalAccess(userId, handle) : null)
+    terminal: (handle) => (handle ? directory.terminalAccess(userId, handle) : null),
+    isAnothers: (handle) =>
+      directory.terminalOwner(handle) !== undefined &&
+      !['owner', 'control'].includes(directory.terminalAccess(userId, handle) ?? '')
   }
 }
 
@@ -117,21 +130,61 @@ const REFUSAL = 'You do not have access to that project. Ask a team admin to add
 /** Settles, before the call runs, what only the runtime can say belongs to another project. */
 function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
+  params: unknown,
   named: NamedInCall,
   member: Membership
 ): M {
-  if (named.selectors.length + named.chats.length + named.agents.length === 0) {
+  const ended = terminalsEndedBy(method.name, params)
+  if (!ended && named.selectors.length + named.chats.length + named.agents.length === 0) {
     return method
   }
   const check = async (runtime: RpcContext['runtime']): Promise<void> => {
     if (await namesOtherProject(named, runtime, member)) {
       throw new TeamAdminError('forbidden', REFUSAL)
     }
+    if (ended && (await endsAnothersSession(ended, runtime, member))) {
+      throw new TeamAdminError('forbidden', TEAM_OTHERS_SESSION)
+    }
   }
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     await check(context.runtime)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     return (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
+  return { ...method, handler } as M
+}
+
+/** Runs the call with only the session content the member may read, going in and coming out. */
+function withSessionContent<M extends RpcMethod | RpcStreamingMethod>(
+  method: M,
+  member: Membership
+): M {
+  if (!carriesSessionContent(method.name)) {
+    return method
+  }
+  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
+    const { runtime } = context
+    const admitted = admitSessionContent(method.name, params, runtime, member)
+    if ('refusal' in admitted) {
+      throw new TeamAdminError('forbidden', admitted.refusal)
+    }
+    const narrow = (result: unknown): unknown =>
+      narrowSessionContent(method.name, result, runtime, member)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
+    const run = method.handler as RpcStreamingMethod['handler']
+    // Only streams get an emitter.
+    const send =
+      emit &&
+      ((frame: unknown) => {
+        const kept = narrow(frame)
+        if (kept !== null) {
+          emit(kept)
+        }
+      })
+    const result = narrow(await run(admitted.params, context, send))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stream's own result is undefined, which no narrowing changes.
+    return result as undefined
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
   return { ...method, handler } as M
@@ -153,22 +206,20 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (named.projects.some((project) => !member.has(project))) {
     return { refusal: REFUSAL }
   }
-  const method = checkedFirst(called, named, member)
+  const method = checkedFirst(withSessionContent(called, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
     const access = member.terminal(handle)
     if (access === null || (access === 'view' && !TERMINAL_VIEW_METHODS.has(method.name))) {
       return {
         refusal:
-          access === 'view'
-            ? 'You can watch this session but not control it.'
-            : "This is another person's session. Ask a team admin for access."
+          access === 'view' ? 'You can watch this session but not control it.' : TEAM_OTHERS_SESSION
       }
     }
   }
   if (isStreamingMethod(method)) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a streaming method stays a streaming method of the same signature.
-    return { method: withTeamStreamScope(method, member.has) as M }
+    return { method: withTeamTerminalStreams(withTeamStreamScope(method, member.has), member) as M }
   }
   const filter = LISTS[method.name]
   if (!filter) {
