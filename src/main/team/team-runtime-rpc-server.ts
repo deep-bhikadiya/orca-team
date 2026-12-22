@@ -7,12 +7,24 @@ import {
 import { activeTeamDirectory } from './authz/team-directory'
 import { projectFolders } from './authz/team-project-creation'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
-import type { PairingDeviceSummary } from '../../shared/remote-runtime/pairing/pairing-device-admin-contract'
+import { isExpiredPairingOffer } from '../runtime/rpc/server/pairing/device-entry'
+import type { TeamPairedDevice } from './admin/team-paired-devices'
 
 export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
-  /** Orca's own list of paired devices, as the owner's Remote Orca Servers list shows them. */
-  listTeamPairedDevices(): PairingDeviceSummary[] {
-    return this.ownerPairingAdmin().listDevices().devices
+  /** The devices the owner's Remote Orca Servers list shows, less the sign-in links nobody used in time. */
+  listTeamPairedDevices(): TeamPairedDevice[] {
+    const now = Date.now()
+    const entries = new Map(
+      this.readPairingDevices()
+        .filter((device) => !isExpiredPairingOffer(device, now))
+        .map((device) => [device.deviceId, device])
+    )
+    return this.ownerPairingAdmin()
+      .listDevices()
+      .devices.flatMap((device) => {
+        const entry = entries.get(device.deviceId)
+        return entry ? [{ ...device, forkedFrom: entry.forkedFrom }] : []
+      })
   }
 
   /** Revokes a device the way the owner's Remote Orca Servers list does, closing its connections. */

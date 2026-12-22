@@ -3547,7 +3547,29 @@
         "members": "members",
         "people": "people",
         "admin": "admin",
-        "projects": "projects"
+        "projects": "projects",
+        "devices": "devices"
+      },
+      "devices": {
+        "this": "This device",
+        "line": "Added {{signedIn}} · last connected {{used}}",
+        "unused": "Added {{signedIn}}",
+        "disconnectNamed": "Disconnect {{device}}",
+        "signOut": "Sign out",
+        "disconnect": "Disconnect",
+        "endThis": "Sign out on this device?",
+        "end": "Disconnect {{device}}?",
+        "endPairedDetail": "It is cut off at once. To use it again, pair it again on the server.",
+        "endDetail": "It is cut off at once. To use it again, sign in with the email and password.",
+        "yours": "Your devices",
+        "others": "Everyone else's devices",
+        "yoursDetail": "The browsers and apps you are signed in on.",
+        "none": "No devices are signed in.",
+        "paired": "Paired without signing in",
+        "pairedDetail": "They can do everything the owner can.",
+        "browser": "Browser on {{system}}",
+        "endOther": "Disconnect {{device}} of {{person}}?",
+        "unfinished": "Sign-in not finished"
       }
     },
     "teamAccount": {
@@ -3572,7 +3594,8 @@
         "email": "email",
         "role": "role",
         "signedIn": "signed in",
-        "logOut": "log out"
+        "logOut": "log out",
+        "devices": "devices"
       },
       "logOut": {
         "action": "Log out",

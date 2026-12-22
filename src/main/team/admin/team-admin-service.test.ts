@@ -47,7 +47,18 @@ describe('team administration', () => {
       store: remote(store),
       revokeDevice: (deviceId) => revoked.push(deviceId),
       listPairedDevices: () => [
-        { deviceId: 'device-1', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-1', name: 'Offer', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        {
+          deviceId: 'device-1-fork',
+          forkedFrom: 'device-1',
+          name: 'Laptop',
+          scope: 'runtime',
+          pairedAt: 1,
+          lastSeenAt: 3
+        },
+        { deviceId: 'device-2', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-3', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-4', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
         { deviceId: 'owner-cli', name: 'orca pair', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 }
       ],
       reloadDirectory: () => {},
@@ -118,16 +129,33 @@ describe('team administration', () => {
   })
 
   it('shows people their own devices, admins every device, and limits who revokes what', async () => {
-    const { admin, owner, revoked, join, store } = await setUp()
+    const { admin, owner, revoked, join, signIn, store } = await setUp()
     const member = await join('member', 'member@example.com')
     const other = await join('member', 'other@example.com')
-    expect((await admin.listDevices(member)).map((device) => device.deviceId)).toEqual(['device-1'])
-    const all = (await admin.listDevices(owner)).map((device) => device.deviceId)
-    expect(all).toEqual(expect.arrayContaining(['device-1', 'device-2', 'owner-cli']))
+    expect(await admin.listDevices(member)).toMatchObject([
+      { deviceId: 'device-1', name: 'Laptop', lastSeenAt: 3 }
+    ])
+    const boss = await join('admin', 'admin@example.com')
+    await signIn.signIn({ email: owner.email, password: 'owner-password', clientKind: 'web' })
+    const all = await admin.listDevices(boss)
+    expect(all.map((device) => [device.deviceId, device.person, device.canEnd])).toEqual([
+      ['device-1', 'member@example.com', true],
+      ['device-2', 'other@example.com', true],
+      ['device-3', 'admin@example.com', true],
+      ['device-4', 'Owner', false],
+      ['owner-cli', null, false]
+    ])
+    for (const deviceId of ['device-4', 'owner-cli']) {
+      await expect(admin.revokeDevice(boss, deviceId)).rejects.toThrow('Only the owner')
+    }
+    const [ownerSession] = store.listSessions(owner.id)
+    await expect(admin.revokeSession(boss, ownerSession.id)).rejects.toThrow('Only the owner')
     await expect(admin.revokeDevice(other, 'device-1')).rejects.toThrow('permission')
     await expect(admin.revokeDevice(member, 'owner-cli')).rejects.toThrow('permission')
     await admin.revokeDevice(member, 'device-1')
     expect(revoked).toEqual(['device-1'])
+    expect(await admin.listDevices(member)).toEqual([])
+    expect(store.listSessions(member.id)).toEqual([])
     const [session] = await admin.listSessions(other)
     await expect(admin.revokeSession(member, session.id)).rejects.toThrow('permission')
     await admin.revokeSession(owner, session.id)

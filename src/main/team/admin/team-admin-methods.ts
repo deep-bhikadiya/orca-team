@@ -23,6 +23,7 @@ import {
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import type { TeamUser } from '../store/team-store-types'
 import {
+  callerTeamDeviceId,
   requireServerCall,
   requireTeamRuntime,
   resolveTeamActor,
@@ -154,7 +155,9 @@ export const TEAM_ADMIN_METHODS = [
     share: 'not-shared',
     params: null,
     handler: async (_params, ctx) =>
-      withActor(ctx, async (team, actor) => ({ devices: await team.admin.listDevices(actor) }))
+      withActor(ctx, async (team, actor) => ({
+        devices: await team.admin.listDevices(actor, callerTeamDeviceId(team, ctx.callerScope))
+      }))
   }),
   defineMethod({
     name: 'team.devices.revoke',
