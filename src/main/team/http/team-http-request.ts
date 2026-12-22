@@ -1,5 +1,7 @@
 // Orca Team: small HTTP helpers for the team API that shares Orca's pairing listener.
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { isIP } from 'node:net'
+import type { TrustedProxies } from './team-trusted-proxies'
 
 const MAX_BODY_BYTES = 16 * 1024
 const FORWARDING_HEADERS = [
@@ -84,13 +86,16 @@ export function isDirectLocalRequest(request: IncomingMessage): boolean {
   )
 }
 
-/** The client address for rate limiting: Cloudflare's view when forwarded through the local tunnel. */
-export function teamClientAddress(request: IncomingMessage): string {
+/** The client address for rate limiting: Cloudflare's view, believed only from a trusted proxy. */
+export function teamClientAddress(
+  request: IncomingMessage,
+  isTrustedProxy: TrustedProxies
+): string {
   const forwarded = request.headers['cf-connecting-ip']
   if (
-    isLoopbackAddress(request.socket.remoteAddress) &&
+    isTrustedProxy(request.socket.remoteAddress) &&
     typeof forwarded === 'string' &&
-    forwarded
+    isIP(forwarded) !== 0
   ) {
     return forwarded
   }

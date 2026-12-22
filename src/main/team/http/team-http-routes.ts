@@ -12,6 +12,7 @@ import {
   teamClientAddress
 } from './team-http-request'
 import { TeamSignInThrottle } from './team-sign-in-throttle'
+import { parseTrustedProxies, type TrustedProxies } from './team-trusted-proxies'
 import { redirectTo, sendTeamWebPage, type TeamWebPage } from './team-web-pages'
 
 export const TEAM_API_PREFIX = '/team/api/'
@@ -45,7 +46,8 @@ const SIGN_IN_ERROR_STATUS: Record<TeamSignInError['code'], number> = {
 
 export function createTeamHttpRoutes(
   service: TeamSignInService,
-  throttle = new TeamSignInThrottle()
+  throttle = new TeamSignInThrottle(),
+  isTrustedProxy: TrustedProxies = parseTrustedProxies(undefined)
 ): (request: IncomingMessage, response: ServerResponse) => boolean {
   async function route(
     request: IncomingMessage,
@@ -78,7 +80,7 @@ export function createTeamHttpRoutes(
     }
     if (path === 'sign-in' || path === 'invites/redeem') {
       const email = requireString(body, 'email').trim().toLowerCase()
-      const keys = [`ip:${teamClientAddress(request)}`, `email:${email}`]
+      const keys = [`ip:${teamClientAddress(request, isTrustedProxy)}`, `email:${email}`]
       if (throttle.isBlocked(keys)) {
         throw new TeamHttpError(429, 'rate_limited', 'Too many attempts. Try again in 15 minutes.')
       }
