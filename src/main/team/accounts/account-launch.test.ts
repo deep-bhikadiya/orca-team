@@ -37,6 +37,31 @@ describe('starting a program as a person', () => {
     })
   })
 
+  it("uses an account added in Orca with the person's own settings and conversations", () => {
+    const profile = '/data/profile/claude-profiles/c-1/home'
+    const { env } = personLaunch(
+      launch({
+        ORCA_TEAM_ACCOUNT: '20002',
+        CLAUDE_CONFIG_DIR: profile,
+        ORCA_CLAUDE_INJECTED_CONFIG_DIR: profile,
+        ORCA_CLAUDE_PROFILE_POINTER: '/data/profile/claude-profiles/selected-host',
+        CLAUDE_CODE_OAUTH_TOKEN: 'other-account',
+        CODEX_HOME: '/data/profile/codex-accounts/x_2/home',
+        ORCA_CODEX_HOME: '/data/profile/codex-accounts/../../home'
+      }),
+      '/data/profile'
+    )
+    expect(env).toEqual({
+      HOME: '/home/orca/people/20002/home',
+      USER: 'p20002',
+      LOGNAME: 'p20002',
+      TMPDIR: '/home/orca/people/20002/tmp',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude-c-1',
+      CODEX_HOME: '/home/orca/people/20002/home/.codex-accounts/x_2',
+      ORCA_CODEX_HOME: '/home/orca/people/20002/home/.codex'
+    })
+  })
+
   it('never falls back to the server account', () => {
     for (const account of [undefined, '', '0', '10001', '20001 ', '-20001', '99999']) {
       expect(() =>

@@ -7,10 +7,16 @@ const state = (path: string, hash: string): string =>
 describe('withCodexHookTrust', () => {
   const server = `[mcp_servers.private]\ntoken = "secret"\n\n${state('/home/orca/.codex/hooks.json', 'new')}\n${state('/elsewhere/hooks.json', 'other')}`
   const next = (own: string): string =>
-    withCodexHookTrust(own, server, '/home/orca', '/people/2/home')
+    withCodexHookTrust(own, server, '/home/orca', ['/people/2/home/.codex'])
 
   it('brings the trust in the hooks and no other setting of the server', () => {
     expect(next('')).toBe(state('/people/2/home/.codex/hooks.json', 'new'))
+  })
+
+  it('covers every folder Codex may have as its home', () => {
+    const homes = ['/people/2/home/.codex', '/people/2/home/.codex-accounts/a']
+    const trusted = withCodexHookTrust('', server, '/home/orca', homes)
+    expect(trusted).toBe(homes.map((home) => state(`${home}/hooks.json`, 'new')).join('\n'))
   })
 
   it("replaces old trust, keeps the person's own settings, and then changes nothing", () => {

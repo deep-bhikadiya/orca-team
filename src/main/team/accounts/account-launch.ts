@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { applyAddedAccounts } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
 const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
@@ -97,12 +98,19 @@ export function personLaunch(launch: Launch, userDataPath: string): Launch {
     file: ORCA_AS,
     args: [uid, '--', launch.file, ...launch.args].map(published),
     env: Object.fromEntries(
-      Object.entries(personEnv(launch.env, uid)).map(([key, value]) => [key, published(value)])
+      Object.entries(personEnv(launch.env, uid, userDataPath)).map(([key, value]) => [
+        key,
+        published(value)
+      ])
     )
   }
 }
 
-function personEnv(env: Record<string, string>, uid: string): Record<string, string> {
+function personEnv(
+  env: Record<string, string>,
+  uid: string,
+  userDataPath: string
+): Record<string, string> {
   const own: Record<string, string> = {}
   for (const [key, value] of Object.entries(env)) {
     if (!key.startsWith('ORCA_TEAM_') || KEPT_TEAM_KEYS.has(key)) {
@@ -133,6 +141,7 @@ function personEnv(env: Record<string, string>, uid: string): Record<string, str
   }
   // Renewed by whichever person's Claude needs it, and used by all.
   own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
+  applyAddedAccounts(own, home, userDataPath)
   const name = `p${uid}`
   return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }
 }

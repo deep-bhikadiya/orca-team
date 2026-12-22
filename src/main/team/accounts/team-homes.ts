@@ -16,6 +16,7 @@ import {
   personHome,
   personTmp
 } from './account-launch'
+import { personCodexHome, sharedSignIn } from './added-account-launch'
 import { withCodexHookTrust } from './codex-hook-trust'
 
 // Runs as the person, so what it makes is theirs. Anything already there stays.
@@ -60,7 +61,10 @@ export async function openWayToHomes(): Promise<void> {
 
 /** Makes the person's folder. The server owns the outer one, which only that person can enter; what is
  *  in it is theirs, as ssh and others insist. Says whether there was none before. */
-export async function preparePersonHome(uid: number): Promise<{ isNew: boolean }> {
+export async function preparePersonHome(
+  uid: number,
+  codexAccounts: readonly string[] = []
+): Promise<{ isNew: boolean }> {
   const folder = personFolder(uid)
   const made = await mkdir(folder, { recursive: true, mode: 0o700 })
   await runAccountCommand(SETFACL, [
@@ -70,16 +74,41 @@ export async function preparePersonHome(uid: number): Promise<{ isNew: boolean }
     folder
   ])
   await asPerson(uid, SET_UP_HOME, [personHome(uid), personTmp(uid), PEOPLE_TOOLS, SHARED_SIGN_INS])
-  await trustCodexHooks(uid)
+  await prepareCodexAccounts(uid, codexAccounts)
   return { isNew: made !== undefined }
 }
 
+// Settings and conversations are the person's usual ones; only the sign-in is the account's.
+const SET_UP_CODEX_ACCOUNT = `set -eu
+umask 077
+mkdir -p "$1/.codex/sessions" "$1/.codex/archived_sessions" "$1/.codex/skills" "$1/.codex/prompts" "$2"
+cd "$2"
+for name in sessions archived_sessions skills prompts config.toml hooks.json history.jsonl AGENTS.md; do
+  [ -e "$name" ] || [ -L "$name" ] || ln -s "$1/.codex/$name" "$name"
+done
+[ -L auth.json ] || ln -s "$3/auth.json" auth.json`
+
+/** Lets the person's Codex use accounts added in Orca, and Orca's hooks with every one of them. */
+export async function prepareCodexAccounts(uid: number, ids: readonly string[]): Promise<void> {
+  const home = personHome(uid)
+  const homes = [join(home, '.codex')]
+  for (const id of ids) {
+    const signIn = sharedSignIn('codex', id)
+    if (signIn) {
+      const codexHome = personCodexHome(home, id)
+      await asPerson(uid, SET_UP_CODEX_ACCOUNT, [home, codexHome, signIn])
+      homes.push(codexHome)
+    }
+  }
+  await trustCodexHooks(uid, homes)
+}
+
 /** Codex runs only hooks its config calls trusted, each named by the hook file's path. */
-async function trustCodexHooks(uid: number): Promise<void> {
+async function trustCodexHooks(uid: number, homes: readonly string[]): Promise<void> {
   const server = await readFile(join(SERVER_HOME, '.codex', 'config.toml'), 'utf8').catch(() => '')
   const path = join(personHome(uid), '.codex', 'config.toml')
   const own = await asPerson(uid, 'cat -- "$1"', [path])
-  const next = withCodexHookTrust(own, server, SERVER_HOME, personHome(uid))
+  const next = withCodexHookTrust(own, server, SERVER_HOME, homes)
   if (next !== own) {
     await asPerson(uid, 'umask 077; cat > "$1.new" && mv -- "$1.new" "$1"', [path], next)
   }

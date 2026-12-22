@@ -1,12 +1,14 @@
 // Orca Team: the team's one Claude and one Codex sign-in, which every person's agents use and renew.
 // They live in a folder all accounts here can write; the server's own files link to them.
 import { randomUUID } from 'node:crypto'
-import { constants, watch } from 'node:fs'
+import { constants, watch, type Stats } from 'node:fs'
 import { chmod, copyFile, lstat, mkdir, open, readdir, rename, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { runAccountCommand } from './account-commands'
 import { ORCA_AS, SERVER_HOME, SHARED_SIGN_INS } from './account-launch'
 
+const SETTLE_MS = 300
 const SIGN_INS = [
   { tool: 'claude', folder: join(SERVER_HOME, '.claude'), file: '.credentials.json' },
   { tool: 'codex', folder: join(SERVER_HOME, '.codex'), file: 'auth.json' }
@@ -16,23 +18,33 @@ export async function shareSignIns(): Promise<void> {
   await mkdir(SHARED_SIGN_INS, { recursive: true })
   await chmod(SHARED_SIGN_INS, 0o711)
   for (const { tool, folder, file } of SIGN_INS) {
-    const shared = join(SHARED_SIGN_INS, tool)
-    await mkdir(shared, { recursive: true })
-    await chmod(shared, 0o777)
     await mkdir(folder, { recursive: true, mode: 0o700 })
-    const link = (): Promise<void> => moveBehindLink(join(folder, file), join(shared, file))
-    await link()
-    await openToAll(shared)
-    // Each tool saves its sign-in for its own account only, and a new sign-in may replace the link.
-    onChange(shared, () => openToAll(shared))
-    onChange(folder, link, file)
+    await shareSignIn(folder, file, join(SHARED_SIGN_INS, tool), true)
   }
 }
 
-/** Moves a sign-in saved in the server's own home to the shared folder and leaves a link behind. */
-async function moveBehindLink(own: string, shared: string): Promise<void> {
-  const stat = await lstat(own).catch(() => null)
-  if (stat?.isSymbolicLink()) {
+/** Keeps one sign-in in a shared folder, with a link to it where the server expects the file. */
+export async function shareSignIn(
+  folder: string,
+  file: string,
+  shared: string,
+  /** Links even before there is a sign-in, so that the first one is shared from the start. */
+  always: boolean
+): Promise<void> {
+  await mkdir(shared, { recursive: true })
+  await chmod(shared, 0o777)
+  const link = (): Promise<void> => moveBehindLink(join(folder, file), join(shared, file), always)
+  await link()
+  await openToAll(shared)
+  // Each tool saves its sign-in for its own account only, and a new sign-in may replace the link.
+  onFolderChange(shared, () => openToAll(shared))
+  onFolderChange(folder, link, file)
+}
+
+/** Moves a sign-in saved in one of the server's folders to the shared one and leaves a link behind. */
+async function moveBehindLink(own: string, shared: string, always: boolean): Promise<void> {
+  const stat = await settled(own)
+  if (stat?.isSymbolicLink() || (!stat && !always)) {
     return
   }
   if (stat) {
@@ -44,6 +56,25 @@ async function moveBehindLink(own: string, shared: string): Promise<void> {
   const link = `${own}.${randomUUID()}`
   await symlink(shared, link)
   await rename(link, own)
+}
+
+/** The file once nobody is writing it any more: a half-written sign-in would be lost for good. */
+async function settled(path: string): Promise<Stats | null> {
+  let before = await lstat(path).catch(() => null)
+  while (before && !before.isSymbolicLink()) {
+    await setTimeout(SETTLE_MS)
+    const now = await lstat(path).catch(() => null)
+    if (
+      now &&
+      now.ino === before.ino &&
+      now.size === before.size &&
+      now.mtimeMs === before.mtimeMs
+    ) {
+      return now
+    }
+    before = now
+  }
+  return before
 }
 
 async function openToAll(folder: string): Promise<void> {
@@ -68,7 +99,7 @@ async function openOwnFile(path: string): Promise<void> {
   await file.chmod(0o666).finally(() => file.close())
 }
 
-function onChange(folder: string, run: () => Promise<void>, only?: string): void {
+export function onFolderChange(folder: string, run: () => Promise<void>, only?: string): void {
   let last = Promise.resolve()
   watch(folder, (_event, name) => {
     if (!only || name === only) {
