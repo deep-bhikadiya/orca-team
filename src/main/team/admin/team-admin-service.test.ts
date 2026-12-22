@@ -208,11 +208,7 @@ describe('team administration', () => {
     const roles = new TeamRoleService({ store: remote(store), reloadDirectory: () => {} })
     for (const actor of [boss, member]) {
       await expect(
-        roles.set(actor, {
-          role: actor.role as 'admin',
-          permission: 'members.manage',
-          allowed: true
-        })
+        roles.set(actor, { role: 'admin', permission: 'members.manage', allowed: true })
       ).rejects.toThrow('Only the owner')
     }
     // With this a member could reset an admin and take the account over.
