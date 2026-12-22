@@ -29,6 +29,7 @@ function connection() {
   const wire = new Map<number, (frame: TerminalStreamFrame) => void>()
   const received: TerminalStreamFrame[] = []
   const sent: (TerminalStreamFrame | null)[] = []
+  const events: unknown[] = []
   const register = scopedStreamRegistration(
     (streamId, handler) => {
       wire.set(streamId, handler)
@@ -36,7 +37,7 @@ function connection() {
     },
     { terminal: (handle) => access[handle ?? ''] ?? null, isAnothers: () => false },
     (bytes) => sent.push(decodeTerminalStreamFrame(bytes)),
-    () => {}
+    (event) => events.push(event)
   )
   for (const streamId of [0, 1, 2]) {
     register(streamId, (one) => received.push(one))
@@ -56,17 +57,19 @@ function connection() {
     )
   const send = (opcode: TerminalStreamOpcode, seq = 0, streamId = 1) =>
     wire.get(streamId)?.(frame(opcode, streamId, new Uint8Array([120]), seq))
-  return { access, received, sent, subscribe, send }
+  return { access, received, sent, events, subscribe, send }
 }
 
 describe('team terminal scope', () => {
   it("never opens another person's terminal, and refuses input to it", () => {
-    const { received, sent, subscribe, send } = connection()
+    const { received, sent, events, subscribe, send } = connection()
     subscribe('private')
     send(TerminalStreamOpcode.Input)
     send(TerminalStreamOpcode.Resize)
     expect(received).toEqual([])
     expect(sent[0]?.opcode).toBe(TerminalStreamOpcode.Error)
+    // An `end` would have the app reconnect in a loop.
+    expect(events).toEqual([expect.objectContaining({ type: 'error', streamId: 1 })])
   })
 
   it('lets someone watch without typing or resizing, and settles what they typed', () => {

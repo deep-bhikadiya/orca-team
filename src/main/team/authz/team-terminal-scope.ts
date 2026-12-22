@@ -60,8 +60,8 @@ export function scopedStreamRegistration(
       send(
         encodeTerminalStreamFrame({ opcode: TerminalStreamOpcode.Error, streamId, seq: 0, payload })
       )
+      // No `end`: the app would subscribe again at once, for ever. It does when new access reconnects it.
       emit({ type: 'error', streamId, message: TEAM_OTHERS_SESSION })
-      emit({ type: 'end', streamId })
       return null
     }
     handles.set(streamId, handle)
