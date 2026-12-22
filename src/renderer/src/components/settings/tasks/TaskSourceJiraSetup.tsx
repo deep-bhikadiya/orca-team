@@ -1,5 +1,5 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { runtimeContextKeyOwner } from '@/runtime/hosts/observations/provider-runtime-context'
 import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useState } from 'react'
 import { JiraConnectDialog } from '@/components/integrations/task-trackers/jira-connect-dialog'
@@ -14,9 +14,8 @@ export function JiraSetupSteps(
 ): React.JSX.Element {
   const t = useTranslate()
   const [dialogOpen, setDialogOpen] = useState(false)
-  // Its keys belong to the default host, as this page's connection check does.
   const adminsOnly = useTeamAdminsOnlyNote({
-    target: defaultScopeHost(useAppStoreKey('settings')),
+    target: runtimeContextKeyOwner(useAppStoreKey('jiraStatusContextKey')),
     onServer: true
   })
 

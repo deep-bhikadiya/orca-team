@@ -1,5 +1,5 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { runtimeContextKeyOwner } from '@/runtime/hosts/observations/provider-runtime-context'
 import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useState } from 'react'
 import { LinearApiKeyDialog } from '@/components/integrations/task-trackers/linear-api-key-dialog'
@@ -32,9 +32,8 @@ export function TaskSourceLinearSetup({
   const t = useTranslate()
   const checkLinearConnection = appStoreActions.checkLinearConnection
   const [dialogOpen, setDialogOpen] = useState(false)
-  // Its keys belong to the default host, as this page's connection check does.
   const adminsOnly = useTeamAdminsOnlyNote({
-    target: defaultScopeHost(useAppStoreKey('settings')),
+    target: runtimeContextKeyOwner(useAppStoreKey('linearStatusContextKey')),
     onServer: true
   })
   const skillSetup = useLinearAgentSkillSetup()
