@@ -87,7 +87,7 @@ export function buildRemoteSettingsSections(
             title: t('settings.teamAccount.title', 'Your account'),
             description: t(
               'settings.teamAccount.description',
-              'Who you are on this team server, and your password.'
+              'Who you are on this team server, your password and your GitHub account.'
             ),
             icon: UserRound,
             searchEntries: getTeamAccountPaneSearchEntries(t),

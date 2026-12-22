@@ -5,6 +5,7 @@ import { TeamAccountService } from './admin/team-account-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { TeamAccounts, areTeamAccountsEnabled } from './accounts/team-accounts'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -35,7 +36,12 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 export function startOrcaTeamMode(
   rpc: Pick<
     TeamRuntimeRpcServer,
-    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices' | 'reconnectTeamMembers'
+    | 'createPairingOffer'
+    | 'revokeTeamDevice'
+    | 'listTeamPairedDevices'
+    | 'reconnectTeamMembers'
+    | 'listTeamProjectFolders'
+    | 'onTeamProjectsChanged'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -72,7 +78,20 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   setActiveTeamDirectory(directory)
-  keepTeamDirectoryFresh(directory, store, (userIds) => rpc.reconnectTeamMembers(userIds))
+  const serverAccounts = areTeamAccountsEnabled(env)
+    ? new TeamAccounts({
+        store,
+        directory,
+        projectFolders: () => rpc.listTeamProjectFolders()
+      })
+    : undefined
+  const syncAccounts = (): void => void serverAccounts?.sync()
+  keepTeamDirectoryFresh(directory, store, syncAccounts, (userIds) =>
+    rpc.reconnectTeamMembers(userIds)
+  )
+  if (serverAccounts) {
+    rpc.onTeamProjectsChanged(syncAccounts)
+  }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
@@ -122,6 +141,7 @@ export function startOrcaTeamMode(
     access,
     account,
     github,
+    serverAccounts,
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)
@@ -193,6 +213,7 @@ export function requestTeamDirectoryReload(): void {
 function keepTeamDirectoryFresh(
   directory: TeamDirectory,
   store: TeamStoreRemote,
+  onLoaded: () => void,
   onAccessChanged: (userIds: readonly string[]) => void
 ): void {
   let retryMs = RETRY_FIRST_MS
@@ -200,6 +221,7 @@ function keepTeamDirectoryFresh(
     reloadTeamDirectory(directory, store).then(
       (changed) => {
         retryMs = RETRY_FIRST_MS
+        onLoaded()
         if (changed.length > 0) {
           onAccessChanged(changed)
         }

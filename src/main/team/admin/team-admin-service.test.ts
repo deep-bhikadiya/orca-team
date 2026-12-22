@@ -3,6 +3,7 @@ import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
+import { listTeamActivity, TEAM_ACTIVITY_PAGE } from './team-audit-service'
 import { TEAM_ADMIN_METHODS } from './team-admin-methods'
 import { setTeamRuntime, type TeamRuntime } from './team-runtime'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
@@ -47,7 +48,18 @@ describe('team administration', () => {
       store: remote(store),
       revokeDevice: (deviceId) => revoked.push(deviceId),
       listPairedDevices: () => [
-        { deviceId: 'device-1', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-1', name: 'Offer', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        {
+          deviceId: 'device-1-fork',
+          forkedFrom: 'device-1',
+          name: 'Laptop',
+          scope: 'runtime',
+          pairedAt: 1,
+          lastSeenAt: 3
+        },
+        { deviceId: 'device-2', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-3', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+        { deviceId: 'device-4', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
         { deviceId: 'owner-cli', name: 'orca pair', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 }
       ],
       reloadDirectory: () => {},
@@ -118,21 +130,74 @@ describe('team administration', () => {
   })
 
   it('shows people their own devices, admins every device, and limits who revokes what', async () => {
-    const { admin, owner, revoked, join, store } = await setUp()
+    const { admin, owner, revoked, join, signIn, store } = await setUp()
     const member = await join('member', 'member@example.com')
     const other = await join('member', 'other@example.com')
-    expect((await admin.listDevices(member)).map((device) => device.deviceId)).toEqual(['device-1'])
-    const all = (await admin.listDevices(owner)).map((device) => device.deviceId)
-    expect(all).toEqual(expect.arrayContaining(['device-1', 'device-2', 'owner-cli']))
+    expect(await admin.listDevices(member)).toMatchObject([
+      { deviceId: 'device-1', name: 'Laptop', lastSeenAt: 3 }
+    ])
+    const boss = await join('admin', 'admin@example.com')
+    await signIn.signIn({ email: owner.email, password: 'owner-password', clientKind: 'web' })
+    const all = await admin.listDevices(boss)
+    expect(all.map((device) => [device.deviceId, device.person, device.canEnd])).toEqual([
+      ['device-1', 'member@example.com', true],
+      ['device-2', 'other@example.com', true],
+      ['device-3', 'admin@example.com', true],
+      ['device-4', 'Owner', false],
+      ['owner-cli', null, false]
+    ])
+    for (const deviceId of ['device-4', 'owner-cli']) {
+      await expect(admin.revokeDevice(boss, deviceId)).rejects.toThrow('Only the owner')
+    }
+    const [ownerSession] = store.listSessions(owner.id)
+    await expect(admin.revokeSession(boss, ownerSession.id)).rejects.toThrow('Only the owner')
     await expect(admin.revokeDevice(other, 'device-1')).rejects.toThrow('permission')
     await expect(admin.revokeDevice(member, 'owner-cli')).rejects.toThrow('permission')
     await admin.revokeDevice(member, 'device-1')
     expect(revoked).toEqual(['device-1'])
+    expect(await admin.listDevices(member)).toEqual([])
+    expect(store.listSessions(member.id)).toEqual([])
     const [session] = await admin.listSessions(other)
     await expect(admin.revokeSession(member, session.id)).rejects.toThrow('permission')
     await admin.revokeSession(owner, session.id)
     expect(revoked).toEqual(['device-1', 'device-2'])
     expect(store.listSessions(other.id)).toEqual([])
+  })
+
+  it('reads the activity log to admins only, a page at a time, with what was done to a person', async () => {
+    const { admin, owner, join, store } = await setUp()
+    const member = await join('member', 'member@example.com')
+    const boss = await join('admin', 'admin@example.com')
+    await expect(listTeamActivity(remote(store), member, {})).rejects.toThrow('permission')
+    await admin.setRole(owner, member.id, 'admin')
+    const read = (options: { beforeId?: number; userId?: string }) =>
+      listTeamActivity(remote(store), boss, options)
+    expect((await read({ userId: member.id })).entries).toMatchObject([
+      {
+        action: 'members.role.changed',
+        actor: { name: 'Owner' },
+        target: { id: member.id, name: 'member@example.com' },
+        detail: { to: 'admin' }
+      },
+      { action: 'auth.sign_in', actor: { id: member.id }, target: { id: member.id } },
+      { action: 'members.invite.redeemed', actor: { id: member.id } }
+    ])
+    store.appendAudit({
+      action: 'access.session.granted',
+      actorUserId: owner.id,
+      detail: { terminal: 'handle', level: 'view' }
+    })
+    expect((await read({})).entries[0].detail).toEqual({ level: 'view' })
+    for (let index = 0; index < TEAM_ACTIVITY_PAGE; index++) {
+      store.appendAudit({ action: 'terminal.started', actorUserId: owner.id })
+    }
+    const first = await read({})
+    expect(first.entries).toHaveLength(TEAM_ACTIVITY_PAGE)
+    expect(first.more).toBe(true)
+    const next = await read({ beforeId: first.entries.at(-1)?.id })
+    expect(next.more).toBe(false)
+    expect(next.entries[0].action).toBe('access.session.granted')
+    expect(next.entries.at(-1)?.action).toBe('team.owner.created')
   })
 
   it('resets the owner password only for a call the server’s own socket stamped', async () => {

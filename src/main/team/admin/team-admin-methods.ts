@@ -22,9 +22,11 @@ import {
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
+import { TEAM_AUDIT_METHODS } from './team-audit-methods'
 import type { TeamUser } from '../store/team-store-types'
 import { describeTeamTerminals } from './team-terminal-people'
 import {
+  callerTeamDeviceId,
   requireServerCall,
   requireTeamRuntime,
   resolveTeamActor,
@@ -41,6 +43,7 @@ async function withActor<T>(
 
 export const TEAM_ADMIN_METHODS = [
   ...TEAM_ACCOUNT_METHODS,
+  ...TEAM_AUDIT_METHODS,
   defineMethod({
     name: 'team.me',
     permission: 'workspace',
@@ -156,7 +159,9 @@ export const TEAM_ADMIN_METHODS = [
     share: 'not-shared',
     params: null,
     handler: async (_params, ctx) =>
-      withActor(ctx, async (team, actor) => ({ devices: await team.admin.listDevices(actor) }))
+      withActor(ctx, async (team, actor) => ({
+        devices: await team.admin.listDevices(actor, callerTeamDeviceId(team, ctx.callerScope))
+      }))
   }),
   defineMethod({
     name: 'team.devices.revoke',

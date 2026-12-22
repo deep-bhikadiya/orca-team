@@ -35,6 +35,37 @@ export type TeamInvite = {
   revokedAt: number | null
 }
 
+/** One signed-in browser or app, with the sign-in that made it. */
+export type TeamDevice = {
+  deviceId: string
+  name: string
+  /** Null for a device paired the old way (`orca pair`), which acts as the owner. */
+  userId: string | null
+  person: string | null
+  signedInAt: number
+  lastSeenAt: number | null
+  /** The one this call came through. */
+  current: boolean
+  canEnd: boolean
+}
+
+export type TeamActivityEntry = {
+  id: number
+  at: number
+  action: string
+  actor: { id: string | null; name: string } | null
+  /** The person it was done to, or the email an invite was for. */
+  target: { id: string | null; name: string } | null
+  detail: Record<string, unknown>
+}
+
+export type TeamActivityPage = {
+  entries: TeamActivityEntry[]
+  /** Older entries are left. */
+  more: boolean
+  people: { id: string; name: string }[]
+}
+
 export type TeamProjectAccess = {
   userId: string
   projectId: string

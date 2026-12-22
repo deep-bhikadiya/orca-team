@@ -35,6 +35,17 @@ describe('TeamStore', () => {
     now = 1_000_000
   })
 
+  it('gives each person one account number for good', () => {
+    const store = open()
+    const owner = store.createUser({ email: 'o@example.com', displayName: 'O', role: 'owner' })
+    const first = store.ensureUserAccounts()
+    expect(first).toEqual([{ userId: owner.id, uid: 20_001 }])
+    now += 1
+    const mia = store.createUser({ email: 'm@example.com', displayName: 'M', role: 'member' })
+    expect(store.ensureUserAccounts()).toEqual([...first, { userId: mia.id, uid: 20_002 }])
+    expect(store.ensureUserAccounts()).toHaveLength(2)
+  })
+
   it('opens beside an existing profile without touching its files, and reopens idempotently', () => {
     const userData = tempDir()
     writeFileSync(join(userData, 'orca-data.json'), '{"keep":true}')
