@@ -16,7 +16,7 @@ option on the "Sync fork" button: all three throw away fork commits.
 run by hand from the Actions tab ("orca-team upstream sync", "Run workflow"). It:
 
 1. merges upstream `main` into `orca-team/upstream-sync`, cut fresh from our `main`;
-2. if the merge is clean, pushes that branch and opens a PR (or updates the open one);
+2. if the merge is clean, pushes that branch and opens a PR (it leaves an already open one alone);
 3. if the merge conflicts, or the token below is missing, opens or updates the issue
    "Upstream sync needed: stablyai/orca" with the conflicting files, for a manual sync.
 

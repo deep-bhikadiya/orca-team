@@ -16,7 +16,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Write is only for mirroring the upstream release tag.
+  contents: write
   issues: write
 
 concurrency:
@@ -82,12 +83,45 @@ jobs:
             echo "result=conflict" >> "$GITHUB_OUTPUT"
           fi
 
-      # Upstream's cross-version wire check compares against the newest stable vX.Y.Z tag, which a
-      # fork does not get. Mirror it; fork releases use orca-team-v* tags so this starts no build.
-      - name: Mirror the newest upstream release tag
-        if: env.HAS_SYNC_TOKEN == 'true'
+      - name: Push the sync branch and open the PR
+        if: steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          BEHIND: ${{ steps.merge.outputs.behind }}
+        run: |
+          set -euo pipefail
+          # An open sync PR may hold conflicts resolved by hand, so never push over it.
+          open="$(gh pr list --head "$SYNC_BRANCH" --state open --json url --jq '.[0].url // empty')"
+          if [ -n "$open" ]; then
+            echo "Left the open sync PR alone: $open" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push --force -u origin "$SYNC_BRANCH"
+          body="## Summary
+          Merges ${BEHIND} new commits from stablyai/orca \`${UPSTREAM_BRANCH}\` into \`main\`. The merge had no conflicts.
+
+          ## Problem
+          The fork is behind upstream.
+
+          ## Performance
+          None from the fork, because this PR only brings in commits upstream has already reviewed and merged.
+
+          ## Testing
+          PR checks on this branch.
+
+          Merge this PR with **Create a merge commit**, not squash or rebase, so the next sync only brings newer upstream commits. See \`docs/orca-team/upstream-sync.md\`."
+          gh pr create --base main --head "$SYNC_BRANCH" \
+            --title "chore(orca-team): merge upstream stablyai/orca $(date -u +%Y-%m-%d)" \
+            --body "$body" >> "$GITHUB_STEP_SUMMARY"
+
+      # Upstream's cross-version wire check compares against the newest stable vX.Y.Z tag, which a
+      # fork does not get. Use GITHUB_TOKEN here, never the sync token: a tag pushed with a personal
+      # token runs the tag workflows in that commit, which once published stray releases.
+      - name: Mirror the newest upstream release tag
+        if: ${{ !cancelled() && steps.merge.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           line="$(git ls-remote --tags upstream 'v*' |
@@ -101,25 +135,6 @@ jobs:
           fi
           gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" >/dev/null
           echo "Mirrored upstream release tag $tag." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Push the sync branch and open the PR
-        if: steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
-          BEHIND: ${{ steps.merge.outputs.behind }}
-        run: |
-          set -euo pipefail
-          git push --force -u origin "$SYNC_BRANCH"
-          if [ "$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq length)" != "0" ]; then
-            echo "Updated the open sync PR." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          body="Merges ${BEHIND} new commits from stablyai/orca \`${UPSTREAM_BRANCH}\` into \`main\`.
-
-          Merge this PR with **Create a merge commit**, not squash or rebase, so the next sync only brings newer upstream commits. See \`docs/orca-team/upstream-sync.md\`."
-          gh pr create --base main --head "$SYNC_BRANCH" \
-            --title "chore(orca-team): merge upstream stablyai/orca $(date -u +%Y-%m-%d)" \
-            --body "$body" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ask for a manual sync
         if: >-
