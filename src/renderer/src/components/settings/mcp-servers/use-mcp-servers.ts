@@ -1,6 +1,7 @@
 // The picked host's MCP servers for Settings: its list and the servers found in its agents, re-read
 // whenever any client changes them, plus one problems check per page visit.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMcpServersLocked } from './McpServersLock'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import type { DiscoveredMcpServer } from '../../../../../shared/mcp-servers/mcp-servers'
@@ -224,10 +225,14 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     }
   }, [cancelActiveProblemsCheck, checkProblems, withChecks])
 
+  const locked = useMcpServersLocked()
   const scoped = state.hostId === hostId ? state : emptyState(hostId)
   return {
     list: scoped.list,
-    discovered: scoped.discovered,
+    // Moving one changes the host's list.
+    discovered: locked
+      ? scoped.discovered.map((server) => ({ ...server, movable: false }))
+      : scoped.discovered,
     problems: scoped.problems,
     error: scoped.error,
     refreshing,
