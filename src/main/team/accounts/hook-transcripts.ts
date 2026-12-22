@@ -1,10 +1,9 @@
 // Orca Team: the conversation file an agent's status report names. The report comes from the person's own
 // programs and could name any file, so the server reads only its own name for that person's conversation.
-import { lstatSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { parseHookBodyPayloadRecord } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import { SERVER_HOME, personHome } from './account-launch'
-import { TRANSCRIPT_FOLDERS } from './transcript-mirror'
+import { TRANSCRIPT_FOLDERS, transcriptOwner } from './transcript-mirror'
 
 const NAMES_TRANSCRIPT = /transcript_?path$/i
 
@@ -38,11 +37,10 @@ export function withPersonTranscripts(body: unknown): unknown {
 export function serverNameOf(
   path: string,
   accounts: readonly number[],
-  ownerOf: (path: string) => number | undefined = (own) =>
-    lstatSync(own, { throwIfNoEntry: false })?.uid
+  ownerOf: (path: string) => number | undefined = transcriptOwner
 ): string | undefined {
   const [uid] = accounts
-  if (uid === undefined) {
+  if (uid === undefined || !path.endsWith('.jsonl')) {
     return undefined
   }
   const real = normalize(path)
@@ -50,6 +48,7 @@ export function serverNameOf(
     for (const home of [personHome(uid), SERVER_HOME]) {
       if (real.startsWith(`${home}/${folder}/`)) {
         const own = join(SERVER_HOME, real.slice(home.length))
+        // Not known yet: a conversation that is only starting.
         const owner = ownerOf(own)
         return owner === undefined || accounts.includes(owner) ? own : undefined
       }
