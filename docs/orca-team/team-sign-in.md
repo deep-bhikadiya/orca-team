@@ -163,8 +163,9 @@ project, worktree, terminal and agent lists to their projects, live updates incl
 browser belong to the project they were opened in: a member reaches one by its page or workspace only in
 their projects.
 
-Every member's terminals run as the same service account, so a member's shell can read other
-checkouts on disk. Treat project access as an organizational boundary, not an OS one.
+Unless [separate accounts](separate-accounts.md) are on, every member's terminals run as the same service
+account, so a member's shell can read other checkouts on disk. Treat project access as an organizational
+boundary then, not an OS one.
 
 ## Session privacy
 
@@ -188,8 +189,8 @@ Work that agents hand to each other follows the sessions too: a member reaches a
 through a session they can see, and changes it only with a session they can type in. Only the owner and
 admins can act on all of it at once.
 
-Structured agent chats follow in a later change; this covers terminal sessions, which is where CLI
-agents run.
+A chat with an agent is different: everyone who has its project can read it, but only the person who
+started it, the owner and admins can write in it.
 
 ## Each person's own GitHub account
 
@@ -219,6 +220,8 @@ never the server account's GitHub login. The owner keeps the server's own GitHub
 connect a token. Removing or resetting a member forgets their token.
 
 ## What the shared service account means for trust
+
+This is about a server without [separate accounts](separate-accounts.md), which need the Docker setup.
 
 Every member's terminals run as the same macOS user as the server. Roles, project access and session
 privacy control what Orca shows and does, but they are not a barrier against someone with a shell. A

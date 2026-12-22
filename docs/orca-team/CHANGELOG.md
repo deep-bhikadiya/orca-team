@@ -2,8 +2,22 @@
 
 ## v0.1.6
 
+- **Please update:** a member could open and type in other people's terminals in a project they share.
+  Sessions now belong to the person who started them; admins can share one from its tab menu.
+
 - New: **Settings › Team** in the browser and the desktop app, for the owner and admins. Invite people
   with a link, change roles, suspend, remove, reset access, and choose each member's projects.
+- New in Docker, off by default: [separate accounts](separate-accounts.md). Each person's terminals and
+  agents run under their own account, so an agent can't open a project its owner doesn't have, whatever
+  it is asked. Taking access away also stops what that person has running there.
+- New: a first-run page to create the owner, **Settings › Your account** (name, password, devices and
+  GitHub), **Log out** in the browser, the devices and sign-ins of the team, an activity log, and what
+  each role may do.
+- Tabs show who started a session. Members keep to their own projects and sessions in shared connections,
+  coordinated agent work, browser pages and the sidebar, and can only write in chats they started. Only
+  the owner and admins change the server's MCP servers and SSH hosts.
+- Members see which settings only team admins can change, instead of errors.
+- Fixed: creating a new project, and commits from Orca's own panel, for people on a Docker server.
 
 ## v0.1.5
 

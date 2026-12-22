@@ -4,7 +4,8 @@ Run the Orca Team server in a Linux container, so members' terminals and agents 
 files, use its other services or take all of its memory. This is an alternative to
 [service-user.md](service-user.md): choose one of the two.
 
-The container does not separate members from each other. See [Limits](#limits) before you choose it.
+By default the container does not separate members from each other. To do that, turn on
+[separate accounts](separate-accounts.md) after the setup. See [Limits](#limits) before you choose it.
 
 What you need: an Apple Silicon Mac, and [OrbStack](https://orbstack.dev) or
 [Docker Desktop](https://www.docker.com/products/docker-desktop/). Both need a paid licence for some
@@ -414,7 +415,7 @@ Run all the steps in the same Terminal window, because the second one uses `IMAG
 2. Save the three volumes in one file. A line that says `socket ignored` is normal:
 
    ```bash
-   docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/from/home:ro -v orca-team_data:/from/data:ro -v orca-team_workspaces:/from/workspaces:ro -v ~/orca-team-backups:/backup "$IMAGE" --numeric-owner -czf "/backup/orca-team-$(date +%Y-%m-%d-%H%M).tar.gz" -C /from home data workspaces
+   docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/from/home:ro -v orca-team_data:/from/data:ro -v orca-team_workspaces:/from/workspaces:ro -v ~/orca-team-backups:/backup "$IMAGE" --acls --numeric-owner -czf "/backup/orca-team-$(date +%Y-%m-%d-%H%M).tar.gz" -C /from home data workspaces
    ```
 
 3. Start the server again:
@@ -446,7 +447,7 @@ with your saved `.env` and run `docker compose build`, then start at step 2. The
    ```
 
    ```bash
-   docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/to/home -v orca-team_data:/to/data -v orca-team_workspaces:/to/workspaces -v ~/orca-team-backups:/backup:ro "$IMAGE" --numeric-owner -xpzf /backup/BACKUP_FILE -C /to
+   docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/to/home -v orca-team_data:/to/data -v orca-team_workspaces:/to/workspaces -v ~/orca-team-backups:/backup:ro "$IMAGE" --acls --numeric-owner -xpzf /backup/BACKUP_FILE -C /to
    ```
 
 3. Start the server, sign in, and check that a member's GitHub account is still connected. That shows
@@ -517,7 +518,8 @@ Logs are limited to five files of 10 MB.
 
 ## Limits
 
-- **No isolation between members.** All terminals run as the same `orca` user as the server. A member who
+- **No isolation between members, unless [separate accounts](separate-accounts.md) are on.** Without them,
+  all terminals run as the same `orca` user as the server. A member who
   tries can read other members' work and GitHub tokens, the shared AI sign-ins and the sealing key, or
   make themselves an admin. The container protects the Mac, not the members from each other. Only invite
   people you'd trust with the whole server, and read
