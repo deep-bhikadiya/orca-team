@@ -2,6 +2,7 @@
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
+import { TeamAccessNotices } from './admin/team-access-notices'
 import { TeamRoleService } from './admin/team-role-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
@@ -148,6 +149,7 @@ export function startOrcaTeamMode(
     admin,
     access,
     account,
+    notices: new TeamAccessNotices(),
     roles,
     github,
     serverAccounts,

@@ -1,10 +1,12 @@
 // Orca Team: the running team layer that RPC handlers reach. Null whenever team mode is off.
+import { teamAccessEndedMessage } from '../../../shared/team/team-access'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamUser } from '../store/team-store-types'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { TeamAdminService } from './team-admin-service'
 import type { TeamAccountService } from './team-account-service'
+import type { TeamAccessNotices } from './team-access-notices'
 import type { TeamRoleService } from './team-role-service'
 import type { TeamAccessService } from './team-access-service'
 import type { TeamAccounts } from '../accounts/team-accounts'
@@ -16,6 +18,7 @@ export type TeamRuntime = {
   admin: TeamAdminService
   access: TeamAccessService
   account: TeamAccountService
+  notices: TeamAccessNotices
   roles: TeamRoleService
   github: TeamGithubAccounts
   /** Set only where people have their own accounts on the server. */
@@ -74,7 +77,8 @@ export async function resolveTeamActor(
   }
   const user = await runtime.store.getUser(principal.userId)
   if (!user || user.status !== 'active' || principal.status !== 'active') {
-    throw new Error('This device or account no longer has access to the team server.')
+    const ended = principal.status !== 'active' ? principal.status : user?.status
+    throw new Error(teamAccessEndedMessage(ended && ended !== 'active' ? ended : 'removed'))
   }
   return user
 }

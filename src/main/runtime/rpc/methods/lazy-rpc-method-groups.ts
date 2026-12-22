@@ -262,7 +262,8 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ),
   group(
     ['team.'],
-    async () => (await import('../../../team/admin/team-admin-methods')).TEAM_ADMIN_METHODS
+    async () => (await import('../../../team/admin/team-admin-methods')).TEAM_ADMIN_METHODS,
+    { streamingNames: ['team.account.watchAccess'] }
   ),
   group(
     ['agentActivity.'],

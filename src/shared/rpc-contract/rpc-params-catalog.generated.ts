@@ -2554,6 +2554,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'status.get': StatusGetParams,
   'team.account.changePassword': TeamChangePasswordParams,
   'team.account.signOut': null,
+  'team.account.watchAccess': null,
   'team.audit.list': TeamAuditListParams,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,

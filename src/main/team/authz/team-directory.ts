@@ -1,16 +1,16 @@
 // Orca Team: who each paired device belongs to, kept in memory so RPC admission can check it on every
 // call without waiting on the store. Devices with no link were paired by the owner (`orca pair`).
+import type { TeamAccessEnded } from '../../../shared/team/team-access'
 import type {
   TeamDeviceLink,
   TeamProjectAccess,
   TeamRole,
-  TeamUser,
-  TeamUserStatus
+  TeamUser
 } from '../store/team-store-types'
 
 export type TeamDevicePrincipal =
   | { kind: 'owner-pairing' }
-  | { kind: 'member'; userId: string; role: TeamRole; status: TeamUserStatus | 'device-revoked' }
+  | { kind: 'member'; userId: string; role: TeamRole; status: 'active' | TeamAccessEnded }
   /** Team mode is on but the directory has not loaded yet: refuse rather than guess. */
   | { kind: 'unknown' }
 
@@ -179,7 +179,8 @@ export class TeamDirectory {
         kind: 'member',
         userId: user.id,
         role: user.role,
-        status: link.revokedAt !== null ? 'device-revoked' : user.status
+        // Suspending someone also ends their devices, so the account's own state comes first.
+        status: user.status === 'active' && link.revokedAt !== null ? 'signed-out' : user.status
       }
     }
     return { kind: 'owner-pairing' }

@@ -3701,6 +3701,18 @@
         "connectedAs": "Connected as {{login}}",
         "notConnected": "Not connected",
         "replace": "Replace"
+      },
+      "access": {
+        "added": "You now have access to {{project}}",
+        "removed": "You no longer have access to {{project}}",
+        "removedDetail": "Its open tabs were closed. If you still need it, ask a team admin.",
+        "admin": "You are now a team admin",
+        "member": "You are now a team member",
+        "memberDetail": "You see only the projects you were given. If you need others, ask a team admin.",
+        "agent": "Your agent",
+        "terminal": "Your terminal",
+        "stopped": "{{name}} was stopped",
+        "stoppedDetail": "Your access to {{project}} ended. If you still need it, ask a team admin."
       }
     },
     "edgeAccess": {
@@ -36200,6 +36212,15 @@
   "web": {
     "runtime": {
       "pairServerFirst": "Pair this web client with an Orca server first."
+    },
+    "teamAccess": {
+      "suspended": "Your account is suspended",
+      "suspendedDetail": "You can't use this team server for now. Ask a team admin about it. Once they give access back, sign in again.",
+      "removed": "Your account was removed",
+      "removedDetail": "You no longer have an account on this team server. If that's a mistake, ask a team admin for a new invite.",
+      "signedOut": "You were signed out",
+      "signedOutDetail": "This browser's sign-in ended, for example because your password was changed or this browser was disconnected. Sign in again. If that doesn't work, ask a team admin.",
+      "signIn": "Go to sign-in"
     }
   },
   "pullRequestTab": {
