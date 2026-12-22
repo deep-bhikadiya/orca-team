@@ -32,6 +32,7 @@ export class TeamDirectory {
   /** `${userId}\n${handle}` → the access an admin granted to someone else's terminal. */
   private readonly terminalGrants = new Map<string, 'view' | 'control'>()
 
+  /** Takes the store's current state and names the known people whose access it changed. */
   replace(
     users: readonly TeamUser[],
     links: readonly TeamDeviceLink[],
@@ -40,7 +41,8 @@ export class TeamDirectory {
       owners?: readonly { handle: string; userId: string }[]
       grants?: readonly TerminalGrant[]
     } = {}
-  ): void {
+  ): string[] {
+    const before = new Map([...this.users.keys()].map((id) => [id, this.accessOf(id)]))
     this.users.clear()
     this.links.clear()
     this.projects.clear()
@@ -64,6 +66,21 @@ export class TeamDirectory {
       this.links.set(link.deviceId, { userId: link.userId, revokedAt: link.revokedAt })
     }
     this.loaded = true
+    return [...before].filter(([id, access]) => this.accessOf(id) !== access).map(([id]) => id)
+  }
+
+  /** Everything that decides what a person may see or do, as one comparable value. */
+  private accessOf(userId: string): string {
+    const user = this.users.get(userId)
+    const grants = [...this.terminalGrants]
+      .filter(([key]) => key.startsWith(`${userId}\n`))
+      .map(([key, level]) => `${key} ${level}`)
+    return JSON.stringify([
+      user?.role,
+      user?.status,
+      [...this.projectsOf(userId)].toSorted(),
+      grants.toSorted()
+    ])
   }
 
   /** Records a link the moment sign-in makes it, before the next full reload. */

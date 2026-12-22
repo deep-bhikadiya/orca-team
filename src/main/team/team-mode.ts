@@ -33,7 +33,7 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 export function startOrcaTeamMode(
   rpc: Pick<
     TeamRuntimeRpcServer,
-    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices'
+    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices' | 'reconnectTeamMembers'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -70,7 +70,7 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   setActiveTeamDirectory(directory)
-  keepTeamDirectoryFresh(directory, store)
+  keepTeamDirectoryFresh(directory, store, (userIds) => rpc.reconnectTeamMembers(userIds))
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
@@ -131,7 +131,7 @@ export async function reloadTeamDirectory(
     TeamStoreRemote,
     'listUsers' | 'listDevices' | 'listProjectAccess' | 'listTerminalOwners' | 'listSessionAccess'
   >
-): Promise<void> {
+): Promise<string[]> {
   const [users, links, projects, owners, grants] = await Promise.all([
     store.listUsers(true),
     store.listDevices(),
@@ -139,7 +139,7 @@ export async function reloadTeamDirectory(
     store.listTerminalOwners(),
     store.listSessionAccess()
   ])
-  directory.replace(users, links, projects, { owners, grants })
+  return directory.replace(users, links, projects, { owners, grants })
 }
 
 let requestReload: (() => void) | null = null
@@ -149,12 +149,23 @@ export function requestTeamDirectoryReload(): void {
   requestReload?.()
 }
 
-function keepTeamDirectoryFresh(directory: TeamDirectory, store: TeamStoreRemote): void {
+/**
+ * `onAccessChanged`: a stream keeps the access it was opened with, so someone who lost a project would
+ * go on receiving it, and someone who gained one would not see it.
+ */
+function keepTeamDirectoryFresh(
+  directory: TeamDirectory,
+  store: TeamStoreRemote,
+  onAccessChanged: (userIds: readonly string[]) => void
+): void {
   let retryMs = RETRY_FIRST_MS
   const reload = (): void => {
     reloadTeamDirectory(directory, store).then(
-      () => {
+      (changed) => {
         retryMs = RETRY_FIRST_MS
+        if (changed.length > 0) {
+          onAccessChanged(changed)
+        }
       },
       (error: unknown) => {
         console.warn('[team] could not load team members, retrying:', error)
