@@ -117,6 +117,12 @@ Changes reach open windows at once, and Orca says what happened:
 | admin  | yes                         | yes                                                                  |
 | member | yes                         | no                                                                   |
 
+The owner chooses more in Orca under **Settings › Team** (**What each role may do**): whether admins may
+invite, suspend, remove or reset people, change roles, choose projects, share terminals, disconnect
+devices and read the activity log, and whether members may invite people or read that log. The server
+checks each of these on every call, and a change reaches open windows at once. The owner can always do
+everything, and only the owner can change this.
+
 Suspended or removed people and revoked devices are refused on every call, including on
 connections that are already open, as soon as the change is made through the team server.
 
@@ -138,6 +144,10 @@ otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA
 `ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
 team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
+
+**Settings › Team** has an **Activity** list for people who may read it: who signed in, invited or changed
+someone, gave access to a project, or started a session, newest first. Filter it by person to see what
+they did and what was done to them.
 
 ## Project access
 

@@ -28,11 +28,13 @@ export function TeamMemberRow({
   member,
   isSelf,
   busy,
+  can,
   onAction
 }: {
   member: TeamUser
   isSelf: boolean
   busy: boolean
+  can: { projects: boolean; role: boolean; people: boolean }
   onAction: (action: TeamMemberAction) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -52,12 +54,12 @@ export function TeamMemberRow({
       <span className="shrink-0 text-xs text-muted-foreground">
         {teamRoleLabel(member.role, t)}
       </span>
-      {member.role === 'member' ? (
+      {member.role === 'member' && can.projects ? (
         <Button variant="outline" size="sm" onClick={() => onAction('projects')}>
           {t('settings.team.action.projects', 'Projects')}
         </Button>
       ) : null}
-      {member.role === 'owner' || isSelf ? null : (
+      {member.role === 'owner' || isSelf || !(can.role || can.people) ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -72,25 +74,31 @@ export function TeamMemberRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onAction('role')}>
-              {member.role === 'admin'
-                ? t('settings.team.action.makeMember', 'Make member')
-                : t('settings.team.action.makeAdmin', 'Make admin')}
-            </DropdownMenuItem>
-            {suspended ? null : (
+            {can.role ? (
+              <DropdownMenuItem onSelect={() => onAction('role')}>
+                {member.role === 'admin'
+                  ? t('settings.team.action.makeMember', 'Make member')
+                  : t('settings.team.action.makeAdmin', 'Make admin')}
+              </DropdownMenuItem>
+            ) : null}
+            {suspended || !can.people ? null : (
               <DropdownMenuItem onSelect={() => onAction('reset')}>
                 {t('settings.team.action.reset', 'Reset access')}
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onAction('status')}>
-              {suspended
-                ? t('settings.team.action.reactivate', 'Reactivate')
-                : t('settings.team.action.suspend', 'Suspend')}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => onAction('remove')}>
-              {t('settings.team.action.remove', 'Remove')}
-            </DropdownMenuItem>
+            {can.role && can.people ? <DropdownMenuSeparator /> : null}
+            {can.people ? (
+              <>
+                <DropdownMenuItem onSelect={() => onAction('status')}>
+                  {suspended
+                    ? t('settings.team.action.reactivate', 'Reactivate')
+                    : t('settings.team.action.suspend', 'Suspend')}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => onAction('remove')}>
+                  {t('settings.team.action.remove', 'Remove')}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

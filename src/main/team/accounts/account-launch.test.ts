@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { launchAsPerson, personLaunch } from './account-launch'
+
+const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
+
+describe('starting a program as a person', () => {
+  it("starts the program through the helper, with the person's own home", () => {
+    const started = personLaunch(
+      launch({
+        ORCA_TEAM_ACCOUNT: '20002',
+        ORCA_TEAM_USER_NAME: 'Mia',
+        ORCA_TEAM_PROVIDER_ENV_FILE: '/run/secret',
+        HOME: '/home/orca',
+        PATH: '/data/profile/cli/bin:/home/orca/.local/bin:/usr/bin',
+        HISTFILE: '/data/profile/terminal-history/0123456789abcdef/bash_history',
+        ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
+      }),
+      '/data/profile'
+    )
+    expect([started.file, ...started.args]).toEqual([
+      '/usr/local/lib/orca-team/orca-as',
+      '20002',
+      '--',
+      '/bin/bash',
+      '-l'
+    ])
+    expect(started.env).toEqual({
+      ORCA_TEAM_USER_NAME: 'Mia',
+      HOME: '/people/20002/home',
+      USER: 'p20002',
+      LOGNAME: 'p20002',
+      TMPDIR: '/people/20002/tmp',
+      PATH: '/people/.tools/cli/bin:/people/20002/home/.local/bin:/usr/bin',
+      HISTFILE: '/people/20002/home/.orca/terminal-history/0123456789abcdef-bash_history',
+      ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
+    })
+  })
+
+  it('never falls back to the server account', () => {
+    for (const account of [undefined, '', '0', '10001', '20001 ', '-20001', '99999']) {
+      expect(() =>
+        personLaunch(launch(account === undefined ? {} : { ORCA_TEAM_ACCOUNT: account }), '')
+      ).toThrow(/whose account/)
+    }
+  })
+
+  it('changes nothing where people have no own accounts', async () => {
+    const plain = launch({ HOME: '/home/orca' })
+    expect(await launchAsPerson(plain)).toBe(plain)
+  })
+})

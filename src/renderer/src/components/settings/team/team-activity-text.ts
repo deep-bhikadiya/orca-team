@@ -1,0 +1,184 @@
+// Orca Team: one plain sentence for each kind of entry in the activity log.
+import type { Translate } from '@/i18n/use-translate'
+import { TEAM_ADMIN_CHOICES } from '../../../../../shared/team/team-role-permissions'
+import type { TeamActivityEntry } from '../../../../../shared/team/team-records'
+import { teamPermissionLabel } from './team-role-labels'
+
+function permissionName(permission: unknown, t: Translate): string {
+  const known = TEAM_ADMIN_CHOICES.find((choice) => choice === permission)
+  return known ? teamPermissionLabel(known, t) : String(permission)
+}
+
+export function teamActivityText(
+  entry: TeamActivityEntry,
+  projects: ReadonlyMap<string, string>,
+  t: Translate
+): string {
+  const { detail } = entry
+  const names = {
+    actor: entry.actor?.name ?? t('settings.team.activity.nobody', 'The server'),
+    target: entry.target?.name ?? t('settings.team.activity.someone', 'someone'),
+    project:
+      projects.get(String(detail.projectId)) ?? t('settings.team.activity.aProject', 'a project'),
+    login: String(detail.login ?? ''),
+    action: entry.action
+  }
+  switch (entry.action) {
+    case 'auth.sign_in':
+      return t('settings.team.activity.signIn', '{{actor}} signed in', names)
+    case 'auth.sign_out':
+      return t('settings.team.activity.signOut', '{{actor}} logged out', names)
+    case 'auth.sign_in.failed':
+      return t('settings.team.activity.signInFailed', 'A sign-in as {{actor}} failed', names)
+    case 'team.owner.created':
+      return t('settings.team.activity.ownerCreated', '{{actor}} set up this server', names)
+    case 'team.owner.password_reset':
+      return t(
+        'settings.team.activity.ownerReset',
+        'The password of {{actor}} was reset on the server',
+        names
+      )
+    case 'account.password.changed':
+      return t('settings.team.activity.password', '{{actor}} changed their password', names)
+    case 'account.password.refused':
+      return t(
+        'settings.team.activity.passwordRefused',
+        '{{actor}} could not change their password: the current one was wrong',
+        names
+      )
+    case 'members.invite.created':
+      return detail.role === 'admin'
+        ? t(
+            'settings.team.activity.invitedAdmin',
+            '{{actor}} invited {{target}} as an admin',
+            names
+          )
+        : t(
+            'settings.team.activity.invitedMember',
+            '{{actor}} invited {{target}} as a member',
+            names
+          )
+    case 'members.invite.revoked':
+      return t(
+        'settings.team.activity.inviteWithdrawn',
+        '{{actor}} withdrew the invite for {{target}}',
+        names
+      )
+    case 'members.invite.redeemed':
+      return t(
+        'settings.team.activity.inviteUsed',
+        '{{actor}} used an invite link and chose a password',
+        names
+      )
+    case 'members.role.changed':
+      return detail.to === 'admin'
+        ? t('settings.team.activity.madeAdmin', '{{actor}} made {{target}} an admin', names)
+        : t('settings.team.activity.madeMember', '{{actor}} made {{target}} a member', names)
+    case 'members.suspended':
+      return t('settings.team.activity.suspended', '{{actor}} suspended {{target}}', names)
+    case 'members.reactivated':
+      return t('settings.team.activity.reactivated', '{{actor}} reactivated {{target}}', names)
+    case 'members.removed':
+      return t('settings.team.activity.removed', '{{actor}} removed {{target}}', names)
+    case 'members.access.reset':
+      return t('settings.team.activity.reset', '{{actor}} reset access for {{target}}', names)
+    case 'devices.revoked':
+    case 'sessions.revoked':
+      if (!entry.target) {
+        return t(
+          'settings.team.activity.pairingEnded',
+          '{{actor}} disconnected a paired device',
+          names
+        )
+      }
+      return entry.target.id === entry.actor?.id
+        ? t(
+            'settings.team.activity.ownDeviceEnded',
+            '{{actor}} disconnected one of their own devices',
+            names
+          )
+        : t(
+            'settings.team.activity.deviceEnded',
+            '{{actor}} disconnected a device of {{target}}',
+            names
+          )
+    case 'team.settings.changed':
+      return t('settings.team.activity.setting', '{{actor}} changed a team setting', names)
+    case 'access.project.granted':
+      return t(
+        'settings.team.activity.projectGiven',
+        '{{actor}} gave {{target}} access to {{project}}',
+        names
+      )
+    case 'access.project.revoked':
+      return t(
+        'settings.team.activity.projectTaken',
+        '{{actor}} removed {{target}} from {{project}}',
+        names
+      )
+    case 'access.project.created':
+      return t('settings.team.activity.projectAdded', '{{actor}} added {{project}}', names)
+    case 'access.session.granted':
+      return detail.level === 'control'
+        ? t(
+            'settings.team.activity.terminalControl',
+            '{{actor}} let {{target}} control a terminal',
+            names
+          )
+        : t(
+            'settings.team.activity.terminalWatch',
+            '{{actor}} let {{target}} watch a terminal',
+            names
+          )
+    case 'access.session.revoked':
+      return t(
+        'settings.team.activity.terminalTaken',
+        '{{actor}} stopped sharing a terminal with {{target}}',
+        names
+      )
+    case 'github.connected':
+      return t(
+        'settings.team.activity.github',
+        '{{actor}} connected the GitHub account {{login}}',
+        names
+      )
+    case 'github.disconnected':
+      return t(
+        'settings.team.activity.githubGone',
+        '{{actor}} disconnected their GitHub account',
+        names
+      )
+    case 'terminal.started':
+      return t('settings.team.activity.terminal', '{{actor}} started a terminal or agent', names)
+    case 'roles.permission.changed': {
+      const change = { ...names, permission: permissionName(detail.permission, t) }
+      if (entry.detail.role === 'admin') {
+        return detail.allowed
+          ? t(
+              'settings.team.activity.adminOn',
+              '{{actor}} turned on for admins: {{permission}}',
+              change
+            )
+          : t(
+              'settings.team.activity.adminOff',
+              '{{actor}} turned off for admins: {{permission}}',
+              change
+            )
+      }
+      return detail.allowed
+        ? t(
+            'settings.team.activity.memberOn',
+            '{{actor}} turned on for members: {{permission}}',
+            change
+          )
+        : t(
+            'settings.team.activity.memberOff',
+            '{{actor}} turned off for members: {{permission}}',
+            change
+          )
+    }
+    default:
+      // A newer server may record more than this app knows.
+      return t('settings.team.activity.other', '{{actor}}: {{action}}', names)
+  }
+}

@@ -1,5 +1,11 @@
 // Orca Team: Orca's RPC server plus the connection actions team administration needs.
+import type { TeamProjectFolder } from './accounts/team-folder-plan'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  getRepoExecutionHostId
+} from '../../shared/execution-host/execution-host'
 import { activeTeamDirectory } from './authz/team-directory'
+import { projectFolders } from './authz/team-project-creation'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { isExpiredPairingOffer } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
@@ -35,6 +41,28 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     this.mobileSocketWiring?.closeSockets(({ device }) => {
       const principal = directory?.principalForDevice(device.deviceId)
       return principal?.kind === 'member' && userIds.includes(principal.userId)
+    })
+  }
+
+  /** The folders of every project on this server's own disk. */
+  async listTeamProjectFolders(): Promise<TeamProjectFolder[]> {
+    const remote = new Set(
+      this.runtime
+        .listRepos()
+        .filter((repo) => getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID)
+        .map((repo) => repo.id)
+    )
+    return (await projectFolders(this.runtime)).filter(({ project }) => !remote.has(project))
+  }
+
+  onTeamProjectsChanged(listener: () => void): void {
+    this.runtime.onClientEvent((event) => {
+      if (
+        event.type === 'reposChanged' ||
+        (event.type === 'worktreesChanged' && !event.sortOrderOnly)
+      ) {
+        listener()
+      }
     })
   }
 }

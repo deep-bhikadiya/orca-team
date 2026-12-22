@@ -3,7 +3,9 @@ import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
+import { listTeamActivity, TEAM_ACTIVITY_PAGE } from './team-audit-service'
 import { TEAM_ADMIN_METHODS } from './team-admin-methods'
+import { TeamRoleService } from './team-role-service'
 import { setTeamRuntime, type TeamRuntime } from './team-runtime'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -161,6 +163,108 @@ describe('team administration', () => {
     await admin.revokeSession(owner, session.id)
     expect(revoked).toEqual(['device-1', 'device-2'])
     expect(store.listSessions(other.id)).toEqual([])
+  })
+
+  it('reads the activity log to admins only, a page at a time, with what was done to a person', async () => {
+    const { admin, owner, join, store } = await setUp()
+    const member = await join('member', 'member@example.com')
+    const boss = await join('admin', 'admin@example.com')
+    await expect(listTeamActivity(remote(store), member, {})).rejects.toThrow('permission')
+    await admin.setRole(owner, member.id, 'admin')
+    const read = (options: { beforeId?: number; userId?: string }) =>
+      listTeamActivity(remote(store), boss, options)
+    expect((await read({ userId: member.id })).entries).toMatchObject([
+      {
+        action: 'members.role.changed',
+        actor: { name: 'Owner' },
+        target: { id: member.id, name: 'member@example.com' },
+        detail: { to: 'admin' }
+      },
+      { action: 'auth.sign_in', actor: { id: member.id }, target: { id: member.id } },
+      { action: 'members.invite.redeemed', actor: { id: member.id } }
+    ])
+    store.appendAudit({
+      action: 'access.session.granted',
+      actorUserId: owner.id,
+      detail: { terminal: 'handle', level: 'view' }
+    })
+    expect((await read({})).entries[0].detail).toEqual({ level: 'view' })
+    for (let index = 0; index < TEAM_ACTIVITY_PAGE; index++) {
+      store.appendAudit({ action: 'terminal.started', actorUserId: owner.id })
+    }
+    const first = await read({})
+    expect(first.entries).toHaveLength(TEAM_ACTIVITY_PAGE)
+    expect(first.more).toBe(true)
+    const next = await read({ beforeId: first.entries.at(-1)?.id })
+    expect(next.more).toBe(false)
+    expect(next.entries[0].action).toBe('access.session.granted')
+    expect(next.entries.at(-1)?.action).toBe('team.owner.created')
+  })
+
+  it('lets only the owner change what a role may do, and the server follows it', async () => {
+    const { admin, owner, join, store } = await setUp()
+    const boss = await join('admin', 'admin@example.com')
+    const member = await join('member', 'member@example.com')
+    const roles = new TeamRoleService({ store: remote(store), reloadDirectory: () => {} })
+    for (const actor of [boss, member]) {
+      await expect(
+        roles.set(actor, { role: 'admin', permission: 'members.manage', allowed: true })
+      ).rejects.toThrow('Only the owner')
+    }
+    // With this a member could reset an admin and take the account over.
+    await expect(
+      roles.set(owner, { role: 'member', permission: 'members.manage', allowed: true })
+    ).rejects.toThrow("can't be given")
+    await expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: proves the runtime check for an untyped caller.
+      roles.set(owner, { role: 'owner' as 'admin', permission: 'members.manage', allowed: false })
+    ).rejects.toThrow("can't be given")
+
+    await roles.set(owner, { role: 'admin', permission: 'devices.manage', allowed: false })
+    const changed = await roles.set(owner, {
+      role: 'admin',
+      permission: 'members.roles.manage',
+      allowed: false
+    })
+    expect(changed.admin).not.toContain('devices.manage')
+    expect(changed.admin).toContain('members.manage')
+    await expect(admin.setRole(boss, member.id, 'admin')).rejects.toThrow('permission')
+    await expect(admin.createInvite(boss, { role: 'admin', expiresInHours: 1 })).rejects.toThrow()
+    expect((await admin.listDevices(boss)).map((device) => device.person)).toEqual([
+      'admin@example.com'
+    ])
+    const [memberSignIn] = store.listSessions(member.id)
+    await expect(admin.revokeSession(boss, memberSignIn.id)).rejects.toThrow('permission')
+
+    const forAdmin = await admin.createInvite(owner, { role: 'admin', expiresInHours: 1 })
+    await roles.set(owner, { role: 'member', permission: 'members.invite', allowed: true })
+    await admin.createInvite(member, { role: 'member', expiresInHours: 1 })
+    await expect(admin.revokeInvite(member, forAdmin.invite.id)).rejects.toThrow('permission')
+    await expect(admin.listMembers(member)).rejects.toThrow('permission')
+    expect(store.permissionsForRole('owner')).toContain('members.roles.manage')
+  })
+
+  it('hands a reset account over only by the reset link, not by a member’s invite', async () => {
+    const { admin, owner, join, signIn, store } = await setUp()
+    const boss = await join('admin', 'admin@example.com')
+    const member = await join('member', 'member@example.com')
+    store.changeRolePermissions('member', ['members.invite'], true)
+    const trap = await admin.createInvite(member, {
+      role: 'member',
+      email: 'admin@example.com',
+      expiresInHours: 1
+    })
+    const reset = await admin.resetAccess(owner, boss.id)
+    const use = (token: string) =>
+      signIn.redeemInvite({
+        token,
+        email: 'admin@example.com',
+        displayName: 'x',
+        password: 'a-new-password',
+        clientKind: 'web'
+      })
+    await expect(use(trap.token)).rejects.toThrow('already belongs')
+    expect((await use(reset.token)).user.role).toBe('admin')
   })
 
   it('resets the owner password only for a call the server’s own socket stamped', async () => {

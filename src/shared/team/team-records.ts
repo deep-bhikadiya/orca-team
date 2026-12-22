@@ -49,6 +49,23 @@ export type TeamDevice = {
   canEnd: boolean
 }
 
+export type TeamActivityEntry = {
+  id: number
+  at: number
+  action: string
+  actor: { id: string | null; name: string } | null
+  /** The person it was done to, or the email an invite was for. */
+  target: { id: string | null; name: string } | null
+  detail: Record<string, unknown>
+}
+
+export type TeamActivityPage = {
+  entries: TeamActivityEntry[]
+  /** Older entries are left. */
+  more: boolean
+  people: { id: string; name: string }[]
+}
+
 export type TeamProjectAccess = {
   userId: string
   projectId: string
