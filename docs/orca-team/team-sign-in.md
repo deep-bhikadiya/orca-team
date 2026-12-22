@@ -78,8 +78,8 @@ person:
   opens already connected as you.
 
 New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
-password, and land in Orca Web signed in. Admins create invites with the `team.invites.create` RPC
-method until the admin console arrives.
+password, and land in Orca Web signed in. Admins create the
+link in Orca under **Settings › Team** (**Invite**), and manage people there afterwards.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
 the window passes.
@@ -116,10 +116,10 @@ owner's identity.
 
 ## Project access
 
-Members see and work only in the projects an admin granted them or they created; the owner and admins see every
-project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins grant and remove
-access with the `team.projects.grant`, `team.projects.revoke` and `team.projects.list` RPC methods
-until the admin console arrives.
+Members see and work only in the projects an admin granted them or they
+created; the owner and admins see every project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins choose a
+member's projects in Orca under **Settings › Team** (**Projects**). A change reaches the member's open
+windows at once.
 
 Members can also create, clone or add a project. They get access to it at once, admins see it too, and
 an admin can give other people access to it. Adding a folder that belongs to a project they don't have

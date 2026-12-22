@@ -5,6 +5,7 @@ import { RuntimeServersPageProvider } from '../runtime-environments/runtime-serv
 import { SshPane } from '../ssh/SshPane'
 import { SshHostsHeaderSlot, SshHostsHeaderSlotProvider } from '../ssh/ssh-hosts-header-slot'
 import { SettingsSection } from '../section-layout/SettingsSection'
+import { TeamSettingsSection } from '../team/TeamSettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -67,6 +68,17 @@ export function renderSshSettingsSection(
       </SettingsSection>
     </SshHostsHeaderSlotProvider>
   ) : null
+}
+
+export function renderTeamSettingsSection(context: SettingsRenderContext): React.JSX.Element {
+  const { model, navigation, view } = context
+  return (
+    <TeamSettingsSection
+      mounted={view.isSectionMounted('team')}
+      picked={model.settingsHostScope.target}
+      searchEntries={navigation.getSectionSearchEntries('team')}
+    />
+  )
 }
 
 export function renderDeveloperPermissionsSettingsSection(

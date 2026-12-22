@@ -3473,6 +3473,82 @@
     "openIn": {
       "labelRequired": "Enter a menu label to save this app.",
       "commandRequired": "Enter a terminal command to save this app."
+    },
+    "team": {
+      "title": "Team",
+      "description": "Who can use this server, and which projects.",
+      "invite": {
+        "emailInvalid": "Enter a full email address.",
+        "title": "Invite someone",
+        "description": "Creates a link for one person. They choose their own password.",
+        "email": "Email (optional)",
+        "emailHint": "With one, only that address can join.",
+        "role": "Role",
+        "expires": "Works for",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "adminHint": "Admins manage people and settings, and see every project.",
+        "memberHint": "Members see only the projects you choose after they join.",
+        "submit": "Create link"
+      },
+      "role": {
+        "member": "Member",
+        "admin": "Admin",
+        "owner": "Owner"
+      },
+      "cancel": "Cancel",
+      "link": {
+        "description": "Send this link to one person. It works once, until {{until}}, and is not shown again.",
+        "noAddress": "This server has no public address set, so there is no link to send.",
+        "label": "Link",
+        "copied": "Copied",
+        "copy": "Copy link",
+        "done": "Done",
+        "resetTitle": "New link for {{name}}",
+        "inviteTitle": "Invite link ready"
+      },
+      "you": "You",
+      "suspended": "Suspended",
+      "action": {
+        "projects": "Projects",
+        "more": "More for {{name}}",
+        "makeMember": "Make member",
+        "makeAdmin": "Make admin",
+        "reset": "Reset access",
+        "reactivate": "Reactivate",
+        "suspend": "Suspend",
+        "remove": "Remove",
+        "invite": "Invite",
+        "withdraw": "Withdraw"
+      },
+      "confirm": {
+        "admin": "Make {{name}} an admin?",
+        "adminDetail": "Admins manage people and settings, and see every project and session.",
+        "suspend": "Suspend {{name}}?",
+        "suspendDetail": "They are locked out until you reactivate them.",
+        "reset": "Reset access for {{name}}?",
+        "resetDetail": "Signs them out everywhere and disconnects their GitHub. You get a link for them to set a new password.",
+        "remove": "Remove {{name}}?",
+        "removeDetail": "Signs them out everywhere and disconnects their GitHub. Their files stay on the server."
+      },
+      "retry": "Retry",
+      "people": "People",
+      "invites": "Open invites",
+      "anyone": "Anyone with the link",
+      "inviteLine": "{{role}} · until {{until}}",
+      "projects": {
+        "title": "Projects for {{name}}",
+        "description": "They see only the projects turned on here.",
+        "empty": "No projects yet. Add one in the sidebar first.",
+        "search": "Search projects"
+      },
+      "search": {
+        "invite": "invite",
+        "members": "members",
+        "people": "people",
+        "admin": "admin",
+        "projects": "projects"
+      }
     }
   },
   "menu": {

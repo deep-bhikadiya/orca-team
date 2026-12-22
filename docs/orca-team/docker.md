@@ -303,25 +303,15 @@ change, because the container takes over the same port.
 4. **Check it.** `https://team.example.com/` shows the sign-in page, and you can sign in and open a
    terminal. `lsof` from step 1 now shows port 6768 on `127.0.0.1` only, not on `*`.
 
-5. **Invite people.** Each command prints a link for one person:
+5. **Invite people.** In Orca, open **Settings › Team**, choose **Invite**, and send the link it shows to
+   one person. After they have joined, choose **Projects** next to their name and turn on the ones they
+   should see; until then a member sees none.
+
+   The same link from a terminal, for one person at a time (`--role admin` for an admin, `--hours` for
+   longer than 72 hours):
 
    ```bash
    docker compose exec -u orca orca orca-team invite --email member@example.com
-   ```
-
-   The link works once, for 72 hours; `--hours` changes that. Add `--role admin` for an admin. A new member sees no projects until you grant them. After they have joined, get the member's
-   id and the project's id, then grant it:
-
-   ```bash
-   docker compose exec -u orca orca orca-team members
-   ```
-
-   ```bash
-   docker compose exec -u orca orca sh -c "orca-ide repo list --json | jq -r '.result.repos[] | .id + \"  \" + .path'"
-   ```
-
-   ```bash
-   docker compose exec -u orca orca orca-team call team.projects.grant '{"userId":"USER_ID","projectId":"PROJECT_ID"}'
    ```
 
    Each member then connects their own GitHub account at `https://team.example.com/team/github`.

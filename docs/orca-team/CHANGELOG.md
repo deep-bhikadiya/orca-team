@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## v0.1.6
+
+- New: **Settings › Team** in the browser and the desktop app, for the owner and admins. Invite people
+  with a link, change roles, suspend, remove, reset access, and choose each member's projects.
+
 ## v0.1.5
 
 - New: a member who creates, clones or adds a project gets access to it at once. Folders of projects
