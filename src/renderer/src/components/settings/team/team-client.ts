@@ -4,6 +4,7 @@ import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/fo
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type {
+  TeamDevice,
   TeamInvite,
   TeamProjectAccess,
   TeamRole,
@@ -57,6 +58,14 @@ export const resetTeamAccess = (
   userId: string
 ): Promise<TeamInviteLink> =>
   callRuntimeRpc(target, 'team.members.resetAccess', { userId }, TIMEOUT)
+
+/** Everyone's devices for people who manage them, else the caller's own. */
+export const readTeamDevices = async (target: RuntimeClientTarget): Promise<TeamDevice[]> =>
+  (await callRuntimeRpc<{ devices: TeamDevice[] }>(target, 'team.devices.list', undefined, TIMEOUT))
+    .devices
+
+export const endTeamDevice = (target: RuntimeClientTarget, deviceId: string): Promise<unknown> =>
+  callRuntimeRpc(target, 'team.devices.revoke', { deviceId }, TIMEOUT)
 
 /** Every project on the server, and the ids this person was granted. */
 export async function readTeamProjects(
