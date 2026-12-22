@@ -6,6 +6,7 @@ import { detectImageFileSignature } from '../../../shared/file-content/image-fil
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { ConvertedImageDestination } from '../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { shellInertFileName } from '../../window/clipboard/clipboard-image-temp-file'
+import { givenFiles } from '../../team/accounts/account-launch'
 import { nativeChatPasteFolder } from '../paste-files/native-chat-paste-files'
 import { getAgentSessionAttachmentStore } from '../agent-session-attachments/agent-session-attachment-store-registry'
 
@@ -34,15 +35,16 @@ export async function saveConvertedAgentImage(args: {
     return store.storeFile(name, Buffer.from(args.bytes))
   }
   const temporary = args.destination === 'temp'
+  const given = givenFiles('pastes', getAppEnvironment().getPath('temp'))
   const folder = path.join(
-    temporary ? getAppEnvironment().getPath('temp') : nativeChatPasteFolder(),
+    temporary ? given.folder : nativeChatPasteFolder(),
     `orca-paste-${randomUUID()}`
   )
   const filePath = path.join(folder, name)
   // A photo can be private and temp can be shared with other accounts.
-  await mkdir(folder, { recursive: true, mode: 0o700 })
+  await mkdir(folder, { recursive: true, mode: given.folderMode })
   try {
-    await writeFile(filePath, args.bytes, { mode: 0o600, flag: 'wx' })
+    await writeFile(filePath, args.bytes, { mode: given.fileMode, flag: 'wx' })
   } catch (error) {
     await rm(folder, { recursive: true, force: true })
     throw error

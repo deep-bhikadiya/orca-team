@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { nativeChatScratchRootFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
 import { SETFACL, letPeopleThrough, runAccountCommand } from './account-commands'
 import {
+  GIVEN_FILES,
   ORCA_AS,
   PEOPLE_ROOT,
   PEOPLE_TOOLS,
@@ -37,6 +38,24 @@ export async function openWayToHomes(): Promise<void> {
     await mkdir(folder, { recursive: true, mode: 0o711 })
     await chmod(folder, 0o711)
   }
+  for (const folder of Object.values(GIVEN_FILES)) {
+    await mkdir(folder, { recursive: true })
+    await runAccountCommand(SETFACL, [
+      '--set',
+      'u::rwx,g::---,o::--x,d:u::rwx,d:g::---,d:o::r-x',
+      '--',
+      folder
+    ])
+  }
+  // Pastes into terminals are for right now; elsewhere the system empties their folder.
+  await runAccountCommand('/usr/bin/find', [
+    GIVEN_FILES.pastes,
+    '-mindepth',
+    '1',
+    '-mtime',
+    '+7',
+    '-delete'
+  ])
 }
 
 /** Makes the person's folder. The server owns the outer one, which only that person can enter; what is

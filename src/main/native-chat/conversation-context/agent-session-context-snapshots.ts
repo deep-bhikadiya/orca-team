@@ -1,3 +1,4 @@
+import { areTeamAccountsEnabled, givenFiles } from '../../team/accounts/account-launch'
 import { createHash, randomUUID } from 'node:crypto'
 import { readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -28,7 +29,7 @@ const SNAPSHOT_SWEEP_INTERVAL_MS = 60 * 60 * 1000
 
 export function agentSessionContextSnapshotRoot(stateDirectory: string): string {
   const profile = createHash('sha256').update(resolve(stateDirectory)).digest('hex').slice(0, 16)
-  return getOwnedTempStagingRoot(tmpdir(), `orca-handoff-${profile}`)
+  return givenFiles('handoffs', getOwnedTempStagingRoot(tmpdir(), `orca-handoff-${profile}`)).folder
 }
 
 /** Removes a forgotten chat's hand-off snapshot and invalidates any in-flight publication. */
@@ -63,10 +64,11 @@ export async function writeAgentSessionContextSnapshot(
   let published = false
   try {
     try {
-      if (!(await ensureOwnedTempStagingRoot(root))) {
+      // With people's own accounts the folder is one they may pass through, made when the server starts.
+      if (!areTeamAccountsEnabled() && !(await ensureOwnedTempStagingRoot(root))) {
         throw new Error('Chat context snapshot folder is not private')
       }
-      await writeFile(temporary, text, { flag: 'wx', mode: 0o600 })
+      await writeFile(temporary, text, { flag: 'wx', mode: givenFiles('handoffs', root).fileMode })
       // Staging can finish out of order; only publication holds the shared path queue.
       published = await runKeyedSerializedOperation(publications, path, async () => {
         if (!(await renameFileWithWindowsRetryAsync(temporary, path, isCurrent))) {

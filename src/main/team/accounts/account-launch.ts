@@ -22,6 +22,24 @@ export function chatFilesRoot(stateDirectory: string): string {
   return areTeamAccountsEnabled() ? PEOPLE_CHATS : stateDirectory
 }
 
+/** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
+ *  name, so only whoever is told a file's name can open it. */
+export const GIVEN_FILES = {
+  attachments: join(PEOPLE_CHATS, 'agent-session-attachments'),
+  drafts: join(PEOPLE_CHATS, 'drafts'),
+  pastes: join(PEOPLE_CHATS, 'pastes'),
+  handoffs: join(PEOPLE_CHATS, 'handoffs')
+}
+
+/** Where such files go, and the modes for ones that are otherwise private to the server. */
+export function givenFiles(kind: keyof typeof GIVEN_FILES, own: string): GivenFiles {
+  return areTeamAccountsEnabled()
+    ? { folder: GIVEN_FILES[kind], fileMode: 0o644, folderMode: 0o711 }
+    : { folder: own, fileMode: 0o600, folderMode: 0o700 }
+}
+
+type GivenFiles = { folder: string; fileMode: number; folderMode: number }
+
 /** What the server's own home stands for in these must become the person's. */
 const HOME_KEYS = [
   'PATH',
