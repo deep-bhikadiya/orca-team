@@ -20,7 +20,8 @@ export const TEAM_API_PREFIX = '/team/api/'
 const TEAM_PAGES = new Map<string, TeamWebPage>([
   ['/team/sign-in', 'sign-in'],
   ['/team/join', 'join'],
-  ['/team/github', 'github']
+  ['/team/github', 'github'],
+  ['/team/setup', 'setup']
 ])
 
 const GITHUB_ACTIONS = new Set(['status', 'connect', 'disconnect'])
@@ -93,12 +94,25 @@ export function createTeamHttpRoutes(
       throw new TeamHttpError(404, 'not_found', 'Not found.')
     }
     const body = await readTeamJsonBody(request)
+    if (path === 'setup-owner' && body.setupCode !== undefined) {
+      const result = await limitFailures(request, body, (credentials) =>
+        service.setUpOwnerWithCode({
+          ...credentials,
+          setupCode: requireString(body, 'setupCode', 100),
+          displayName: requireString(body, 'displayName', 120),
+          clientKind: clientKindOf(body),
+          deviceName: optionalString(body, 'deviceName')
+        })
+      )
+      sendTeamJson(response, 201, result)
+      return
+    }
     if (path === 'setup-owner') {
       if (!isDirectLocalRequest(request)) {
         throw new TeamHttpError(
           403,
           'forbidden',
-          'Set up the owner from a shell on the server itself.'
+          'Enter the setup code, or set up the owner from a shell on the server itself.'
         )
       }
       const owner = await service.setUpOwner({
@@ -144,17 +158,27 @@ export function createTeamHttpRoutes(
     throw new TeamHttpError(404, 'not_found', 'Not found.')
   }
 
+  /** Until there is an owner every page leads to setup; afterwards setup leads to sign-in. */
+  async function sendPage(response: ServerResponse, page: TeamWebPage | undefined): Promise<void> {
+    const { setUp } = await service.status()
+    if (setUp ? page === 'setup' || !page : page !== 'setup') {
+      redirectTo(response, setUp ? '/team/sign-in' : '/team/setup')
+    } else if (page) {
+      sendTeamWebPage(response, page)
+    }
+  }
+
   return (request, response) => {
     const url = request.url ?? ''
     const pathname = url.split('?')[0]
     if (request.method === 'GET' || request.method === 'HEAD') {
       const page = TEAM_PAGES.get(pathname)
-      if (page) {
-        sendTeamWebPage(response, page)
-        return true
-      }
-      if (pathname === '/') {
-        redirectTo(response, '/team/sign-in')
+      if (page || pathname === '/') {
+        sendPage(response, page).catch((error: unknown) => {
+          console.warn('[team] could not show a team page:', error)
+          response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
+          response.end('The team server is not ready. Try again in a moment.')
+        })
         return true
       }
     }
