@@ -24,7 +24,7 @@ export type NamedInCall = {
   drivesAgent?: true
 }
 
-const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
+export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   'worktree',
   'worktreeId',
   'worktreeIds',
@@ -127,7 +127,8 @@ export async function agentReach(
   }
   if (agent.kind === 'chat') {
     const workspace = agent.record.location.workspaceId
-    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace))
+    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) &&
+      !(drives && member.isAnothers(agent.record.sessionId))
       ? 'theirs'
       : 'others'
   }
@@ -154,6 +155,7 @@ export function projectOfPage(pageId: string, runtime: OrcaRuntimeService): stri
 type Reach = {
   has: (project: string | undefined) => boolean
   terminal: (handle: string | undefined) => unknown
+  isAnothers: (handle: string) => boolean
 }
 
 /** Whether a workspace, chat or agent the call names belongs to a project the member doesn't have. One that

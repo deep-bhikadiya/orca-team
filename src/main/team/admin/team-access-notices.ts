@@ -5,6 +5,8 @@ import type {
   TeamAccessNotice,
   TeamAccessNoticesFrame
 } from '../../../shared/team/team-access'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import type { StoppedTeamWork } from '../accounts/ended-access'
 import type { TeamRuntime } from './team-runtime'
 
 const KEEP_MS = 24 * 60 * 60_000
@@ -95,4 +97,21 @@ export async function withProjectNotice<T>(
     team.notices.add(userId, { kind, projectId, projectName })
   }
   return result
+}
+
+/** Tells someone which of their agents and terminals stopped because they lost the project. */
+export function addStoppedNotices(
+  notices: TeamAccessNotices,
+  userId: string,
+  work: readonly StoppedTeamWork[],
+  projectName: (projectId: string) => string | null
+): void {
+  for (const { key, project } of work) {
+    const name = projectName(project)
+    if (name !== null) {
+      // A terminal is known by its pane, a chat by its own id.
+      const what = parsePaneKey(key) ? 'terminal' : 'agent'
+      notices.add(userId, { kind: 'stopped', what, name: null, projectName: name })
+    }
+  }
 }

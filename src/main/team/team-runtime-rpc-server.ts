@@ -1,4 +1,5 @@
 // Orca Team: Orca's RPC server plus the connection actions team administration needs.
+import { teamProjectName } from './admin/team-access-notices'
 import type { TeamProjectFolder } from './accounts/team-folder-plan'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -42,6 +43,14 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
       const principal = directory?.principalForDevice(device.deviceId)
       return principal?.kind === 'member' && userIds.includes(principal.userId)
     })
+  }
+
+  teamProjectName(projectId: string): string | null {
+    return teamProjectName(this.runtime, projectId)
+  }
+
+  terminalOfPane(paneKey: string): string | null {
+    return this.runtime.getTerminalHandleForPaneKey(paneKey) ?? null
   }
 
   /** The folders of every project on this server's own disk. */

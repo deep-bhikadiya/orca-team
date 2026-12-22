@@ -3,6 +3,7 @@ import {
   AGENT_SESSION_ATTACHMENTS_DIR_NAME,
   sanitizeAgentSessionAttachmentName
 } from '../../../shared/agent-session/agent-session-attachments'
+import { givenFiles } from '../../team/accounts/account-launch'
 import type { AgentSessionExpiredAttachment } from '../../../shared/agent-session/failures/agent-session-expired-attachments'
 import type {
   AgentJournalMessageItem,
@@ -46,7 +47,7 @@ export function isAgentSessionAttachmentPartFile(name: string): boolean {
 }
 
 export function agentSessionAttachmentStoreRoot(stateDirectory: string): string {
-  return join(stateDirectory, AGENT_SESSION_ATTACHMENTS_DIR_NAME)
+  return givenFiles('attachments', join(stateDirectory, AGENT_SESSION_ATTACHMENTS_DIR_NAME)).folder
 }
 
 export function isAgentSessionAttachmentUploadId(value: string): boolean {

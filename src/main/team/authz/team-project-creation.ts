@@ -119,6 +119,16 @@ async function reachesOtherProject(folders: string[], runtime: Runtime, has: Has
   )
 }
 
+/** Whether a call opens or makes a project folder. */
+export const opensFolders = (method: string): boolean => method in CREATIONS
+
+export async function isInOtherProject(path: string, runtime: Runtime, has: Has): Promise<boolean> {
+  const around = (await projectFolders(runtime)).filter((entry) =>
+    isPathInsideOrEqual(entry.path, path)
+  )
+  return around.length > 0 && !around.some((entry) => has(entry.project))
+}
+
 /** The call as a member runs it: what it creates becomes theirs; any other call is unchanged. */
 export function withTeamProjectCreation(method: RpcMethod, userId: string, has: Has): RpcMethod {
   const creation = CREATIONS[method.name]

@@ -4,6 +4,7 @@ import {
   clearPaneStatusCacheState
 } from '../../../shared/agent-hook-listener/listener-state'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { withPersonTranscripts } from '../../team/accounts/hook-transcripts'
 import { AgentHookServerAuthorityAliases } from './server-authority-aliases'
 import type {
   EnrichedAgentHookEventPayload,
@@ -302,10 +303,11 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
     const record = body as Record<string, unknown>
     const rawPaneKey = typeof record.paneKey === 'string' ? record.paneKey.trim() : ''
     const stablePaneKey = this.legacyPaneKeyAliases.get(rawPaneKey)?.stablePaneKey
-    if (!stablePaneKey) {
-      return body
-    }
     // Detached shells still post the physical key; route both pane and tab to the current owner.
-    return { ...record, paneKey: stablePaneKey, tabId: parsePaneKey(stablePaneKey)?.tabId }
+    return withPersonTranscripts(
+      stablePaneKey
+        ? { ...record, paneKey: stablePaneKey, tabId: parsePaneKey(stablePaneKey)?.tabId }
+        : body
+    )
   }
 }

@@ -132,10 +132,16 @@ export class TeamDirectory {
     this.projects.set(userId, new Set([...this.projectsOf(userId), ...projectIds]))
   }
 
-  noteTerminalOwner(handle: string, userId: string): void {
-    if (!this.terminalOwners.has(handle)) {
+  noteTerminalOwner(handle: string, userId: string, replace = false): void {
+    if (replace || !this.terminalOwners.has(handle)) {
       this.terminalOwners.set(handle, userId)
     }
+  }
+
+  /** Who started a terminal; undefined for one nobody recorded. */
+  terminalOwner(handle: string): TeamDirectoryUser | undefined {
+    const userId = this.terminalOwners.get(handle)
+    return userId === undefined ? undefined : this.users.get(userId)
   }
 
   /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included). */
@@ -144,12 +150,6 @@ export class TeamDirectory {
       return 'owner'
     }
     return this.terminalGrants.get(`${userId}\n${handle}`) ?? null
-  }
-
-  /** Who started a terminal; undefined for one nobody recorded. */
-  terminalOwner(handle: string): TeamDirectoryUser | undefined {
-    const userId = this.terminalOwners.get(handle)
-    return userId === undefined ? undefined : this.users.get(userId)
   }
 
   owner(): TeamDirectoryUser | undefined {

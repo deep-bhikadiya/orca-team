@@ -1,3 +1,4 @@
+import { runAsAutomationPerson } from '../../team/attribution/team-automations'
 import { failedPrecheckResult, runAutomationPrecheck } from './precheck-runner'
 import { isDeepStrictEqual } from 'node:util'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -75,6 +76,12 @@ function destination(target: RunTarget) {
 
 /** Claim durably, then recheck everything that an acknowledgement wait can invalidate. */
 export async function requestAutomationDispatch(
+  ...args: Parameters<typeof dispatchAutomation>
+): Promise<AutomationRun> {
+  return runAsAutomationPerson(args[1].id, () => dispatchAutomation(...args))
+}
+
+async function dispatchAutomation(
   ctx: DispatchContext,
   automation: Automation,
   run: AutomationRun,

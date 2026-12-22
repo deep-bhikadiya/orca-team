@@ -260,7 +260,7 @@ export type TeamTerminalOwner = { handle: string; userId: string; createdAt: num
 
 export function recordTerminalOwner(
   db: SyncDatabase,
-  input: { handle: string; userId: string },
+  input: { handle: string; userId: string; replace?: boolean },
   now: number
 ): void {
   if (!input.handle || !input.userId) {
@@ -268,8 +268,8 @@ export function recordTerminalOwner(
   }
   db.prepare(
     `INSERT INTO terminal_owners (handle, user_id, created_at) VALUES (?, ?, ?)
-     ON CONFLICT(handle) DO NOTHING`
-  ).run(input.handle, input.userId, now)
+     ON CONFLICT(handle) DO UPDATE SET user_id = excluded.user_id WHERE ?`
+  ).run(input.handle, input.userId, now, input.replace ? 1 : 0)
 }
 
 export function listTerminalOwners(db: SyncDatabase): TeamTerminalOwner[] {

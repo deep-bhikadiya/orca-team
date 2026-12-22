@@ -3,26 +3,41 @@
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
+import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
-import { PEOPLE_TOOLS, SERVER_HOME } from './account-launch'
+import { PEOPLE_TOOLS, PROJECT_ROOTS, SERVER_HOME } from './account-launch'
+import { writeFolderAccounts } from './folder-account-list'
 import { publishServerTools } from './server-tools'
-import { preparePersonHome } from './team-homes'
+import { shareSignIns } from './shared-sign-ins'
+import { openWayToHomes, preparePersonHome } from './team-homes'
+import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
-/** Where a project must be for people's own accounts to open it. */
-const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
+const RETRY_MS = 15_000
 
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
+  private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
+  private readonly endedAccess: EndedAccess
+  private shared: Promise<void> | null = null
+  private retry: NodeJS.Timeout | null = null
 
   constructor(
     private readonly deps: {
-      store: Pick<TeamStoreRemote, 'ensureUserAccounts'>
-      directory: Pick<TeamDirectory, 'activeUserIdsFor'>
+      store: Pick<TeamStoreRemote, 'ensureUserAccounts' | 'ensureProjectAccount'>
+      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'user'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
+      /** Work of a person's that was stopped because they lost its project. */
+      onStopped: (userId: string, work: readonly StoppedTeamWork[]) => void
     }
   ) {
+    this.endedAccess = new EndedAccess({
+      people: this.uids,
+      isActive: (userId) => this.isActive(userId),
+      projectAccounts: this.projectUids,
+      onStopped: deps.onStopped
+    })
     this.folders = new TeamProjectFolders({
       folders: deps.projectFolders,
       accountsFor: (project) =>
@@ -30,6 +45,9 @@ export class TeamAccounts {
           .activeUserIdsFor(project)
           .map((id) => this.uids.get(id))
           .filter((uid) => uid !== undefined),
+      projectAccount: (project) => this.projectAccount(project),
+      list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
+      ended: (folders) => this.endedAccess.end(folders),
       roots: PROJECT_ROOTS,
       serverHome: SERVER_HOME
     })
@@ -37,7 +55,40 @@ export class TeamAccounts {
 
   /** Known once the person's home is ready, so nothing starts under an account without one. */
   accountOf(userId: string): number | undefined {
-    return this.uids.get(userId)
+    return this.isActive(userId) ? this.uids.get(userId) : undefined
+  }
+
+  private isActive(userId: string): boolean {
+    return this.deps.directory.user(userId)?.status === 'active'
+  }
+
+  /** The folders open to a project's people, once they match the access there is now. */
+  async openFolders(project: string): Promise<readonly string[]> {
+    await this.folders.settled()
+    return this.folders.openFor(project)
+  }
+
+  /** The account Orca's own work in a project runs under, with its home ready. */
+  private async projectAccount(project: string): Promise<number> {
+    const known = this.projectUids.get(project)
+    if (known !== undefined) {
+      return known
+    }
+    const uid = await this.deps.store.ensureProjectAccount(project)
+    await preparePersonHome(uid)
+    this.projectUids.set(project, uid)
+    return uid
+  }
+
+  /** The accounts whose files may be a person's conversations: the owner's include the server's old ones. */
+  transcriptAccountsOf(userId: string): number[] {
+    const uid = this.uids.get(userId)
+    const server = process.getuid?.()
+    return uid === undefined
+      ? []
+      : this.deps.directory.owner()?.id === userId && server !== undefined
+        ? [uid, server]
+        : [uid]
   }
 
   /** Matches accounts and folders to the people and projects there are now. */
@@ -45,21 +96,44 @@ export class TeamAccounts {
     try {
       await this.update()
     } catch (error) {
-      // Folders not updated stay as closed as they were; the next change tries again.
-      console.warn('[team] could not update project folders:', error)
+      console.warn('[team] could not update project folders, retrying:', error)
+      this.retry ??= setTimeout(() => {
+        this.retry = null
+        void this.sync()
+      }, RETRY_MS).unref()
     }
   }
 
   private async update(): Promise<void> {
+    this.shared ??= openWayToHomes()
+      .then(shareSignIns)
+      .catch((error: unknown) => {
+        this.shared = null
+        console.warn('[team] could not set up shared folders:', error)
+      })
+    await this.shared
     const accounts = await this.deps.store.ensureUserAccounts()
     // Terminals from before a restart read here where to report agent status now.
     await publishServerTools(this.deps.userDataPath, SERVER_HOME, PEOPLE_TOOLS)
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
-        await preparePersonHome(uid)
-        this.uids.set(userId, uid)
+        // One person's home must not keep others from working, or folders from closing.
+        await this.prepare(userId, uid).catch((error: unknown) =>
+          console.warn(`[team] could not prepare account ${uid}:`, error)
+        )
       }
     }
+    await this.endedAccess.stopInactive()
     await this.folders.sync()
+    await this.endedAccess.finish()
+  }
+
+  private async prepare(userId: string, uid: number): Promise<void> {
+    const { isNew } = await preparePersonHome(uid)
+    await mirrorTranscripts(uid)
+    if (isNew && this.deps.directory.owner()?.id === userId) {
+      await adoptServerTranscripts(uid)
+    }
+    this.uids.set(userId, uid)
   }
 }

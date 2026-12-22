@@ -8,6 +8,7 @@ type ActiveRpcCall = {
   agentSessionId: string | undefined
   /** The desktop installation a paired device's socket declared, when it declared one. */
   clientInstanceId?: string
+  terminalHandle?: string
 }
 
 // Lets code far below a handler tell an agent's CLI call from a person's relayed input.
@@ -18,15 +19,23 @@ export function runWithActiveRpcCaller<T>(
   run: () => T,
   claimedAgentSessionId?: string,
   clientInstanceId?: string,
-  mobileFiles = false
+  mobileFiles = false,
+  claimedTerminalHandle?: string
 ): T {
   // Only this host's CLI can name a chat here; as in the handoff card, other callers act for a person.
   const agentSessionId =
     caller?.kind === 'local-cli' && claimedAgentSessionId && isOrcaSessionId(claimedAgentSessionId)
       ? claimedAgentSessionId
       : undefined
+  const terminalHandle = caller?.kind === 'local-cli' ? claimedTerminalHandle : undefined
   return activeCall.run(
-    { caller, agentSessionId, mobileFiles, ...(clientInstanceId ? { clientInstanceId } : {}) },
+    {
+      caller,
+      agentSessionId,
+      mobileFiles,
+      ...(clientInstanceId ? { clientInstanceId } : {}),
+      ...(terminalHandle ? { terminalHandle } : {})
+    },
     run
   )
 }
@@ -47,6 +56,11 @@ export function getActiveRpcClientInstanceId(): string | undefined {
 /** The chat whose agent sent this call, as its CLI claims it: display attribution, never authority. */
 export function getActiveRpcAgentSessionId(): string | undefined {
   return activeCall.getStore()?.agentSessionId
+}
+
+/** The terminal this call's command ran in, as its CLI claims it: display attribution, never authority. */
+export function getActiveRpcTerminalHandle(): string | undefined {
+  return activeCall.getStore()?.terminalHandle
 }
 
 /** Re-enters this call later, for work a queue runs from inside another caller's call. */

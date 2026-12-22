@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
-import { withTeamOrchestration } from './team-orchestration-scope'
-import type { SessionReach } from './team-session-content'
+import { withTeamOrchestration, type workReach } from './team-orchestration-scope'
 
 const run = (id: string, handle: string) => ({
   id,
@@ -22,7 +21,8 @@ const runtime = {
   })
 } as unknown as OrcaRuntimeService
 
-const member: SessionReach = {
+const member: Parameters<typeof workReach>[1] = {
+  isAnothers: () => false,
   has: (project) => project === 'repo-a',
   terminal: (handle) =>
     handle === 'term_mine' ? 'owner' : handle === 'term_watched' ? 'view' : null

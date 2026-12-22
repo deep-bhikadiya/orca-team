@@ -1,15 +1,20 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
+import { setHookPaneAccounts } from './accounts/hook-transcripts'
+import { setTeamAutomationRecorder } from './attribution/team-automations'
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
-import { TeamAccessNotices } from './admin/team-access-notices'
+import { TeamAccessNotices, addStoppedNotices } from './admin/team-access-notices'
 import { TeamRoleService } from './admin/team-role-service'
 import { TeamPersonViews, setTeamPersonViews } from './views/team-person-views'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
 import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
+import { setProviderLaunchAccount } from './accounts/provider-account'
+import { providerLaunchForPerson } from './accounts/provider-launch'
 import { TeamAccounts } from './accounts/team-accounts'
+import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -44,6 +49,8 @@ export function startOrcaTeamMode(
     | 'revokeTeamDevice'
     | 'listTeamPairedDevices'
     | 'reconnectTeamMembers'
+    | 'teamProjectName'
+    | 'terminalOfPane'
     | 'listTeamProjectFolders'
     | 'onTeamProjectsChanged'
   >,
@@ -81,13 +88,16 @@ export function startOrcaTeamMode(
   }
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
+  const notices = new TeamAccessNotices()
   setActiveTeamDirectory(directory)
   const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({
         store,
         directory,
         projectFolders: () => rpc.listTeamProjectFolders(),
-        userDataPath
+        userDataPath,
+        onStopped: (userId, work) =>
+          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project))
       })
     : undefined
   const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
@@ -97,7 +107,14 @@ export function startOrcaTeamMode(
     rpc.reconnectTeamMembers(userIds)
   )
   if (serverAccounts) {
+    setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
+    setTeamOpenFolders((project) => serverAccounts.openFolders(project))
+    setHookPaneAccounts((paneKey) => {
+      const handle = rpc.terminalOfPane(paneKey)
+      const person = handle ? directory.terminalOwner(handle) : undefined
+      return person ? serverAccounts.transcriptAccountsOf(person.id) : []
+    })
   }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
@@ -152,13 +169,19 @@ export function startOrcaTeamMode(
     admin,
     access,
     account,
-    notices: new TeamAccessNotices(),
+    notices,
     roles,
     github,
     serverAccounts,
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)
+  setTeamAutomationRecorder((handle, userId) => {
+    directory.noteTerminalOwner(handle, userId, true)
+    store
+      .recordTerminalOwner({ handle, userId, replace: true })
+      .catch((error: unknown) => console.warn('[team] could not record an automation:', error))
+  })
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)

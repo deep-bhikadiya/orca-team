@@ -3,6 +3,7 @@
 import { lstat, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { givenFiles } from '../../team/accounts/account-launch'
 import { NATIVE_CHAT_PASTE_FOLDER } from '../../../shared/native-chat/input/composer/native-chat-paste-folder'
 
 const MAX_RESTORED_PASTES = 256
@@ -12,7 +13,8 @@ type PathApi = typeof path.posix
 export type RestoredNativeChatPaste = { path: string; kept: boolean; exists: boolean }
 
 export function nativeChatPasteFolder(): string {
-  return path.join(getAppEnvironment().getPath('userData'), NATIVE_CHAT_PASTE_FOLDER)
+  const own = path.join(getAppEnvironment().getPath('userData'), NATIVE_CHAT_PASTE_FOLDER)
+  return givenFiles('drafts', own).folder
 }
 
 /** A path as compared for containment: no `\\?\` prefix, and case-folded where the platform is. */

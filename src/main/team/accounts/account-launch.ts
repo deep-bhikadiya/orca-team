@@ -1,6 +1,8 @@
 // Orca Team: starts a program under a person's own account in the server container. Used by the server
 // and by its terminal daemon, so it knows a person only by the account number in the program's
 // environment, which the server sets last.
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
@@ -9,8 +11,47 @@ const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
 export const TEAM_ACCOUNT_ENV = 'ORCA_TEAM_ACCOUNT'
 export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
-export const PEOPLE_ROOT = '/people'
+/** On the server's own home volume: hard links between the two work, and one backup holds both. */
+export const PEOPLE_ROOT = '/home/orca/people'
+/** Where a project must be for people's own accounts to open it. */
+export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
+export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
+export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
+
+/** Where chats keep their scratch folders: people's agents can't reach the server's own data. */
+export function chatFilesRoot(stateDirectory: string): string {
+  return areTeamAccountsEnabled() ? PEOPLE_CHATS : stateDirectory
+}
+
+/** A new folder inside a project that the project's own git can use: it takes the project's rights as it is
+ *  made. Changing them afterwards could be aimed at another folder through a link. */
+export async function makeProjectTemp(prefix: string): Promise<string> {
+  if (!areTeamAccountsEnabled()) {
+    return mkdtemp(prefix)
+  }
+  const folder = `${prefix}${randomUUID()}`
+  await mkdir(folder)
+  return folder
+}
+
+/** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
+ *  name, so only whoever is told a file's name can open it. */
+export const GIVEN_FILES = {
+  attachments: join(PEOPLE_CHATS, 'agent-session-attachments'),
+  drafts: join(PEOPLE_CHATS, 'drafts'),
+  pastes: join(PEOPLE_CHATS, 'pastes'),
+  handoffs: join(PEOPLE_CHATS, 'handoffs')
+}
+
+/** Where such files go, and the modes for ones that are otherwise private to the server. */
+export function givenFiles(kind: keyof typeof GIVEN_FILES, own: string): GivenFiles {
+  return areTeamAccountsEnabled()
+    ? { folder: GIVEN_FILES[kind], fileMode: 0o644, folderMode: 0o711 }
+    : { folder: own, fileMode: 0o600, folderMode: 0o700 }
+}
+
+type GivenFiles = { folder: string; fileMode: number; folderMode: number }
 
 /** What the server's own home stands for in these must become the person's. */
 const HOME_KEYS = [
@@ -90,6 +131,8 @@ function personEnv(env: Record<string, string>, uid: string): Record<string, str
       own[key] = join(home, '.orca', 'terminal-history', `${minted[1]}-${minted[2]}`)
     }
   }
+  // Renewed by whichever person's Claude needs it, and used by all.
+  own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
   const name = `p${uid}`
   return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }
 }

@@ -11,6 +11,7 @@ import {
   type AgentSessionAttachmentClipboardTarget
 } from '../../../shared/agent-session/agent-session-attachments'
 import { detectImageFileExtension } from '../../../shared/file-content/image-file-signature'
+import { givenFiles } from '../../team/accounts/account-launch'
 import { nativeChatPasteFolder } from '../../native-chat/paste-files/native-chat-paste-files'
 
 export type SaveClipboardImageAsTempFileArgs = {
@@ -46,7 +47,7 @@ export async function saveClipboardImageBufferAsTempFile(
   }
 
   // Composer drafts must restore pastes after restart; terminal/editor/phone pastes use OS temp.
-  let folder = getAppEnvironment().getPath('temp')
+  let { folder } = givenFiles('pastes', getAppEnvironment().getPath('temp'))
   if (args?.forNativeChatDraft === true) {
     folder = nativeChatPasteFolder()
     await fs.mkdir(folder, { recursive: true })

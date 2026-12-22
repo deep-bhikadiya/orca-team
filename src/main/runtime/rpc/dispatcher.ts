@@ -292,7 +292,8 @@ export class RpcDispatcher {
           context.deviceSelf?.clientInstanceId(),
           context.clientKind === 'mobile' &&
             context.clientCapabilities?.includes('mobile.task-folders.v1') === true &&
-            MOBILE_TASK_FILE_METHODS.has(request.method)
+            MOBILE_TASK_FILE_METHODS.has(request.method),
+          request.orchestrationCompatibilityEvidence?.terminalHandle
         )
       }
     )

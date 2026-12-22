@@ -25,6 +25,11 @@
       "types": "./dist/native-process-spawn.d.ts",
       "default": "./dist/native-process-spawn.js"
     },
+    "./folder-accounts": {
+      "orca-source": "./src/folder-accounts.ts",
+      "types": "./dist/folder-accounts.d.ts",
+      "default": "./dist/folder-accounts.js"
+    },
     "./process-spec": {
       "orca-source": "./src/process-spec.ts",
       "types": "./dist/process-spec.d.ts",

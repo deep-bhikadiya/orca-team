@@ -1,3 +1,4 @@
+import { noteAutomationSaved } from '../../../../team/attribution/team-automations'
 import '../../../../../shared/remote-runtime/protocol/protocol-version'
 import { AUTOMATION_OWNER_FENCING_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type { AutomationOwnerPrecondition } from '../../../../../shared/automations/ownership/automation-owner-precondition'
@@ -140,6 +141,7 @@ export const AUTOMATION_METHODS = [
             plugin.assertActive
           )
         : await context.runtime.createAutomation(input)
+      noteAutomationSaved(automation.id)
       recordAutomationSavedCard(caller, 'created', automation)
       return {
         automation: automationForClient(automation, context),
@@ -165,6 +167,7 @@ export const AUTOMATION_METHODS = [
         expectedWorkspaceMode: params.expectedWorkspaceMode,
         unchangedSince: current
       })
+      noteAutomationSaved(automation.id)
       recordAutomationSavedCard(caller, 'updated', automation)
       return {
         automation: automationForClient(automation, context),

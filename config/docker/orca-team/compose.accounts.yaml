@@ -8,9 +8,4 @@ services:
     security_opt: !override []
     environment:
       ORCA_TEAM_ACCOUNTS: '1'
-    volumes:
-      - people:/people
-
-volumes:
-  # Each person's own home folder.
-  people:
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: /home/orca/people/.sign-ins/claude

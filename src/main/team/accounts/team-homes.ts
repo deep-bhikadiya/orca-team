@@ -1,12 +1,17 @@
 // Orca Team: each person's own home folder in the server container, with what Orca's agent status needs
 // in it: links to the server's hook scripts and Codex hook list, never copies of its other settings.
-import { mkdir, readFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { SETFACL, runAccountCommand } from './account-commands'
+import { nativeChatScratchRootFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
+import { SETFACL, letPeopleThrough, runAccountCommand } from './account-commands'
 import {
+  GIVEN_FILES,
   ORCA_AS,
+  PEOPLE_ROOT,
   PEOPLE_TOOLS,
   SERVER_HOME,
+  SHARED_SIGN_INS,
+  chatFilesRoot,
   personFolder,
   personHome,
   personTmp
@@ -22,22 +27,51 @@ mkdir -p .orca/terminal-history .claude .codex
 link() { [ -e "$2" ] || [ -L "$2" ] || ln -s "$1" "$2"; }
 link "$3/server-home/agent-hooks" .orca/agent-hooks
 link "$3/server-home/codex-hooks.json" .codex/hooks.json
+link "$4/codex/auth.json" .codex/auth.json
 [ -e .claude.json ] || printf '{"hasCompletedOnboarding":true}' > .claude.json
 [ -e .codex/config.toml ] || : > .codex/config.toml`
 
+/** The way to everyone's own folders. None of these can be listed, only passed through. */
+export async function openWayToHomes(): Promise<void> {
+  await letPeopleThrough(SERVER_HOME, (child) => child === PEOPLE_ROOT)
+  for (const folder of [PEOPLE_ROOT, chatFilesRoot(''), nativeChatScratchRootFor('')]) {
+    await mkdir(folder, { recursive: true, mode: 0o711 })
+    await chmod(folder, 0o711)
+  }
+  for (const folder of Object.values(GIVEN_FILES)) {
+    await mkdir(folder, { recursive: true })
+    await runAccountCommand(SETFACL, [
+      '--set',
+      'u::rwx,g::---,o::--x,d:u::rwx,d:g::---,d:o::r-x',
+      '--',
+      folder
+    ])
+  }
+  // Pastes into terminals are for right now; elsewhere the system empties their folder.
+  await runAccountCommand('/usr/bin/find', [
+    GIVEN_FILES.pastes,
+    '-mindepth',
+    '1',
+    '-mtime',
+    '+7',
+    '-delete'
+  ])
+}
+
 /** Makes the person's folder. The server owns the outer one, which only that person can enter; what is
- *  in it is theirs, as ssh and others insist. */
-export async function preparePersonHome(uid: number): Promise<void> {
+ *  in it is theirs, as ssh and others insist. Says whether there was none before. */
+export async function preparePersonHome(uid: number): Promise<{ isNew: boolean }> {
   const folder = personFolder(uid)
-  await mkdir(folder, { recursive: true, mode: 0o700 })
+  const made = await mkdir(folder, { recursive: true, mode: 0o700 })
   await runAccountCommand(SETFACL, [
     '--set',
     `u::rwx,u:${uid}:rwx,g::---,o::---,m::rwx`,
     '--',
     folder
   ])
-  await asPerson(uid, SET_UP_HOME, [personHome(uid), personTmp(uid), PEOPLE_TOOLS])
+  await asPerson(uid, SET_UP_HOME, [personHome(uid), personTmp(uid), PEOPLE_TOOLS, SHARED_SIGN_INS])
   await trustCodexHooks(uid)
+  return { isNew: made !== undefined }
 }
 
 /** Codex runs only hooks its config calls trusted, each named by the hook file's path. */

@@ -42,7 +42,8 @@ fi
 
 if [ "${ORCA_TEAM_ACCOUNTS:-0}" = 1 ]; then
   # Never fall back to one shared account: check that a program really starts as someone else.
-  [ "$(/usr/local/lib/orca-team/orca-as 20001 -- /usr/bin/id -u 2>/dev/null)" = 20001 ] ||
+  # From a folder that everyone can use: orca-as starts nothing where the account can't be.
+  [ "$(cd / && /usr/local/lib/orca-team/orca-as 20001 -- /usr/bin/id -u 2>/dev/null)" = 20001 ] ||
     refuse "people's own accounts don't work in this container, so the server was not started. Start it with compose.accounts.yaml."
 fi
 

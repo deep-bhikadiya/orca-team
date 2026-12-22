@@ -2,12 +2,13 @@
 
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { chatFilesRoot } from '../../team/accounts/account-launch'
 
 const NATIVE_CHAT_SCRATCH_DIR_NAME = 'chat-scratch'
 const FOLDER_NAME = /^[0-9a-f]{32}$/
 
 export function nativeChatScratchRootFor(stateDirectory: string): string {
-  return join(stateDirectory, NATIVE_CHAT_SCRATCH_DIR_NAME)
+  return join(chatFilesRoot(stateDirectory), NATIVE_CHAT_SCRATCH_DIR_NAME)
 }
 
 /** Hash arbitrary session IDs into one safe path segment. */

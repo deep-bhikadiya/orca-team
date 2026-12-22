@@ -1,6 +1,10 @@
 // Orca Team: opens each project's folder for the accounts of the people who have the project, and for
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
+import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
+import { INHERITED, gateEntries } from './folder-gate'
+import type { FolderAccount } from './folder-account-list'
+import { openToAccount } from './worktree-place'
 import { lstat, realpath } from 'node:fs/promises'
 import {
   SETFACL,
@@ -11,14 +15,26 @@ import {
 import { planTeamFolders, type TeamFolderGate, type TeamProjectFolder } from './team-folder-plan'
 
 const FIND = '/usr/bin/find'
-/** What new files and folders in a project get, whatever the program's umask is. */
-const INHERITED = 'd:u::rwx,d:g::rwx,d:o::rwx'
+
+/** Who can no longer enter a folder. `lost` is null when the server just started and can't know. */
+export type EndedFolder = {
+  path: string
+  project: string | null
+  kept: readonly number[]
+  lost: readonly number[] | null
+}
 
 export type TeamProjectFoldersDeps = {
   /** Every project's folders on this server, worktrees included. */
   folders: () => Promise<TeamProjectFolder[]>
   /** The account numbers of everyone who may work in a project. */
   accountsFor: (project: string) => readonly number[]
+  /** The account of Orca's own programs in a project. */
+  projectAccount: (project: string) => Promise<number>
+  /** Tells everything that starts programs which folders have an account. */
+  list: (folders: readonly FolderAccount[]) => Promise<void>
+  /** Told once the folders are closed, so nothing can enter them while programs are being stopped. */
+  ended: (folders: readonly EndedFolder[]) => Promise<void>
   roots: readonly string[]
   /** The home folder people's projects may be under; the rest of it stays private. */
   serverHome: string
@@ -27,6 +43,11 @@ export type TeamProjectFoldersDeps = {
 
 export class TeamProjectFolders {
   private readonly applied = new Map<string, string>()
+  private readonly openTo = new Map<string, string>()
+  /** The accounts each folder was last open to. */
+  private readonly entered = new Map<string, readonly number[]>()
+  private ended: EndedFolder[] = []
+  private started = false
   private readonly passable = new Set<string>()
   private readonly reported = new Set<string>()
   private running: Promise<void> | null = null
@@ -51,6 +72,18 @@ export class TeamProjectFolders {
     return this.queued
   }
 
+  /** Resolves once no run is under way or waiting. */
+  async settled(): Promise<void> {
+    while (this.running) {
+      await (this.queued ?? this.running).catch(() => {})
+    }
+  }
+
+  /** The folders open to a project's people now. */
+  openFor(project: string): string[] {
+    return [...this.openTo].filter(([, owner]) => owner === project).map(([path]) => path)
+  }
+
   private async apply(): Promise<void> {
     const found = await Promise.all(
       (await this.deps.folders()).map(async ({ project, path }) => ({
@@ -65,8 +98,22 @@ export class TeamProjectFolders {
     for (const { path } of closed) {
       await this.close(path).catch((error: unknown) => failures.push(error))
     }
+    const listed: (FolderAccount & { gate: TeamFolderGate })[] = []
     for (const gate of gates) {
-      await this.open(gate).catch((error: unknown) => failures.push(error))
+      await this.deps.projectAccount(gate.project).then(
+        (account) => listed.push({ path: gate.path, account, gate }),
+        (error: unknown) => failures.push(error)
+      )
+    }
+    // Before any folder opens: from then on its people can change what a program there does.
+    await this.deps.list(listed.map(({ path, account }) => ({ path, account })))
+    for (const { gate, account } of listed) {
+      await this.open(gate, account).catch((error: unknown) => failures.push(error))
+    }
+    this.started = true
+    const ended = this.ended.splice(0)
+    if (ended.length > 0) {
+      await this.deps.ended(ended).catch((error: unknown) => failures.push(error))
     }
     if (failures.length > 0) {
       throw new AggregateError(failures, `${failures.length} project folders could not be updated`)
@@ -74,10 +121,12 @@ export class TeamProjectFolders {
   }
 
   private async close(path: string): Promise<void> {
+    this.openTo.delete(path)
     if (this.applied.has(path)) {
-      await this.run(SETFACL, ['--set', gateEntries([]), '--', path])
+      await this.gate(path, [], (await lstat(path)).uid)
       this.applied.delete(path)
     }
+    this.noteEnded(path, null, [])
     if (!this.reported.has(path)) {
       this.reported.add(path)
       console.warn(
@@ -86,9 +135,18 @@ export class TeamProjectFolders {
     }
   }
 
-  private async open({ path, project, passThrough }: TeamFolderGate): Promise<void> {
-    const accounts = [...new Set(this.deps.accountsFor(project))].toSorted((a, b) => a - b)
-    const wanted = `${(await lstat(path)).ino} ${accounts.join(',')}`
+  private async open(
+    { path, project, passThrough }: TeamFolderGate,
+    projectAccount: number
+  ): Promise<void> {
+    const accounts = [...new Set([projectAccount, ...this.deps.accountsFor(project)])].toSorted(
+      (a, b) => a - b
+    )
+    const { ino, uid: owner } = await lstat(path)
+    if (owner !== projectAccount && owner !== process.getuid?.()) {
+      throw new Error(`${path} is owned by account ${owner}, so it stays closed to everyone else`)
+    }
+    const wanted = `${ino} ${accounts.join(',')}`
     if (this.applied.get(path) === wanted) {
       return
     }
@@ -96,7 +154,7 @@ export class TeamProjectFolders {
       // New here, or replaced: shut the gate, then open what is behind it. Only the server's own files
       // need that; people's files are made with the inherited access.
       this.applied.delete(path)
-      await this.run(SETFACL, ['--set', gateEntries([]), '--', path])
+      await this.gate(path, [], owner)
       await this.run(FIND, [
         path,
         '-xdev',
@@ -126,10 +184,26 @@ export class TeamProjectFolders {
         ')'
       ])
     }
-    await this.run(SETFACL, ['--set', gateEntries(accounts), '--', path])
+    await this.gate(path, accounts, owner)
     this.applied.set(path, wanted)
+    this.noteEnded(path, project, accounts)
+    this.openTo.set(path, project)
     for (const above of [this.deps.serverHome, ...passThrough]) {
       await this.letThrough(above, path)
+    }
+    // Git removes and moves worktrees under the project's account, in the folder that holds them.
+    const [root, parent] = passThrough
+    if (parent && parent !== root) {
+      await openToAccount(parent, projectAccount)
+    }
+  }
+
+  private noteEnded(path: string, project: string | null, kept: readonly number[]): void {
+    const before = this.entered.get(path) ?? []
+    this.entered.set(path, kept)
+    const lost = before.filter((account) => !kept.includes(account))
+    if (!this.started || lost.length > 0) {
+      this.ended.push({ path, project, kept, lost: this.started ? lost : null })
     }
   }
 
@@ -138,16 +212,24 @@ export class TeamProjectFolders {
     if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
       return
     }
-    await letPeopleThrough(folder, (child) => this.applied.has(child) || this.passable.has(child))
+    await letPeopleThrough(
+      folder,
+      (child) => child === PEOPLE_ROOT || this.applied.has(child) || this.passable.has(child)
+    )
     this.passable.add(folder)
+  }
+
+  /** Only a folder's owner can say who enters it: the server, or the project's account for a worktree. */
+  private async gate(path: string, accounts: readonly number[], owner: number): Promise<void> {
+    if (owner === process.getuid?.()) {
+      await this.run(SETFACL, ['--set', gateEntries(accounts), '--', path])
+    } else {
+      const entries = gateEntries(accounts, owner)
+      await this.run(ORCA_AS, [String(owner), '--', SETFACL, '--set', entries, '--', path])
+    }
   }
 
   private run(file: string, args: string[]): Promise<string> {
     return (this.deps.run ?? runAccountCommand)(file, args)
   }
-}
-
-function gateEntries(accounts: readonly number[]): string {
-  const people = accounts.map((uid) => `u:${uid}:rwx,`).join('')
-  return `u::rwx,${people}g::---,o::---,m::rwx,${INHERITED}`
 }

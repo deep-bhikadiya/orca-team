@@ -163,9 +163,19 @@ const TEAM_STORE_V4 = `
   );
 `
 
+/** The account Orca's own work in a project runs under, numbered apart from people. */
+const TEAM_STORE_V5 = `
+  CREATE TABLE project_accounts (
+    project_id TEXT PRIMARY KEY,
+    uid INTEGER NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V3, apply: (db) => db.exec(TEAM_STORE_V3) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V4, apply: (db) => db.exec(TEAM_STORE_V4) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V4, apply: (db) => db.exec(TEAM_STORE_V4) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V5, apply: (db) => db.exec(TEAM_STORE_V5) }
 ]

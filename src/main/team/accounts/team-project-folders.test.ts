@@ -59,6 +59,9 @@ describe('TeamProjectFolders', () => {
     const folders = new TeamProjectFolders({
       folders: async () => [{ project: 'a', path }],
       accountsFor: () => people,
+      projectAccount: async () => 30_001,
+      list: async (listed) => void commands.push(`list ${listed.map((one) => one.account).join()}`),
+      ended: async () => {},
       roots: [root],
       serverHome: home,
       run: async (file, args) => {
@@ -68,14 +71,20 @@ describe('TeamProjectFolders', () => {
       }
     })
     await folders.sync()
-    expect(commands.splice(0)).toEqual(['setfacl', 'find', 'setfacl u:20001:rwx u:20002:rwx'])
+    expect(folders.openFor('a')).toEqual([path])
+    expect(commands.splice(0)).toEqual([
+      'list 30001',
+      'setfacl',
+      'find',
+      'setfacl u:20001:rwx u:20002:rwx u:30001:rwx'
+    ])
     expect(statSync(home).mode & 0o777).toBe(0o711)
     expect(statSync(join(home, 'secrets')).mode & 0o777).toBe(0o700)
 
     await folders.sync()
-    expect(commands).toEqual([])
+    expect(commands.splice(0)).toEqual(['list 30001'])
     people = [20_002]
     await Promise.all([folders.sync(), folders.sync()])
-    expect(commands).toEqual(['setfacl u:20002:rwx'])
+    expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
   })
 })

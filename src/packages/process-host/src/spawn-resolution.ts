@@ -12,6 +12,7 @@ import {
 } from './windows-path-executable'
 import { windowsComSpec } from './windows-system-binary'
 import type { ProcessSpec } from './process-spec'
+import { underFolderAccount } from './folder-accounts'
 import { assertWslDistroAllowed } from './wsl-distro-allowlist'
 import { assertWslNotLatchedAbsent } from './wsl-not-installed-latch'
 
@@ -22,7 +23,8 @@ export type ResolvedSpawn = {
 }
 
 /** Host-independent for Windows tests; recognized shim I/O failures fall back to cmd.exe. */
-export function resolveSpawn(spec: ProcessSpec, platform: NodeJS.Platform): ResolvedSpawn {
+export function resolveSpawn(asked: ProcessSpec, platform: NodeJS.Platform): ResolvedSpawn {
+  const spec = platform === 'linux' ? underFolderAccount(asked) : asked
   const args = spec.args ?? []
   assertWslNotLatchedAbsent(spec.program)
   assertWslDistroAllowed(spec.program, args)

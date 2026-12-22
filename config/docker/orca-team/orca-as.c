@@ -62,7 +62,10 @@ int main(int argc, char **argv) {
   if (argc < 4 || strcmp(argv[2], "--") != 0) {
     refuse("usage: orca-as <account> -- <program> [args...] | orca-as <account> --stop");
   }
+  // The server entered the current folder with its own rights; the person must be able to as well.
+  char *here = getcwd(NULL, 0);
   become(account_of(argv[1]));
+  if (!here || chdir(here)) refuse("this account can't use the folder it was to start in");
   // Nothing the server had open goes along, except the program's own input and output.
   if (syscall(SYS_close_range, 3U, ~0U, 0U)) refuse("could not close the server's files");
   // The server's umask hides files from everyone; the project folder decides who gets in.
