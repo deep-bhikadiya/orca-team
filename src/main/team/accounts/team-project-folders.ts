@@ -1,17 +1,18 @@
 // Orca Team: opens each project's folder for the accounts of the people who have the project, and for
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
-import { chmod, lstat, readdir, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
-import { spawnProcess } from '@orca/process-host'
+import { lstat, realpath } from 'node:fs/promises'
+import {
+  SETFACL,
+  letPeopleThrough,
+  runAccountCommand,
+  type AccountCommand
+} from './account-commands'
 import { planTeamFolders, type TeamFolderGate, type TeamProjectFolder } from './team-folder-plan'
 
-const SETFACL = '/usr/bin/setfacl'
 const FIND = '/usr/bin/find'
 /** What new files and folders in a project get, whatever the program's umask is. */
 const INHERITED = 'd:u::rwx,d:g::rwx,d:o::rwx'
-
-export type TeamFolderCommand = (file: string, args: string[]) => Promise<void>
 
 export type TeamProjectFoldersDeps = {
   /** Every project's folders on this server, worktrees included. */
@@ -21,7 +22,7 @@ export type TeamProjectFoldersDeps = {
   roots: readonly string[]
   /** The home folder people's projects may be under; the rest of it stays private. */
   serverHome: string
-  run?: TeamFolderCommand
+  run?: AccountCommand
 }
 
 export class TeamProjectFolders {
@@ -137,21 +138,12 @@ export class TeamProjectFolders {
     if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
       return
     }
-    const uid = process.getuid?.()
-    for (const name of await readdir(folder)) {
-      const child = join(folder, name)
-      const stat = await lstat(child)
-      const kept = this.applied.has(child) || this.passable.has(child)
-      if (!kept && !stat.isSymbolicLink() && stat.uid === uid && (stat.mode & 0o077) !== 0) {
-        await chmod(child, stat.mode & 0o700)
-      }
-    }
-    await chmod(folder, 0o711)
+    await letPeopleThrough(folder, (child) => this.applied.has(child) || this.passable.has(child))
     this.passable.add(folder)
   }
 
-  private run(file: string, args: string[]): Promise<void> {
-    return (this.deps.run ?? runCommand)(file, args)
+  private run(file: string, args: string[]): Promise<string> {
+    return (this.deps.run ?? runAccountCommand)(file, args)
   }
 }
 
@@ -159,16 +151,3 @@ function gateEntries(accounts: readonly number[]): string {
   const people = accounts.map((uid) => `u:${uid}:rwx,`).join('')
   return `u::rwx,${people}g::---,o::---,m::rwx,${INHERITED}`
 }
-
-const runCommand: TeamFolderCommand = (file, args) =>
-  new Promise((resolve, reject) => {
-    const child = spawnProcess({ program: file, args, stdio: ['ignore', 'ignore', 'pipe'] })
-    let said = ''
-    child.stderr?.on('data', (chunk: Buffer) => {
-      said = (said + chunk.toString()).slice(0, 2_000)
-    })
-    child.on('error', reject)
-    child.on('close', (code) =>
-      code === 0 ? resolve() : reject(new Error(`${file} failed (${code}): ${said.trim()}`))
-    )
-  })

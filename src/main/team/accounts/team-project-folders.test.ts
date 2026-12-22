@@ -64,6 +64,7 @@ describe('TeamProjectFolders', () => {
       run: async (file, args) => {
         const gate = args[0] === '--set' ? (args[1]?.match(/u:\d+:rwx/g) ?? []).join(' ') : ''
         commands.push(`${file.split('/').pop()} ${gate}`.trim())
+        return ''
       }
     })
     await folders.sync()
