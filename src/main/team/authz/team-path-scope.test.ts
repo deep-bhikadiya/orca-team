@@ -16,11 +16,13 @@ afterAll(() => rmSync(base, { recursive: true, force: true }))
 afterEach(() => setTeamOpenFolders(null))
 
 const member = { projects: () => new Set(['a']), has: (project?: string) => project === 'a' }
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the scope reads only these fields.
 const context = {
   runtime: { showManagedWorktree: async () => ({ path: alpha }) }
 } as unknown as RpcContext
 
 function call(name: string, params: Record<string, unknown>): Promise<unknown> {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the scope reads only these fields.
   const method = { name, handler: async () => 'done' } as unknown as RpcMethod
   return Promise.resolve(
     withTeamPathScope(method, member).handler({ worktree: 'id:a::/x', ...params }, context)
