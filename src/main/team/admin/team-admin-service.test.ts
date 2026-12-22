@@ -3,6 +3,12 @@ import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
+import { TEAM_ADMIN_METHODS } from './team-admin-methods'
+import { setTeamRuntime, type TeamRuntime } from './team-runtime'
+import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
+import { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 
 function remote(store: TeamStore): TeamStoreRemote {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stand-in for the worker; each op calls the same store method.
@@ -17,7 +23,11 @@ function remote(store: TeamStore): TeamStoreRemote {
 
 describe('team administration', () => {
   const stores: TeamStore[] = []
-  afterEach(() => stores.splice(0).forEach((store) => store.dispose()))
+  afterEach(() => {
+    setTeamRuntime(null)
+    setActiveTeamDirectory(null)
+    stores.splice(0).forEach((store) => store.dispose())
+  })
 
   async function setUp() {
     const store = TeamStore.open(':memory:')
@@ -123,5 +133,62 @@ describe('team administration', () => {
     await admin.revokeSession(owner, session.id)
     expect(revoked).toEqual(['device-1', 'device-2'])
     expect(store.listSessions(other.id)).toEqual([])
+  })
+
+  it('resets the owner password only for a call the server’s own socket stamped', async () => {
+    const { store, admin, signIn, owner, revoked, join } = await setUp()
+    await join('member', 'member@example.com')
+    await join('admin', 'admin@example.com')
+    const ownerSignIn = (password: string) =>
+      signIn.signIn({ email: owner.email, password, clientKind: 'web' })
+    await ownerSignIn('owner-password')
+    const directory = new TeamDirectory()
+    directory.replace(store.listUsers(true), store.listDevices())
+    setActiveTeamDirectory(directory)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method under test uses only these parts.
+    setTeamRuntime({ store: remote(store), directory, admin } as TeamRuntime)
+    const dispatcher = new RpcDispatcher({
+      runtime: new OrcaRuntimeService(),
+      methods: TEAM_ADMIN_METHODS
+    })
+    const reset = (callerScope: RpcCallerScope | undefined, password = 'new-owner-password') =>
+      dispatcher.dispatch(
+        { id: '1', authToken: '', method: 'team.owner.resetPassword', params: { password } },
+        { callerScope }
+      )
+    const paired = (deviceId: string, browser?: true): RpcCallerScope => ({
+      kind: 'runtime-paired',
+      grants: ['desktop-control'],
+      browser,
+      teamDeviceIds: [deviceId]
+    })
+    const refused: Record<string, RpcCallerScope | undefined> = {
+      member: paired('device-1'),
+      admin: paired('device-2'),
+      'the owner’s browser': paired('device-3', true),
+      'a device paired the old way': paired('owner-cli'),
+      'a phone': { kind: 'mobile' },
+      'a call without a scope, such as a plugin’s': undefined
+    }
+    for (const [who, scope] of Object.entries(refused)) {
+      expect((await reset(scope)).ok, who).toBe(false)
+    }
+    expect((await reset({ kind: 'owner' }, 'short')).ok).toBe(false)
+    expect((await reset({ kind: 'owner' }, ' '.repeat(12))).ok).toBe(false)
+    expect(store.listSessions(owner.id)).toHaveLength(1)
+    expect(revoked).toEqual([])
+
+    expect(await reset({ kind: 'owner' })).toMatchObject({
+      ok: true,
+      result: { owner: { email: 'owner@example.com', displayName: 'Owner' } }
+    })
+    expect(store.listSessions(owner.id)).toEqual([])
+    expect(store.userIdForDevice('device-3')).toBeNull()
+    expect(revoked).toEqual(['device-3'])
+    expect(store.listAudit({ limit: 1 })).toMatchObject([
+      { action: 'team.owner.password_reset', targetId: owner.id }
+    ])
+    await expect(ownerSignIn('owner-password')).rejects.toThrow('do not match')
+    expect((await ownerSignIn('new-owner-password')).user.role).toBe('owner')
   })
 })

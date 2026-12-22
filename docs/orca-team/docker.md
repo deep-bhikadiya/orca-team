@@ -347,6 +347,18 @@ launchctl enable gui/$(id -u)/com.stablyai.orca.serve && launchctl bootstrap gui
 
 A container stopped this way stays stopped after a reboot, so it won't take the port back.
 
+## Resetting the owner's password
+
+If the owner's password is forgotten or may be known to someone else, set a new one from the Mac. The
+command asks for it twice without showing it:
+
+```bash
+docker compose exec -u orca orca orca-team reset-owner-password
+```
+
+It signs the owner out everywhere, so sign in again afterwards.
+[team-sign-in.md](team-sign-in.md#resetting-the-owners-password) lists what stays.
+
 ## Upgrading
 
 Members' running terminals and agents stop during an upgrade. Take a [backup](#backup) first: a newer

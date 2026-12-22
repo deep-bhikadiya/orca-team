@@ -118,6 +118,32 @@ describe.skipIf(process.platform === 'win32')('orca-team owner commands', () => 
     expect(result.stderr).toContain('Run this in a terminal')
   })
 
+  it('resets the owner password over the local socket only, without printing it', async () => {
+    const reset = (input) => run(['reset-owner-password', '--password-stdin'], input)
+    expect((await reset(PASSWORD)).stderr).toContain('This team has no owner yet.')
+    setUp = true
+    expect((await reset('short')).stderr).toBe('The password needs at least 10 characters.\n')
+    expect((await run(['reset-owner-password'])).stderr).toContain('Run this in a terminal')
+    expect(calls).toEqual([])
+    answer = () => ({
+      ok: true,
+      result: { owner: { email: 'owner@example.com', displayName: 'Owner' } }
+    })
+    const result = await reset(`${PASSWORD}\n`)
+    expect(result).toMatchObject({ code: 0, stderr: '' })
+    expect(result.stdout).toContain('Owner (owner@example.com)')
+    expect(result.stdout).toContain('must sign in again')
+    expect(result.stdout).not.toContain(PASSWORD)
+    expect(calls).toMatchObject([
+      {
+        authToken: 'local-token',
+        method: 'team.owner.resetPassword',
+        params: { password: PASSWORD }
+      }
+    ])
+    expect(posted).toEqual([])
+  })
+
   it('prints only the invite link on standard output', async () => {
     const url = 'https://team.example.com/team/join#invite=abc'
     answer = () => ({
