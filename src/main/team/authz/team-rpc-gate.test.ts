@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { teamAccessEndedIn } from '../../../shared/team/team-access'
 import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { denyTeamRpcCall } from './team-rpc-gate'
@@ -81,17 +82,18 @@ describe('team RPC gate', () => {
     expect(denyTeamRpcCall(['mem-device'], 'ssh.listTargets', 'workspace')).toBeNull()
   })
 
-  it('cuts off suspended or removed people and revoked devices entirely', () => {
+  it('cuts off suspended or removed people and revoked devices entirely, and says which', () => {
     const directory = new TeamDirectory()
+    // Suspending or removing someone also ends their devices.
     directory.replace(
       [user('sus', 'admin', 'suspended'), user('gone', 'member', 'removed'), user('mem', 'member')],
-      [link('sus-device', 'sus'), link('gone-device', 'gone'), link('old-device', 'mem', 5)]
+      [link('sus-device', 'sus', 5), link('gone-device', 'gone', 5), link('old-device', 'mem', 5)]
     )
     setActiveTeamDirectory(directory)
-    for (const deviceId of ['sus-device', 'gone-device', 'old-device']) {
-      expect(denyTeamRpcCall([deviceId], 'terminalDaemon.limit', 'workspace')).toContain(
-        'no longer'
-      )
-    }
+    const reasonFor = (deviceId: string) =>
+      teamAccessEndedIn(denyTeamRpcCall([deviceId], 'terminalDaemon.limit', 'workspace') ?? '')
+    expect(reasonFor('sus-device')).toBe('suspended')
+    expect(reasonFor('gone-device')).toBe('removed')
+    expect(reasonFor('old-device')).toBe('signed-out')
   })
 })

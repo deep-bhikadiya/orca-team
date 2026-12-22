@@ -99,6 +99,16 @@ browser, its display preferences included. Your other browsers and devices stay 
 ends its sign-in and cuts it off at once. Admins see everyone's under **Settings › Team** and can
 disconnect them too, except the owner's: only the owner can end those, and devices paired the old way.
 
+## When someone's access changes
+
+Changes reach open windows at once, and Orca says what happened:
+
+- **Suspended, removed or signed out** (a new password, a reset or a disconnected device): the browser
+  shows a page with the reason and who to ask, in place of Orca. The desktop app and the CLI get the
+  same reason as the refusal of every call. Once access is given back, signing in works as before.
+- **A project given or taken, or a new role**: a notice names it. Someone who was away sees it when they
+  open Orca again, for up to a day and until the server restarts.
+
 ## What each role may do
 
 | Role   | Projects, terminals, agents | Settings, accounts, skills, plugins, updates, SSH, server management |

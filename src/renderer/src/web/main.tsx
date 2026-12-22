@@ -16,6 +16,8 @@ import {
   saveStoredWebRuntimeEnvironment
 } from './pairing/web-runtime-environment'
 import { followTeamSignOut } from './team/team-browser-sign-in'
+import { useTeamAccessEnded } from './team/team-access-ended'
+import { TeamAccessEndedPage } from './team/TeamAccessEndedPage'
 import { installWebPreloadApi } from './web-preload-api'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
@@ -64,6 +66,17 @@ function WebRoot(): React.JSX.Element {
     }
     return startupDecision.kind === 'use-stored-environment'
   })
+
+  // A pairing link that brought someone here still decides what this page shows.
+  const accessEnded = useTeamAccessEnded(
+    !hasEnvironment && startupDecision.kind === 'show-connect' && !initialPairingInput
+  )
+  if (accessEnded === 'checking') {
+    return <div className="min-h-dvh bg-background" />
+  }
+  if (accessEnded) {
+    return <TeamAccessEndedPage reason={accessEnded} />
+  }
 
   if (!hasEnvironment) {
     return (

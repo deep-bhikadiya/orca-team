@@ -94,6 +94,11 @@ export function createTeamHttpRoutes(
       throw new TeamHttpError(404, 'not_found', 'Not found.')
     }
     const body = await readTeamJsonBody(request)
+    if (path === 'access') {
+      const access = await service.accessOf(requireString(body, 'userId', 100))
+      sendTeamJson(response, 200, { access })
+      return
+    }
     if (path === 'setup-owner' && body.setupCode !== undefined) {
       const result = await limitFailures(request, body, (credentials) =>
         service.setUpOwnerWithCode({

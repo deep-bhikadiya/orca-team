@@ -1,5 +1,6 @@
 // Orca Team: per-person sign-in. A successful sign-in mints a short-lived pairing offer for that
 // person and links the device it creates to them, so every later call from that device is theirs.
+import type { TeamAccessEnded } from '../../../shared/team/team-access'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamClientKind, TeamUser } from '../store/team-store-types'
 import { TeamStoreError } from '../store/team-store-error'
@@ -81,6 +82,12 @@ export class TeamSignInService {
       this.setupCode.retire()
     }
     return { setUp }
+  }
+
+  /** Whether a person may still use this server, for a browser whose connection was just refused. */
+  async accessOf(userId: string): Promise<'active' | TeamAccessEnded> {
+    // An id this server never gave out: nothing is known about it beyond being signed out here.
+    return (await this.store.getUser(userId))?.status ?? 'signed-out'
   }
 
   /** The code the setup page asks for, or null once there is an owner. Only for the server's own log and shell. */
