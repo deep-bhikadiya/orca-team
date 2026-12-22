@@ -23,7 +23,8 @@ export function TeamSessionTabOwner({
   const sharing = useShareDialogRequested(tabId)
   return (
     <>
-      <TeamSessionOwnerName tabId={tabId} className="mr-1" />
+      {/* In a full tab bar the name gives way before the title does. */}
+      <TeamSessionOwnerName tabId={tabId} className="mr-1 min-w-0 shrink-[8]" />
       {sharing && sessions.length > 0 ? (
         // The tab around it takes clicks and keys that React passes on from the dialog.
         <span
