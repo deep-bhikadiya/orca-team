@@ -249,7 +249,9 @@ async function showSetupCode() {
     throw new Error('This team already has an owner.')
   }
   // Only the code goes to standard output, so a script can capture it.
-  console.error('Enter this on the setup page. It works until there is an owner or the server restarts:')
+  console.error(
+    'Enter this on the setup page. It works until there is an owner or the server restarts:'
+  )
   console.log(code)
 }
 

@@ -140,7 +140,9 @@ function logOwnerSetupCode(service: TeamSignInService, address: string | null): 
     (code) => {
       if (code) {
         const page = address ? `${address.replace(/\/+$/, '')}/team/setup` : 'it in a browser'
-        console.log(`[team] This server has no owner yet. Open ${page} and enter setup code ${code}`)
+        console.log(
+          `[team] This server has no owner yet. Open ${page} and enter setup code ${code}`
+        )
       }
     },
     (error: unknown) => console.warn('[team] could not check for an owner:', error)
