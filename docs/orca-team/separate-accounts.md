@@ -27,8 +27,10 @@ suspended or removed, everything they have running is stopped.
 
 ## What stays shared
 
-- **The AI sign-ins.** Everyone's agents use the team's Claude and Codex accounts, so a program someone
-  starts can read those sign-ins. Give project access only to people you trust with them.
+- **The AI sign-ins.** Everyone's agents use the team's Claude and Codex accounts, including those added
+  in Orca, so a program someone starts can read those sign-ins. Give project access only to people you
+  trust with them. After you choose another account, new terminals and agents use it; open ones keep the
+  one they started with.
 - **What people already took.** Closing a project doesn't take back copies someone made of its files, or
   changes they made while they had it, including to its Git hooks. Look at those when somebody leaves on
   bad terms.

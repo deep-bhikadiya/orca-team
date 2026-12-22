@@ -7,9 +7,10 @@ import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, SERVER_HOME } from './account-launch'
 import { writeFolderAccounts } from './folder-account-list'
+import { AddedAccounts } from './added-accounts'
 import { publishServerTools } from './server-tools'
 import { shareSignIns } from './shared-sign-ins'
-import { openWayToHomes, preparePersonHome } from './team-homes'
+import { openWayToHomes, prepareCodexAccounts, preparePersonHome } from './team-homes'
 import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
 const RETRY_MS = 15_000
@@ -19,6 +20,7 @@ export class TeamAccounts {
   private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
   private readonly endedAccess: EndedAccess
+  private readonly added: AddedAccounts
   private shared: Promise<void> | null = null
   private retry: NodeJS.Timeout | null = null
 
@@ -38,6 +40,7 @@ export class TeamAccounts {
       projectAccounts: this.projectUids,
       onStopped: deps.onStopped
     })
+    this.added = new AddedAccounts(deps.userDataPath, () => this.prepareCodex())
     this.folders = new TeamProjectFolders({
       folders: deps.projectFolders,
       accountsFor: (project) =>
@@ -107,6 +110,7 @@ export class TeamAccounts {
   private async update(): Promise<void> {
     this.shared ??= openWayToHomes()
       .then(shareSignIns)
+      .then(() => this.added.share())
       .catch((error: unknown) => {
         this.shared = null
         console.warn('[team] could not set up shared folders:', error)
@@ -128,8 +132,14 @@ export class TeamAccounts {
     await this.endedAccess.finish()
   }
 
+  private async prepareCodex(): Promise<void> {
+    for (const uid of this.uids.values()) {
+      await prepareCodexAccounts(uid, this.added.codexIds())
+    }
+  }
+
   private async prepare(userId: string, uid: number): Promise<void> {
-    const { isNew } = await preparePersonHome(uid)
+    const { isNew } = await preparePersonHome(uid, this.added.codexIds())
     await mirrorTranscripts(uid)
     if (isNew && this.deps.directory.owner()?.id === userId) {
       await adoptServerTranscripts(uid)

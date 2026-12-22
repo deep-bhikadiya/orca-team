@@ -43,7 +43,11 @@ export function serverNameOf(
   if (uid === undefined || !path.endsWith('.jsonl')) {
     return undefined
   }
-  const real = normalize(path)
+  // With an account added in Orca, Codex reaches the same conversations through that account's folder.
+  const real = normalize(path).replace(
+    /\/\.codex-accounts\/[\w-]+\/sessions\//,
+    '/.codex/sessions/'
+  )
   for (const folder of TRANSCRIPT_FOLDERS) {
     for (const home of [personHome(uid), SERVER_HOME]) {
       if (real.startsWith(`${home}/${folder}/`)) {
