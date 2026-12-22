@@ -110,6 +110,11 @@ export class TeamDirectory {
     return this.projects.get(userId) ?? new Set()
   }
 
+  /** Adds projects a person just created, before the next full reload. */
+  noteProjects(userId: string, projectIds: readonly string[]): void {
+    this.projects.set(userId, new Set([...this.projectsOf(userId), ...projectIds]))
+  }
+
   noteTerminalOwner(handle: string, userId: string): void {
     if (!this.terminalOwners.has(handle)) {
       this.terminalOwners.set(handle, userId)

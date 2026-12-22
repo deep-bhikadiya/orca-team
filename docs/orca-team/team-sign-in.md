@@ -101,10 +101,15 @@ owner's identity.
 
 ## Project access
 
-Members see and work only in the projects an admin granted them; the owner and admins see every
+Members see and work only in the projects an admin granted them or they created; the owner and admins see every
 project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins grant and remove
 access with the `team.projects.grant`, `team.projects.revoke` and `team.projects.list` RPC methods
 until the admin console arrives.
+
+Members can also create, clone or add a project. They get access to it at once, admins see it too, and
+an admin can give other people access to it. Adding a folder that belongs to a project they don't have
+(the project itself, a folder in or around it, or one of its worktrees) is refused. A project added on
+an SSH host isn't given to the member automatically; an admin grants it.
 
 For a member, Orca refuses any call that names a project they were not granted, and keeps the
 project, worktree, terminal and agent lists to their projects. Two limits apply in this version:
