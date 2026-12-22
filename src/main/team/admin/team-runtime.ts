@@ -13,6 +13,8 @@ export type TeamRuntime = {
   admin: TeamAdminService
   access: TeamAccessService
   github: TeamGithubAccounts
+  /** Null once there is an owner. */
+  ownerSetupCode: () => Promise<string | null>
 }
 
 let current: TeamRuntime | null = null

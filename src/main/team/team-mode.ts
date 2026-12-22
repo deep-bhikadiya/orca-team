@@ -106,7 +106,15 @@ export function startOrcaTeamMode(
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
   setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
-  setTeamRuntime({ store, directory, admin, access, github })
+  setTeamRuntime({
+    store,
+    directory,
+    admin,
+    access,
+    github,
+    ownerSetupCode: () => service.ownerSetupCode()
+  })
+  logOwnerSetupCode(service, address ?? null)
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)
@@ -124,6 +132,21 @@ export function startOrcaTeamMode(
       .catch((error: unknown) => console.warn('[team] could not record a terminal start:', error))
   })
   return true
+}
+
+/** Tells whoever started a new server how to create its owner. Says nothing once there is one. */
+function logOwnerSetupCode(service: TeamSignInService, address: string | null): void {
+  service.ownerSetupCode().then(
+    (code) => {
+      if (code) {
+        const page = address ? `${address.replace(/\/+$/, '')}/team/setup` : 'it in a browser'
+        console.log(
+          `[team] This server has no owner yet. Open ${page} and enter setup code ${code}`
+        )
+      }
+    },
+    (error: unknown) => console.warn('[team] could not check for an owner:', error)
+  )
 }
 
 const RETRY_FIRST_MS = 1_000
