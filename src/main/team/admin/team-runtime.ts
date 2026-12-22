@@ -93,3 +93,12 @@ export function callerTeamDeviceId(
     ? runtime.directory.linkedDeviceId(scope.teamDeviceIds ?? [])
     : null
 }
+
+/** Runs a call as the signed-in person who made it. */
+export async function withActor<T>(
+  ctx: { callerScope?: RpcCallerScope },
+  run: (team: TeamRuntime, actor: TeamUser) => Promise<T>
+): Promise<T> {
+  const team = requireTeamRuntime()
+  return run(team, await resolveTeamActor(team, ctx.callerScope))
+}

@@ -1,10 +1,9 @@
 // Orca Team: team administration over Orca's RPC. Callable by every signed-in person (permission
 // 'workspace'); each handler checks the caller's team permissions itself. The owner's setup code and
 // password reset are the exceptions: only the server itself may call them.
-import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
+import { defineMethod } from '../../runtime/rpc/core'
 import {
   TeamDeviceIdParams,
-  TeamGithubConnectParams,
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
@@ -24,29 +23,21 @@ import {
 import { withProjectNotice, withRoleNotice } from './team-access-notices'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import { TEAM_AUDIT_METHODS } from './team-audit-methods'
+import { TEAM_GITHUB_METHODS } from './team-github-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
-import type { TeamUser } from '../store/team-store-types'
 import { describeTeamTerminals } from './team-terminal-people'
 import { teamProviderKeys } from './team-provider-keys'
 import {
   callerTeamDeviceId,
   requireServerCall,
   requireTeamRuntime,
-  resolveTeamActor,
-  type TeamRuntime
+  withActor
 } from './team-runtime'
-
-async function withActor<T>(
-  ctx: RpcContext,
-  run: (team: TeamRuntime, actor: TeamUser) => Promise<T>
-): Promise<T> {
-  const team = requireTeamRuntime()
-  return run(team, await resolveTeamActor(team, ctx.callerScope))
-}
 
 export const TEAM_ADMIN_METHODS = [
   ...TEAM_ACCOUNT_METHODS,
   ...TEAM_AUDIT_METHODS,
+  ...TEAM_GITHUB_METHODS,
   ...TEAM_ROLE_METHODS,
   defineMethod({
     name: 'team.me',
@@ -281,31 +272,5 @@ export const TEAM_ADMIN_METHODS = [
     share: 'not-shared',
     params: null,
     handler: async (_params, ctx) => withActor(ctx, async () => teamProviderKeys())
-  }),
-  defineMethod({
-    name: 'team.github.status',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: null,
-    handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.github.status(actor))
-  }),
-  defineMethod({
-    name: 'team.github.connect',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: TeamGithubConnectParams,
-    handler: async (params, ctx) =>
-      withActor(ctx, (team, actor) => team.github.connect(actor, params.token))
-  }),
-  defineMethod({
-    name: 'team.github.disconnect',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: null,
-    handler: async (_params, ctx) =>
-      withActor(ctx, async (team, actor) => {
-        await team.github.disconnect(actor)
-        return { connected: false }
-      })
   })
 ]
