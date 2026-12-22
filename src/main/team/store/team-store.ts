@@ -165,6 +165,13 @@ export class TeamStore {
   setRolePermissions(role: Exclude<TeamRole, 'owner'>, permissions: readonly string[]) {
     return grants.setRolePermissions(this.db, role, permissions)
   }
+  changeRolePermissions(
+    role: Exclude<TeamRole, 'owner'>,
+    permissions: readonly TeamPermission[],
+    allowed: boolean
+  ) {
+    return grants.changeRolePermissions(this.db, role, permissions, allowed)
+  }
   userHasPermission(userId: string, permission: TeamPermission) {
     return grants.userHasPermission(this.db, userId, permission)
   }

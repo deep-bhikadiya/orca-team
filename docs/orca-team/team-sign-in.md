@@ -107,6 +107,12 @@ disconnect them too, except the owner's: only the owner can end those, and devic
 | admin  | yes                         | yes                                                                  |
 | member | yes                         | no                                                                   |
 
+The owner chooses more in Orca under **Settings › Team** (**What each role may do**): whether admins may
+invite, suspend, remove or reset people, change roles, choose projects, share terminals, disconnect
+devices and read the activity log, and whether members may invite people or read that log. The server
+checks each of these on every call, and a change reaches open windows at once. The owner can always do
+everything, and only the owner can change this.
+
 Suspended or removed people and revoked devices are refused on every call, including on
 connections that are already open, as soon as the change is made through the team server.
 
@@ -169,15 +175,17 @@ Members connect their own GitHub account so `git` and `gh` in their sessions act
 1. On GitHub, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new).
    Limit it to the repositories you work on, and give it read and write access to Contents and Pull
    requests.
-2. Open `/team/github` on the team address, for example `https://team.example.com/team/github`. The
-   sign-in page links to it.
-3. Enter your team email and password, paste the token and choose **Connect**. The page says which
-   GitHub account is connected.
-4. Open a new terminal. Terminals and agents that were already open keep the old setting.
+2. In Orca, open **Settings › Your account** and choose **Connect** under GitHub. Paste the token. The
+   page then says which GitHub account is connected.
+3. Open a new terminal. Terminals and agents that were already open keep the old setting.
 
-The same page checks the connection and disconnects it. It asks for the team password every time and
-does not sign the browser in, so nobody can connect an account for somebody else. Failed attempts count
-toward the same limit as sign-in.
+The same place replaces the token or disconnects it. The token is never shown again. Until they
+connect or close the notice, Orca tells a member or admin when it opens that GitHub is missing.
+
+Without Orca open, `/team/github` on the team address does the same, for example
+`https://team.example.com/team/github`; the sign-in page links to it. It asks for the team email and
+password every time and does not sign the browser in, so nobody can connect an account for somebody
+else. Failed attempts count toward the same limit as sign-in.
 
 Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
 gives it only to that person's terminals and agents (`GH_TOKEN`, plus a git credential helper for

@@ -33,6 +33,7 @@ export const TEAM_STORE_OPS = [
   'listDevices',
   'permissionsForRole',
   'setRolePermissions',
+  'changeRolePermissions',
   'userHasPermission',
   'grantProjectAccess',
   'revokeProjectAccess',

@@ -1,6 +1,13 @@
 // Orca Team: one plain sentence for each kind of entry in the activity log.
 import type { Translate } from '@/i18n/use-translate'
+import { TEAM_ADMIN_CHOICES } from '../../../../../shared/team/team-role-permissions'
 import type { TeamActivityEntry } from '../../../../../shared/team/team-records'
+import { teamPermissionLabel } from './team-role-labels'
+
+function permissionName(permission: unknown, t: Translate): string {
+  const known = TEAM_ADMIN_CHOICES.find((choice) => choice === permission)
+  return known ? teamPermissionLabel(known, t) : String(permission)
+}
 
 export function teamActivityText(
   entry: TeamActivityEntry,
@@ -143,6 +150,33 @@ export function teamActivityText(
       )
     case 'terminal.started':
       return t('settings.team.activity.terminal', '{{actor}} started a terminal or agent', names)
+    case 'roles.permission.changed': {
+      const change = { ...names, permission: permissionName(detail.permission, t) }
+      if (entry.detail.role === 'admin') {
+        return detail.allowed
+          ? t(
+              'settings.team.activity.adminOn',
+              '{{actor}} turned on for admins: {{permission}}',
+              change
+            )
+          : t(
+              'settings.team.activity.adminOff',
+              '{{actor}} turned off for admins: {{permission}}',
+              change
+            )
+      }
+      return detail.allowed
+        ? t(
+            'settings.team.activity.memberOn',
+            '{{actor}} turned on for members: {{permission}}',
+            change
+          )
+        : t(
+            'settings.team.activity.memberOff',
+            '{{actor}} turned off for members: {{permission}}',
+            change
+          )
+    }
     default:
       // A newer server may record more than this app knows.
       return t('settings.team.activity.other', '{{actor}}: {{action}}', names)
