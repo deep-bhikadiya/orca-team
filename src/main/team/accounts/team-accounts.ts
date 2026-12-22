@@ -4,18 +4,15 @@ import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
 import { TeamProjectFolders } from './team-project-folders'
+import { PEOPLE_TOOLS, SERVER_HOME } from './account-launch'
+import { publishServerTools } from './server-tools'
+import { preparePersonHome } from './team-homes'
 
-export const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
-const SERVER_HOME = '/home/orca'
 /** Where a project must be for people's own accounts to open it. */
 const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 
-export function areTeamAccountsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return process.platform === 'linux' && env[TEAM_ACCOUNTS_ENV] === '1'
-}
-
 export class TeamAccounts {
-  private uids = new Map<string, number>()
+  private readonly uids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
 
   constructor(
@@ -23,6 +20,7 @@ export class TeamAccounts {
       store: Pick<TeamStoreRemote, 'ensureUserAccounts'>
       directory: Pick<TeamDirectory, 'activeUserIdsFor'>
       projectFolders: () => Promise<TeamProjectFolder[]>
+      userDataPath: string
     }
   ) {
     this.folders = new TeamProjectFolders({
@@ -37,6 +35,7 @@ export class TeamAccounts {
     })
   }
 
+  /** Known once the person's home is ready, so nothing starts under an account without one. */
   accountOf(userId: string): number | undefined {
     return this.uids.get(userId)
   }
@@ -53,7 +52,14 @@ export class TeamAccounts {
 
   private async update(): Promise<void> {
     const accounts = await this.deps.store.ensureUserAccounts()
-    this.uids = new Map(accounts.map(({ userId, uid }) => [userId, uid]))
+    // Terminals from before a restart read here where to report agent status now.
+    await publishServerTools(this.deps.userDataPath, SERVER_HOME, PEOPLE_TOOLS)
+    for (const { userId, uid } of accounts) {
+      if (!this.uids.has(userId)) {
+        await preparePersonHome(uid)
+        this.uids.set(userId, uid)
+      }
+    }
     await this.folders.sync()
   }
 }

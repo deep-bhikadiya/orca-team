@@ -6,7 +6,8 @@ import { TeamRoleService } from './admin/team-role-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
-import { TeamAccounts, areTeamAccountsEnabled } from './accounts/team-accounts'
+import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
+import { TeamAccounts } from './accounts/team-accounts'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -83,7 +84,8 @@ export function startOrcaTeamMode(
     ? new TeamAccounts({
         store,
         directory,
-        projectFolders: () => rpc.listTeamProjectFolders()
+        projectFolders: () => rpc.listTeamProjectFolders(),
+        userDataPath
       })
     : undefined
   const syncAccounts = (): void => void serverAccounts?.sync()
@@ -134,7 +136,11 @@ export function startOrcaTeamMode(
   // An empty gh config: a session without its person's token never falls back to the server's login.
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
-  setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
+  setTeamSessionEnv((person) => ({
+    ...teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir),
+    // Left empty, the start is refused rather than run as the server.
+    ...(serverAccounts && { [TEAM_ACCOUNT_ENV]: String(serverAccounts.accountOf(person.id) ?? '') })
+  }))
   const roles = new TeamRoleService({ store, reloadDirectory: requestTeamDirectoryReload })
   setTeamRuntime({
     store,
