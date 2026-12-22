@@ -314,7 +314,7 @@ change, because the container takes over the same port.
    docker compose exec -u orca orca orca-team invite --email member@example.com
    ```
 
-   Each member then connects their own GitHub account at `https://team.example.com/team/github`.
+   Each member then connects their own GitHub account in Orca, under **Settings › Your account**.
 
 6. **Pair desktop apps, phones and the CLI again.** Pairings with the Mac server don't work here. See
    [team-sign-in.md](team-sign-in.md) for the desktop app and the CLI.
