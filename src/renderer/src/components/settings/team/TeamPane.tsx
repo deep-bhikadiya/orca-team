@@ -15,6 +15,7 @@ import {
   setTeamRole,
   setTeamStatus
 } from './team-client'
+import { TeamDevices } from './TeamDevices'
 import { TeamInviteDialog } from './TeamInviteDialog'
 import { TeamLinkDialog, type TeamLinkShown } from './TeamLinkDialog'
 import { teamRoleLabel, TeamMemberRow, type TeamMemberAction } from './TeamMemberRow'
@@ -215,6 +216,9 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
             </div>
           ))}
         </SettingsGroup>
+      ) : null}
+      {me.permissions.includes('devices.manage') ? (
+        <TeamDevices host={host} whose="others" />
       ) : null}
       {dialog?.kind === 'invite' ? (
         <TeamInviteDialog
