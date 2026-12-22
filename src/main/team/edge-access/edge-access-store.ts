@@ -17,13 +17,15 @@ const CLIENT_ID_MAX = 200
 const CLIENT_SECRET_MAX = 500
 
 function isSealedEntry(value: unknown): value is SealedEntry {
-  const entry = value as Partial<SealedEntry> | null
   return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    typeof entry.host === 'string' &&
-    typeof entry.clientId === 'string' &&
-    typeof entry.sealed === 'string'
+    typeof value === 'object' &&
+    value !== null &&
+    'host' in value &&
+    typeof value.host === 'string' &&
+    'clientId' in value &&
+    typeof value.clientId === 'string' &&
+    'sealed' in value &&
+    typeof value.sealed === 'string'
   )
 }
 
@@ -69,7 +71,8 @@ export class EdgeAccessStore {
     } catch {
       return
     }
-    const list = (stored as { entries?: unknown } | null)?.entries
+    const list =
+      typeof stored === 'object' && stored !== null && 'entries' in stored ? stored.entries : null
     this.entries = Array.isArray(list) ? list.filter(isSealedEntry) : []
     for (const entry of this.entries) {
       const secret = await unseal(entry)
@@ -146,8 +149,10 @@ async function unseal({ host, sealed }: SealedEntry): Promise<string | null> {
     const plain = store.decryptStringAsync
       ? await store.decryptStringAsync(cipher)
       : store.decryptString(cipher)
-    const [sealedHost, secret] = JSON.parse(plain) as [unknown, unknown]
-    return sealedHost === host && typeof secret === 'string' ? secret : null
+    const opened: unknown = JSON.parse(plain)
+    return Array.isArray(opened) && opened[0] === host && typeof opened[1] === 'string'
+      ? opened[1]
+      : null
   } catch {
     return null
   }

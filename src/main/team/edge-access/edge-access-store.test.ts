@@ -1,6 +1,5 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -72,7 +71,8 @@ it('says that Cloudflare refused, but keeps the plain message for a server that 
     socket.end(`HTTP/1.1 ${answer.status} Refused\r\n${headers.join('')}\r\n`)
   })
   await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve))
-  const endpoint = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const address = server.address()
+  const endpoint = `ws://127.0.0.1:${typeof address === 'object' ? address?.port : 0}`
   const failure = (): Promise<string> =>
     new Promise((resolve) => {
       openTeamEdgeWebSocket(endpoint).on('error', (error) =>
