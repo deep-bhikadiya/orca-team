@@ -11,30 +11,56 @@ const USAGE = `Usage:
   orca-team setup-owner [--email <email>] [--name <name>] [--password-stdin]
   orca-team invite [--role member|admin] [--hours <1-720>] [--email <email>]
   orca-team members
-  orca-team call <method> [json]   for example: orca-team call team.projects.list`
+  orca-team call <method> [json | -]   for example: orca-team call team.projects.list
+                                       "-" reads the JSON from standard input, for secrets`
+
+const NOT_RUNNING = 'The team server is not running here. Start it, then try again.'
+const MIN_PASSWORD_LENGTH = 10
+const MAX_INVITE_HOURS = 720
+
+class Cancelled extends Error {
+  constructor() {
+    super('Cancelled.')
+  }
+}
+
+/** How to reach the server that owns this profile, from the file it writes when it starts. */
+function runningServer() {
+  let metadata
+  try {
+    metadata = JSON.parse(
+      readFileSync(join(process.env.ORCA_USER_DATA_PATH ?? '', 'orca-runtime.json'), 'utf8')
+    )
+  } catch {
+    throw new Error(NOT_RUNNING)
+  }
+  const endpoint = (kind) => metadata.transports?.find((entry) => entry.kind === kind)?.endpoint
+  const [socket, web] = [endpoint('unix'), endpoint('websocket')]
+  if (!socket || !web) {
+    throw new Error(NOT_RUNNING)
+  }
+  return {
+    socket,
+    authToken: metadata.authToken,
+    api: `http://127.0.0.1:${new URL(web).port}/team/api`
+  }
+}
 
 /** One request to the running server over its owner-only local socket. */
 function call(method, params) {
-  const file = join(process.env.ORCA_USER_DATA_PATH ?? '', 'orca-runtime.json')
-  let metadata
-  try {
-    metadata = JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    throw new Error('The team server is not running here.')
-  }
-  const socket = metadata.transports?.find((entry) => entry.kind === 'unix')
-  if (!socket) {
-    throw new Error('The team server has no local socket.')
-  }
+  const { socket, authToken } = runningServer()
   const id = randomUUID()
   return new Promise((resolve, reject) => {
     let buffer = ''
-    const client = connect(socket.endpoint, () =>
-      client.write(`${JSON.stringify({ id, authToken: metadata.authToken, method, params })}\n`)
+    const client = connect(socket, () =>
+      client.write(`${JSON.stringify({ id, authToken, method, params })}\n`)
     )
     client.setEncoding('utf8')
     client.setTimeout(30_000, () => client.destroy(new Error('The team server did not answer.')))
-    client.on('error', reject)
+    // The file outlives a server that crashed, so a dead socket means the same as no file.
+    client.on('error', (error) =>
+      reject(['ENOENT', 'ECONNREFUSED'].includes(error.code) ? new Error(NOT_RUNNING) : error)
+    )
     client.on('close', () => reject(new Error('The team server closed the connection.')))
     client.on('data', (chunk) => {
       buffer += chunk
@@ -44,7 +70,11 @@ function call(method, params) {
         const reply = line ? JSON.parse(line) : {}
         if (reply.id === id && typeof reply.ok === 'boolean') {
           client.destroy()
-          reply.ok ? resolve(reply.result) : reject(new Error(reply.error?.message ?? 'Refused.'))
+          if (reply.ok) {
+            resolve(reply.result)
+          } else {
+            reject(new Error(reply.error?.message ?? 'The team server refused.'))
+          }
           return
         }
       }
@@ -52,114 +82,254 @@ function call(method, params) {
   })
 }
 
-async function ask(question) {
-  const prompt = createInterface({ input: process.stdin, output: process.stderr })
-  const answer = (await prompt.question(question)).trim()
-  prompt.close()
-  return answer
+/** The sign-in API on loopback, the only place the server accepts owner setup from. */
+async function teamApi(path, body) {
+  const { api } = runningServer()
+  let response
+  try {
+    response = await fetch(`${api}/${path}`, {
+      signal: AbortSignal.timeout(30_000),
+      ...(body && {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+    })
+  } catch {
+    throw new Error(NOT_RUNNING)
+  }
+  const reply = await response.json().catch(() => null)
+  if (!reply) {
+    throw new Error('Team mode is not on for this server.')
+  }
+  if (!response.ok) {
+    throw new Error(reply.message ?? 'The team server refused.')
+  }
+  return reply
 }
 
-/** Reads a line without showing it, so the password reaches neither the screen nor shell history. */
-function askHidden(question) {
-  if (!process.stdin.isTTY) {
-    throw new Error('Run this in a terminal, or pass --password-stdin.')
-  }
-  process.stderr.write(question)
-  process.stdin.setRawMode(true)
-  process.stdin.setEncoding('utf8')
-  process.stdin.resume()
+function ask(question) {
+  const prompt = createInterface({ input: process.stdin, output: process.stderr })
   return new Promise((resolve, reject) => {
-    let value = ''
-    const finish = (error) => {
-      process.stdin.setRawMode(false)
-      process.stdin.pause()
-      process.stdin.off('data', onData)
+    // Ctrl-C and Ctrl-D close the prompt without answering it.
+    const onClose = () => {
       process.stderr.write('\n')
-      error ? reject(error) : resolve(value)
+      reject(new Cancelled())
     }
-    const onData = (text) => {
-      for (const key of text) {
-        if (key === '\r' || key === '\n') {
-          return finish()
-        }
-        if (key === '\u0003') {
-          return finish(new Error('Cancelled.'))
-        }
-        value = key === '\u007f' ? [...value].slice(0, -1).join('') : value + key
-      }
-    }
-    process.stdin.on('data', onData)
+    prompt.once('close', onClose)
+    prompt.question(question).then((answer) => {
+      prompt.off('close', onClose)
+      prompt.close()
+      resolve(answer.trim())
+    }, reject)
   })
 }
 
-async function readPassword(fromStdin) {
-  if (fromStdin) {
-    return readFileSync(0, 'utf8').replace(/\r?\n$/, '')
+/**
+ * Asks each question without showing the answers. Echo stays off from the first question to the
+ * last, so nothing typed or pasted ahead appears either.
+ */
+async function askHidden(questions) {
+  const { stdin, stderr } = process
+  const answers = []
+  let value = ''
+  stdin.setEncoding('utf8')
+  stdin.setRawMode(true)
+  let onData
+  try {
+    await new Promise((resolve, reject) => {
+      stderr.write(questions[0])
+      onData = (text) => {
+        // Arrow keys and other escape sequences are not part of a password.
+        // eslint-disable-next-line no-control-regex
+        for (const key of text.replace(/\u001b(?:\[[0-9;?]*[ -/]*[@-~]|O.|.)?/g, '')) {
+          if (key === '\u0003' || key === '\u0004') {
+            stderr.write('\n')
+            return reject(new Cancelled())
+          }
+          if (key === '\r' || key === '\n') {
+            stderr.write('\n')
+            answers.push(value)
+            value = ''
+            if (answers.length === questions.length) {
+              return resolve()
+            }
+            stderr.write(questions[answers.length])
+          } else if (key === '\u007f' || key === '\b') {
+            value = [...value].slice(0, -1).join('')
+          } else if (key === '\u0015') {
+            value = ''
+          } else if (key >= ' ') {
+            value += key
+          }
+        }
+      }
+      stdin.on('data', onData)
+      // The questions before this one left it paused.
+      stdin.resume()
+      stdin.once('end', () => reject(new Cancelled()))
+    })
+  } finally {
+    stdin.off('data', onData)
+    stdin.setRawMode(false)
+    stdin.pause()
   }
-  const password = await askHidden('Password (at least 10 characters): ')
-  if ((await askHidden('Same password again: ')) !== password) {
-    throw new Error('The passwords do not match.')
+  return answers
+}
+
+async function readStdin() {
+  if (process.stdin.isTTY) {
+    throw new Error('Pipe the value in; typing it here would show it on the screen.')
+  }
+  let text = ''
+  for await (const chunk of process.stdin.setEncoding('utf8')) {
+    text += chunk
+  }
+  return text
+}
+
+function checkEmail(email) {
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+    throw new Error('That is not a valid email address.')
+  }
+  return email
+}
+
+function checkPassword(password) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`The password needs at least ${MIN_PASSWORD_LENGTH} characters.`)
   }
   return password
 }
 
 async function setUpOwner(options) {
-  if (options['password-stdin'] && !(options.email && options.name)) {
+  const fromStdin = options['password-stdin']
+  if (fromStdin && !(options.email && options.name)) {
     throw new Error('--password-stdin needs --email and --name.')
   }
-  const email = options.email ?? (await ask('Owner email: '))
-  const displayName = options.name ?? (await ask('Owner name: '))
-  const password = await readPassword(options['password-stdin'])
-  const response = await fetch(`http://127.0.0.1:${process.env.ORCA_TEAM_LISTEN_PORT ?? 6768}/team/api/setup-owner`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, displayName, password })
-  }).catch(() => {
-    throw new Error('The team server is not running here.')
-  })
-  const reply = await response.json()
-  if (!response.ok) {
-    throw new Error(reply.message ?? 'The owner could not be created.')
+  if (!fromStdin && !process.stdin.isTTY) {
+    throw new Error('Run this in a terminal, or pipe the password in with --password-stdin.')
   }
-  console.log(`Owner created: ${reply.user.email}`)
+  if ((await teamApi('status')).setUp) {
+    throw new Error('This team already has an owner.')
+  }
+  const email = checkEmail((options.email ?? (await ask('Owner email: '))).trim())
+  const displayName = (options.name ?? (await ask('Owner name: '))).trim()
+  if (!displayName) {
+    throw new Error('The owner needs a name.')
+  }
+  let password
+  if (fromStdin) {
+    password = checkPassword((await readStdin()).replace(/\r?\n$/, ''))
+  } else {
+    const [first, second] = await askHidden([
+      `Password (at least ${MIN_PASSWORD_LENGTH} characters, not shown): `,
+      'Same password again: '
+    ])
+    if (first !== second) {
+      throw new Error('The passwords do not match. Nothing was created.')
+    }
+    password = checkPassword(first)
+  }
+  const { user } = await teamApi('setup-owner', { email, displayName, password })
+  console.log(`Owner created: ${user.email}`)
+}
+
+async function invite({ role, hours, email }) {
+  if (role !== 'member' && role !== 'admin') {
+    throw new Error('--role must be member or admin.')
+  }
+  const expiresInHours = Number(hours)
+  if (
+    !Number.isInteger(expiresInHours) ||
+    expiresInHours < 1 ||
+    expiresInHours > MAX_INVITE_HOURS
+  ) {
+    throw new Error(`--hours must be a whole number from 1 to ${MAX_INVITE_HOURS}.`)
+  }
+  const created = await call('team.invites.create', {
+    role,
+    expiresInHours,
+    ...(email && { email: checkEmail(email.trim()) })
+  })
+  // Only the link goes to standard output, so a script can capture it.
+  const ends = new Date(created.invite.expiresAt).toISOString().replace('T', ' ').slice(0, 16)
+  console.error(
+    `Invite for one ${role}${email ? ` (${created.invite.email})` : ''}. It works once, until ${ends} UTC:`
+  )
+  if (!created.url) {
+    throw new Error('ORCA_TEAM_PUBLIC_ADDRESS is not set, so there is no link to give out.')
+  }
+  console.log(created.url)
+}
+
+async function listMembers() {
+  const { members } = await call('team.members.list')
+  console.table(
+    members.map(({ id, displayName, email, role, status }) => ({
+      id,
+      name: displayName,
+      email,
+      role,
+      status
+    }))
+  )
+}
+
+async function callMethod(method, json) {
+  const text = json === '-' ? await readStdin() : json
+  let params
+  try {
+    params = text === undefined ? undefined : JSON.parse(text)
+  } catch {
+    throw new Error('The parameters are not valid JSON.')
+  }
+  console.log(JSON.stringify(await call(method, params), null, 2))
+}
+
+function readArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        email: { type: 'string' },
+        name: { type: 'string' },
+        role: { type: 'string', default: 'member' },
+        hours: { type: 'string', default: '72' },
+        'password-stdin': { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false }
+      }
+    })
+  } catch (error) {
+    // Node adds advice about positional arguments after the first sentence.
+    throw new Error(`${error.message.split('. ')[0]}. See orca-team --help.`)
+  }
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      email: { type: 'string' },
-      name: { type: 'string' },
-      role: { type: 'string', default: 'member' },
-      hours: { type: 'string', default: '72' },
-      'password-stdin': { type: 'boolean', default: false },
-      help: { type: 'boolean', short: 'h', default: false }
-    }
-  })
-  const [command, method, json] = positionals
-  if (values.help || !command) {
+  const { values, positionals } = readArguments()
+  const [command, ...rest] = positionals
+  if (values.help) {
     console.log(USAGE)
-  } else if (command === 'setup-owner') {
+  } else if (command === 'setup-owner' && rest.length === 0) {
     await setUpOwner(values)
-  } else if (command === 'invite') {
-    const { url, token, invite } = await call('team.invites.create', {
-      role: values.role,
-      expiresInHours: Number(values.hours),
-      ...(values.email ? { email: values.email } : {})
-    })
-    console.log(`Invite for one ${invite.role}, until ${new Date(invite.expiresAt).toLocaleString()}:`)
-    console.log(url ?? token)
-  } else if (command === 'members') {
-    const { members } = await call('team.members.list')
-    console.table(members.map(({ id, displayName, email, role, status }) => ({ id, name: displayName, email, role, status })))
-  } else if (command === 'call' && method) {
-    console.log(JSON.stringify(await call(method, json ? JSON.parse(json) : undefined), null, 2))
+  } else if (command === 'invite' && rest.length === 0) {
+    await invite(values)
+  } else if (command === 'members' && rest.length === 0) {
+    await listMembers()
+  } else if (command === 'call' && (rest.length === 1 || rest.length === 2)) {
+    await callMethod(...rest)
   } else {
     throw new Error(USAGE)
   }
 }
 
-main().catch((error) => {
-  console.error(error.message)
-  process.exitCode = 1
-})
+// Until it finishes, ending for any other reason is a failure.
+process.exitCode = 1
+main().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(error.message)
+    process.exit(error instanceof Cancelled ? 130 : 1)
+  }
+)
