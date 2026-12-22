@@ -1,4 +1,5 @@
-// Orca Team: Orca's RPC server plus the one pairing action team administration needs.
+// Orca Team: Orca's RPC server plus the connection actions team administration needs.
+import { activeTeamDirectory } from './authz/team-directory'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import type { PairingDeviceSummary } from '../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 
@@ -14,5 +15,14 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     if (status === 'cleanup_failed') {
       console.warn(`[team] could not revoke device ${deviceId}`)
     }
+  }
+
+  /** Drops these people's open connections; their apps reconnect at once with the access they have now. */
+  reconnectTeamMembers(userIds: readonly string[]): void {
+    const directory = activeTeamDirectory()
+    this.mobileSocketWiring?.closeSockets(({ device }) => {
+      const principal = directory?.principalForDevice(device.deviceId)
+      return principal?.kind === 'member' && userIds.includes(principal.userId)
+    })
   }
 }
