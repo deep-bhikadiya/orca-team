@@ -44,6 +44,9 @@ jobs:
       # Unsigned build: no Developer ID lookup, no notarization, ad-hoc signature only.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       ORCA_MAC_ADHOC_SIGN: '1'
+      # Packaging fails without the orcad template, and accepts one built for this target only.
+      ORCA_ORCAD_TEMPLATE_TARGETS: darwin-arm64
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -224,6 +227,15 @@ jobs:
             echo "::warning::Bun AOT runtime did not build; packaging without it (the app falls back to its Node runtime)."
           fi
 
+      # orcad is Orca's Node server. The team server runs as a LaunchDaemon with no desktop login, where
+      # the app's Electron server aborts, so every release must carry it (for this Mac's target only).
+      - name: Build the orcad server template
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run build:orcad-prebuilds
+          pnpm run build:orcad-template --targets "$ORCA_ORCAD_TEMPLATE_TARGETS"
+
       - name: Prepare Electron native runtime
         run: pnpm run ensure:electron-runtime
 
@@ -275,6 +287,9 @@ jobs:
           fi
           # Launch the signed main executable (as Node) to prove macOS accepts the ad-hoc signature.
           ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/Orca" -e "console.log('electron', process.versions.electron, process.arch)"
+
+      - name: Verify the packaged team server runs without a desktop login
+        run: bash config/scripts/orca-team/verify-packaged-serve.sh "${{ steps.verify.outputs.app }}"
 
       - name: Collect release assets
         shell: bash

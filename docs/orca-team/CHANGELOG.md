@@ -1,5 +1,13 @@
 # Orca Team changelog
 
+## v0.1.2
+
+- Fix: the app now contains orcad, Orca's Node server, so the team server can run as `orca-agent` from
+  a LaunchDaemon with nobody logged in. v0.1.1 could not. The orcad package also carries the team
+  database worker, which team mode needs there.
+- The LaunchDaemon runs orcad, keeps port 6768 and listens on this Mac only.
+- Each release build now starts the packaged server in team mode before it publishes.
+
 ## v0.1.1
 
 - Fix: team mode now turns on when the packaged app serves (`orca serve` runs through Electron);
