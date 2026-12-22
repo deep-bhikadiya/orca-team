@@ -1,4 +1,6 @@
 // One drill-in of the settings view: each mounts the section component that owns it.
+import { botHostTarget } from '@/lib/bot-hosts'
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
@@ -76,7 +78,11 @@ export function BotSettingsSubpage({
         <NoHome bot={bot} />
       )
     case 'connectors':
-      return <BotConnectorsSection bot={bot} />
+      return (
+        <TeamAdminOnly target={botHostTarget(bot.hostId)}>
+          <BotConnectorsSection bot={bot} />
+        </TeamAdminOnly>
+      )
     case 'who-can-ask':
       return <BotWhoCanAskPage bot={bot} />
     case 'tools':

@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import type React from 'react'
 import { useId } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -56,6 +57,7 @@ export function NativeChatIdleStopSetting({
     updateLocalSettings: updateSettings,
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
+  const adminsOnly = useTeamAdminsOnlyNote({ target: hostScope.target })
   const minutes = setting.state === 'ready' ? setting.value : null
   // Keep a hand-edited value selectable rather than showing a blank trigger.
   const options =
@@ -66,13 +68,16 @@ export function NativeChatIdleStopSetting({
     <SettingsRow
       label={title}
       description={
-        setting.state === 'unsupported' ? getHostSettingUnsupportedNote(hostLabel, t) : description
+        adminsOnly ??
+        (setting.state === 'unsupported'
+          ? getHostSettingUnsupportedNote(hostLabel, t)
+          : description)
       }
       labelId={labelId}
       control={
         <Select
           value={minutes === null ? '' : String(minutes)}
-          disabled={minutes === null || !hostScope.available}
+          disabled={minutes === null || !hostScope.available || adminsOnly !== null}
           onValueChange={(value) => void update(Number(value))}
         >
           <SelectTrigger size="sm" className="min-w-32" aria-labelledby={labelId}>

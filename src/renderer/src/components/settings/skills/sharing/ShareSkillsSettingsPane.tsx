@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
@@ -47,10 +48,18 @@ export function ShareSkillsSettingsPane({
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
   const agentSharingEnabled = agentSharing.state === 'ready' && agentSharing.value
+  const adminsOnly = useTeamAdminsOnlyNote({ target: hostScope.target })
   const canChangeAgentSharing =
-    !isWebClient && hostScope.available && agentSharing.state === 'ready' && !agentSharingReadOnly
+    !adminsOnly &&
+    !isWebClient &&
+    hostScope.available &&
+    agentSharing.state === 'ready' &&
+    !agentSharingReadOnly
 
   function agentSharingDescription(): string {
+    if (adminsOnly) {
+      return adminsOnly
+    }
     if (isWebClient) {
       return t(
         'auto.components.settings.shareSkills.allowAgentPublishingWebDescription',

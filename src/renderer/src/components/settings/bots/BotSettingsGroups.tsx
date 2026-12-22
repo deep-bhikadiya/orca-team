@@ -1,5 +1,6 @@
 // Settings › Bots below the switches: each Orca account's Slack, Linear and GitHub once, then each
 // computer's own group (its Enable switch, connectors, Google and Composio key).
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import React, { useSyncExternalStore } from 'react'
 import { ChevronRight, Laptop, Server, UserRound } from 'lucide-react'
 import { ACCOUNT_CONNECTORS, useBotConnectorAvailable } from '@/components/bots/bot-connectors'
@@ -224,20 +225,22 @@ function ServerEnableRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const { enabled, blocked, set } = useServerBotsEnabled(hostId, host)
+  const adminsOnly = useTeamAdminsOnlyNote({ target: botHostTarget(hostId) })
   return (
     <SettingsSwitchRow
       label={t('settings.bots.enableOnHost', 'Enable bots on {{host}}', { host })}
       description={
-        blocked
+        adminsOnly ??
+        (blocked
           ? t('settings.bots.teamDisabled', 'Bots are turned off by your team.')
           : t(
               'settings.bots.enableOnHostDescription',
               'Allow bot messages and automations on {{host}} across paired devices. Turning this off hides bots everywhere but keeps files, memory and chats on {{host}}.',
               { host }
-            )
+            ))
       }
       checked={enabled ?? false}
-      disabled={enabled === null || blocked}
+      disabled={enabled === null || blocked || adminsOnly !== null}
       onChange={() => void set(!enabled)}
     />
   )

@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -37,12 +38,13 @@ export function GitProviderApiBudgetPane({
 
   const visibleSections = [
     prAutoRefreshMatchesSearch(searchQuery, t) ? (
-      <PRAutoRefreshSetting
-        key="pr-auto-refresh"
-        hostScope={hostScope}
-        settings={settings}
-        updateSettings={updateSettings}
-      />
+      <TeamAdminOnly key="pr-auto-refresh" target={hostScope.target}>
+        <PRAutoRefreshSetting
+          hostScope={hostScope}
+          settings={settings}
+          updateSettings={updateSettings}
+        />
+      </TeamAdminOnly>
     ) : null,
     matchesSettingsSearch(searchQuery, githubApiBudgetSearchEntry) ? (
       <SearchableSetting

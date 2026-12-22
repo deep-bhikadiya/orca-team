@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useAppStore } from '@/store'
 import { SharedLinksSettingsPane } from '../bots/SharedLinksSettingsPane'
 import { SessionHistorySettingsPane } from '../session-history/SessionHistorySettingsPane'
@@ -326,13 +327,15 @@ export function renderWorkspaceCleanupSettingsSection(
       searchEntries={navigation.getSectionSearchEntries('workspace-cleanup')}
     >
       {view.isSectionMounted('workspace-cleanup') ? (
-        <WorkspaceCleanupSettingsPane
-          // A change waiting on its preview belongs to the host it was made for.
-          key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
-          hostScope={model.settingsHostScope}
-          settings={model.settings}
-          updateSettings={model.updateSettingsOrThrow}
-        />
+        <TeamAdminOnly target={model.settingsHostScope.target}>
+          <WorkspaceCleanupSettingsPane
+            // A change waiting on its preview belongs to the host it was made for.
+            key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
+            hostScope={model.settingsHostScope}
+            settings={model.settings}
+            updateSettings={model.updateSettingsOrThrow}
+          />
+        </TeamAdminOnly>
       ) : null}
     </SettingsSection>
   ) : null
