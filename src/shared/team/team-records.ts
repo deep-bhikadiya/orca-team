@@ -97,3 +97,6 @@ export type TeamTerminal = {
   /** `manage`: an admin, who can use every session. */
   access: 'own' | 'manage' | TeamSessionAccessLevel | 'none'
 }
+
+/** The name of the variable the server's settings file sets for each provider; never its value. */
+export type TeamProviderKeys = { claude: string | null; codex: string | null }
