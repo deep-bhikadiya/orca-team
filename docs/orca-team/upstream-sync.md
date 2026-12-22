@@ -12,11 +12,11 @@ option on the "Sync fork" button: all three throw away fork commits.
 
 ### Weekly workflow (automatic)
 
-`.github/workflows/orca-team-upstream-sync.yml` runs every Monday at 04:00 UTC and can be run by
-hand from the Actions tab ("orca-team upstream sync", "Run workflow"). It:
+`.github/workflows/orca-team-upstream-sync.yml` runs every Sunday at 22:00 IST (16:30 UTC) and can be
+run by hand from the Actions tab ("orca-team upstream sync", "Run workflow"). It:
 
 1. merges upstream `main` into `orca-team/upstream-sync`, cut fresh from our `main`;
-2. if the merge is clean, pushes that branch and opens a PR (or updates the open one);
+2. if the merge is clean, pushes that branch and opens a PR (it leaves an already open one alone);
 3. if the merge conflicts, or the token below is missing, opens or updates the issue
    "Upstream sync needed: stablyai/orca" with the conflicting files, for a manual sync.
 
@@ -30,6 +30,11 @@ Pushing and opening the PR needs a repository secret named `UPSTREAM_SYNC_TOKEN`
 
 The built-in `GITHUB_TOKEN` is not enough: it cannot push commits that change upstream's workflow
 files, this repo does not allow it to open PRs, and PRs it opens do not trigger the PR checks.
+
+The workflow never merges the PR. A Claude scheduled task on the Mac, "Sunday upstream sync", runs
+about half an hour later: it does the merge when the workflow only opened an issue, waits for the
+checks and merges the PR. The Mac has to be awake with the Claude app open; otherwise the task runs
+the next time the app starts.
 
 ### Local script (manual, also for conflicts)
 
