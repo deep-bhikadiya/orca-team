@@ -16,6 +16,8 @@ export type NamedInCall = {
   chats: string[]
   /** Agents `agent.show|read|send|wait` address by Orca session id: a chat, or one in a terminal. */
   agents: string[]
+  /** The call types into the agent, so watching its terminal isn't enough. */
+  drivesAgent?: true
 }
 
 const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
@@ -75,6 +77,9 @@ export function namedInCall(method: string, params: unknown): NamedInCall {
   }
   if (/^agent\.(show|read|send|wait)$/.test(method) && isRow(params)) {
     named.agents.push(...(typeof params.id === 'string' ? [params.id] : []))
+    if (method === 'agent.send') {
+      named.drivesAgent = true
+    }
   }
   return named
 }
@@ -88,7 +93,12 @@ export function projectOfChat(sessionId: string): string | undefined {
 
 /** An agent addressed by id is the member's when its chat's project is, or when it runs in a terminal of
  *  one of their projects that they may see. */
-async function agentIsTheirs(id: string, runtime: OrcaRuntimeService, member: Reach) {
+async function agentIsTheirs(
+  id: string,
+  runtime: OrcaRuntimeService,
+  member: Reach,
+  drives: boolean
+): Promise<boolean> {
   const agent = await resolveAgentConversation(runtime, id).catch(() => null)
   if (!agent) {
     return true
@@ -98,11 +108,14 @@ async function agentIsTheirs(id: string, runtime: OrcaRuntimeService, member: Re
     return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace))
   }
   const places = await agentConversationPlaces(runtime, agent)
-  return places.some(
-    (place) =>
+  return places.some((place) => {
+    const access = member.terminal(runtime.getTerminalHandleForPaneKey(place.paneKey) ?? undefined)
+    return (
       member.has(projectOfWorktree(place.worktreeId)) &&
-      member.terminal(runtime.getTerminalHandleForPaneKey(place.paneKey) ?? undefined) !== null
-  )
+      access !== null &&
+      !(drives && access === 'view')
+    )
+  })
 }
 
 type Reach = {
@@ -113,7 +126,7 @@ type Reach = {
 /** Whether a workspace, chat or agent the call names belongs to a project the member doesn't have. One that
  *  resolves to nothing is left to the call, which reports it as missing. */
 export async function namesOtherProject(
-  { selectors, chats, agents }: NamedInCall,
+  { selectors, chats, agents, drivesAgent }: NamedInCall,
   runtime: OrcaRuntimeService,
   member: Reach
 ): Promise<boolean> {
@@ -122,7 +135,7 @@ export async function namesOtherProject(
     return true
   }
   for (const agent of agents) {
-    if (!(await agentIsTheirs(agent, runtime, member))) {
+    if (!(await agentIsTheirs(agent, runtime, member, drivesAgent === true))) {
       return true
     }
   }

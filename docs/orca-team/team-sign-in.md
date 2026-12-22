@@ -122,11 +122,18 @@ project, worktree, terminal and agent lists to their projects. Two limits apply 
 ## Session privacy
 
 Each terminal and agent session belongs to the person who started it, and stays theirs across server
-restarts. Other members can't read or drive it. The owner and admins can see every session, and an
-admin can let a member watch (`view`) or drive (`control`) someone else's session with the
-`team.sessionAccess.grant` RPC method (`team.sessionAccess.revoke` and `team.sessionAccess.list` to
-manage grants). Structured agent chats follow in a later change; this covers terminal sessions,
-which is where CLI agents run.
+restarts. Other members see the tab with that person's name, but can't read, type in or close it. The
+owner and admins can use every session.
+
+An admin can share a session: right-click its tab, choose **Share with a Teammate…** and pick **Can
+view** or **Can type** for each member. Members need the project first (Settings › Team). **No access**
+takes it away again. The change reaches an open Orca at once, and the member's terminal says whose
+session it is and whether they can type. Someone who only views can't change the terminal's size
+either. Scripts can use `team.sessionAccess.grant`, `team.sessionAccess.revoke` and
+`team.sessionAccess.list`.
+
+Structured agent chats follow in a later change; this covers terminal sessions, which is where CLI
+agents run.
 
 ## Each person's own GitHub account
 

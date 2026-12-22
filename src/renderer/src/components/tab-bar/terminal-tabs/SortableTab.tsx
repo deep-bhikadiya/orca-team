@@ -33,6 +33,8 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
+import { TeamSessionTabOwner } from '../../team-sessions/TeamSessionTabOwner'
+import { useTeamTabClosable } from '../../team-sessions/team-terminals'
 
 import {
   LazyNativeChatNamingErrorBlock,
@@ -70,7 +72,7 @@ export default function SortableTab({
   canSplitTerminal = true,
   nativeChat,
   namingFailure,
-  closable = true,
+  closable: canClose = true,
   canPin = true,
   isBotHome = false,
   canContinueInTerminal = true,
@@ -80,6 +82,7 @@ export default function SortableTab({
   fork
 }: SortableTabProps): React.JSX.Element {
   const t = useTranslate()
+  const closable = useTeamTabClosable(tab.id) && canClose
   // Middle-click never closes a pinned tab; its × and menu Close ask first.
   const middleClickCloses = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
@@ -271,6 +274,9 @@ export default function SortableTab({
         <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}>
           {titleNode}
         </span>
+      )}
+      {isEditing ? null : (
+        <TeamSessionTabOwner tabId={tab.id} worktreeId={tab.worktreeId} title={displayTitle} />
       )}
       {tab.color && !isEditing && (
         <span

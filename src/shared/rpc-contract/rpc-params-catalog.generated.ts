@@ -1158,6 +1158,7 @@ import {
   TeamSetRoleParams,
   TeamSetSettingParams,
   TeamSetStatusParams,
+  TeamTerminalsDescribeParams,
   TeamUserIdParams
 } from './team/team-admin-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
@@ -2572,6 +2573,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.sessions.revoke': TeamSessionIdParams,
   'team.settings.get': null,
   'team.settings.set': TeamSetSettingParams,
+  'team.terminals.describe': TeamTerminalsDescribeParams,
   'terminal.ackOutput': TerminalAckOutput,
   'terminal.adoptOrphans': TerminalAdoptOrphans,
   'terminal.agentId': TerminalAgentId,

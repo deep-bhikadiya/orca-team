@@ -129,6 +129,12 @@ export class TeamDirectory {
     return this.terminalGrants.get(`${userId}\n${handle}`) ?? null
   }
 
+  /** Who started a terminal; undefined for one nobody recorded. */
+  terminalOwner(handle: string): TeamDirectoryUser | undefined {
+    const userId = this.terminalOwners.get(handle)
+    return userId === undefined ? undefined : this.users.get(userId)
+  }
+
   owner(): TeamDirectoryUser | undefined {
     return [...this.users.values()].find((user) => user.role === 'owner')
   }

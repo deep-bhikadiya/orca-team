@@ -1,0 +1,53 @@
+import React from 'react'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
+import { TeamSessionOwnerName } from './TeamSessionOwnerName'
+import { requestShareDialog, useShareDialogRequested } from './share-dialog-request'
+import { useTeamTabSessions } from './team-terminals'
+
+const LazyTeamShareDialog = lazyWithRetry(
+  () => import('./TeamShareDialog').then((m) => ({ default: m.TeamShareDialog })),
+  { reloadKey: 'team-share-dialog' }
+)
+
+export function TeamSessionTabOwner({
+  tabId,
+  worktreeId,
+  title
+}: {
+  tabId: string
+  worktreeId: string
+  title: string
+}): React.JSX.Element {
+  const sessions = useTeamTabSessions(tabId)
+  const sharing = useShareDialogRequested(tabId)
+  return (
+    <>
+      <TeamSessionOwnerName tabId={tabId} className="mr-1" />
+      {sharing && sessions.length > 0 ? (
+        // The tab around it takes clicks and keys that React passes on from the dialog.
+        <span
+          className="contents"
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.stopPropagation()}
+        >
+          <React.Suspense fallback={null}>
+            <LazyTeamShareDialog
+              sessions={sessions}
+              projectId={
+                worktreeId.startsWith('folder:')
+                  ? worktreeId
+                  : getRepoIdFromWorktreeId(worktreeId) || null
+              }
+              title={title}
+              onClose={() => requestShareDialog(null)}
+            />
+          </React.Suspense>
+        </span>
+      ) : null}
+    </>
+  )
+}

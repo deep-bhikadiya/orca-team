@@ -42,3 +42,27 @@ export type TeamProjectAccess = {
   grantedBy: string | null
   grantedAt: number
 }
+
+export const TEAM_SESSION_ACCESS_LEVELS = ['view', 'control'] as const
+export type TeamSessionAccessLevel = (typeof TEAM_SESSION_ACCESS_LEVELS)[number]
+
+/** `agentSessionId` is the terminal's handle. */
+export type TeamSessionAccess = {
+  userId: string
+  agentSessionId: string
+  level: TeamSessionAccessLevel
+  grantedBy: string | null
+  grantedAt: number
+}
+
+/** Refuses a session nobody shared with the person; the pane says so in its own words instead. */
+export const TEAM_OTHERS_SESSION = "This is another person's session. Ask a team admin for access."
+
+/** Whose terminal it is, and what the person asking may do with it. */
+export type TeamTerminal = {
+  terminal: string
+  /** Null when nobody was recorded. */
+  owner: { id: string; displayName: string } | null
+  /** `manage`: an admin, who can use every session. */
+  access: 'own' | 'manage' | TeamSessionAccessLevel | 'none'
+}
