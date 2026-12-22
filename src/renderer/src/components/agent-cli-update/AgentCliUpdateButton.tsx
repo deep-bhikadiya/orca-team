@@ -1,3 +1,4 @@
+import { useTeamAdminsOnly } from '@/runtime/team/team-admins-only'
 import { useEffect, useMemo } from 'react'
 import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -49,7 +50,8 @@ export function AgentCliUpdateButton({
       void checkAgentCliUpdates(target)
     }
   }, [checkAgentCliUpdates, target])
-  if (!update) {
+  const adminsOnly = useTeamAdminsOnly({ target: target ?? undefined, onServer: true })
+  if (!update || adminsOnly) {
     return null
   }
   const manual = agentCliManualUpdate(update)

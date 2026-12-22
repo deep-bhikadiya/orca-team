@@ -1,3 +1,5 @@
+import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -64,6 +66,10 @@ export function OrcaYamlApprovalRow({
   forceVisible = false
 }: OrcaYamlApprovalRowProps): React.JSX.Element | null {
   const t = useTranslate()
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: ipcOrRuntimeTargetForHostId(hostId),
+    onServer: true
+  })
   const [pending, setPending] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   useEffect(
@@ -191,7 +197,7 @@ export function OrcaYamlApprovalRow({
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground">{adminsOnly ?? description}</p>
         </div>
         <div className="flex items-center gap-2">
           {(isApproved || hasPartialApproval) && (
@@ -199,7 +205,7 @@ export function OrcaYamlApprovalRow({
               type="button"
               variant="ghost"
               size="xs"
-              disabled={pending || pairedTrustLoading}
+              disabled={pending || pairedTrustLoading || adminsOnly !== null}
               onClick={handleRevoke}
               aria-label={t(
                 'components.settings.RepositoryHooksSection.revokeOrcaYamlApprovalAria',
@@ -214,7 +220,7 @@ export function OrcaYamlApprovalRow({
               type="button"
               variant="outline"
               size="xs"
-              disabled={pending || pairedTrustLoading}
+              disabled={pending || pairedTrustLoading || adminsOnly !== null}
               onClick={handleApprove}
               aria-label={t(
                 'components.settings.RepositoryHooksSection.approveOrcaYamlAria',

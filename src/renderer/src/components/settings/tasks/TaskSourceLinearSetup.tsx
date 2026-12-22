@@ -1,3 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useState } from 'react'
 import { LinearApiKeyDialog } from '@/components/integrations/task-trackers/linear-api-key-dialog'
 import { Button } from '@/components/ui/button'
@@ -29,6 +32,11 @@ export function TaskSourceLinearSetup({
   const t = useTranslate()
   const checkLinearConnection = appStoreActions.checkLinearConnection
   const [dialogOpen, setDialogOpen] = useState(false)
+  // Its keys belong to the default host, as this page's connection check does.
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: defaultScopeHost(useAppStoreKey('settings')),
+    onServer: true
+  })
   const skillSetup = useLinearAgentSkillSetup()
 
   const connectState = checking ? 'in-progress' : connected ? 'done' : 'pending'
@@ -48,15 +56,19 @@ export function TaskSourceLinearSetup({
           index={1}
           state={connectState}
           title={t('auto.components.settings.TaskSourceLinearSetup.connectTitle', 'Connect Linear')}
-          description={t(
-            'auto.components.settings.TaskSourceLinearSetup.connectDescription',
-            'Add a personal API key to browse issues and start workspaces with ticket details.'
-          )}
+          description={
+            (!connected && adminsOnly) ||
+            t(
+              'auto.components.settings.TaskSourceLinearSetup.connectDescription',
+              'Add a personal API key to browse issues and start workspaces with ticket details.'
+            )
+          }
           action={
             <Button
               type="button"
               size="sm"
               variant={connected ? 'outline' : 'default'}
+              disabled={!connected && adminsOnly !== null}
               onClick={connected ? onOpenIntegrations : () => setDialogOpen(true)}
             >
               {connected
