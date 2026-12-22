@@ -45,7 +45,7 @@ describe('team account', () => {
           tokenHash: `hash-of-${deviceId}-token`,
           userId: user.id,
           clientKind: 'web',
-          expiresAt: Date.now() + 60_000,
+          expiresAt: Date.UTC(2100, 0),
           deviceId
         })
       }
