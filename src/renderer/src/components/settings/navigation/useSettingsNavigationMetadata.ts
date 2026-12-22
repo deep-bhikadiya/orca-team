@@ -26,6 +26,7 @@ import {
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
+import { useTeamHost } from '@/components/settings/team/use-team-host'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
 import {
   getOptInOnlyExperimentVisibility,
@@ -131,6 +132,7 @@ export function useSettingsNavigationMetadata(
     isWebClient ? { kind: 'local' } : runtimeTarget,
     isWebClient ? undefined : pickedHost
   )
+  const teamAvailable = useTeamHost(enabled) !== null
   const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
     isWindows,
     isWebClient,
@@ -167,6 +169,7 @@ export function useSettingsNavigationMetadata(
               isLinearConnected,
               accountSelfDeleteAvailable,
               mcpServersAvailable,
+              teamAvailable,
               defaultWorktreeHostAvailable,
               promptCacheTimerEnabled,
               showZcodeCliSetup,
@@ -208,6 +211,7 @@ export function useSettingsNavigationMetadata(
       isLinearConnected,
       accountSelfDeleteAvailable,
       mcpServersAvailable,
+      teamAvailable,
       defaultWorktreeHostAvailable,
       promptCacheTimerEnabled,
       showZcodeCliSetup,
