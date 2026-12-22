@@ -1,0 +1,62 @@
+# The Orca Team server for Linux containers. Build it from the release bundle (see
+# docs/orca-team/docker.md); compose.yaml supplies the arguments.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+
+ARG ORCA_TEAM_SERVER_URL
+ARG ORCA_TEAM_SERVER_SHA256
+ARG GH_VERSION=2.108.0
+ARG GH_SHA256=46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    bash ca-certificates curl fd-find file git git-lfs jq less make nano nftables openssh-client \
+    patch procps python3 python3-venv ripgrep rsync tini tree unzip util-linux vim-tiny xz-utils zip \
+  && rm -rf /var/lib/apt/lists/*
+
+# A checksum mismatch stops the build.
+ADD --checksum=sha256:${GH_SHA256} \
+  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz /tmp/gh.tar.gz
+ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256} ${ORCA_TEAM_SERVER_URL} /tmp/server.tar.gz
+RUN tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' \
+  && mkdir -p /opt/orca-server \
+  && tar -xzf /tmp/server.tar.gz -C /opt/orca-server --strip-components=1 --no-same-owner \
+  && test -f /opt/orca-server/out/web/web-index.html \
+  && test -f /opt/orca-server/orcad/team-store-worker-entry.js \
+  && rm /tmp/gh.tar.gz /tmp/server.tar.gz
+
+# Claude Code and Codex at the versions, and with the hashes, in the lockfile.
+COPY agents/package.json agents/package-lock.json /opt/agents/
+RUN cd /opt/agents && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force \
+  && ln -s /opt/agents/node_modules/.bin/claude /opt/agents/node_modules/.bin/codex /usr/local/bin/ \
+  && claude --version && codex --version
+
+COPY --chmod=755 entrypoint.sh firewall.sh /usr/local/lib/orca-team/
+COPY --chmod=755 orca-team.mjs /usr/local/bin/orca-team
+
+# One fixed, unprivileged account. Its home, the profile and the workspaces are volumes; the machine
+# id sits beside the key that seals saved secrets, because that key is bound to it.
+RUN userdel -r node \
+  && groupadd --gid 10001 orca && useradd --uid 10001 --gid orca --shell /bin/bash --no-create-home --home-dir /home/orca orca \
+  && install -d -o orca -g orca -m 700 /home/orca /home/orca/.orca /data /workspaces \
+  && ln -sfn /home/orca/.orca/machine-id /etc/machine-id
+
+ENV HOME=/home/orca \
+  LANG=C.UTF-8 \
+  SHELL=/bin/bash \
+  PATH=/home/orca/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/orca-server/bin \
+  NPM_CONFIG_PREFIX=/home/orca/.local \
+  DISABLE_AUTOUPDATER=1 \
+  ORCA_USER_DATA_PATH=/data/profile \
+  ORCA_TEAM_MODE=1 \
+  ORCA_TEAM_SERVICE_USER=orca \
+  ORCA_TEAM_PROTECTED_PATHS=/var/run/docker.sock:/run/docker.sock
+
+USER orca
+WORKDIR /workspaces
+VOLUME ["/home/orca", "/data", "/workspaces"]
+EXPOSE 6768
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=3s --retries=3 \
+  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:6768/web-index.html"]
+ENTRYPOINT ["/usr/local/lib/orca-team/entrypoint.sh"]
+CMD ["orca-ide", "serve", "--supervise", "--no-pairing", "--port", "6768", "--bind", "0.0.0.0"]

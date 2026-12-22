@@ -1,0 +1,56 @@
+# Orca Team server with safe defaults. Settings live in .env (copy .env.example).
+name: orca-team
+
+services:
+  orca:
+    image: orca-team-server:${ORCA_TEAM_VERSION:?copy .env.example to .env first}
+    build:
+      context: .
+      args:
+        ORCA_TEAM_SERVER_URL: ${ORCA_TEAM_SERVER_URL:?copy .env.example to .env first}
+        ORCA_TEAM_SERVER_SHA256: ${ORCA_TEAM_SERVER_SHA256:?copy .env.example to .env first}
+    platform: linux/arm64
+    hostname: orca-team
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${ORCA_TEAM_MEMORY:-6g}
+    memswap_limit: ${ORCA_TEAM_MEMORY:-6g}
+    cpus: ${ORCA_TEAM_CPUS:-4}
+    pids_limit: ${ORCA_TEAM_PIDS:-2048}
+    environment:
+      ORCA_TEAM_PUBLIC_ADDRESS: ${ORCA_TEAM_PUBLIC_ADDRESS:?set it in .env}
+      # Visitors reach the published port through this network's gateway.
+      ORCA_TEAM_TRUSTED_PROXIES: ${ORCA_TEAM_GATEWAY:-172.30.68.1}
+      ORCA_TEAM_PROVIDER_ENV_FILE: ${ORCA_TEAM_PROVIDER_ENV_FILE:-}
+    ports:
+      # The host's loopback only: the tunnel reaches it, the local network does not.
+      - "127.0.0.1:${ORCA_TEAM_PORT:-6768}:6768"
+    networks: [team]
+    volumes:
+      - home:/home/orca
+      - data:/data
+      - workspaces:/workspaces
+    tmpfs:
+      - /tmp:mode=1777,size=${ORCA_TEAM_TMP:-1g}
+      - /run:mode=755,size=16m
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: "5" }
+
+networks:
+  team:
+    ipam:
+      config:
+        - subnet: ${ORCA_TEAM_SUBNET:-172.30.68.0/24}
+          gateway: ${ORCA_TEAM_GATEWAY:-172.30.68.1}
+
+volumes:
+  # Sign-ins, and the key that seals saved secrets.
+  home:
+  # The Orca profile, with the team database.
+  data:
+  workspaces:

@@ -1,0 +1,10 @@
+# Adds the outgoing firewall: no connections from the container to the host or to private networks.
+# The entrypoint needs root and these capabilities to set the rules. It gives all of them up before the
+# server starts. COMPOSE_FILE in .env turns this file on.
+services:
+  orca:
+    user: "0:0"
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP]
+    environment:
+      ORCA_TEAM_FIREWALL: "1"
+      ORCA_TEAM_FIREWALL_ALLOW: ${ORCA_TEAM_FIREWALL_ALLOW:-}
