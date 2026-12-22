@@ -4,3 +4,4 @@
 !entrypoint.sh
 !firewall.sh
 !orca-team.mjs
+!orca-as.c

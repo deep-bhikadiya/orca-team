@@ -23,11 +23,16 @@ COPY agents/package.json agents/package-lock.json /opt/agents/
 RUN cd /opt/agents && npm ci --omit=dev --no-audit --no-fund \
   && rm -rf node_modules/@anthropic-ai/claude-code-linux-arm64-musl
 
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS account-helper
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
+COPY orca-as.c /
+RUN gcc -O2 -Wall -Wextra -Werror -static -o /orca-as /orca-as.c
+
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    bash ca-certificates curl fd-find file git git-lfs jq less make nano nftables openssh-client \
+    acl bash ca-certificates curl fd-find file git git-lfs jq less libcap2-bin make nano nftables openssh-client \
     patch procps python3 python3-venv ripgrep rsync tini tree unzip util-linux vim-tiny xz-utils zip \
   && rm -rf /var/lib/apt/lists/*
 
@@ -46,7 +51,16 @@ RUN userdel -r node \
   && groupadd --gid 10001 orca && useradd --uid 10001 --gid orca --shell /bin/bash --no-create-home --home-dir /home/orca orca \
   && install -d -o orca -g orca -m 700 /home/orca /home/orca/.orca /data /workspaces \
   && ln -sfn /home/orca/.orca/machine-id /etc/machine-id \
+  && install -d -o orca -g orca -m 711 /people \
   && echo '[ "$(id -u)" = 0 ] || PATH="$HOME/.local/bin:$PATH:/opt/orca-server/bin"' >/etc/profile.d/orca-team.sh
+
+# The one program that may change account, for the server only. It works only when compose.accounts.yaml
+# gives the container those two rights. No other program here keeps a way to gain rights.
+COPY --from=account-helper /orca-as /usr/local/lib/orca-team/orca-as
+RUN find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
+  && chown root:orca /usr/local/lib/orca-team/orca-as && chmod 0750 /usr/local/lib/orca-team/orca-as \
+  && setcap cap_setuid,cap_setgid+ep /usr/local/lib/orca-team/orca-as \
+  && git config --system --add safe.directory '*'
 
 # Root runs the health check and the firewall setup when the firewall is on. So nothing here may point at
 # a folder members can write to; the entrypoint adds those after it has given up root.
