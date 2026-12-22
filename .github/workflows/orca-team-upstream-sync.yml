@@ -84,6 +84,7 @@ jobs:
           fi
 
       - name: Push the sync branch and open the PR
+        id: pr
         if: steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
@@ -138,8 +139,8 @@ jobs:
 
       - name: Ask for a manual sync
         if: >-
-          steps.merge.outputs.result == 'conflict' ||
-          (steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN != 'true')
+          !cancelled() && (steps.merge.outputs.result == 'conflict' || steps.pr.outcome == 'failure' ||
+          (steps.merge.outputs.result == 'merged' && env.HAS_SYNC_TOKEN != 'true'))
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.merge.outputs.result }}
@@ -152,6 +153,8 @@ jobs:
             reason="The merge conflicts in these files:
 
           $(printf '%s\n' "$CONFLICTS" | sed 's/^/- `/; s/$/`/')"
+          elif [ "$HAS_SYNC_TOKEN" = true ]; then
+            reason="The merge is clean, but pushing it or opening the PR failed. Check that \`UPSTREAM_SYNC_TOKEN\` has not expired and has Contents, Pull requests and Workflows set to read and write for this repo."
           else
             reason="The merge is clean, but the \`UPSTREAM_SYNC_TOKEN\` secret is not set, so the workflow cannot push it or open the PR."
           fi
