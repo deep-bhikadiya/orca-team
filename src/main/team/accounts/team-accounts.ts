@@ -4,23 +4,22 @@ import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
 import { TeamProjectFolders } from './team-project-folders'
-import { PEOPLE_TOOLS, SERVER_HOME } from './account-launch'
+import { PEOPLE_TOOLS, PROJECT_ROOTS, SERVER_HOME } from './account-launch'
+import { writeFolderAccounts } from './folder-account-list'
 import { publishServerTools } from './server-tools'
 import { shareSignIns } from './shared-sign-ins'
 import { openWayToHomes, preparePersonHome } from './team-homes'
 import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
-/** Where a project must be for people's own accounts to open it. */
-const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
-
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
+  private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
   private shared: Promise<void> | null = null
 
   constructor(
     private readonly deps: {
-      store: Pick<TeamStoreRemote, 'ensureUserAccounts'>
+      store: Pick<TeamStoreRemote, 'ensureUserAccounts' | 'ensureProjectAccount'>
       directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
@@ -33,6 +32,8 @@ export class TeamAccounts {
           .activeUserIdsFor(project)
           .map((id) => this.uids.get(id))
           .filter((uid) => uid !== undefined),
+      projectAccount: (project) => this.projectAccount(project),
+      list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
       roots: PROJECT_ROOTS,
       serverHome: SERVER_HOME
     })
@@ -41,6 +42,24 @@ export class TeamAccounts {
   /** Known once the person's home is ready, so nothing starts under an account without one. */
   accountOf(userId: string): number | undefined {
     return this.uids.get(userId)
+  }
+
+  /** The folders open to a project's people, once they match the access there is now. */
+  async openFolders(project: string): Promise<readonly string[]> {
+    await this.folders.settled()
+    return this.folders.openFor(project)
+  }
+
+  /** The account Orca's own work in a project runs under, with its home ready. */
+  private async projectAccount(project: string): Promise<number> {
+    const known = this.projectUids.get(project)
+    if (known !== undefined) {
+      return known
+    }
+    const uid = await this.deps.store.ensureProjectAccount(project)
+    await preparePersonHome(uid)
+    this.projectUids.set(project, uid)
+    return uid
   }
 
   /** The accounts whose files may be a person's conversations: the owner's include the server's old ones. */

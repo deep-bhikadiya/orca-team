@@ -11,9 +11,11 @@ export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
 /** On the server's own home volume: hard links between the two work, and one backup holds both. */
 export const PEOPLE_ROOT = '/home/orca/people'
+/** Where a project must be for people's own accounts to open it. */
+export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
-const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
+export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
 
 /** Where chats keep their scratch folders: people's agents can't reach the server's own data. */
 export function chatFilesRoot(stateDirectory: string): string {

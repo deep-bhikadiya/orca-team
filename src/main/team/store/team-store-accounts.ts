@@ -1,10 +1,13 @@
-// Orca Team: each person's account number in the server container. A number is never given to anyone else.
+// Orca Team: the account numbers in the server container, one for each person and one for each project.
+// A number is never given to anyone else, because files on disk keep it.
 import type SyncDatabase from '../../sqlite/sync-database'
 import { TeamStoreError } from './team-store-error'
 import { inTeamTransaction } from './team-store-transaction'
 
 const FIRST_ACCOUNT = 20_001
-const LAST_ACCOUNT = 59_999
+const LAST_ACCOUNT = 29_999
+const FIRST_PROJECT_ACCOUNT = 30_001
+const LAST_PROJECT_ACCOUNT = 59_999
 
 export type TeamUserAccount = { userId: string; uid: number }
 
@@ -34,5 +37,26 @@ export function ensureUserAccounts(db: SyncDatabase, now: number): TeamUserAccou
       .prepare('SELECT user_id, uid FROM user_accounts ORDER BY uid')
       .all()
       .map((row) => ({ userId: String(row.user_id), uid: Number(row.uid) }))
+  })
+}
+
+/** The project's account number, giving it one if it has none yet. */
+export function ensureProjectAccount(db: SyncDatabase, projectId: string, now: number): number {
+  return inTeamTransaction(db, () => {
+    const known = db.prepare('SELECT uid FROM project_accounts WHERE project_id = ?').get(projectId)
+    if (known) {
+      return Number(known.uid)
+    }
+    const highest = db.prepare('SELECT MAX(uid) AS uid FROM project_accounts').get()
+    const uid = Math.max(FIRST_PROJECT_ACCOUNT, Number(highest?.uid ?? 0) + 1)
+    if (uid > LAST_PROJECT_ACCOUNT) {
+      throw new TeamStoreError('invalid_argument', 'No account numbers are left.')
+    }
+    db.prepare('INSERT INTO project_accounts (project_id, uid, created_at) VALUES (?, ?, ?)').run(
+      projectId,
+      uid,
+      now
+    )
+    return uid
   })
 }

@@ -20,7 +20,7 @@ export type NamedInCall = {
   drivesAgent?: true
 }
 
-const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
+export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   'worktree',
   'worktreeId',
   'worktreeIds',

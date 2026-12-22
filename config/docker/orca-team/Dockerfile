@@ -51,8 +51,8 @@ RUN userdel -r node \
   && groupadd --gid 10001 orca && useradd --uid 10001 --gid orca --shell /bin/bash --no-create-home --home-dir /home/orca orca \
   && install -d -o orca -g orca -m 700 /home/orca /home/orca/.orca /data /workspaces \
   && ln -sfn /home/orca/.orca/machine-id /etc/machine-id \
-  && seq 20001 22000 | awk '{print "p"$1":x:"$1":"$1"::/home/orca/people/"$1"/home:/bin/bash"}' >>/etc/passwd \
-  && seq 20001 22000 | awk '{print "p"$1":x:"$1":"}' >>/etc/group \
+  && { seq 20001 22000; seq 30001 32000; } | awk '{print "p"$1":x:"$1":"$1"::/home/orca/people/"$1"/home:/bin/bash"}' >>/etc/passwd \
+  && { seq 20001 22000; seq 30001 32000; } | awk '{print "p"$1":x:"$1":"}' >>/etc/group \
   && echo '[ "$(id -u)" = 0 ] || PATH="$HOME/.local/bin:$PATH:/opt/orca-server/bin"' >/etc/profile.d/orca-team.sh
 
 # The one program that may change account, for the server only. It works only when compose.accounts.yaml

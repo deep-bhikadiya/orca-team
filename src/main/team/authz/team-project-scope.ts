@@ -13,6 +13,7 @@ import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { actsInAnothersChat } from './team-chat-scope'
+import { withTeamPathScope } from './team-path-scope'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
   admitSessionContent,
@@ -33,6 +34,7 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 type Membership = TerminalReach & {
   userId: string
   has: (project: string | undefined) => boolean
+  projects: () => ReadonlySet<string>
 }
 
 /** Calls that only look at a terminal; everything else on one needs it to be theirs or `control`. */
@@ -57,6 +59,7 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
   return {
     userId,
     // Read on every use: a stream outlives the grants it was opened with.
+    projects: () => directory.projectsOf(userId),
     has: (project) => project !== undefined && directory.projectsOf(userId).has(project),
     terminal: (handle) => (handle ? directory.terminalAccess(userId, handle) : null),
     isAnothers: (handle) =>
@@ -210,7 +213,8 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (actsInAnothersChat(called.name, named.chats, member)) {
     return { refusal: TEAM_OTHERS_CHAT }
   }
-  const method = checkedFirst(withSessionContent(called, member), params, named, member)
+  const scoped = withTeamPathScope(withSessionContent(called, member), member)
+  const method = checkedFirst(scoped, params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
     const access = member.terminal(handle)

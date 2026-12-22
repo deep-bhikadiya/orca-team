@@ -44,6 +44,7 @@ export const TEAM_STORE_OPS = [
   'recordTerminalOwner',
   'listTerminalOwners',
   'ensureUserAccounts',
+  'ensureProjectAccount',
   'setGithubConnection',
   'removeGithubConnection',
   'listGithubConnections',

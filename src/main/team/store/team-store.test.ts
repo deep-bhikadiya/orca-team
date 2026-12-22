@@ -44,6 +44,10 @@ describe('TeamStore', () => {
     const mia = store.createUser({ email: 'm@example.com', displayName: 'M', role: 'member' })
     expect(store.ensureUserAccounts()).toEqual([...first, { userId: mia.id, uid: 20_002 }])
     expect(store.ensureUserAccounts()).toHaveLength(2)
+    // Projects are numbered apart from people.
+    expect(['a', 'b', 'a'].map((id) => store.ensureProjectAccount(id))).toEqual([
+      30_001, 30_002, 30_001
+    ])
   })
 
   it('opens beside an existing profile without touching its files, and reopens idempotently', () => {
