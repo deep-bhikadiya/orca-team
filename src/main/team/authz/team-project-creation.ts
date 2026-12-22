@@ -142,7 +142,7 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
     if (own.length > 0) {
       const team = requireTeamRuntime()
       await team.access.grantCreatedProjects(userId, own)
-      await team.accounts?.sync()
+      await team.serverAccounts?.sync()
     }
     return result
   }
