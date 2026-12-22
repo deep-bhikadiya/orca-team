@@ -27,6 +27,9 @@ BUNDLE="$WORK/orca-team-docker"
 cp -R "$ROOT/config/docker/orca-team" "$BUNDLE"
 sed -i.bak -e "s|@VERSION@|$TAG|" -e "s|@SERVER_URL@|$BASE_URL/$NAME|" -e "s|@SERVER_SHA256@|$SHA|" "$BUNDLE/.env.example"
 rm "$BUNDLE/.env.example.bak"
-! grep -q '@' <(grep '^ORCA_TEAM_\(VERSION\|SERVER\)' "$BUNDLE/.env.example")
+if grep -nE '^ORCA_TEAM_(VERSION|SERVER).*@' "$BUNDLE/.env.example"; then
+  echo "::error::the Docker bundle still has an unfilled setting" >&2
+  exit 1
+fi
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/orca-team-docker.tar.gz" -C "$WORK" orca-team-docker
 ls -l "$OUT"

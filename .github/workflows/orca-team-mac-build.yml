@@ -404,4 +404,5 @@ jobs:
           assets/orca-team-macos-arm64/orca-team-macos-arm64.zip assets/orca-team-linux-arm64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILT_SHA: ${{ needs.identity.outputs.sha }}
           BUILT_BY: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

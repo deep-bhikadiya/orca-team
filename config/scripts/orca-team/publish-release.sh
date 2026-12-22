@@ -44,6 +44,9 @@ if [[ "$DRY_RUN" == 0 ]]; then
     fail "$TAG is already released; replacing its files would break the published checksums"
   fi
   SHA="$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)" || fail "$TAG is not pushed to $REPO"
+  # The workflow passes the commit it built, so a tag moved during the build can't publish old files.
+  [[ -z "${BUILT_SHA:-}" || "$BUILT_SHA" == "$SHA" ]] ||
+    fail "$TAG now points at $SHA, but these files were built from $BUILT_SHA"
 fi
 
 if [[ -z "$LINUX" ]]; then
