@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { useMcpServersLocked } from './McpServersLock'
 import { readMcpServerList } from '@/runtime/mcp-servers/mcp-servers-client'
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
@@ -51,7 +52,8 @@ export function McpEmptyHost({
     }
   }, [remote])
 
-  const canCopy = remote && localIds.length > 0
+  const locked = useMcpServersLocked()
+  const canCopy = !locked && remote && localIds.length > 0
 
   return (
     <div className="space-y-2 rounded-xl border border-dashed border-border px-4 py-3">
@@ -69,7 +71,7 @@ export function McpEmptyHost({
           >
             <RefreshCw className={refreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
           </Button>
-          <Button variant="outline" size="sm" disabled={copying} onClick={onAdd}>
+          <Button variant="outline" size="sm" disabled={copying || locked} onClick={onAdd}>
             {t('settings.mcpServers.addServer', 'Add a server')}
           </Button>
           {canCopy ? (

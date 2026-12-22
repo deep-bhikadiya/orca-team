@@ -2,6 +2,7 @@
 import { teamAccessEndedMessage } from '../../../shared/team/team-access'
 import type { RpcMethodPermission } from '../../runtime/rpc/callers/rpc-method-permission'
 import { activeTeamDirectory } from './team-directory'
+import { changesSharedSetup } from './team-shared-setup'
 
 /** Members work in projects, terminals and agents, and manage only their own device credential. */
 const MEMBER_PERMISSIONS: ReadonlySet<RpcMethodPermission> = new Set(['workspace', 'device-self'])
@@ -28,8 +29,8 @@ export function denyTeamRpcCall(
   }
   if (
     principal.role === 'member' &&
-    permission !== undefined &&
-    !MEMBER_PERMISSIONS.has(permission)
+    ((permission !== undefined && !MEMBER_PERMISSIONS.has(permission)) ||
+      changesSharedSetup(methodName))
   ) {
     return `Only team admins can do this (${methodName}).`
   }

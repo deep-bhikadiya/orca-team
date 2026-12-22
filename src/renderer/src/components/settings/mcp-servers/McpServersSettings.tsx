@@ -10,6 +10,7 @@ import { useSettingsHostLabel } from '../host-scope/use-host-setting'
 import type { McpServerSubPage } from './mcp-server-sub-page'
 import { McpServersPane } from './McpServersPane'
 import { McpServerPage } from './McpServerPage'
+import { McpServersLock } from './McpServersLock'
 import { useMcpCapabilityStatus } from './use-mcp-capability-status'
 
 export function McpServersSettings({
@@ -88,7 +89,7 @@ export function McpServersSettings({
       </div>
     )
   }
-  return subPage ? (
+  const page = subPage ? (
     <McpServerPage
       key={subPage.id}
       target={target}
@@ -107,4 +108,5 @@ export function McpServersSettings({
       }
     />
   )
+  return <McpServersLock target={target}>{page}</McpServersLock>
 }
