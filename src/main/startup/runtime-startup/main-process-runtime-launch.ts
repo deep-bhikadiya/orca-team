@@ -4,7 +4,9 @@ import {
   getCanonicalUserDataPath,
   migrateMobilePairingDataToCanonicalUserDataPath
 } from '../../persistence/loading-store/user-data-path'
-import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
+import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
+import { TeamRuntimeRpcServer } from '../../team/team-runtime-rpc-server'
+import { startOrcaTeamMode } from '../../team/team-mode'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
@@ -62,7 +64,7 @@ function installRuntimeRpc(
     serveOptions
   })
   const installRemoteHooks = state.core.installRemoteManagedAgentHooks
-  const runtimeRpc = new OrcaRuntimeRpcServer({
+  const runtimeRpc = new TeamRuntimeRpcServer({
     runtime,
     // Pairing must use pre-setName canonical userData or restarts can lose devices.
     userDataPath: getCanonicalUserDataPath(),
@@ -96,6 +98,10 @@ function installRuntimeRpc(
       : {}),
     webClientRoot: findBundledWebClientRoot(app.getAppPath())
   })
+  // orca-team: `orca serve` can run here (Electron) as well as in orcad; team mode needs both.
+  if (serveOptions) {
+    startOrcaTeamMode(runtimeRpc, getCanonicalUserDataPath(), serveOptions.pairingAddress ?? null)
+  }
   state.core.runtimeRpc = runtimeRpc
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
   runtimeRpc.setMobileDesktopRelayHosts(
