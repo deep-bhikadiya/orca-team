@@ -151,7 +151,11 @@ describe('team project scope', () => {
     getRuntimeBrowserPageRegistry(runtime).getPage = (id) =>
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
       (pages[id] ? { workspaceId: pages[id] } : null) as never
-    const member = { has: (project?: string) => project === 'repo-a', terminal: () => null }
+    const member = {
+      has: (project?: string) => project === 'repo-a',
+      terminal: () => null,
+      isAnothers: () => false
+    }
     const reaches = (page: string) =>
       namesOtherProject(namedInCall('browser.screenshot', { page }), runtime, member)
     expect(await reaches('page-a')).toBe(false)
