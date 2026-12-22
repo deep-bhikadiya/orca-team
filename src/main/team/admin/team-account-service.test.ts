@@ -1,0 +1,113 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
+import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import { hashTeamPassword, verifyTeamPassword } from '../auth/team-secrets'
+import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
+import { TeamSignInThrottle } from '../http/team-sign-in-throttle'
+import { TeamStore } from '../store/team-store'
+import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
+import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
+import { TeamAccountService } from './team-account-service'
+import { setTeamRuntime, type TeamRuntime } from './team-runtime'
+
+function remote(store: TeamStore): TeamStoreRemote {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stand-in for the worker; each op calls the same store method.
+  return Object.fromEntries(
+    TEAM_STORE_OPS.map((op) => [
+      op,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: forwards the op's own arguments.
+      async (...args: unknown[]) => (store[op] as (...a: unknown[]) => unknown).apply(store, args)
+    ])
+  ) as TeamStoreRemote
+}
+
+describe('team account', () => {
+  let store: TeamStore
+  afterEach(() => {
+    setTeamRuntime(null)
+    setActiveTeamDirectory(null)
+    store.dispose()
+  })
+
+  async function setUp() {
+    store = TeamStore.open(':memory:')
+    const member = async (name: string, devices: string[]) => {
+      const user = store.createUser({
+        email: `${name}@example.com`,
+        displayName: name,
+        role: 'member',
+        passwordHash: await hashTeamPassword('first-password')
+      })
+      for (const deviceId of devices) {
+        store.linkDevice({ deviceId, userId: user.id })
+        store.createSession({
+          tokenHash: `hash-of-${deviceId}-token`,
+          userId: user.id,
+          clientKind: 'web',
+          expiresAt: Date.UTC(2100, 0),
+          deviceId
+        })
+      }
+      return user
+    }
+    const mia = await member('mia', ['mia-here', 'mia-elsewhere'])
+    const other = await member('other', ['other-device'])
+    const directory = new TeamDirectory()
+    directory.replace(store.listUsers(true), store.listDevices())
+    setActiveTeamDirectory(directory)
+    const revoked: string[] = []
+    const account = new TeamAccountService({
+      store: remote(store),
+      throttle: new TeamSignInThrottle(),
+      revokeDevice: (deviceId) => revoked.push(deviceId),
+      reloadDirectory: () => {}
+    })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the methods under test use only these parts.
+    setTeamRuntime({ store: remote(store), directory, account } as TeamRuntime)
+    const dispatcher = new RpcDispatcher({
+      runtime: new OrcaRuntimeService(),
+      methods: TEAM_ACCOUNT_METHODS
+    })
+    // A browser signs in with a key its first connection forked from the linked device.
+    const callerScope: RpcCallerScope = {
+      kind: 'runtime-paired',
+      grants: [],
+      teamDeviceIds: ['mia-browser-key', 'mia-here', undefined]
+    }
+    const change = (currentPassword: string, newPassword = 'second-password') =>
+      dispatcher.dispatch(
+        {
+          id: '1',
+          authToken: '',
+          method: 'team.account.changePassword',
+          params: { currentPassword, newPassword }
+        },
+        { callerScope }
+      )
+    const matches = (password: string) =>
+      verifyTeamPassword(password, store.getPasswordHash(mia.id))
+    return { mia, other, revoked, change, matches }
+  }
+
+  it('changes the caller’s password and ends their other sign-ins, not this one or anyone else’s', async () => {
+    const { mia, other, revoked, change, matches } = await setUp()
+    expect((await change('first-password')).ok).toBe(true)
+    expect(await matches('second-password')).toBe(true)
+    expect(revoked).toEqual(['mia-elsewhere'])
+    expect(store.listSessions(mia.id).map((session) => session.deviceId)).toEqual(['mia-here'])
+    expect(store.userIdForDevice('mia-here')).toBe(mia.id)
+    expect(store.userIdForDevice('mia-elsewhere')).toBeNull()
+    expect(store.listSessions(other.id)).toHaveLength(1)
+  })
+
+  it('refuses a wrong current password, and even the right one after ten wrong guesses at once', async () => {
+    const { mia, revoked, change, matches } = await setUp()
+    const guesses = await Promise.all(Array.from({ length: 12 }, () => change('a-wrong-guess')))
+    expect(guesses.every((guess) => !guess.ok)).toBe(true)
+    expect(store.listAudit({ actorUserId: mia.id })).toHaveLength(10)
+    expect((await change('first-password')).ok).toBe(false)
+    expect(await matches('first-password')).toBe(true)
+    expect(revoked).toEqual([])
+  })
+})

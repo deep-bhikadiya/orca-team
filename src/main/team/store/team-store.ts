@@ -94,6 +94,9 @@ export class TeamStore {
   setPasswordHash(id: string, passwordHash: string | null) {
     users.setPasswordHash(this.db, id, passwordHash, this.clock())
   }
+  changePassword(id: string, fromHash: string, toHash: string, keepDeviceId: string | null) {
+    return users.changePassword(this.db, id, { fromHash, toHash, keepDeviceId }, this.clock())
+  }
   recordSignIn(id: string) {
     users.recordSignIn(this.db, id, this.clock())
   }

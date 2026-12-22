@@ -20,6 +20,7 @@ import {
   TeamSetStatusParams,
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
+import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import type { TeamUser } from '../store/team-store-types'
 import {
   requireServerCall,
@@ -37,6 +38,7 @@ async function withActor<T>(
 }
 
 export const TEAM_ADMIN_METHODS = [
+  ...TEAM_ACCOUNT_METHODS,
   defineMethod({
     name: 'team.me',
     permission: 'workspace',
