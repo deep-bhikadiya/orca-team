@@ -1,0 +1,206 @@
+// Orca Team: what agents and people said, reached by a session id, file or notice instead of a terminal.
+// A member reads it only for a session they may see: a chat in their project, or a terminal that is
+// theirs or was shared with them.
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
+import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import { projectOfChat } from './team-named-projects'
+import { projectOfWorktree } from './team-project-ids'
+import type { TerminalReach } from './team-terminal-scope'
+
+type Row = Record<string, unknown>
+const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+export type SessionReach = Pick<TerminalReach, 'terminal'> & {
+  has: (project: string | undefined) => boolean
+}
+export type SessionRuntime = Pick<
+  OrcaRuntimeService,
+  'getAgentProviderSessionRows' | 'getTerminalHandleForPaneKey' | 'showAutomation'
+>
+
+const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|cancelRun|runs)$/
+const HISTORY_BY_FILE = /^aiVault\.(prepareSession\w*|deleteSession)$/
+
+const seesPane = (paneKey: string, runtime: SessionRuntime, member: SessionReach): boolean =>
+  member.terminal(runtime.getTerminalHandleForPaneKey(paneKey) ?? undefined) !== null
+
+/** A session the member may read, with the transcript the server knows for it; null for any other. */
+function readable(
+  sessionId: string | undefined,
+  runtime: SessionRuntime,
+  member: SessionReach
+): { transcriptPath?: string } | null {
+  if (!sessionId) {
+    return null
+  }
+  const row = runtime
+    .getAgentProviderSessionRows()
+    .find(
+      ({ providerSession, paneKey }) =>
+        providerSession?.id === sessionId && seesPane(paneKey, runtime, member)
+    )
+  if (row) {
+    return { transcriptPath: row.providerSession?.transcriptPath }
+  }
+  return member.has(projectOfChat(sessionId)) ? {} : null
+}
+
+export type SessionContentAdmission = { params: unknown } | { refusal: string }
+
+/** The params the call may run with, or why it is refused. */
+export function admitSessionContent(
+  method: string,
+  params: unknown,
+  runtime: SessionRuntime,
+  member: SessionReach
+): SessionContentAdmission {
+  const refused = { refusal: TEAM_OTHERS_SESSION }
+  if (!isRow(params)) {
+    return { params }
+  }
+  if (method === 'nativeChat.readSession' || method === 'nativeChat.subscribe') {
+    const known = readable(text(params.sessionId), runtime, member)
+    const { transcriptPath: _claimed, ...rest } = params
+    // The file is the one the server knows: a claimed path could name any file on it.
+    return known ? { params: { ...rest, ...known } } : refused
+  }
+  if (method === 'aiVault.resolveSessionTitles' && Array.isArray(params.requests)) {
+    const requests = params.requests.flatMap((request) => {
+      const known = isRow(request) ? readable(text(request.sessionId), runtime, member) : null
+      return known ? [{ ...request, transcriptPath: known.transcriptPath }] : []
+    })
+    return { params: { ...params, requests } }
+  }
+  if (HISTORY_BY_FILE.test(method) && !isRow(params.sourceChat)) {
+    const known = readable(text(params.sessionId), runtime, member)
+    return known?.transcriptPath && known.transcriptPath === params.filePath ? { params } : refused
+  }
+  if (method === 'terminal.adoptOrphans' && Array.isArray(params.claims)) {
+    const theirs = params.claims.every((claim) => {
+      const access = isRow(claim) ? member.terminal(text(claim.terminal)) : null
+      return access === 'owner' || access === 'control'
+    })
+    return theirs ? { params } : refused
+  }
+  if (AUTOMATION_BY_ID.test(method)) {
+    const id = text(params.automationId) ?? text(params.id)
+    return !id || member.has(automationProject(runtime.showAutomation(id)))
+      ? { params }
+      : { refusal: 'That automation belongs to a project you do not have.' }
+  }
+  return { params }
+}
+
+function automationProject(automation: Parameters<typeof getAutomationRunRepoId>[0]): string {
+  return getAutomationRunRepoId(automation)
+}
+
+/** Drops rows about other projects' workspaces from a storage or cleanup result, however deep. */
+export function withoutOtherProjects(value: unknown, member: Pick<SessionReach, 'has'>): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter((row) => {
+        const named = isRow(row)
+          ? (projectOfWorktree(text(row.worktreeId)) ?? text(row.repoId))
+          : undefined
+        return named === undefined || member.has(named)
+      })
+      .map((row) => withoutOtherProjects(row, member))
+  }
+  return isRow(value)
+    ? Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [key, withoutOtherProjects(entry, member)])
+      )
+    : value
+}
+
+/** A notice quotes the session it is about; one that names no workspace is news for the server's owner. */
+function notice(event: unknown, runtime: SessionRuntime, member: SessionReach): boolean {
+  if (!isRow(event) || event.type !== 'notification') {
+    return true
+  }
+  const paneKey = text(event.paneKey)
+  return (
+    member.has(projectOfWorktree(text(event.worktreeId))) &&
+    (paneKey === undefined || seesPane(paneKey, runtime, member))
+  )
+}
+
+const keep = (result: unknown, field: string, shown: (row: unknown) => boolean): unknown =>
+  isRow(result) && Array.isArray(result[field])
+    ? { ...result, [field]: result[field].filter(shown) }
+    : result
+
+type Narrow = (result: unknown, runtime: SessionRuntime, member: SessionReach) => unknown
+
+const readableRows =
+  (field: string): Narrow =>
+  (result, runtime, member) =>
+    keep(result, field, (row) => {
+      if (!isRow(row)) {
+        return false
+      }
+      const chat = isRow(row.structuredSession) ? row.structuredSession.sessionId : undefined
+      return readable(text(chat) ?? text(row.sessionId), runtime, member) !== null
+    })
+
+const WORKSPACE_REPORT: Narrow = (result, _runtime, member) => withoutOtherProjects(result, member)
+
+/** Answers and stream frames that carry other people's sessions or projects; null withholds a frame. */
+const NARROWED: Readonly<Record<string, Narrow>> = {
+  'aiVault.listSessions': readableRows('sessions'),
+  'aiVault.searchSessions': readableRows('hits'),
+  'automation.list': (result, _runtime, member) =>
+    keep(result, 'automations', (row) =>
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own rows; the helper reads optional fields.
+      member.has(automationProject(row as Parameters<typeof automationProject>[0]))
+    ),
+  'notifications.getMissedSince': (result, runtime, member) =>
+    keep(result, 'notifications', (event) => notice(event, runtime, member)),
+  'notifications.subscribe': (event, runtime, member) =>
+    notice(event, runtime, member) ? event : null,
+  'agentSession.subscribeTurnCompletions': (event, _runtime, member) => {
+    const edge = isRow(event) ? (event.completion ?? event.prompt) : undefined
+    return isRow(edge) && !member.has(projectOfChat(text(edge.sessionId) ?? '')) ? null : event
+  },
+  'terminal.subscribeClaudeAgentViews': (views, runtime, member) =>
+    Array.isArray(views)
+      ? views.filter((row) => isRow(row) && seesPane(String(row.paneKey), runtime, member))
+      : views,
+  'workspaceSpace.analyze': WORKSPACE_REPORT,
+  'workspaceSpace.analyzeStream': WORKSPACE_REPORT,
+  'workspaceSpace.getCachedAnalysis': WORKSPACE_REPORT,
+  'workspaceSpace.getAnalysisPage': WORKSPACE_REPORT,
+  'workspaceCleanup.scan': WORKSPACE_REPORT,
+  'workspaceCleanup.scanStream': WORKSPACE_REPORT,
+  'workspaceCleanup.getCachedScan': WORKSPACE_REPORT,
+  'workspaceCleanup.preview': WORKSPACE_REPORT
+}
+
+export function narrowSessionContent(
+  method: string,
+  result: unknown,
+  runtime: SessionRuntime,
+  member: SessionReach
+): unknown {
+  const narrow = NARROWED[method]
+  return narrow ? narrow(result, runtime, member) : result
+}
+
+const ADMITTED: ReadonlySet<string> = new Set([
+  'nativeChat.readSession',
+  'nativeChat.subscribe',
+  'aiVault.resolveSessionTitles',
+  'terminal.adoptOrphans'
+])
+
+export function carriesSessionContent(method: string): boolean {
+  return (
+    ADMITTED.has(method) ||
+    method in NARROWED ||
+    HISTORY_BY_FILE.test(method) ||
+    AUTOMATION_BY_ID.test(method)
+  )
+}

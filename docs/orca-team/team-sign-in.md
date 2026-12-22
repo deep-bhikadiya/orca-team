@@ -147,6 +147,11 @@ session it is and whether they can type. Someone who only views can't change the
 either. Scripts can use `team.sessionAccess.grant`, `team.sessionAccess.revoke` and
 `team.sessionAccess.list`.
 
+The same goes for what a session leaves behind. A member's session history, notifications and transcripts
+cover only sessions they can see: terminals that are theirs or shared with them, and chats in their
+projects. Older sessions with no open terminal can't be tied to a person, so only the owner and admins
+find them in the session history.
+
 Structured agent chats follow in a later change; this covers terminal sessions, which is where CLI
 agents run.
 

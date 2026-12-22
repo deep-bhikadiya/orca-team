@@ -14,6 +14,11 @@ import { withTeamProjectCreation } from './team-project-creation'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
+  admitSessionContent,
+  carriesSessionContent,
+  narrowSessionContent
+} from './team-session-content'
+import {
   endsAnothersSession,
   terminalsEndedBy,
   withTeamTerminalStreams,
@@ -150,6 +155,44 @@ function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
   return { ...method, handler } as M
 }
 
+/** Runs the call with only the session content the member may read, going in and coming out. */
+function withSessionContent<M extends RpcMethod | RpcStreamingMethod>(
+  method: M,
+  member: Membership
+): M {
+  if (!carriesSessionContent(method.name)) {
+    return method
+  }
+  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
+    const { runtime } = context
+    const admitted = admitSessionContent(method.name, params, runtime, member)
+    if ('refusal' in admitted) {
+      throw new TeamAdminError('forbidden', admitted.refusal)
+    }
+    const narrow = (result: unknown): unknown =>
+      narrowSessionContent(method.name, result, runtime, member)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
+    const run = method.handler as RpcStreamingMethod['handler']
+    return narrow(
+      await run(
+        admitted.params,
+        context,
+        // Only streams get an emitter.
+        emit &&
+          ((frame) => {
+            const kept = narrow(frame)
+            if (kept !== null) {
+              emit(kept)
+            }
+          })
+      )
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stream's own result is undefined, which no narrowing changes.
+    ) as undefined
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
+  return { ...method, handler } as M
+}
+
 export type TeamProjectAdmission<M> = { method: M } | { refusal: string }
 
 /** Refuses a call naming a project the member was not granted, and narrows the lists they read. */
@@ -166,7 +209,7 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (named.projects.some((project) => !member.has(project))) {
     return { refusal: REFUSAL }
   }
-  const method = checkedFirst(called, params, named, member)
+  const method = checkedFirst(withSessionContent(called, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
     const access = member.terminal(handle)
