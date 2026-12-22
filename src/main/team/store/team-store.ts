@@ -203,7 +203,7 @@ export class TeamStore {
   listSessionAccess(filter: { userId?: string; agentSessionId?: string } = {}) {
     return grants.listSessionAccess(this.db, filter)
   }
-  recordTerminalOwner(input: { handle: string; userId: string }) {
+  recordTerminalOwner(input: { handle: string; userId: string; replace?: boolean }) {
     return grants.recordTerminalOwner(this.db, input, this.clock())
   }
   listTerminalOwners() {

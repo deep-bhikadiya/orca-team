@@ -6,7 +6,9 @@ import type { TeamProjectFolder } from './team-folder-plan'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, SERVER_HOME } from './account-launch'
 import { publishServerTools } from './server-tools'
-import { preparePersonHome } from './team-homes'
+import { shareSignIns } from './shared-sign-ins'
+import { openWayToHomes, preparePersonHome } from './team-homes'
+import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
 /** Where a project must be for people's own accounts to open it. */
 const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
@@ -14,11 +16,12 @@ const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
+  private shared: Promise<void> | null = null
 
   constructor(
     private readonly deps: {
       store: Pick<TeamStoreRemote, 'ensureUserAccounts'>
-      directory: Pick<TeamDirectory, 'activeUserIdsFor'>
+      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
     }
@@ -40,6 +43,17 @@ export class TeamAccounts {
     return this.uids.get(userId)
   }
 
+  /** The accounts whose files may be a person's conversations: the owner's include the server's old ones. */
+  transcriptAccountsOf(userId: string): number[] {
+    const uid = this.uids.get(userId)
+    const server = process.getuid?.()
+    return uid === undefined
+      ? []
+      : this.deps.directory.owner()?.id === userId && server !== undefined
+        ? [uid, server]
+        : [uid]
+  }
+
   /** Matches accounts and folders to the people and projects there are now. */
   async sync(): Promise<void> {
     try {
@@ -51,15 +65,33 @@ export class TeamAccounts {
   }
 
   private async update(): Promise<void> {
+    this.shared ??= openWayToHomes()
+      .then(shareSignIns)
+      .catch((error: unknown) => {
+        this.shared = null
+        console.warn('[team] could not set up shared folders:', error)
+      })
+    await this.shared
     const accounts = await this.deps.store.ensureUserAccounts()
     // Terminals from before a restart read here where to report agent status now.
     await publishServerTools(this.deps.userDataPath, SERVER_HOME, PEOPLE_TOOLS)
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
-        await preparePersonHome(uid)
-        this.uids.set(userId, uid)
+        // One person's home must not keep others from working, or folders from closing.
+        await this.prepare(userId, uid).catch((error: unknown) =>
+          console.warn(`[team] could not prepare account ${uid}:`, error)
+        )
       }
     }
     await this.folders.sync()
+  }
+
+  private async prepare(userId: string, uid: number): Promise<void> {
+    const { isNew } = await preparePersonHome(uid)
+    await mirrorTranscripts(uid)
+    if (isNew && this.deps.directory.owner()?.id === userId) {
+      await adoptServerTranscripts(uid)
+    }
+    this.uids.set(userId, uid)
   }
 }

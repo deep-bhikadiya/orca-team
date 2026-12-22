@@ -44,6 +44,10 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     })
   }
 
+  terminalOfPane(paneKey: string): string | null {
+    return this.runtime.getTerminalHandleForPaneKey(paneKey) ?? null
+  }
+
   /** The folders of every project on this server's own disk. */
   async listTeamProjectFolders(): Promise<TeamProjectFolder[]> {
     const remote = new Set(

@@ -30,6 +30,8 @@ import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
   NATIVE_CHAT_SCRATCH_DIR_ENV
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
+import { TEAM_ACCOUNT_ENV } from '../../../team/accounts/account-launch'
+import { teamChatEnv } from '../../../team/attribution/team-attribution'
 import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 
 /** Remove inherited pane identity so hooks and the CLI cannot attribute the chat to the host's launching pane; the seal keeps a worker's own handle. */
@@ -40,6 +42,7 @@ export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
   'ORCA_WORKSPACE_ID',
   'ORCA_TERMINAL_HANDLE',
   'ORCA_AGENT_LAUNCH_TOKEN',
+  TEAM_ACCOUNT_ENV,
   ORCA_SCRUB_SAFE_PANE_ENV,
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ...AGENT_HOOK_RUNTIME_ENV_KEYS
@@ -244,11 +247,13 @@ export async function sealStructuredLaunchChildAsync(input: {
       })
     }
   })
+  // Last, so a project's settings can neither claim another person nor remove this one.
+  const person = await teamChatEnv(input.sessionId)
   return sealStructuredSessionChildAsync({
     sessionId: input.sessionId,
     spawnToken: input.spawnToken,
-    env: withCodexHome.env,
-    inheritedEnvToDelete: withCodexHome.inheritedEnvToDelete,
+    env: { ...withCodexHome.env, ...person },
+    inheritedEnvToDelete: withCodexHome.inheritedEnvToDelete.filter((key) => !(key in person)),
     ...(input.cliRuntimeCommand ? { cliRuntimeCommand: input.cliRuntimeCommand } : {})
   })
 }

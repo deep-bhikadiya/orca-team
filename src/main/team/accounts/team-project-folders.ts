@@ -1,6 +1,7 @@
 // Orca Team: opens each project's folder for the accounts of the people who have the project, and for
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
+import { PEOPLE_ROOT } from './account-launch'
 import { lstat, realpath } from 'node:fs/promises'
 import {
   SETFACL,
@@ -138,7 +139,10 @@ export class TeamProjectFolders {
     if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
       return
     }
-    await letPeopleThrough(folder, (child) => this.applied.has(child) || this.passable.has(child))
+    await letPeopleThrough(
+      folder,
+      (child) => child === PEOPLE_ROOT || this.applied.has(child) || this.passable.has(child)
+    )
     this.passable.add(folder)
   }
 

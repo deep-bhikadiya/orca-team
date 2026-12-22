@@ -1,4 +1,6 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
+import { setHookPaneAccounts } from './accounts/hook-transcripts'
+import { setTeamAutomationRecorder } from './attribution/team-automations'
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
@@ -42,6 +44,7 @@ export function startOrcaTeamMode(
     | 'revokeTeamDevice'
     | 'listTeamPairedDevices'
     | 'reconnectTeamMembers'
+    | 'terminalOfPane'
     | 'listTeamProjectFolders'
     | 'onTeamProjectsChanged'
   >,
@@ -94,6 +97,11 @@ export function startOrcaTeamMode(
   )
   if (serverAccounts) {
     rpc.onTeamProjectsChanged(syncAccounts)
+    setHookPaneAccounts((paneKey) => {
+      const handle = rpc.terminalOfPane(paneKey)
+      const person = handle ? directory.terminalOwner(handle) : undefined
+      return person ? serverAccounts.transcriptAccountsOf(person.id) : []
+    })
   }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
@@ -154,6 +162,12 @@ export function startOrcaTeamMode(
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)
+  setTeamAutomationRecorder((handle, userId) => {
+    directory.noteTerminalOwner(handle, userId, true)
+    store
+      .recordTerminalOwner({ handle, userId, replace: true })
+      .catch((error: unknown) => console.warn('[team] could not record an automation:', error))
+  })
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)

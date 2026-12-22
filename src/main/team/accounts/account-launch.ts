@@ -9,8 +9,16 @@ const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
 export const TEAM_ACCOUNT_ENV = 'ORCA_TEAM_ACCOUNT'
 export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
-export const PEOPLE_ROOT = '/people'
+/** On the server's own home volume: hard links between the two work, and one backup holds both. */
+export const PEOPLE_ROOT = '/home/orca/people'
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
+export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
+const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
+
+/** Where chats keep their scratch folders: people's agents can't reach the server's own data. */
+export function chatFilesRoot(stateDirectory: string): string {
+  return areTeamAccountsEnabled() ? PEOPLE_CHATS : stateDirectory
+}
 
 /** What the server's own home stands for in these must become the person's. */
 const HOME_KEYS = [
@@ -90,6 +98,8 @@ function personEnv(env: Record<string, string>, uid: string): Record<string, str
       own[key] = join(home, '.orca', 'terminal-history', `${minted[1]}-${minted[2]}`)
     }
   }
+  // Renewed by whichever person's Claude needs it, and used by all.
+  own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
   const name = `p${uid}`
   return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }
 }

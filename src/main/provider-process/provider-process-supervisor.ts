@@ -2,6 +2,7 @@ import { resolveProviderChildEnv, type ProviderProcessLaunch } from './provider-
 import { PROVIDER_SPAWN_FAILURE_MARKER } from './provider-spawn-failure-report'
 import { isBunStandaloneRuntime } from '../../shared/runtime/bun-compiled-executable'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
+import { providerLaunchAsPerson } from '../team/accounts/provider-launch'
 import { resolveProviderExecPath } from './provider-exec-path'
 
 /** Time the provider gets to exit on its own after its stdin ends, before SIGTERM. */
@@ -285,7 +286,7 @@ export function supervisedPosixLaunch(
 }
 
 export function createProviderSpawnSpec(
-  launch: ProviderProcessLaunch,
+  requested: ProviderProcessLaunch,
   baseEnv: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
   {
@@ -299,6 +300,7 @@ export function createProviderSpawnSpec(
   assertGraceWithin('stdin-end', stdinEndGraceMs, PROVIDER_STDIN_END_GRACE_MS)
   assertGraceWithin('SIGTERM', sigtermGraceMs, PROVIDER_SIGTERM_GRACE_MS)
   const supervised = platform !== 'win32'
+  const launch = providerLaunchAsPerson(requested, baseEnv)
   return {
     program: supervised ? (ownerExecutable ?? resolveProviderExecPath(platform)) : launch.command,
     args: supervised

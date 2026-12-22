@@ -26,12 +26,13 @@ describe('starting a program as a person', () => {
     ])
     expect(started.env).toEqual({
       ORCA_TEAM_USER_NAME: 'Mia',
-      HOME: '/people/20002/home',
+      HOME: '/home/orca/people/20002/home',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude',
       USER: 'p20002',
       LOGNAME: 'p20002',
-      TMPDIR: '/people/20002/tmp',
-      PATH: '/people/.tools/cli/bin:/people/20002/home/.local/bin:/usr/bin',
-      HISTFILE: '/people/20002/home/.orca/terminal-history/0123456789abcdef-bash_history',
+      TMPDIR: '/home/orca/people/20002/tmp',
+      PATH: '/home/orca/people/.tools/cli/bin:/home/orca/people/20002/home/.local/bin:/usr/bin',
+      HISTFILE: '/home/orca/people/20002/home/.orca/terminal-history/0123456789abcdef-bash_history',
       ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
     })
   })
