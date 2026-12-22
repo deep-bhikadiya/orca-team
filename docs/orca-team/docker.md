@@ -26,11 +26,11 @@ Members keep opening the same address. A Cloudflare Tunnel on the Mac keeps poin
 
 Data lives in three Docker volumes, which survive `docker compose down`, restarts and upgrades:
 
-| Volume                 | In the container | Holds                                                                                  |
-| ---------------------- | ---------------- | -------------------------------------------------------------------------------------- |
-| `orca-team_home`       | `/home/orca`     | AI and GitHub sign-ins, tools members install, the sealing key and the machine ID      |
-| `orca-team_data`       | `/data`          | The Orca profile: settings, projects, saved credentials (sealed) and the team database |
-| `orca-team_workspaces` | `/workspaces`    | The team's repositories                                                                |
+| Volume                 | In the container | Holds                                                                                                   |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `orca-team_home`       | `/home/orca`     | AI and GitHub sign-ins, installed tools, the sealing key and machine ID, and the worktrees Orca creates |
+| `orca-team_data`       | `/data`          | The Orca profile: settings, projects, saved credentials (sealed) and the team database                  |
+| `orca-team_workspaces` | `/workspaces`    | The team's repositories                                                                                 |
 
 `docker compose down -v` and `docker volume prune -a` delete volumes. Don't run them on this Mac
 without a [backup](#backup).
@@ -386,7 +386,7 @@ carefully as the server itself.
    IMAGE=$(docker compose config --images) && mkdir -p -m 700 ~/orca-team-backups && docker compose stop
    ```
 
-2. Save the three volumes in one file:
+2. Save the three volumes in one file. A line that says `socket ignored` is normal:
 
    ```bash
    docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/from/home:ro -v orca-team_data:/from/data:ro -v orca-team_workspaces:/from/workspaces:ro -v ~/orca-team-backups:/backup "$IMAGE" --numeric-owner -czf "/backup/orca-team-$(date +%Y-%m-%d-%H%M).tar.gz" -C /from home data workspaces
@@ -461,10 +461,12 @@ Test it once: restart the Mac, log in, wait two minutes and open the public addr
 
 ## Disk and memory
 
-- **TODO (measure): image size on disk.** An upgrade needs room for two.
-- **TODO (measure): size of the server download, and free space needed for the build.**
-- **TODO (measure): volumes after first setup, before any repository.**
-- **TODO (measure): server memory when idle, and with one Claude and one Codex session.**
+- The image takes about 2.2 GB. An upgrade needs room for two.
+- The build downloads the server (about 100 MB), Claude Code, Codex and the Debian packages. Have 10 GB
+  free for it; `docker builder prune` gives the build's leftovers back.
+- The volumes take less than 10 MB after the first setup, before any repository.
+- The server uses about 500 MB of memory when idle. Every Claude or Codex session adds to that, so watch
+  `docker stats` in the first days and adjust the limit.
 
 The three volumes grow with the team's repositories and installed packages, and have no size limit of
 their own. See what is used with:
@@ -499,6 +501,9 @@ Logs are limited to five files of 10 MB.
 - **No `sudo` and no `apt install`.** Members can install tools into their shared home, for example with
   `npm install -g`. Anything else has to be added to the `Dockerfile`.
 - **No Docker inside the container.** Projects that start their own containers don't work here.
+- **Codex's own sandbox can't start here**, because it needs rights the container doesn't have. The
+  container is the boundary instead. When Codex isn't launched with full access, expect it to ask before
+  commands that it would otherwise run in its sandbox.
 - **Shared limits.** One heavy build can slow everyone, because the limits are for the whole container.
 - **The firewall doesn't block the internet.** An agent can still send code to a public address.
 

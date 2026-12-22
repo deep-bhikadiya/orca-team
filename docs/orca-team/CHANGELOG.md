@@ -1,5 +1,16 @@
 # Orca Team changelog
 
+## v0.1.3
+
+- New: the team server can run in Docker, as an alternative to the `orca-agent` LaunchDaemon. The
+  release has a Linux arm64 server and a bundle with the Dockerfile and Compose file. See
+  [docker.md](docker.md).
+- The container runs without administrator rights, listens on the host's loopback only, and can't reach
+  the host or the local network.
+- New `orca-team` command in the container: create the owner, invite people and list members.
+- Sign-in limits count each visitor separately behind a proxy named in `ORCA_TEAM_TRUSTED_PROXIES`.
+- The Linux server never updates itself to stock Orca.
+
 ## v0.1.2
 
 - Fix: the app now contains orcad, Orca's Node server, so the team server can run as `orca-agent` from
