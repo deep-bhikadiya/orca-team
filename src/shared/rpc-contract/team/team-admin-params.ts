@@ -67,6 +67,10 @@ export const TeamSessionRevokeAccessParams = lazyZodSchema(() =>
   z.object({ userId: z.string().min(1).max(64), terminal: z.string().min(1).max(256) })
 )
 
+export const TeamTerminalsDescribeParams = lazyZodSchema(() =>
+  z.object({ terminals: z.array(z.string().min(1).max(256)).max(500) })
+)
+
 export const TeamGithubConnectParams = lazyZodSchema(() =>
   z.object({ token: z.string().min(20).max(400) })
 )

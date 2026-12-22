@@ -18,12 +18,14 @@ import {
   TeamSessionIdParams,
   TeamSessionRevokeAccessParams,
   TeamSetStatusParams,
+  TeamTerminalsDescribeParams,
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import { TEAM_AUDIT_METHODS } from './team-audit-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
 import type { TeamUser } from '../store/team-store-types'
+import { describeTeamTerminals } from './team-terminal-people'
 import {
   callerTeamDeviceId,
   requireServerCall,
@@ -221,6 +223,17 @@ export const TEAM_ADMIN_METHODS = [
         await team.access.revokeProject(actor, params.userId, params.projectId)
         return { revoked: true }
       })
+  }),
+  defineMethod({
+    name: 'team.terminals.describe',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TeamTerminalsDescribeParams,
+    handler: async (params, ctx) =>
+      withActor(ctx, async (team, actor) => ({
+        terminals: describeTeamTerminals(team.directory, actor, params.terminals),
+        canShare: await team.store.userHasPermission(actor.id, 'access.sessions.manage')
+      }))
   }),
   defineMethod({
     name: 'team.sessionAccess.list',

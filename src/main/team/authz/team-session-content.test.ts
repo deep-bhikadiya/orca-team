@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  admitSessionContent,
+  narrowSessionContent,
+  type SessionReach,
+  type SessionRuntime
+} from './team-session-content'
+
+const PANES: Record<string, string> = { mine: 'term-mine', theirs: 'term-theirs' }
+const row = (id: string, paneKey: string) => ({
+  paneKey,
+  providerSession: { id, transcriptPath: `/t/${id}.jsonl` }
+})
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the three reads the checks make.
+const runtime = {
+  getAgentProviderSessionRows: () => [row('s-mine', 'mine'), row('s-theirs', 'theirs')],
+  getTerminalHandleForPaneKey: (paneKey: string) => PANES[paneKey] ?? null,
+  showAutomation: (id: string) => ({ projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' })
+} as unknown as SessionRuntime
+
+let access: ReturnType<SessionReach['terminal']> = null
+const member: SessionReach = {
+  has: (project) => project === 'repo-a',
+  terminal: (handle) => (handle === 'term-mine' ? 'owner' : handle ? access : null)
+}
+const admit = (method: string, params: unknown) =>
+  admitSessionContent(method, params, runtime, member)
+const narrow = (method: string, result: unknown) =>
+  narrowSessionContent(method, result, runtime, member)
+const refused = { refusal: expect.any(String) }
+
+describe('session content a member may read', () => {
+  beforeEach(() => (access = null))
+  afterEach(() => (access = null))
+
+  it("reads a transcript only for a terminal they may see, at the server's own path", () => {
+    expect(
+      admit('nativeChat.subscribe', { sessionId: 's-mine', transcriptPath: '/etc/anything' })
+    ).toEqual({ params: { sessionId: 's-mine', transcriptPath: '/t/s-mine.jsonl' } })
+    expect(admit('nativeChat.readSession', { sessionId: 's-theirs' })).toEqual(refused)
+    expect(admit('nativeChat.readSession', { sessionId: 'unknown', transcriptPath: '/x' })).toEqual(
+      refused
+    )
+    access = 'view'
+    expect(admit('nativeChat.readSession', { sessionId: 's-theirs' })).not.toEqual(refused)
+  })
+
+  it("does not adopt, or act on the history of, someone else's session", () => {
+    const claims = [{ terminal: 'term-mine' }, { terminal: 'term-theirs' }]
+    expect(admit('terminal.adoptOrphans', { claims })).toEqual(refused)
+    expect(admit('terminal.adoptOrphans', { claims: claims.slice(0, 1) })).not.toEqual(refused)
+    const file = (sessionId: string, filePath: string) => ({ sessionId, filePath })
+    expect(admit('aiVault.deleteSession', file('s-theirs', '/t/s-theirs.jsonl'))).toEqual(refused)
+    expect(admit('aiVault.deleteSession', file('s-mine', '/t/s-theirs.jsonl'))).toEqual(refused)
+    expect(admit('aiVault.deleteSession', file('s-mine', '/t/s-mine.jsonl'))).not.toEqual(refused)
+  })
+
+  it("does not run another project's automation", () => {
+    expect(admit('automation.runNow', { id: 'auto-b' })).toEqual(refused)
+    expect(admit('automation.runs', { automationId: 'auto-b' })).toEqual(refused)
+    expect(admit('automation.runNow', { id: 'auto-a' })).not.toEqual(refused)
+  })
+
+  it('keeps lists and notices to their sessions and projects', () => {
+    expect(
+      narrow('aiVault.listSessions', {
+        sessions: [{ sessionId: 's-mine' }, { sessionId: 's-theirs' }, { sessionId: 'old' }]
+      })
+    ).toEqual({ sessions: [{ sessionId: 's-mine' }] })
+    const about = (worktreeId: string | undefined, paneKey?: string) => ({
+      type: 'notification',
+      worktreeId,
+      paneKey
+    })
+    expect(narrow('notifications.subscribe', about('repo-a::/a', 'mine'))).not.toBeNull()
+    expect(narrow('notifications.subscribe', about('repo-a::/a', 'theirs'))).toBeNull()
+    expect(narrow('notifications.subscribe', about('repo-b::/b'))).toBeNull()
+    expect(narrow('notifications.subscribe', about(undefined))).toBeNull()
+    expect(narrow('notifications.subscribe', { type: 'ready' })).toEqual({ type: 'ready' })
+    expect(
+      narrow('agentSession.subscribeTurnCompletions', {
+        type: 'completion',
+        completion: { sessionId: 'chat-elsewhere' }
+      })
+    ).toBeNull()
+    expect(
+      narrow('workspaceSpace.analyzeStream', {
+        kind: 'result',
+        analysis: {
+          repos: [{ repoId: 'repo-a' }, { repoId: 'repo-b' }],
+          worktrees: [{ worktreeId: 'repo-b::/b' }]
+        }
+      })
+    ).toEqual({ kind: 'result', analysis: { repos: [{ repoId: 'repo-a' }], worktrees: [] } })
+  })
+})
