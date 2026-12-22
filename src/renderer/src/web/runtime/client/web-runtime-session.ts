@@ -16,6 +16,7 @@ import {
   updateStoredEnvironmentRuntimeId,
   type StoredWebRuntimeEnvironment
 } from '../../pairing/web-runtime-environment'
+import { noteTeamConnectionRefused } from '../../team/team-access-ended'
 import { webRuntimeCredentialFor } from './web-runtime-credentials'
 import { registerActiveWebEnvironmentReader } from './web-active-environment-ref'
 
@@ -144,6 +145,7 @@ function credentialFor(environment: StoredWebRuntimeEnvironment) {
       if (isActivePairing(environment)) {
         clearStoredWebRuntimeEnvironment()
         webRuntimeState.activeEnvironment = null
+        void noteTeamConnectionRefused()
       }
     }
   })

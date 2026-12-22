@@ -1365,6 +1365,7 @@
     "worktree.resolveCallerParent",
     "team.account.changePassword",
     "team.account.signOut",
+    "team.account.watchAccess",
     "team.invites.create",
     "team.invites.list",
     "team.invites.revoke",

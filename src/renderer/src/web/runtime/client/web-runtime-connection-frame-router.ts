@@ -7,6 +7,7 @@ import type {
   PairedE2EEClientHandshake
 } from '../../../../../shared/remote-runtime/e2ee/paired-e2ee-client-handshake'
 import { WEB_RUNTIME_CLIENT_CAPABILITIES } from '../../../../../shared/remote-runtime/protocol/web-runtime-client-capabilities'
+import { noteTeamRefusal } from '../../team/team-access-ended'
 import type { WebRuntimeAuthPlan } from '../security/web-runtime-credential-source'
 import type { WebRuntimeTransportSubscription } from './web-runtime-subscription-contract'
 
@@ -136,6 +137,9 @@ export async function routeWebRuntimeConnectionFrame(
   }
   if (isKeepaliveFrame(response) || !('id' in response) || typeof response.id !== 'string') {
     return
+  }
+  if (isRuntimeFailureResponse(response)) {
+    noteTeamRefusal(response.error.message)
   }
   // Why connected only: a failed key registration is not a revoked pairing.
   if (

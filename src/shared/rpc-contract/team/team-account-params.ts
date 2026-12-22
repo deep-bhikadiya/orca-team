@@ -11,3 +11,8 @@ export const TeamChangePasswordParams = lazyZodSchema(() =>
     newPassword: password().regex(/\S/, 'The password cannot be blank.')
   })
 )
+
+/** `since`: the cursor of the last frame this client saw, or null on its first visit. */
+export const TeamWatchAccessParams = lazyZodSchema(() =>
+  z.object({ since: z.number().nonnegative().nullable() })
+)

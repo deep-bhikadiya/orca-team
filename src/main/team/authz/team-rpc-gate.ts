@@ -1,4 +1,5 @@
 // Orca Team: the role check every paired-device RPC passes before Orca's own per-method check.
+import { teamAccessEndedMessage } from '../../../shared/team/team-access'
 import type { RpcMethodPermission } from '../../runtime/rpc/callers/rpc-method-permission'
 import { activeTeamDirectory } from './team-directory'
 
@@ -23,7 +24,7 @@ export function denyTeamRpcCall(
     return 'The team server is still loading its members. Try again in a moment.'
   }
   if (principal.status !== 'active') {
-    return 'This device or account no longer has access to the team server.'
+    return teamAccessEndedMessage(principal.status)
   }
   if (
     principal.role === 'member' &&

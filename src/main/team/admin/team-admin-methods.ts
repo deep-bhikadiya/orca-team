@@ -20,6 +20,7 @@ import {
   TeamSetStatusParams,
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
+import { withProjectNotice } from './team-access-notices'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import type { TeamUser } from '../store/team-store-types'
 import {
@@ -60,7 +61,14 @@ export const TEAM_ADMIN_METHODS = [
     share: 'not-shared',
     params: TeamSetRoleParams,
     handler: async (params, ctx) =>
-      withActor(ctx, (team, actor) => team.admin.setRole(actor, params.userId, params.role))
+      withActor(ctx, async (team, actor) => {
+        const before = team.directory.user(params.userId)?.role
+        const updated = await team.admin.setRole(actor, params.userId, params.role)
+        if (before !== params.role) {
+          team.notices.add(params.userId, { kind: 'role-changed', role: params.role })
+        }
+        return updated
+      })
   }),
   defineMethod({
     name: 'team.members.setStatus',
@@ -202,7 +210,11 @@ export const TEAM_ADMIN_METHODS = [
     share: 'not-shared',
     params: TeamProjectGrantParams,
     handler: async (params, ctx) =>
-      withActor(ctx, (team, actor) => team.access.grantProject(actor, params))
+      withActor(ctx, (team, actor) =>
+        withProjectNotice(team, ctx.runtime, 'project-added', params, () =>
+          team.access.grantProject(actor, params)
+        )
+      )
   }),
   defineMethod({
     name: 'team.projects.revoke',
@@ -211,7 +223,9 @@ export const TEAM_ADMIN_METHODS = [
     params: TeamProjectRevokeParams,
     handler: async (params, ctx) =>
       withActor(ctx, async (team, actor) => {
-        await team.access.revokeProject(actor, params.userId, params.projectId)
+        await withProjectNotice(team, ctx.runtime, 'project-removed', params, () =>
+          team.access.revokeProject(actor, params.userId, params.projectId)
+        )
         return { revoked: true }
       })
   }),

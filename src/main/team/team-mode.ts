@@ -2,6 +2,7 @@
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
+import { TeamAccessNotices } from './admin/team-access-notices'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
@@ -121,6 +122,7 @@ export function startOrcaTeamMode(
     admin,
     access,
     account,
+    notices: new TeamAccessNotices(),
     github,
     ownerSetupCode: () => service.ownerSetupCode()
   })
