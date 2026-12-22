@@ -28,6 +28,14 @@ export function TeamSessionPanePortals({
   )
 }
 
+/** The server ignores what they type; not taking it here keeps the app from resending it. */
+function takeNoTyping(terminal: Pane['terminal']): () => void {
+  terminal.options.disableStdin = true
+  return () => {
+    terminal.options.disableStdin = false
+  }
+}
+
 function TeamSessionNotice({
   pane,
   ptyId
@@ -40,16 +48,7 @@ function TeamSessionNotice({
   const access = session?.owner ? session.access : undefined
   const readOnly = access === 'view' || access === 'none'
   const { terminal } = pane
-  useEffect(() => {
-    if (!readOnly) {
-      return
-    }
-    // The server ignores what they type; not taking it here keeps the app from resending it.
-    terminal.options.disableStdin = true
-    return () => {
-      terminal.options.disableStdin = false
-    }
-  }, [readOnly, terminal])
+  useEffect(() => (readOnly ? takeNoTyping(terminal) : undefined), [readOnly, terminal])
   if (!session?.owner || !access || access === 'own' || access === 'manage') {
     return null
   }
