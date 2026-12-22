@@ -82,7 +82,7 @@ async function spellings(path: string): Promise<string[]> {
 }
 
 /** Every folder a project already uses, by project. */
-async function projectFolders(runtime: Runtime): Promise<{ project: string; path: string }[]> {
+export async function projectFolders(runtime: Runtime): Promise<{ project: string; path: string }[]> {
   const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
   const known = [
     ...runtime.listRepos().map((repo) => ({ project: repo.id, path: repo.path })),
@@ -140,7 +140,9 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
     // The shared home for chats that belong to no project stays everyone's and no one's.
     const own = answered.filter((id) => !isThreadHome(id, runtime))
     if (own.length > 0) {
-      await requireTeamRuntime().access.grantCreatedProjects(userId, own)
+      const team = requireTeamRuntime()
+      await team.access.grantCreatedProjects(userId, own)
+      await team.accounts?.sync()
     }
     return result
   }

@@ -1,5 +1,7 @@
 // Orca Team: Orca's RPC server plus the connection actions team administration needs.
+import type { TeamProjectFolder } from './accounts/team-folder-plan'
 import { activeTeamDirectory } from './authz/team-directory'
+import { projectFolders } from './authz/team-project-creation'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import type { PairingDeviceSummary } from '../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 
@@ -23,6 +25,28 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     this.mobileSocketWiring?.closeSockets(({ device }) => {
       const principal = directory?.principalForDevice(device.deviceId)
       return principal?.kind === 'member' && userIds.includes(principal.userId)
+    })
+  }
+
+  /** The folders of every project on this server's own disk. */
+  async listTeamProjectFolders(): Promise<TeamProjectFolder[]> {
+    const remote = new Set(
+      this.runtime
+        .listRepos()
+        .filter((repo) => repo.connectionId || (repo.executionHostId ?? 'local') !== 'local')
+        .map((repo) => repo.id)
+    )
+    return (await projectFolders(this.runtime)).filter(({ project }) => !remote.has(project))
+  }
+
+  onTeamProjectsChanged(listener: () => void): void {
+    this.runtime.onClientEvent((event) => {
+      if (
+        event.type === 'reposChanged' ||
+        (event.type === 'worktreesChanged' && !event.sortOrderOnly)
+      ) {
+        listener()
+      }
     })
   }
 }

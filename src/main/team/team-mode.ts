@@ -4,6 +4,7 @@ import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { TeamAccounts, areTeamAccountsEnabled } from './accounts/team-accounts'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -33,7 +34,12 @@ export function teamStoreWorkerClient(): TeamStoreWorkerClient {
 export function startOrcaTeamMode(
   rpc: Pick<
     TeamRuntimeRpcServer,
-    'createPairingOffer' | 'revokeTeamDevice' | 'listTeamPairedDevices' | 'reconnectTeamMembers'
+    | 'createPairingOffer'
+    | 'revokeTeamDevice'
+    | 'listTeamPairedDevices'
+    | 'reconnectTeamMembers'
+    | 'listTeamProjectFolders'
+    | 'onTeamProjectsChanged'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -70,7 +76,20 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   setActiveTeamDirectory(directory)
-  keepTeamDirectoryFresh(directory, store, (userIds) => rpc.reconnectTeamMembers(userIds))
+  const accounts = areTeamAccountsEnabled(env)
+    ? new TeamAccounts({
+        store,
+        directory,
+        projectFolders: () => rpc.listTeamProjectFolders()
+      })
+    : undefined
+  const syncAccounts = (): void => void accounts?.sync()
+  keepTeamDirectoryFresh(directory, store, syncAccounts, (userIds) =>
+    rpc.reconnectTeamMembers(userIds)
+  )
+  if (accounts) {
+    rpc.onTeamProjectsChanged(syncAccounts)
+  }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
@@ -106,7 +125,7 @@ export function startOrcaTeamMode(
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
   setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
-  setTeamRuntime({ store, directory, admin, access, github })
+  setTeamRuntime({ store, directory, admin, access, github, accounts })
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)
@@ -160,6 +179,7 @@ export function requestTeamDirectoryReload(): void {
 function keepTeamDirectoryFresh(
   directory: TeamDirectory,
   store: TeamStoreRemote,
+  onLoaded: () => void,
   onAccessChanged: (userIds: readonly string[]) => void
 ): void {
   let retryMs = RETRY_FIRST_MS
@@ -167,6 +187,7 @@ function keepTeamDirectoryFresh(
     reloadTeamDirectory(directory, store).then(
       (changed) => {
         retryMs = RETRY_FIRST_MS
+        onLoaded()
         if (changed.length > 0) {
           onAccessChanged(changed)
         }

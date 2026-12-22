@@ -5,6 +5,7 @@ import type { TeamUser } from '../store/team-store-types'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { TeamAdminService } from './team-admin-service'
 import type { TeamAccessService } from './team-access-service'
+import type { TeamAccounts } from '../accounts/team-accounts'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
 
 export type TeamRuntime = {
@@ -13,6 +14,8 @@ export type TeamRuntime = {
   admin: TeamAdminService
   access: TeamAccessService
   github: TeamGithubAccounts
+  /** Set only where people have their own accounts on the server. */
+  accounts?: TeamAccounts
 }
 
 let current: TeamRuntime | null = null
