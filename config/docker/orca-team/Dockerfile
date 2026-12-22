@@ -1,11 +1,29 @@
 # The Orca Team server for Linux containers. Build it from the release bundle (see
 # docs/orca-team/docker.md); compose.yaml supplies the arguments.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS downloads
 
 ARG ORCA_TEAM_SERVER_URL
 ARG ORCA_TEAM_SERVER_SHA256
 ARG GH_VERSION=2.108.0
 ARG GH_SHA256=46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02
+
+# A checksum mismatch stops the build.
+ADD --checksum=sha256:${GH_SHA256} \
+  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz /tmp/gh.tar.gz
+ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256} ${ORCA_TEAM_SERVER_URL} /tmp/server.tar.gz
+RUN mkdir -p /out/bin /out/orca-server \
+  && tar -xzf /tmp/gh.tar.gz -C /out --strip-components=1 --wildcards '*/bin/gh' \
+  && tar -xzf /tmp/server.tar.gz -C /out/orca-server --strip-components=1 --no-same-owner \
+  && test -f /out/orca-server/out/web/web-index.html \
+  && test -f /out/orca-server/orcad/team-store-worker-entry.js
+
+# Claude Code and Codex at the versions, and with the hashes, in the lockfile. npm also fetches the
+# build for musl systems, which this image can't use.
+COPY agents/package.json agents/package-lock.json /opt/agents/
+RUN cd /opt/agents && npm ci --omit=dev --no-audit --no-fund \
+  && rm -rf node_modules/@anthropic-ai/claude-code-linux-arm64-musl
+
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -13,22 +31,11 @@ RUN apt-get update \
     patch procps python3 python3-venv ripgrep rsync tini tree unzip util-linux vim-tiny xz-utils zip \
   && rm -rf /var/lib/apt/lists/*
 
-# A checksum mismatch stops the build.
-ADD --checksum=sha256:${GH_SHA256} \
-  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz /tmp/gh.tar.gz
-ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256} ${ORCA_TEAM_SERVER_URL} /tmp/server.tar.gz
-RUN tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 --wildcards '*/bin/gh' \
-  && mkdir -p /opt/orca-server \
-  && tar -xzf /tmp/server.tar.gz -C /opt/orca-server --strip-components=1 --no-same-owner \
-  && test -f /opt/orca-server/out/web/web-index.html \
-  && test -f /opt/orca-server/orcad/team-store-worker-entry.js \
-  && rm /tmp/gh.tar.gz /tmp/server.tar.gz
-
-# Claude Code and Codex at the versions, and with the hashes, in the lockfile.
-COPY agents/package.json agents/package-lock.json /opt/agents/
-RUN cd /opt/agents && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force \
-  && ln -s /opt/agents/node_modules/.bin/claude /opt/agents/node_modules/.bin/codex /usr/local/bin/ \
-  && claude --version && codex --version
+COPY --from=downloads /out/bin/gh /usr/local/bin/gh
+COPY --from=downloads /out/orca-server /opt/orca-server
+COPY --from=downloads /opt/agents /opt/agents
+RUN ln -s /opt/agents/node_modules/.bin/claude /opt/agents/node_modules/.bin/codex /usr/local/bin/ \
+  && claude --version && codex --version && gh --version
 
 COPY --chmod=755 entrypoint.sh firewall.sh /usr/local/lib/orca-team/
 COPY --chmod=755 orca-team.mjs /usr/local/bin/orca-team
