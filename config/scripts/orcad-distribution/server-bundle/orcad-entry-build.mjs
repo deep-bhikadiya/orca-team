@@ -85,6 +85,8 @@ export const ORCAD_COMMONJS_MODULE_OPTIONS = {
     'import.meta.env.MODE': JSON.stringify(ORCAD_BUILD_MODE),
     // Slot-only natives (the registry binding) fail closed instead of searching parent node_modules.
     'process.env.ORCA_ORCAD_SLOT_BUNDLE': JSON.stringify('1'),
+    // orca-team: locks this server's updater, as electron.vite.config.ts does for the app.
+    ORCA_TEAM_FORK_BUILD: 'true',
     // Define every dark switch explicitly so shipped orcad builds fold dark-switch branches to false.
     ...darkBuildDefines()
   },

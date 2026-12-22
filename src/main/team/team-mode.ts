@@ -9,6 +9,7 @@ import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { setTeamHttpHandler } from './http/team-http-registry'
+import { TEAM_TRUSTED_PROXIES_ENV, parseTrustedProxies } from './http/team-trusted-proxies'
 import { TeamStoreWorkerClient } from './store/team-store-client'
 import type { TeamStoreRemote } from './store/team-store-ops'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
@@ -73,7 +74,9 @@ export function startOrcaTeamMode(
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
     directory.noteLink(deviceId, user)
   )
-  setTeamHttpHandler(createTeamHttpRoutes(service))
+  setTeamHttpHandler(
+    createTeamHttpRoutes(service, undefined, parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]))
+  )
   const admin = new TeamAdminService({
     store,
     revokeDevice: (deviceId) => rpc.revokeTeamDevice(deviceId),

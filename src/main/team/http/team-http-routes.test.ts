@@ -4,6 +4,7 @@ import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { createTeamHttpRoutes } from './team-http-routes'
+import { parseTrustedProxies, type TrustedProxies } from './team-trusted-proxies'
 
 function remote(store: TeamStore): TeamStoreRemote {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stand-in for the worker; each op calls the same store method.
@@ -24,7 +25,9 @@ describe('team API', () => {
     stores.splice(0).forEach((store) => store.dispose())
   })
 
-  async function start(): Promise<{ store: TeamStore; post: PostFn; minted: string[] }> {
+  async function start(
+    proxies?: TrustedProxies
+  ): Promise<{ store: TeamStore; post: PostFn; minted: string[] }> {
     const store = TeamStore.open(':memory:')
     stores.push(store)
     const minted: string[] = []
@@ -38,7 +41,7 @@ describe('team API', () => {
         offerExpiresAt: null
       }
     })
-    const routes = createTeamHttpRoutes(service)
+    const routes = createTeamHttpRoutes(service, undefined, proxies)
     const server = createServer((request, response) => {
       if (!routes(request, response)) {
         response.writeHead(404).end()
@@ -105,5 +108,31 @@ describe('team API', () => {
     expect(
       (await post('sign-in', { email: 'owner@example.com', password: owner.password })).status
     ).toBe(429)
+  })
+
+  it("keeps one visitor's failures behind the tunnel from locking out another", async () => {
+    const { post } = await start()
+    await post('setup-owner', owner)
+    const from = (address: string) => ({ 'cf-connecting-ip': address })
+    for (let i = 0; i < 11; i += 1) {
+      await post('sign-in', { email: 'nobody@example.com', password: 'wrong' }, from('203.0.113.9'))
+    }
+    const signIn = { email: 'owner@example.com', password: owner.password }
+    expect((await post('sign-in', signIn, from('203.0.113.9'))).status).toBe(429)
+    expect((await post('sign-in', signIn, from('198.51.100.7'))).status).toBe(200)
+  })
+
+  it('ignores the visitor address from a peer that is not a named proxy', async () => {
+    const { post } = await start(parseTrustedProxies('172.30.68.1'))
+    await post('setup-owner', owner)
+    for (let i = 0; i < 10; i += 1) {
+      await post(
+        'sign-in',
+        { email: 'nobody@example.com', password: 'wrong' },
+        { 'cf-connecting-ip': `203.0.113.${i}` }
+      )
+    }
+    const signIn = { email: 'owner@example.com', password: owner.password }
+    expect((await post('sign-in', signIn, { 'cf-connecting-ip': '198.51.100.7' })).status).toBe(429)
   })
 })
