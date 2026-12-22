@@ -14,6 +14,10 @@
     <string>serve</string>
     <string>--supervise</string>
     <string>--no-pairing</string>
+    <string>--port</string>
+    <string>6768</string>
+    <string>--bind</string>
+    <string>127.0.0.1</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -21,6 +25,8 @@
     <string>/Users/orca-agent</string>
     <key>PATH</key>
     <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>ORCA_SERVE_RUNTIME</key>
+    <string>orcad</string>
     <key>ORCA_USER_DATA_PATH</key>
     <string>/Users/orca-agent/Library/Application Support/Orca</string>
     <key>ORCA_TEAM_SERVICE_USER</key>

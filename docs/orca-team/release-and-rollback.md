@@ -5,7 +5,7 @@
 Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
 GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
 
-- **Tagged release:** push a tag such as `orca-team-v0.1.2` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an unsigned,
+- **Tagged release:** push a tag such as `orca-team-v0.1.3` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an unsigned,
   ad-hoc signed Apple Silicon `Orca.app` and publishes a GitHub Release marked latest.
 - **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or
   `gh workflow run orca-team-mac-build.yml -f ref=main`). It publishes a `manual-<sha>` prerelease.
@@ -46,11 +46,16 @@ Options (environment variables):
 
 | Variable              | Default                                      | Meaning                                                                                                     |
 | --------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.1` to install a specific release                                              |
+| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.2` to install a specific release                                              |
 | `ORCA_APP_PATH`       | `/Applications/Orca.app`                     | Where the app lives                                                                                         |
 | `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`                    | The launchd label of the Orca server (in the owner's GUI domain)                                            |
 | `ORCA_SERVICE_TARGET` | unset                                        | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |
 | `ORCA_HEALTH_URL`     | `https://code.sedani.digital/web-index.html` | The page that must answer 200                                                                               |
+
+**First deploy over stock Orca:** stay at the Mac's screen. The fork is signed differently from stock
+Orca, so macOS may ask for permission to use the saved Keychain item, and the server waits for the
+answer. If nobody answers within 90 seconds, the health check fails and the script rolls back. Choose
+**Always Allow**, or run the script again at the screen.
 
 User data is not touched: it stays in the same `~/Library/Application Support` folder because the
 appId does not change, so paired devices keep working.

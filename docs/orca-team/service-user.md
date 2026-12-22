@@ -55,6 +55,10 @@ settings and paired devices. The owner's copy is left in place for rollback.
 
    Keep the old plist for rollback: `mv ~/Library/LaunchAgents/com.stablyai.orca.serve.plist ~/Library/LaunchAgents/com.stablyai.orca.serve.plist.disabled`.
 
+   Sign-ins and API keys saved inside Orca do not come along: the app sealed them with the owner's
+   Keychain, which `orca-agent` cannot open. Add them again after the move. Settings and paired
+   devices do carry over.
+
 4. **Move projects into the service user's workspace.** Repositories under the owner's home are no
    longer reachable. Clone them again under `/Users/orca-agent/workspaces` (as `orca-agent`) and
    re-add them in Orca. Give `orca-agent` its own git identity and GitHub credentials
@@ -71,15 +75,28 @@ settings and paired devices. The owner's copy is left in place for rollback.
    sudo launchctl bootstrap system /Library/LaunchDaemons/com.sedani.orca-team.serve.plist
    ```
 
-   A LaunchDaemon with `UserName` runs as `orca-agent` without anyone logging in as that user.
+   A LaunchDaemon with `UserName` runs as `orca-agent` without anyone logging in as that user. Three
+   settings in the plist make that work, so keep them:
+
+   - `ORCA_SERVE_RUNTIME=orcad` runs Orca's Node server. The app's default server needs a desktop
+     login and stops at startup without one. This needs `orca-team-v0.1.2` or later; v0.1.0 and
+     v0.1.1 do not contain orcad.
+   - `--port 6768` keeps the port the tunnel points at. If it is taken, the server says so instead of
+     moving to another port.
+   - `--bind 127.0.0.1` accepts only this Mac, so nobody on the local network can go around
+     Cloudflare Access.
+
+   The first start downloads the Node version orcad is pinned to from nodejs.org and checks its hash,
+   so the Mac needs internet access then.
 
 6. **Sign the shared AI providers in as `orca-agent`** (see [shared-providers.md](shared-providers.md)),
    for example `sudo -u orca-agent -H claude` and `sudo -u orca-agent -H codex login`.
 
 ## Checking it
 
-- `sudo tail -f /Users/orca-agent/Library/Logs/Orca/orca-team-serve.log` shows the server starting
-  and no "must run as the service account" refusal.
+- `sudo tail -f /Users/orca-agent/Library/Logs/Orca/orca-team-serve.log` shows the server starting,
+  no "must run as the service account" refusal, and no line saying it uses the desktop app's server.
+- `sudo lsof -nP -iTCP:6768 -sTCP:LISTEN` shows only `127.0.0.1:6768`.
 - `https://code.sedani.digital/web-index.html` loads and paired devices reconnect.
 - In an Orca terminal, `whoami` prints `orca-agent` and `ls /Users/sedanidigitalmacserver` fails
   with "Permission denied".

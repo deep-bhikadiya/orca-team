@@ -268,8 +268,14 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+/** orca-team: a build may ship the server for named targets only (its macOS app serves just this Mac). */
+function packagedTemplateTargets(env = process.env) {
+  const named = (env.ORCA_ORCAD_TEMPLATE_TARGETS ?? '').split(',').filter(Boolean)
+  return named.length > 0 ? named : ORCAD_TEMPLATE_TARGETS
+}
+
+/** `targets` narrows the inventory for a partial template; packaging checks them all by default. */
+function verifyPackagedOrcadTemplate(resourcesDir, targets = packagedTemplateTargets()) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {

@@ -116,6 +116,14 @@ A member who has not connected gets a clear "connect your GitHub account" error 
 never the server account's GitHub login. The owner keeps the server's own GitHub setup until they
 connect a token. Removing or resetting a member forgets their token.
 
-Every member's sessions run as the same service account, so a determined member could read another
-running session's environment on the server. Keep tokens fine-grained and short-lived, and revoke a
-token on GitHub if you suspect misuse.
+## What the shared service account means for trust
+
+Every member's terminals run as the same macOS user as the server. Roles, project access and session
+privacy control what Orca shows and does, but they are not a barrier against someone with a shell. A
+member who sets out to can read the server's own files from a terminal: other sessions, saved GitHub
+tokens and the key that seals them, the shared AI keys, and the team database, where they could make
+themselves an admin.
+
+So invite only people you would trust with the whole team server, keep GitHub tokens fine-grained and
+short-lived, and revoke a token on GitHub if you suspect misuse. The owner's macOS account and
+Cloudflare credentials stay out of reach, because those belong to a different user.
