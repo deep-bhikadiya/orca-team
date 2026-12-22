@@ -1,3 +1,4 @@
+import { TeamLocked } from '@/components/settings/team/TeamAdminOnly'
 import { createContext, useContext, type ReactNode } from 'react'
 import { ChevronDown, UsersRound } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,6 +20,8 @@ export const ProviderDirectory = createContext<{
   controls: (id: string) => ReactNode
   signIn: (id: string) => ReactNode
   revealAddition: (id: string) => void
+  /** Orca Team: these accounts belong to a server that only its admins may change. */
+  locked: boolean
 } | null>(null)
 
 export function AccountProvider({
@@ -166,7 +169,9 @@ export function AccountProvider({
                       {action}
                     </div>
                   )}
-                  <ProviderName value={name}>{children}</ProviderName>
+                  <TeamLocked locked={directory.locked}>
+                    <ProviderName value={name}>{children}</ProviderName>
+                  </TeamLocked>
                 </AccountSignInTransition>
               </div>
             </Collapse>

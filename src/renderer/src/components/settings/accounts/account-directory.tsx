@@ -1,3 +1,5 @@
+import { TeamAdminsOnlyNote, TeamLocked } from '@/components/settings/team/TeamAdminOnly'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, RefreshCw, Search, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -97,7 +99,11 @@ export function AccountDirectory({
   const claude = useAddAccount(model, 'claude', revealAddition)
   const signIn = (id: string) =>
     id === 'accounts-codex' ? codex.row : id === 'accounts-claude' ? claude.row : null
+  const adminsOnly = useTeamAdminsOnlyNote({ target: model.accountOwner, onServer: true })
   const controls = (id: string) => {
+    if (adminsOnly) {
+      return null
+    }
     const provider =
       id === 'accounts-codex'
         ? 'codex'
@@ -165,7 +171,10 @@ export function AccountDirectory({
         )}
       </div>
       {location}
-      <AccountSwitchingBehavior model={model} automaticSwitching={automaticSwitching} />
+      {adminsOnly && <TeamAdminsOnlyNote>{adminsOnly}</TeamAdminsOnlyNote>}
+      <TeamLocked locked={adminsOnly !== null}>
+        <AccountSwitchingBehavior model={model} automaticSwitching={automaticSwitching} />
+      </TeamLocked>
       {codex.otherHostPrompt}
       {claude.otherHostPrompt}
       {!model.isRemoteAccountScope && !codex.pending && <CodexLoginLinkNotice />}
@@ -212,7 +221,16 @@ export function AccountDirectory({
       )}
       <AccountQuery value={filter}>
         <ProviderDirectory
-          value={{ expanded, reveal, revealAddition, all, searchingSettings, controls, signIn }}
+          value={{
+            expanded,
+            reveal,
+            revealAddition,
+            all,
+            searchingSettings,
+            controls,
+            signIn,
+            locked: adminsOnly !== null
+          }}
         >
           <SettingsGroup bodyRef={body} className="not-has-[[data-provider-result]]:hidden">
             {children}

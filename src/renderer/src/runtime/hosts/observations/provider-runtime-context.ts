@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 
 export function getProviderRuntimeContextKey(
@@ -20,6 +21,16 @@ export function getEnvironmentRuntimeIdentityKey(environmentId: string | null): 
 /** Whether a context key from {@link getEnvironmentRuntimeContextKey} names a paired server. */
 export function isEnvironmentRuntimeContextKey(key: string | null | undefined): boolean {
   return key?.startsWith('runtime:') ?? false
+}
+
+/** The owner that a context key from {@link getEnvironmentRuntimeContextKey} names. */
+export function runtimeContextKeyOwner(key: string | null | undefined): RuntimeClientTarget {
+  return key && isEnvironmentRuntimeContextKey(key)
+    ? {
+        kind: 'environment',
+        environmentId: key.slice('runtime:'.length, key.lastIndexOf('#'))
+      }
+    : { kind: 'local' }
 }
 
 export function hasRemoteProviderRuntime(

@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { TerminalLimitSetting } from './session-management/TerminalLimitSetting'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { useState } from 'react'
@@ -201,7 +202,11 @@ export function TerminalAdvancedSection({
         />
       </SearchableSetting>
 
-      {hostScope ? <TerminalLimitSetting scope={hostScope} /> : null}
+      {hostScope ? (
+        <TeamAdminOnly target={hostScope.target} onServer>
+          <TerminalLimitSetting scope={hostScope} />
+        </TeamAdminOnly>
+      ) : null}
 
       <SearchableSetting
         title={wordSeparatorsLabel}
@@ -265,11 +270,13 @@ export function TerminalAdvancedSection({
       </SearchableSetting>
 
       {hostScope && !isWebClientLocation() ? (
-        <TerminalShellHistorySetting
-          key={hostScope.target.kind === 'environment' ? hostScope.target.environmentId : 'local'}
-          hostScope={hostScope}
-          settings={settings}
-        />
+        <TeamAdminOnly target={hostScope.target}>
+          <TerminalShellHistorySetting
+            key={hostScope.target.kind === 'environment' ? hostScope.target.environmentId : 'local'}
+            hostScope={hostScope}
+            settings={settings}
+          />
+        </TeamAdminOnly>
       ) : null}
 
       {showWindowsPowerShellImplementation &&

@@ -26,6 +26,7 @@ import { BundledSkillInstallStatus } from './BundledSkillInstallStatus'
 import { BundledSkillReplaceHint } from './BundledSkillReplaceHint'
 import { recheckSurfacesAfterAgentSkillInstall } from './agent-skill-recheck-surface-sync'
 import { useTranslate } from '@/i18n/use-translate'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 
 // Bridge provider setup to its separately installed skill so connected agents can read/edit Linear tasks.
 function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
@@ -48,6 +49,11 @@ function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
   const skillInstall = useBundledSkillInstall({
     onFinished: recheckAfterInstall,
     target: activeRuntime.bundledSkillTarget
+  })
+  const installTarget = activeRuntime.bundledSkillTarget
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: installTarget?.kind === 'environment' ? installTarget : undefined,
+    onServer: true
   })
   const { state, ready, install } = skillInstall
   const installing = state.kind === 'installing'
@@ -123,7 +129,7 @@ function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
                 size="xs"
                 className="w-fit"
                 onClick={() => void install([skillName], replacePaths)}
-                disabled={installing || !ready || action.kind === 'loading'}
+                disabled={adminsOnly !== null || installing || !ready || action.kind === 'loading'}
               >
                 {installing ? (
                   <Loader2 className="size-3 animate-spin" />
@@ -148,6 +154,9 @@ function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
               </Button>
             </BundledSkillReplaceHint>
           )}
+          {adminsOnly && showInstall ? (
+            <p className="text-xs text-muted-foreground">{adminsOnly}</p>
+          ) : null}
           <BundledSkillInstallStatus
             install={skillInstall}
             unsupported={unsupported}

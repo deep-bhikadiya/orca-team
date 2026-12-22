@@ -1,3 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { runtimeContextKeyOwner } from '@/runtime/hosts/observations/provider-runtime-context'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useState } from 'react'
 import { JiraConnectDialog } from '@/components/integrations/task-trackers/jira-connect-dialog'
 import { Button } from '@/components/ui/button'
@@ -11,6 +14,10 @@ export function JiraSetupSteps(
 ): React.JSX.Element {
   const t = useTranslate()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: runtimeContextKeyOwner(useAppStoreKey('jiraStatusContextKey')),
+    onServer: true
+  })
 
   return (
     <>
@@ -19,15 +26,19 @@ export function JiraSetupSteps(
           index={1}
           state={getConnectStepState(props)}
           title={t('auto.components.settings.TasksPane.connectJiraTitle', 'Connect Jira')}
-          description={t(
-            'auto.components.settings.TasksPane.connectJiraDescription',
-            'Add a Jira Cloud site or self-hosted instance with an API token or PAT.'
-          )}
+          description={
+            (!props.connected && adminsOnly) ||
+            t(
+              'auto.components.settings.TasksPane.connectJiraDescription',
+              'Add a Jira Cloud site or self-hosted instance with an API token or PAT.'
+            )
+          }
           action={
             <Button
               type="button"
               size="sm"
               variant={props.connected ? 'outline' : 'default'}
+              disabled={!props.connected && adminsOnly !== null}
               onClick={props.connected ? props.onOpenIntegrations : () => setDialogOpen(true)}
             >
               {props.connected

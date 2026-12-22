@@ -1,3 +1,4 @@
+import { useTeamAdminsOnly } from '@/runtime/team/team-admins-only'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -116,9 +117,16 @@ export function QuickCommandsPane({
       ? (selectedRuntimeCommands?.commands ?? [])
       : []
     : (settings.terminalQuickCommands ?? [])
+  const adminsOnly = useTeamAdminsOnly({
+    target: selectedEnvironmentId
+      ? { kind: 'environment', environmentId: selectedEnvironmentId }
+      : undefined
+  })
   const canManageSelectedHost =
     !selectedEnvironmentId ||
-    (selectedRuntimeCommandsAreCurrent && selectedRuntimeCommands?.supported === true)
+    (!adminsOnly &&
+      selectedRuntimeCommandsAreCurrent &&
+      selectedRuntimeCommands?.supported === true)
 
   useEffect(() => {
     if (selectedEnvironmentId) {

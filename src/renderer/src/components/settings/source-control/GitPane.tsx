@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SourceControlGroupOrder } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
@@ -121,14 +122,18 @@ export function GitPane({
 
   const visibleSections = [
     matchesSettingsSearch(searchQuery, getBranchPrefixSearchEntry()) ? (
-      <BranchPrefixSetting
-        // A fresh row per host, so one host's unsaved draft never shows on another.
+      <TeamAdminOnly
         key={`branch-prefix:${runtimeTargetEnvironmentId(hostScope.target) ?? 'local'}`}
-        hostScope={hostScope}
-        settings={settings}
-        updateSettings={updateSettings}
-        displayedGitUsername={displayedGitUsername}
-      />
+        target={hostScope.target}
+      >
+        <BranchPrefixSetting
+          // A fresh row per host, so one host's unsaved draft never shows on another.
+          hostScope={hostScope}
+          settings={settings}
+          updateSettings={updateSettings}
+          displayedGitUsername={displayedGitUsername}
+        />
+      </TeamAdminOnly>
     ) : null,
     matchesSettingsSearch(searchQuery, getJiraIssueKeyCasingSearchEntry()) ? (
       <JiraIssueKeyCasingSetting
@@ -138,12 +143,16 @@ export function GitPane({
       />
     ) : null,
     matchesSettingsSearch(searchQuery, getKeepLocalMainUpToDateSearchEntry()) ? (
-      <KeepLocalMainUpToDateSetting
+      <TeamAdminOnly
         key={`refresh-base-ref:${runtimeTargetEnvironmentId(hostScope.target) ?? 'local'}`}
-        hostScope={hostScope}
-        settings={settings}
-        updateSettings={updateSettings}
-      />
+        target={hostScope.target}
+      >
+        <KeepLocalMainUpToDateSetting
+          hostScope={hostScope}
+          settings={settings}
+          updateSettings={updateSettings}
+        />
+      </TeamAdminOnly>
     ) : null,
     matchesSettingsSearch(searchQuery, getSourceControlGroupOrderSearchEntry()) ? (
       <SourceControlGroupOrderSetting

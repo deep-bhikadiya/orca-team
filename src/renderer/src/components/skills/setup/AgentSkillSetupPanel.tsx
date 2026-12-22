@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { skillPlanHasDetails } from '@/lib/skills/presentation/skill-freshness-display-status'
 import { SkillSetupRow } from './SkillSetupRow'
 import { bundledSkillSetupActionLabel } from './bundled-skill-setup-copy'
@@ -70,6 +71,12 @@ function BundledAgentSkillSetupPanel({
     onFinished: recheckAfterInstall,
     target
   })
+  const activeTarget = useActiveProjectSkillRuntime().bundledSkillTarget
+  const installTarget = target === undefined ? activeTarget : target
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: installTarget?.kind === 'environment' ? installTarget : undefined,
+    onServer: true
+  })
   const { state, ready, install } = skillInstall
   const installing = state.kind === 'installing'
   const activeSkillNames = installed ? (installedSkillNames ?? skillNames) : skillNames
@@ -133,7 +140,13 @@ function BundledAgentSkillSetupPanel({
             variant={installVariant}
             size="sm"
             onClick={startInstall}
-            disabled={installDisabled || installing || !ready || action.kind === 'loading'}
+            disabled={
+              installDisabled ||
+              adminsOnly !== null ||
+              installing ||
+              !ready ||
+              action.kind === 'loading'
+            }
           >
             {installing ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -171,6 +184,9 @@ function BundledAgentSkillSetupPanel({
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           {t('auto.components.settings.AgentSkillSetupPanel.c689392435', 'Re-check')}
         </Button>
+      ) : null}
+      {adminsOnly ? (
+        <p className="basis-full text-[12px] leading-snug text-muted-foreground">{adminsOnly}</p>
       ) : null}
       {ready ? null : (
         <p className="basis-full text-[12px] leading-snug text-muted-foreground">

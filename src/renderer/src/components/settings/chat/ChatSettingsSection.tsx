@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useTranslate } from '@/i18n/use-translate'
 import { AppearanceChatSection } from '../appearance/chat/AppearanceChatSection'
 import { ChatBehaviorSetting } from './ChatBehaviorSetting'
@@ -122,17 +123,19 @@ export function ChatSettingsSection({
             forceVisible={showAllBehavior}
           />
           {showDesktopOnlySettings ? (
-            <ChatNamingSetting
-              key={chatPromptDiscardSignal}
-              settings={settings}
-              updateSettings={updateSettings}
-              writeSourceControlAiSettings={writeSourceControlAiSettings}
-              hostScope={hostScope}
-              onDirtyChange={onChatPromptDirtyChange}
-              forceVisible={
-                matchesSettingsSearch(query, [{ title }]) || hasUnsavedChatPromptChanges
-              }
-            />
+            <TeamAdminOnly target={hostScope.target}>
+              <ChatNamingSetting
+                key={chatPromptDiscardSignal}
+                settings={settings}
+                updateSettings={updateSettings}
+                writeSourceControlAiSettings={writeSourceControlAiSettings}
+                hostScope={hostScope}
+                onDirtyChange={onChatPromptDirtyChange}
+                forceVisible={
+                  matchesSettingsSearch(query, [{ title }]) || hasUnsavedChatPromptChanges
+                }
+              />
+            </TeamAdminOnly>
           ) : null}
         </>
       ) : null}

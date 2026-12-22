@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { taskProviderErrorMessage } from '@/lib/work-items/task-provider-error-copy'
 import { UnsealedCredentialNotice } from '../../provider-accounts/UnsealedCredentialNotice'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -64,9 +65,11 @@ export function JiraIntegrationCard({
   const ofPicked = usePickedHostJiraConnection(
     pickedIsDefault || pickedConnection ? NO_PICKED_HOST : hostScope
   )
+  const connection = pickedIsDefault ? ofDefault : (pickedConnection ?? ofPicked)
+  const adminsOnly = useTeamAdminsOnlyNote({ target: picked ?? defaultHost, onServer: true })
   return (
     <JiraIntegrationCardView
-      connection={pickedIsDefault ? ofDefault : (pickedConnection ?? ofPicked)}
+      connection={adminsOnly ? { ...connection, writeBlockedNote: adminsOnly } : connection}
     />
   )
 }

@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { StatsPane } from '../../stats/StatsPane'
 import { AppearancePane } from '../appearance/AppearancePane'
 import { ChatSettingsSection } from '../chat/ChatSettingsSection'
@@ -132,7 +133,9 @@ export function renderNotificationsSettingsSection(
       {!view.isSectionMounted('notifications') ? null : !model.settingsHostScope.available ? (
         <SettingsHostScopeUnavailableNotice />
       ) : model.settingsHostScope.target.kind === 'environment' ? (
-        <ServerNotificationsPane environmentId={model.settingsHostScope.target.environmentId} />
+        <TeamAdminOnly target={model.settingsHostScope.target}>
+          <ServerNotificationsPane environmentId={model.settingsHostScope.target.environmentId} />
+        </TeamAdminOnly>
       ) : (
         <NotificationsPane settings={model.settings} updateSettings={model.updateSettings} />
       )}
