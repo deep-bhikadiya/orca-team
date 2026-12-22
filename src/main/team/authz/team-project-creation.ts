@@ -82,7 +82,9 @@ async function spellings(path: string): Promise<string[]> {
 }
 
 /** Every folder a project already uses, by project. */
-export async function projectFolders(runtime: Runtime): Promise<{ project: string; path: string }[]> {
+export async function projectFolders(
+  runtime: Runtime
+): Promise<{ project: string; path: string }[]> {
   const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
   const known = [
     ...runtime.listRepos().map((repo) => ({ project: repo.id, path: repo.path })),

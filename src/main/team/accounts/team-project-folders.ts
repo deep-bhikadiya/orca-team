@@ -79,7 +79,9 @@ export class TeamProjectFolders {
     }
     if (!this.reported.has(path)) {
       this.reported.add(path)
-      console.warn(`[team] ${path} is not opened to people's own accounts: keep each project in its own folder under ${this.deps.roots.join(' or ')}`)
+      console.warn(
+        `[team] ${path} is not opened to people's own accounts: keep each project in its own folder under ${this.deps.roots.join(' or ')}`
+      )
     }
   }
 
@@ -95,9 +97,32 @@ export class TeamProjectFolders {
       this.applied.delete(path)
       await this.run(SETFACL, ['--set', gateEntries([]), '--', path])
       await this.run(FIND, [
-        path, '-xdev', '-mindepth', '1', '-user', String(process.getuid?.()),
-        '(', '-type', 'd', '-exec', SETFACL, '-m', `u::rwx,g::rwx,o::rwx,${INHERITED}`, '--', '{}', '+',
-        '-o', '-type', 'f', '-exec', '/bin/chmod', 'u+rw,go+rwX', '--', '{}', '+', ')'
+        path,
+        '-xdev',
+        '-mindepth',
+        '1',
+        '-user',
+        String(process.getuid?.()),
+        '(',
+        '-type',
+        'd',
+        '-exec',
+        SETFACL,
+        '-m',
+        `u::rwx,g::rwx,o::rwx,${INHERITED}`,
+        '--',
+        '{}',
+        '+',
+        '-o',
+        '-type',
+        'f',
+        '-exec',
+        '/bin/chmod',
+        'u+rw,go+rwX',
+        '--',
+        '{}',
+        '+',
+        ')'
       ])
     }
     await this.run(SETFACL, ['--set', gateEntries(accounts), '--', path])

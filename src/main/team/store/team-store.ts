@@ -8,6 +8,7 @@ import { migrateSqliteSchema, sqliteSchemaAccess } from '../../sqlite/sqlite-sch
 import type { TeamPermission } from './team-permissions'
 import * as auth from './team-store-auth'
 import { TeamStoreError } from './team-store-error'
+import { ensureUserAccounts } from './team-store-accounts'
 import * as grants from './team-store-grants'
 import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
 import type {
@@ -202,7 +203,7 @@ export class TeamStore {
     return grants.listTerminalOwners(this.db)
   }
   ensureUserAccounts() {
-    return grants.ensureUserAccounts(this.db, this.clock())
+    return ensureUserAccounts(this.db, this.clock())
   }
   setGithubConnection(input: Omit<grants.TeamGithubConnection, 'connectedAt'>) {
     return grants.setGithubConnection(this.db, input, this.clock())
