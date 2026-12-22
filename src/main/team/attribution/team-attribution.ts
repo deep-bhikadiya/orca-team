@@ -48,6 +48,11 @@ export function setTeamSessionEnv(
   extraEnvFor = next
 }
 
+/** What a program running for this person needs to act as them. */
+export function teamPersonEnv(person: TeamDirectoryUser): Record<string, string> {
+  return { ...extraEnvFor?.(person), ...teamAttributionEnv(person) }
+}
+
 let recordStart: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null = null
 
 /** Team mode records each terminal or agent start in the audit log. */
@@ -72,6 +77,6 @@ export function withTeamAttribution<
   recordStart?.(person, args.preAllocatedHandle)
   return {
     ...args,
-    env: { ...args.env, ...extraEnvFor?.(person), ...teamAttributionEnv(person) }
+    env: { ...args.env, ...teamPersonEnv(person) }
   }
 }
