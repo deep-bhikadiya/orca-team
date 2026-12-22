@@ -8,6 +8,7 @@
 - The container runs without administrator rights, listens on the host's loopback only, and can't reach
   the host or the local network.
 - New `orca-team` command in the container: create the owner, invite people and list members.
+- New page `/team/github`, where each member connects, checks and disconnects their own GitHub account.
 - Sign-in limits count each visitor separately behind a proxy named in `ORCA_TEAM_TRUSTED_PROXIES`.
 - The Linux server never updates itself to stock Orca.
 
