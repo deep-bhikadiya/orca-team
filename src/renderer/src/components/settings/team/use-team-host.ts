@@ -35,7 +35,7 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
   // A browser is served by its one server, which answers its local calls.
   const isWebClient = isWebClientLocation()
   const hostIds = useAppStoreKey('runtimeEnvironments', (environments) =>
-    isWebClient ? '' : environments.map((environment) => environment.id).join('\n')
+    environments.map((environment) => environment.id).join('\n')
   )
   const targets = useMemo<RuntimeClientTarget[]>(
     () =>
@@ -73,16 +73,20 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
         })
     }
     targets.forEach(probe)
-    const unsubscribe = targets.flatMap((target) =>
-      target.kind === 'environment'
-        ? [subscribeRuntimeHostContactRegained(target.environmentId, () => probe(target))]
-        : []
-    )
+    // The server drops a person's connections when what they may do changes, so ask again each time.
+    const unsubscribe = hostIds
+      .split('\n')
+      .filter(Boolean)
+      .map((environmentId) =>
+        subscribeRuntimeHostContactRegained(environmentId, () =>
+          probe(isWebClient ? { kind: 'local' } : { kind: 'environment', environmentId })
+        )
+      )
     return () => {
       live = false
       unsubscribe.forEach((stop) => stop())
     }
-  }, [enabled, targets])
+  }, [enabled, hostIds, isWebClient, targets])
 
   return useMemo(
     () => targets.flatMap((target) => hosts.get(getRuntimeTargetHostId(target)) ?? []),

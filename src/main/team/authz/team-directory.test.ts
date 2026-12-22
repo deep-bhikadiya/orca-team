@@ -54,4 +54,11 @@ describe('TeamDirectory.replace', () => {
     expect(directory.replace([ann], [], [], { grants })).toEqual(['ann'])
     expect(directory.replace([ann], [], [], { grants: [] })).toEqual(['ann'])
   })
+
+  it('names everyone of a role whose permissions changed', () => {
+    const directory = new TeamDirectory()
+    const people = [user('ann', 'member'), user('sam', 'admin')]
+    directory.replace(people, [], [], {}, { admin: ['members.invite'], member: [] })
+    expect(directory.replace(people, [], [], {}, { admin: [], member: [] })).toEqual(['sam'])
+  })
 })

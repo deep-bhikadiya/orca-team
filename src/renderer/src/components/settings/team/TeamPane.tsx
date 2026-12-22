@@ -9,11 +9,13 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { TeamInvite, TeamUser } from '../../../../../shared/team/team-records'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import {
+  canListTeamPeople,
   readTeamPeople,
   resetTeamAccess,
   revokeTeamInvite,
   setTeamRole,
-  setTeamStatus
+  setTeamStatus,
+  teamAllows
 } from './team-client'
 import { TeamActivity } from './TeamActivity'
 import { TeamDevices } from './TeamDevices'
@@ -21,6 +23,7 @@ import { TeamInviteDialog } from './TeamInviteDialog'
 import { TeamLinkDialog, type TeamLinkShown } from './TeamLinkDialog'
 import { teamRoleLabel, TeamMemberRow, type TeamMemberAction } from './TeamMemberRow'
 import { TeamProjectsDialog } from './TeamProjectsDialog'
+import { TeamRoles } from './TeamRoles'
 import type { TeamHost } from './use-team-host'
 
 type People = { members: TeamUser[]; invites: TeamInvite[] }
@@ -31,6 +34,9 @@ const messageOf = (error: unknown): string =>
 
 export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
   const { target, me } = host
+  const canList = canListTeamPeople(me)
+  const canInvite = teamAllows(me, 'members.invite')
+  const canSetRoles = teamAllows(me, 'members.roles.manage')
   const t = useTranslate()
   const locale = useIntlLocale()
   const confirm = useConfirmationDialog()
@@ -45,7 +51,7 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
   const reload = useCallback(async (): Promise<void> => {
     const read = ++reads.current.latest
     try {
-      const next = await readTeamPeople(target)
+      const next = await readTeamPeople(target, { list: canList, invite: canInvite })
       if (reads.current.latest === read) {
         setPeople(next)
         setFailure(null)
@@ -55,7 +61,7 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
         setFailure(messageOf(error))
       }
     }
-  }, [target])
+  }, [target, canList, canInvite])
 
   useEffect(() => {
     const scope = reads.current
@@ -163,29 +169,42 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
     )
   }
 
+  const inviteButton = canInvite ? (
+    <Button size="sm" onClick={() => setDialog({ kind: 'invite' })}>
+      <UserPlus />
+      {t('settings.team.action.invite', 'Invite')}
+    </Button>
+  ) : null
   return (
     <div className="space-y-6">
-      <SettingsGroup
-        title={t('settings.team.people', 'People')}
-        action={
-          <Button size="sm" onClick={() => setDialog({ kind: 'invite' })}>
-            <UserPlus />
-            {t('settings.team.action.invite', 'Invite')}
-          </Button>
-        }
-      >
-        {people.members.map((member) => (
-          <TeamMemberRow
-            key={member.id}
-            member={member}
-            isSelf={member.id === me.user.id}
-            busy={busyId === member.id}
-            onAction={(action) => void act(member, action)}
-          />
-        ))}
-      </SettingsGroup>
-      {people.invites.length > 0 ? (
-        <SettingsGroup title={t('settings.team.invites', 'Open invites')}>
+      {canList ? (
+        <SettingsGroup title={t('settings.team.people', 'People')} action={inviteButton}>
+          {people.members.map((member) => (
+            <TeamMemberRow
+              key={member.id}
+              member={member}
+              isSelf={member.id === me.user.id}
+              busy={busyId === member.id}
+              can={{
+                projects: teamAllows(me, 'access.projects.manage'),
+                role: canSetRoles,
+                people: teamAllows(me, 'members.manage')
+              }}
+              onAction={(action) => void act(member, action)}
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
+      {canInvite && (people.invites.length > 0 || !canList) ? (
+        <SettingsGroup
+          title={t('settings.team.invites', 'Open invites')}
+          action={canList ? undefined : inviteButton}
+        >
+          {people.invites.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              {t('settings.team.noInvites', 'Nobody is waiting to join.')}
+            </p>
+          ) : null}
           {people.invites.map((invite) => (
             <div
               key={invite.id}
@@ -209,7 +228,7 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={busyId === invite.id}
+                disabled={busyId === invite.id || (invite.role === 'admin' && !canSetRoles)}
                 onClick={() => void run(invite.id, () => revokeTeamInvite(target, invite.id))}
               >
                 {t('settings.team.action.withdraw', 'Withdraw')}
@@ -218,13 +237,13 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
           ))}
         </SettingsGroup>
       ) : null}
-      {me.permissions.includes('devices.manage') ? (
-        <TeamDevices host={host} whose="others" />
-      ) : null}
-      {me.permissions.includes('team.audit.read') ? <TeamActivity target={target} /> : null}
+      {me.user.role === 'owner' ? <TeamRoles target={target} /> : null}
+      {teamAllows(me, 'devices.manage') ? <TeamDevices host={host} whose="others" /> : null}
+      {teamAllows(me, 'team.audit.read') ? <TeamActivity target={target} /> : null}
       {dialog?.kind === 'invite' ? (
         <TeamInviteDialog
           target={target}
+          canInviteAdmins={canSetRoles}
           onClose={() => setDialog(null)}
           onCreated={(created) => {
             setDialog(null)
