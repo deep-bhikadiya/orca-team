@@ -1,7 +1,8 @@
 // Orca Team: Cloudflare Access tokens entered in the desktop app, sealed with the OS keychain.
-import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
+import { renameFileWithWindowsRetryAsync } from '../../../shared/file-write/windows-retry-file-operations'
 import { getSecretStore, hasSecretStore } from '../../../shared/secure-storage/secret-store'
 import {
   edgeAccessFileEntry,
@@ -130,7 +131,7 @@ export class EdgeAccessStore {
       if (entry) {
         entries.push(entry)
       }
-      await writeSecureFileAsync(this.path, JSON.stringify({ version: 1, entries }, null, 2))
+      await writePrivateFile(this.path, JSON.stringify({ version: 1, entries }, null, 2))
       this.entries = entries
     })
     this.saving = next.catch(() => undefined)
@@ -139,6 +140,18 @@ export class EdgeAccessStore {
 
   private publish(): void {
     setAppEdgeAccessEntries([...this.opened.values()])
+  }
+}
+
+/** Replaces the file in one step, readable only by this user. */
+async function writePrivateFile(path: string, contents: string): Promise<void> {
+  const staged = `${path}.${randomUUID()}.tmp`
+  try {
+    await writeFile(staged, contents, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+    await renameFileWithWindowsRetryAsync(staged, path)
+  } catch (error) {
+    await rm(staged, { force: true })
+    throw error
   }
 }
 

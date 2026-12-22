@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,8 +43,10 @@ afterEach(async () => {
 it('sends a saved token to its own host after a restart, and never writes the secret in the clear', async () => {
   const status = await EdgeAccessStore.in(folder).save(TOKEN)
   expect(JSON.stringify(status)).not.toContain(TOKEN.clientSecret)
-  const onDisk = await readFile(join(folder, 'team-edge-access.json'), 'utf8')
-  expect(onDisk).not.toContain(TOKEN.clientSecret)
+  const file = join(folder, 'team-edge-access.json')
+  expect(await readFile(file, 'utf8')).not.toContain(TOKEN.clientSecret)
+  // Windows has no such mode bits.
+  expect(process.platform === 'win32' ? 0 : (await stat(file)).mode & 0o077).toBe(0)
 
   const restarted = EdgeAccessStore.in(folder)
   await restarted.load()
