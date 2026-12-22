@@ -76,6 +76,10 @@ asks for the current one, and signs you out on your other browsers and devices. 
 toward the same limit as sign-in. If you forgot your password, ask an admin to reset your access; the
 owner resets theirs [on the server](#resetting-the-owners-password).
 
+In the browser, **Log out** is there and at the end of the menu on the Settings icon. It ends this
+sign-in on the server, so the old connection is refused, and clears everything Orca keeps in this
+browser, its display preferences included. Your other browsers and devices stay signed in.
+
 ## What each role may do
 
 | Role   | Projects, terminals, agents | Settings, accounts, skills, plugins, updates, SSH, server management |

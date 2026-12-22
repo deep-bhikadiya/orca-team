@@ -3571,7 +3571,16 @@
         "password": "password",
         "email": "email",
         "role": "role",
-        "signedIn": "signed in"
+        "signedIn": "signed in",
+        "logOut": "log out"
+      },
+      "logOut": {
+        "action": "Log out",
+        "unsaved": "Log out without saving?",
+        "unsavedDetail": "Some open files have changes that are not saved. Logging out discards them.",
+        "unreachable": "The server didn't answer",
+        "unreachableDetail": "You can still log out here, but the server keeps this sign-in until it is ended there.",
+        "anyway": "Log out here"
       }
     }
   },

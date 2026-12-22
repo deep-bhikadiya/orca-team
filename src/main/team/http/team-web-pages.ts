@@ -75,6 +75,26 @@ const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 // The desktop app and CLI pair with a code; the browser opens Orca Web directly.
 const forApp = new URLSearchParams(location.search).get('for') === 'app';
 const modeLink = document.getElementById('mode-link');
+// Orca keeps the signed-in person's data in this browser's storage. It goes when they log out, and
+// before someone else signs in.
+const PERSON_KEY = 'orca.team.userId';
+async function forgetPerson() {
+  localStorage.clear();
+  sessionStorage.clear();
+  const databases = indexedDB.databases ? await indexedDB.databases().catch(() => []) : [];
+  const deleted = databases.map(({ name }) => new Promise((resolve) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = request.onerror = request.onblocked = resolve;
+  }));
+  await Promise.race([Promise.all(deleted), new Promise((resolve) => setTimeout(resolve, 1000))]);
+}
+let forgotten = Promise.resolve();
+// The stored connection is checked too: a link from elsewhere must not log anyone out.
+if (new URLSearchParams(location.search).has('signed-out') &&
+  !localStorage.getItem('orca.web.runtimeEnvironment.v1')) {
+  document.querySelector('p.lead').textContent = 'You are logged out.';
+  forgotten = forgetPerson();
+}
 if (modeLink && forApp) {
   modeLink.textContent = 'Signing in from this browser?';
   modeLink.href = '/team/sign-in';
@@ -111,6 +131,11 @@ form.addEventListener('submit', async (event) => {
       return;
     }
     if (!result.webClientUrl) throw new Error('This server has no browser client. Use the Orca desktop app.');
+    await forgotten;
+    if (localStorage.getItem(PERSON_KEY) !== result.user.id) {
+      await forgetPerson();
+      localStorage.setItem(PERSON_KEY, result.user.id);
+    }
     location.replace(result.webClientUrl);
   } catch (e) {
     error.textContent = e.message;

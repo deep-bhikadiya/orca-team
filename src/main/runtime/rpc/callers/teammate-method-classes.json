@@ -1364,6 +1364,7 @@
     "worktree.releaseBotHome",
     "worktree.resolveCallerParent",
     "team.account.changePassword",
+    "team.account.signOut",
     "team.invites.create",
     "team.invites.list",
     "team.invites.revoke",

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
@@ -25,6 +25,7 @@ function remote(store: TeamStore): TeamStoreRemote {
 describe('team account', () => {
   let store: TeamStore
   afterEach(() => {
+    vi.useRealTimers()
     setTeamRuntime(null)
     setActiveTeamDirectory(null)
     store.dispose()
@@ -75,19 +76,13 @@ describe('team account', () => {
       grants: [],
       teamDeviceIds: ['mia-browser-key', 'mia-here', undefined]
     }
+    const call = (method: string, params?: unknown) =>
+      dispatcher.dispatch({ id: '1', authToken: '', method, params }, { callerScope })
     const change = (currentPassword: string, newPassword = 'second-password') =>
-      dispatcher.dispatch(
-        {
-          id: '1',
-          authToken: '',
-          method: 'team.account.changePassword',
-          params: { currentPassword, newPassword }
-        },
-        { callerScope }
-      )
+      call('team.account.changePassword', { currentPassword, newPassword })
     const matches = (password: string) =>
       verifyTeamPassword(password, store.getPasswordHash(mia.id))
-    return { mia, other, revoked, change, matches }
+    return { mia, other, revoked, call, change, matches }
   }
 
   it('changes the caller’s password and ends their other sign-ins, not this one or anyone else’s', async () => {
@@ -109,5 +104,16 @@ describe('team account', () => {
     expect((await change('first-password')).ok).toBe(false)
     expect(await matches('first-password')).toBe(true)
     expect(revoked).toEqual([])
+  })
+
+  it('signs out the calling device on the server and leaves the person’s others alone', async () => {
+    vi.useFakeTimers()
+    const { mia, revoked, call } = await setUp()
+    expect((await call('team.account.signOut')).ok).toBe(true)
+    expect(store.userIdForDevice('mia-here')).toBeNull()
+    expect(store.userIdForDevice('mia-elsewhere')).toBe(mia.id)
+    expect(store.listSessions(mia.id).map((session) => session.deviceId)).toEqual(['mia-elsewhere'])
+    vi.runAllTimers()
+    expect(revoked).toEqual(['mia-here'])
   })
 })

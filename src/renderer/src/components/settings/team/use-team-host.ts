@@ -9,7 +9,8 @@ import { canManageTeam, readTeamMe, type TeamMe } from './team-client'
 
 export type TeamHost = { target: RuntimeClientTarget; me: TeamMe }
 
-const NO_HOSTS: ReadonlyMap<string, TeamHost> = new Map()
+/** The last answers, so a menu that opens again shows its row at once. */
+let knownHosts: ReadonlyMap<string, TeamHost> = new Map()
 
 /** The picked host if it is one of these team servers, else the first. */
 export function pickTeamHost(
@@ -46,7 +47,7 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
             .map((environmentId) => ({ kind: 'environment', environmentId })),
     [hostIds, isWebClient]
   )
-  const [hosts, setHosts] = useState(NO_HOSTS)
+  const [hosts, setHosts] = useState(knownHosts)
 
   useEffect(() => {
     if (!enabled) {
@@ -60,15 +61,14 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
         .then((me) => {
           if (live) {
             const key = getRuntimeTargetHostId(target)
-            setHosts((current) => {
-              const next = new Map(current)
-              if (me) {
-                next.set(key, { target, me })
-              } else {
-                next.delete(key)
-              }
-              return next
-            })
+            const next = new Map(knownHosts)
+            if (me) {
+              next.set(key, { target, me })
+            } else {
+              next.delete(key)
+            }
+            knownHosts = next
+            setHosts(next)
           }
         })
     }

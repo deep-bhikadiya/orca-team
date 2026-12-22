@@ -1,15 +1,18 @@
 // Settings › Your account: the signed-in person on a team server. Each part is its own group.
 import React, { useState } from 'react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { teamRoleLabel } from '../TeamMemberRow'
 import type { TeamHost } from '../use-team-host'
 import { TeamPasswordDialog } from './TeamPasswordDialog'
+import { useTeamLogOut } from './use-team-log-out'
 
 export function TeamAccountPane({ host }: { host: TeamHost }): React.JSX.Element {
   const { target, me } = host
   const t = useTranslate()
+  const { logOut, loggingOut } = useTeamLogOut()
   const [changingPassword, setChangingPassword] = useState(false)
   return (
     <div className="space-y-6">
@@ -22,6 +25,11 @@ export function TeamAccountPane({ host }: { host: TeamHost }): React.JSX.Element
           <span className="shrink-0 text-xs text-muted-foreground">
             {teamRoleLabel(me.user.role, t)}
           </span>
+          {isWebClientLocation() ? (
+            <Button variant="outline" size="sm" disabled={loggingOut} onClick={() => void logOut()}>
+              {t('settings.teamAccount.logOut.action', 'Log out')}
+            </Button>
+          ) : null}
         </div>
         <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
           <span className="min-w-0 flex-1">
