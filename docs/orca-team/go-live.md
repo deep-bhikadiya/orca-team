@@ -1,9 +1,9 @@
-# Going live with Orca Team v0.1.0
+# Going live with Orca Team v0.1.1
 
 The order to switch the Mac mini from stock Orca to a team server. Each step can be checked before the
 next, and each has its own rollback in the linked guide.
 
-1. **Install the release** (`orca-team-v0.1.0`) with the deploy script, still as the current owner
+1. **Install the release** (`orca-team-v0.1.1` or later) with the deploy script, still as the current owner
    service: [release-and-rollback.md](release-and-rollback.md). Nothing changes for users yet:
    without `ORCA_TEAM_MODE` the server behaves like stock Orca, and pairings keep working.
 2. **Move the server to the service user** `orca-agent`:
