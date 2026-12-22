@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TeamAccessNoticesFrame } from '../../../shared/team/team-access'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory } from '../authz/team-directory'
-import { TeamAccessNotices, withProjectNotice } from './team-access-notices'
+import { TeamAccessNotices, addStoppedNotices, withProjectNotice } from './team-access-notices'
 
 const person = (id: string, role: TeamUser['role']): TeamUser => ({
   id,
@@ -65,6 +65,24 @@ describe('team access notices', () => {
     await change('project-added', 'sam', 'folder:beta')
     await change('project-removed', 'mia', 'folder:alpha')
     expect(told).toEqual(['mia project-added Beta', 'mia project-removed Alpha'])
+  })
+
+  it('names what was stopped, a chat or a terminal, and skips projects that are gone', () => {
+    const notices = new TeamAccessNotices()
+    const pane = '6de6e05e-d702-4084-9022-a5e75735fe95:2d21e82d-e5ee-4883-b154-5c98e19a56b6'
+    const work = [
+      { key: '2d21e82d-e5ee-4883-b154-5c98e19a56b6', project: 'repo-a' },
+      { key: pane, project: 'repo-a' },
+      { key: pane, project: 'gone' }
+    ]
+    addStoppedNotices(notices, 'mia', work, (id) => (id === 'repo-a' ? 'Alpha' : null))
+    const frames: TeamAccessNoticesFrame[] = []
+    notices.watch('mia', (frame) => frames.push(frame))
+    expect(frames[0].notices).toHaveLength(2)
+    expect(frames[0].notices).toMatchObject([
+      { kind: 'stopped', what: 'agent', projectName: 'Alpha' },
+      { kind: 'stopped', what: 'terminal', projectName: 'Alpha' }
+    ])
   })
 })
 
