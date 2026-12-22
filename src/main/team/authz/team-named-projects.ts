@@ -3,6 +3,8 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveAgentConversation } from '../../runtime/agent-conversations/agent-conversation-address'
 import { agentConversationPlaces } from '../../runtime/agent-conversations/agent-conversation-list'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
+import { runtimeBrowserEngineWorktreeIdForTab } from '../../runtime/browser/installation/runtime-browser-commands-factory'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 
 type Row = Record<string, unknown>
@@ -14,6 +16,8 @@ export type NamedInCall = {
   /** Workspaces named by path, branch, name or issue: only the runtime knows whose they are. */
   selectors: string[]
   chats: string[]
+  /** Browser pages. */
+  pages: string[]
   /** Agents `agent.show|read|send|wait` address by Orca session id: a chat, or one in a terminal. */
   agents: string[]
   /** The call types into the agent, so watching its terminal isn't enough. */
@@ -32,13 +36,29 @@ export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   'workspaceKey'
 ])
 const REPO_FIELDS: ReadonlySet<string> = new Set(['repo', 'repoId', 'repoIds'])
+const PAGE_FIELDS: ReadonlySet<string> = new Set(['page', 'browserPageId'])
+/** A computer that shows pages itself reports on them under its own lease. */
+const PAGE_CALL = /^browser\.(?!clientHost\.)/
+/** Browser calls about no page. Any other that names none acts on whichever page was used last. */
+const PAGELESS =
+  /^browser\.(profile|extension|identity|clientHost|download|releaseDownload|readPrint|releasePrint|pagePromptAnswer|fileChooserAnswer|screencast\.(ack|unsubscribe))/
+
+/** A browser call that leaves open whose page it means. */
+export function namesNoPage(method: string, named: NamedInCall): boolean {
+  return (
+    method.startsWith('browser.') &&
+    !PAGELESS.test(method) &&
+    named.projects.length + named.selectors.length + named.pages.length === 0
+  )
+}
+
 const CHAT_FIELDS: ReadonlySet<string> = new Set(['sessionId', 'sessionIds'])
 // These name their own services' workspaces, repos and projects in the same fields.
 const OTHER_SERVICES = /^(linear|jira|bots|google|connector|github\.project)\./
 const MAX_DEPTH = 6
 
 export function namedInCall(method: string, params: unknown): NamedInCall {
-  const named: NamedInCall = { projects: [], selectors: [], chats: [], agents: [] }
+  const named: NamedInCall = { projects: [], selectors: [], chats: [], pages: [], agents: [] }
   const foreign = OTHER_SERVICES.test(method)
   const read = (field: string, value: string): void => {
     if (WORKSPACE_FIELDS.has(field)) {
@@ -52,6 +72,8 @@ export function namedInCall(method: string, params: unknown): NamedInCall {
       named.projects.push(`folder:${value}`)
     } else if (CHAT_FIELDS.has(field)) {
       named.chats.push(value)
+    } else if (PAGE_FIELDS.has(field) && PAGE_CALL.test(method)) {
+      named.pages.push(value)
     } else if (!foreign && value && REPO_FIELDS.has(field)) {
       named.projects.push(value.startsWith('id:') ? value.slice(3) : value)
     }
@@ -91,27 +113,27 @@ export function projectOfChat(sessionId: string): string | undefined {
   return projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
 }
 
-/** An agent addressed by id is the member's when its chat's project is, or when it runs in a terminal of
- *  one of their projects that they may see. */
-async function agentIsTheirs(
+/** Whose an agent addressed by id is: the member's when its chat's project is, or when it runs in a terminal of
+ *  one of their projects that they may see. `unknown` for one this server can't find. */
+export async function agentReach(
   id: string,
   runtime: OrcaRuntimeService,
   member: Reach,
   drives: boolean
-): Promise<boolean> {
+): Promise<'theirs' | 'others' | 'unknown'> {
   const agent = await resolveAgentConversation(runtime, id).catch(() => null)
   if (!agent) {
-    return true
+    return 'unknown'
   }
   if (agent.kind === 'chat') {
     const workspace = agent.record.location.workspaceId
-    return (
-      member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) &&
+    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) &&
       !(drives && member.isAnothers(agent.record.sessionId))
-    )
+      ? 'theirs'
+      : 'others'
   }
   const places = await agentConversationPlaces(runtime, agent)
-  return places.some((place) => {
+  const seen = places.some((place) => {
     const access = member.terminal(runtime.getTerminalHandleForPaneKey(place.paneKey) ?? undefined)
     return (
       member.has(projectOfWorktree(place.worktreeId)) &&
@@ -119,6 +141,15 @@ async function agentIsTheirs(
       !(drives && access === 'view')
     )
   })
+  return seen ? 'theirs' : 'others'
+}
+
+/** The project of a browser page, open on the server or on someone's own computer. */
+export function projectOfPage(pageId: string, runtime: OrcaRuntimeService): string | undefined {
+  const workspace =
+    runtimeBrowserEngineWorktreeIdForTab(pageId) ??
+    getRuntimeBrowserPageRegistry(runtime).getPage(pageId)?.workspaceId
+  return projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
 }
 
 type Reach = {
@@ -130,7 +161,7 @@ type Reach = {
 /** Whether a workspace, chat or agent the call names belongs to a project the member doesn't have. One that
  *  resolves to nothing is left to the call, which reports it as missing. */
 export async function namesOtherProject(
-  { selectors, chats, agents, drivesAgent }: NamedInCall,
+  { selectors, chats, pages, agents, drivesAgent }: NamedInCall,
   runtime: OrcaRuntimeService,
   member: Reach
 ): Promise<boolean> {
@@ -138,8 +169,17 @@ export async function namesOtherProject(
   if (chats.some((chat) => projectOfChat(chat) !== undefined && !has(projectOfChat(chat)))) {
     return true
   }
+  if (
+    pages.some((page) => {
+      const project = projectOfPage(page, runtime)
+      // One this server can't place is nobody's to use.
+      return !has(project)
+    })
+  ) {
+    return true
+  }
   for (const agent of agents) {
-    if (!(await agentIsTheirs(agent, runtime, member, drivesAgent === true))) {
+    if ((await agentReach(agent, runtime, member, drivesAgent === true)) === 'others') {
       return true
     }
   }

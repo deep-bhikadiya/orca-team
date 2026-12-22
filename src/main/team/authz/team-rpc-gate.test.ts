@@ -66,6 +66,21 @@ describe('team RPC gate', () => {
     )
   })
 
+  it("lets members use the server's shared connections, not change them", () => {
+    const directory = new TeamDirectory()
+    directory.replace(
+      [user('mem', 'member'), user('adm', 'admin')],
+      [link('mem-device', 'mem'), link('adm-device', 'adm')]
+    )
+    setActiveTeamDirectory(directory)
+    for (const method of ['mcpServers.add', 'mcpServers.signOut', 'ssh.updateTarget']) {
+      expect(denyTeamRpcCall(['mem-device'], method, 'workspace')).toContain('admins')
+      expect(denyTeamRpcCall(['adm-device'], method, 'workspace')).toBeNull()
+    }
+    expect(denyTeamRpcCall(['mem-device'], 'mcpServers.list', 'workspace')).toBeNull()
+    expect(denyTeamRpcCall(['mem-device'], 'ssh.listTargets', 'workspace')).toBeNull()
+  })
+
   it('cuts off suspended or removed people and revoked devices entirely', () => {
     const directory = new TeamDirectory()
     directory.replace(

@@ -68,7 +68,7 @@ export function checkPeerAccess<P>(
   return (params && typeof params === 'object' ? values : params) as P
 }
 
-function subjectsOf(value: unknown): string[] {
+export function subjectsOf(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === 'string')
   }

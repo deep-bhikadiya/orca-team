@@ -7,19 +7,26 @@ import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
-import { namedInCall, namesOtherProject, type NamedInCall } from './team-named-projects'
+import {
+  namedInCall,
+  namesNoPage,
+  namesOtherProject,
+  type NamedInCall
+} from './team-named-projects'
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { actsInAnothersChat } from './team-chat-scope'
 import { withTeamPathScope } from './team-path-scope'
+import { withTeamOrchestration } from './team-orchestration-scope'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
   admitSessionContent,
   carriesSessionContent,
   narrowSessionContent
 } from './team-session-content'
+import { carriesSessionStatus, layoutNarrower, narrowSessionStatus } from './team-session-status'
 import {
   endsAnothersSession,
   terminalsEndedBy,
@@ -139,7 +146,10 @@ function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
   member: Membership
 ): M {
   const ended = terminalsEndedBy(method.name, params)
-  if (!ended && named.selectors.length + named.chats.length + named.agents.length === 0) {
+  if (
+    !ended &&
+    named.selectors.length + named.chats.length + named.pages.length + named.agents.length === 0
+  ) {
     return method
   }
   const check = async (runtime: RpcContext['runtime']): Promise<void> => {
@@ -164,7 +174,8 @@ function withSessionContent<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
   member: Membership
 ): M {
-  if (!carriesSessionContent(method.name)) {
+  const layout = method.name === 'layout.subscribe'
+  if (!layout && !carriesSessionContent(method.name) && !carriesSessionStatus(method.name)) {
     return method
   }
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
@@ -173,8 +184,15 @@ function withSessionContent<M extends RpcMethod | RpcStreamingMethod>(
     if ('refusal' in admitted) {
       throw new TeamAdminError('forbidden', admitted.refusal)
     }
-    const narrow = (result: unknown): unknown =>
-      narrowSessionContent(method.name, result, runtime, member)
+    const narrow = layout
+      ? layoutNarrower(runtime, member)
+      : (result: unknown): unknown =>
+          narrowSessionStatus(
+            method.name,
+            narrowSessionContent(method.name, result, runtime, member),
+            runtime,
+            member
+          )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     const run = method.handler as RpcStreamingMethod['handler']
     // Only streams get an emitter.
@@ -213,8 +231,11 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (actsInAnothersChat(called.name, named.chats, member)) {
     return { refusal: TEAM_OTHERS_CHAT }
   }
+  if (namesNoPage(called.name, named)) {
+    return { refusal: 'Name the page or the workspace it is in.' }
+  }
   const scoped = withTeamPathScope(withSessionContent(called, member), member)
-  const method = checkedFirst(scoped, params, named, member)
+  const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
     const access = member.terminal(handle)
