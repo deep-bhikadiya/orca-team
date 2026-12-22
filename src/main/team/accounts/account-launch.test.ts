@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { launchAsPerson, personLaunch } from './account-launch'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { givenFiles, launchAsPerson, personLaunch } from './account-launch'
 
 const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
 
@@ -48,5 +48,26 @@ describe('starting a program as a person', () => {
   it('changes nothing where people have no own accounts', async () => {
     const plain = launch({ HOME: '/home/orca' })
     expect(await launchAsPerson(plain)).toBe(plain)
+  })
+})
+
+describe('files that people hand to agents', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it("are kept where people's agents can open them, and stay the server's own without accounts", () => {
+    vi.stubGlobal('process', { ...process, platform: 'linux' })
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
+    const { folder, fileMode } = givenFiles('pastes', '/tmp')
+    expect(folder.startsWith('/home/orca/people/')).toBe(true)
+    expect(fileMode & 0o004).toBe(0o004)
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '')
+    expect(givenFiles('pastes', '/tmp')).toEqual({
+      folder: '/tmp',
+      fileMode: 0o600,
+      folderMode: 0o700
+    })
   })
 })

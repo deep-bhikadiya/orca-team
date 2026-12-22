@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { link, mkdtemp, rm, stat } from 'node:fs/promises'
+import { link, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
   buildCheckpointEnv,
@@ -40,6 +40,7 @@ import { publishPrivateGitObjects } from './git-checkpoint-objects'
 import { sweepStaleCheckpointScratch } from './git-checkpoint-scratch-sweep'
 import { captureHeadCheckpoint, resolveCleanHead, seedFromUserIndex } from './git-checkpoint-seed'
 import { captureWslCheckpoint } from './git-checkpoint-wsl-capture'
+import { makeProjectTemp } from '../../team/accounts/account-launch'
 
 const WORKSPACE_FILES_MAX_BUFFER = 16 * 1024 * 1024
 const CHECKPOINT_RECOVERY_MAX_CANDIDATES = 128
@@ -92,7 +93,9 @@ async function captureOnce(
   const tempIndexPath = path.join(gitCommonDir, `orca-checkpoint-index-${token}`)
   const keptIndexPath = `${tempIndexPath}.keep`
   const sharedObjects = path.join(gitCommonDir, 'objects')
-  const privateObjects = await mkdtemp(path.join(sharedObjects, 'tmp_objdir-orca-checkpoint-'))
+  const privateObjects = await makeProjectTemp(
+    path.join(sharedObjects, 'tmp_objdir-orca-checkpoint-')
+  )
   const privateLfs = path.join(privateObjects, 'lfs')
   void sweepStaleCheckpointScratch(gitCommonDir)
   const quotedObjects = quoteGitAlternatePath(sharedObjects)

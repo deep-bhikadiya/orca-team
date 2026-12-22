@@ -1,6 +1,8 @@
 // Orca Team: starts a program under a person's own account in the server container. Used by the server
 // and by its terminal daemon, so it knows a person only by the account number in the program's
 // environment, which the server sets last.
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
@@ -20,6 +22,17 @@ export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
 /** Where chats keep their scratch folders: people's agents can't reach the server's own data. */
 export function chatFilesRoot(stateDirectory: string): string {
   return areTeamAccountsEnabled() ? PEOPLE_CHATS : stateDirectory
+}
+
+/** A new folder inside a project that the project's own git can use: it takes the project's rights as it is
+ *  made. Changing them afterwards could be aimed at another folder through a link. */
+export async function makeProjectTemp(prefix: string): Promise<string> {
+  if (!areTeamAccountsEnabled()) {
+    return mkdtemp(prefix)
+  }
+  const folder = `${prefix}${randomUUID()}`
+  await mkdir(folder)
+  return folder
 }
 
 /** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
