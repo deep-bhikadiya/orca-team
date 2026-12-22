@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## v0.1.1
+
+- Fix: team mode now turns on when the packaged app serves (`orca serve` runs through Electron);
+  in v0.1.0 it never did. Do not deploy v0.1.0.
+
 ## v0.1.0
 
 First team release, on top of stock Orca (appId `com.stablyai.orca`, same data location).
