@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util'
 
 const USAGE = `Usage:
   orca-team setup-owner [--email <email>] [--name <name>] [--password-stdin]
+  orca-team reset-owner-password [--password-stdin]
   orca-team invite [--role member|admin] [--hours <1-720>] [--email <email>]
   orca-team members
   orca-team call <method> [json | -]   for example: orca-team call team.projects.list
@@ -202,14 +203,32 @@ function checkPassword(password) {
   return password
 }
 
+function checkCanReadPassword(fromStdin) {
+  if (!fromStdin && !process.stdin.isTTY) {
+    throw new Error('Run this in a terminal, or pipe the password in with --password-stdin.')
+  }
+}
+
+async function readNewPassword(fromStdin, label, unchanged) {
+  if (fromStdin) {
+    return checkPassword((await readStdin()).replace(/\r?\n$/, ''))
+  }
+  const [first, second] = await askHidden([
+    `${label} (at least ${MIN_PASSWORD_LENGTH} characters, not shown): `,
+    'Same password again: '
+  ])
+  if (first !== second) {
+    throw new Error(`The passwords do not match. ${unchanged}`)
+  }
+  return checkPassword(first)
+}
+
 async function setUpOwner(options) {
   const fromStdin = options['password-stdin']
   if (fromStdin && !(options.email && options.name)) {
     throw new Error('--password-stdin needs --email and --name.')
   }
-  if (!fromStdin && !process.stdin.isTTY) {
-    throw new Error('Run this in a terminal, or pipe the password in with --password-stdin.')
-  }
+  checkCanReadPassword(fromStdin)
   if ((await teamApi('status')).setUp) {
     throw new Error('This team already has an owner.')
   }
@@ -218,21 +237,20 @@ async function setUpOwner(options) {
   if (!displayName) {
     throw new Error('The owner needs a name.')
   }
-  let password
-  if (fromStdin) {
-    password = checkPassword((await readStdin()).replace(/\r?\n$/, ''))
-  } else {
-    const [first, second] = await askHidden([
-      `Password (at least ${MIN_PASSWORD_LENGTH} characters, not shown): `,
-      'Same password again: '
-    ])
-    if (first !== second) {
-      throw new Error('The passwords do not match. Nothing was created.')
-    }
-    password = checkPassword(first)
-  }
+  const password = await readNewPassword(fromStdin, 'Password', 'Nothing was created.')
   const { user } = await teamApi('setup-owner', { email, displayName, password })
   console.log(`Owner created: ${user.email}`)
+}
+
+async function resetOwnerPassword({ 'password-stdin': fromStdin }) {
+  checkCanReadPassword(fromStdin)
+  if (!(await teamApi('status')).setUp) {
+    throw new Error('This team has no owner yet. Create one with orca-team setup-owner.')
+  }
+  const password = await readNewPassword(fromStdin, 'New owner password', 'Nothing was changed.')
+  const { owner } = await call('team.owner.resetPassword', { password })
+  console.log(`New password set for the owner, ${owner.displayName} (${owner.email}).`)
+  console.log('They are signed out everywhere and must sign in again with the new password.')
 }
 
 async function invite({ role, hours, email }) {
@@ -313,6 +331,8 @@ async function main() {
     console.log(USAGE)
   } else if (command === 'setup-owner' && rest.length === 0) {
     await setUpOwner(values)
+  } else if (command === 'reset-owner-password' && rest.length === 0) {
+    await resetOwnerPassword(values)
   } else if (command === 'invite' && rest.length === 0) {
     await invite(values)
   } else if (command === 'members' && rest.length === 0) {

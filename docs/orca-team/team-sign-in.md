@@ -28,6 +28,27 @@ curl -s -X POST http://127.0.0.1:6768/team/api/setup-owner -H 'content-type: app
 
 Passwords need at least 10 characters. A second call answers `409`: there is only ever one owner.
 
+## Resetting the owner's password
+
+No admin can reset the owner, and no signed-in or paired device can either, so do it on the server
+itself. In Docker, use the command in [docker.md](docker.md#resetting-the-owners-password). Without
+Docker, install the same script from this repository once (it needs Node 22 or later), then run it as
+the account the server runs as, with the server's own `ORCA_USER_DATA_PATH`:
+
+```bash
+sudo install -m 755 config/docker/orca-team/orca-team.mjs /usr/local/bin/orca-team
+```
+
+```bash
+sudo -u orca-agent env ORCA_USER_DATA_PATH="/Users/orca-agent/Library/Application Support/Orca" orca-team reset-owner-password
+```
+
+It ends every sign-in of the owner and the devices linked to them, closes their open connections, and
+adds an entry to the audit log. The owner's GitHub connection stays. Devices paired the old way
+(`orca pair`) also stay, because they don't use the password. If someone else had access, check both:
+GitHub at `/team/github`, and devices with `orca-team call team.devices.list` (the old-style ones have
+no `userId`), then remove one with `orca-team call team.devices.revoke '{"deviceId":"DEVICE_ID"}'`.
+
 ## Signing in
 
 `POST /team/api/sign-in` with `{"email", "password", "clientKind": "web" | "desktop" | "cli", "deviceName"}`
@@ -133,7 +154,7 @@ Every member's terminals run as the same macOS user as the server. Roles, projec
 privacy control what Orca shows and does, but they are not a barrier against someone with a shell. A
 member who sets out to can read the server's own files from a terminal: other sessions, saved GitHub
 tokens and the key that seals them, the shared AI keys, and the team database, where they could make
-themselves an admin.
+themselves an admin. They can also run the owner commands, including the owner's password reset.
 
 So invite only people you would trust with the whole team server, keep GitHub tokens fine-grained and
 short-lived, and revoke a token on GitHub if you suspect misuse. The owner's macOS account and

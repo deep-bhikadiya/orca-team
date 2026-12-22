@@ -28,6 +28,16 @@ export function requireTeamRuntime(): TeamRuntime {
   return current
 }
 
+/**
+ * Refuses everything but the server's own socket, which stamps `owner` itself. Paired devices never
+ * get that scope, and an unstamped call may be a plugin's.
+ */
+export function requireServerCall(scope: RpcCallerScope | undefined): void {
+  if (scope?.kind !== 'owner') {
+    throw new Error('This can only be done on the server itself.')
+  }
+}
+
 /** The person behind an RPC call: the owner for local calls and devices paired the old way. */
 export async function resolveTeamActor(
   runtime: TeamRuntime,

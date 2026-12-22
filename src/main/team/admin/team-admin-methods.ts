@@ -1,5 +1,6 @@
 // Orca Team: team administration over Orca's RPC. Callable by every signed-in person (permission
-// 'workspace'); each handler checks the caller's team permissions itself.
+// 'workspace'); each handler checks the caller's team permissions itself. The owner's password reset
+// is the exception: only the server itself may call it.
 import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
 import {
   TeamDeviceIdParams,
@@ -7,6 +8,7 @@ import {
   TeamInviteCreateParams,
   TeamInviteListParams,
   TeamInviteRevokeParams,
+  TeamOwnerPasswordParams,
   TeamProjectGrantParams,
   TeamProjectListParams,
   TeamProjectRevokeParams,
@@ -19,7 +21,12 @@ import {
   TeamUserIdParams
 } from '../../../shared/rpc-contract/team/team-admin-params'
 import type { TeamUser } from '../store/team-store-types'
-import { requireTeamRuntime, resolveTeamActor, type TeamRuntime } from './team-runtime'
+import {
+  requireServerCall,
+  requireTeamRuntime,
+  resolveTeamActor,
+  type TeamRuntime
+} from './team-runtime'
 
 async function withActor<T>(
   ctx: RpcContext,
@@ -68,6 +75,18 @@ export const TEAM_ADMIN_METHODS = [
     params: TeamUserIdParams,
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.admin.resetAccess(actor, params.userId))
+  }),
+  defineMethod({
+    name: 'team.owner.resetPassword',
+    // Never granted to a paired device, whoever it belongs to.
+    permission: 'pairing-admin',
+    share: 'not-shared',
+    params: TeamOwnerPasswordParams,
+    handler: async ({ password }, ctx) => {
+      requireServerCall(ctx.callerScope)
+      const { email, displayName } = await requireTeamRuntime().admin.resetOwnerPassword(password)
+      return { owner: { email, displayName } }
+    }
   }),
   defineMethod({
     name: 'team.invites.create',
