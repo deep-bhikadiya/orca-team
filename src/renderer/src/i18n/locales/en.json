@@ -3702,6 +3702,27 @@
         "notConnected": "Not connected",
         "replace": "Replace"
       }
+    },
+    "edgeAccess": {
+      "menu": "Cloudflare Access token…",
+      "enter": "Enter token",
+      "saved": "Orca uses the token {{clientId}} for this server.",
+      "unreadable": "A token is saved, but this computer can't decrypt it. Enter it again.",
+      "fromFile": "Orca uses the token {{clientId}} from the edge-access.json file. A token you enter here is used instead.",
+      "savedToast": "Access token saved",
+      "title": "Cloudflare Access token",
+      "description": "Cloudflare Access can stand in front of {{host}}. Ask whoever runs the server for its service token.",
+      "clientId": "Client ID",
+      "clientSecret": "Client Secret",
+      "secretHint": "Orca stores it encrypted on this computer, sends it only to {{host}} and never shows it again.",
+      "removedToast": "Access token removed",
+      "remove": "Remove token",
+      "replace": "Replace",
+      "save": "Save",
+      "missing": "Cloudflare Access token missing",
+      "missingDetail": "Cloudflare Access protects this server and lets Orca through only with a token.",
+      "wrong": "Cloudflare Access token refused",
+      "wrongDetail": "Cloudflare Access did not accept the token for this server. It may be mistyped, expired or revoked."
     }
   },
   "menu": {

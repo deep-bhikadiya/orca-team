@@ -9,6 +9,7 @@ import type { Translate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import type { RemoteServerUpdateEntry } from '../../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
 import type { RuntimeServerRowState } from './runtime-server-row-state'
+import { edgeAccessProblem } from '../../team/edge-access/edge-access-client'
 import { isOldOrcadManualUpdate } from '../updates/RemoteServerUpdateStatus'
 
 export type RuntimeServerProblemLine = { text: string; destructive: boolean }
@@ -93,6 +94,10 @@ export function getRuntimeServerProblemLine(
       text: t('auto.components.settings.RemoteServerUpdateStatus.failed', 'Update failed'),
       destructive: true
     }
+  }
+  const edgeAccess = edgeAccessProblem(row.problem, t)
+  if (edgeAccess) {
+    return { text: edgeAccess.title, destructive: true }
   }
   if (row.probeFailed) {
     const when = environment.lastUsedAt

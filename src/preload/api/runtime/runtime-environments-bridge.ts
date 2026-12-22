@@ -1,5 +1,6 @@
 import type { RelayedWslHostMachine } from '../../../shared/remote-runtime/relay/relayed-wsl-host-view'
 import { ipcRenderer } from 'electron'
+import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import {
   RUNTIME_HOST_STATUS_CHANNEL,
@@ -85,6 +86,11 @@ export const runtimeEnvironmentsApi = {
     ipcRenderer.invoke('runtimeEnvironments:bindTeammateView', args),
   resolve: (args: { selector: string }): Promise<PublicKnownRuntimeEnvironment> =>
     ipcRenderer.invoke('runtimeEnvironments:resolve', args),
+  edgeAccess: {
+    read: (endpoint) => ipcRenderer.invoke('teamEdgeAccess:read', endpoint),
+    save: (token) => ipcRenderer.invoke('teamEdgeAccess:save', token),
+    remove: (endpoint) => ipcRenderer.invoke('teamEdgeAccess:remove', endpoint)
+  } satisfies EdgeAccessApi,
   remove: (args: { selector: string }): Promise<RuntimeEnvironmentRemoval> =>
     ipcRenderer.invoke('runtimeEnvironments:remove', args),
   disconnect: (args: {

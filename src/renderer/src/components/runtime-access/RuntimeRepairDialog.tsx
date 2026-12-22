@@ -189,6 +189,8 @@ function RuntimeRepairForm({
           id="runtime-repair-error"
           failure={failure}
           endpoint={parsed.ok ? parsed.value.displayEndpoint : null}
+          dialed={parsed.ok ? parsed.value.pairing.endpoint : null}
+          onEdgeAccessChanged={() => void submit()}
         />
       ) : null}
       <DialogFooter>

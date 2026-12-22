@@ -7,7 +7,14 @@ behind Access: Access decides who may reach the server, Orca decides what they m
 
 ## How the desktop app and CLI send the token
 
-On the client computer, put the service token in `~/.config/orca-team/edge-access.json`
+**In the desktop app:** open Settings › Remote Orca Servers, then the server's ⋯ menu › **Cloudflare
+Access token…**, and enter the Client ID and Client Secret. The same place replaces or removes it.
+When Cloudflare refuses a connection, also while you add the server, Orca says that the token is
+missing or was refused and offers to enter it there. The secret is stored encrypted with the
+computer's keychain and is never shown again. If the computer can't encrypt it, Orca doesn't save it.
+
+**In a file:** the `orca` CLI reads only this file, and the desktop app uses it for servers that have no token of their
+own in the app. On the client computer, put the service token in `~/.config/orca-team/edge-access.json`
 (or point `ORCA_TEAM_EDGE_ACCESS_FILE` at another file):
 
 ```json
@@ -25,8 +32,8 @@ On the client computer, put the service token in `~/.config/orca-team/edge-acces
 Restrict it to your account: `chmod 600 ~/.config/orca-team/edge-access.json`.
 
 Every WebSocket connection to a remote Orca server (pairing, requests, subscriptions) then carries
-`CF-Access-Client-Id` and `CF-Access-Client-Secret`, but only when the server's host name matches an
-entry exactly and the connection uses `wss://` or `https://`. The token is never sent to another
+`CF-Access-Client-Id` and `CF-Access-Client-Secret`, but only when the server's host name matches a
+saved token or an entry exactly and the connection uses `wss://` or `https://`. The token is never sent to another
 host or over plain `ws://`. Changes to the file are picked up within a few seconds, so no restart is needed.
 
 ## Operator setup (Cloudflare Zero Trust dashboard)

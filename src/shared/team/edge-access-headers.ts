@@ -2,6 +2,7 @@ import WebSocket, { type ClientOptions } from 'ws'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { isEdgeAccessRefusal, noteEdgeAccessAnswer } from './edge-access-refusal'
 
 /** Overrides where Cloudflare Access service tokens for team servers are read from. */
 export const TEAM_EDGE_ACCESS_FILE_ENV = 'ORCA_TEAM_EDGE_ACCESS_FILE'
@@ -19,6 +20,12 @@ type EdgeAccessCache = {
 }
 let cache: EdgeAccessCache | null = null
 let refreshing: Promise<void> | null = null
+/** Tokens saved in the desktop app; they win over the file. */
+let appEntries: readonly EdgeAccessEntry[] = []
+
+export function setAppEdgeAccessEntries(entries: readonly EdgeAccessEntry[]): void {
+  appEntries = entries
+}
 
 export function defaultEdgeAccessFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return (
@@ -112,9 +119,15 @@ function currentEntries(): EdgeAccessEntry[] {
   return cache?.path === path ? cache.entries : []
 }
 
+/** The token from the hand-written file for a host, whatever the app has saved. */
+export async function edgeAccessFileEntry(host: string): Promise<EdgeAccessEntry | null> {
+  await refreshEdgeAccessEntries()
+  return cache?.entries.find((entry) => entry.host === host) ?? null
+}
+
 /** Adds Cloudflare Access service-token headers when the endpoint's host is configured. */
 export function withTeamEdgeHeaders(endpoint: string, options: ClientOptions = {}): ClientOptions {
-  const headers = edgeAccessHeadersFor(endpoint, currentEntries())
+  const headers = edgeAccessHeadersFor(endpoint, [...appEntries, ...currentEntries()])
   if (!headers) {
     return options
   }
@@ -123,7 +136,21 @@ export function withTeamEdgeHeaders(endpoint: string, options: ClientOptions = {
 
 /** `new WebSocket` for remote Orca runtimes, carrying the team's edge-access headers. */
 export function openTeamEdgeWebSocket(endpoint: string, options?: ClientOptions): WebSocket {
-  return new WebSocket(endpoint, withTeamEdgeHeaders(endpoint, options))
+  const dialed = withTeamEdgeHeaders(endpoint, options)
+  const sentToken = dialed.headers?.['CF-Access-Client-Id'] !== undefined
+  return new WebSocket(endpoint, {
+    ...dialed,
+    finishRequest: (request) => {
+      noteEdgeAccessAnswer(endpoint, null)
+      // `ws` turns the answer into an error on the next tick, so this runs before anyone reads it.
+      request.on('response', ({ statusCode, headers }) => {
+        if (isEdgeAccessRefusal(statusCode, headers)) {
+          noteEdgeAccessAnswer(endpoint, sentToken ? 'wrong' : 'missing')
+        }
+      })
+      request.end()
+    }
+  })
 }
 
 // Load at startup so the first remote connection already carries the token.

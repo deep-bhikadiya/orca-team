@@ -2,10 +2,12 @@ import type {
   RemotePairingFailure,
   RemotePairingFailureKind
 } from '../../../../shared/remote-runtime/pairing/remote-pairing-verification'
+import { edgeAccessRefusalIn } from '../../../../shared/team/edge-access-refusal'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateRemotePairingFailureDescription } from '@/lib/remote-pairing/remote-pairing-copy'
 import { remoteServerPairingFailureMessage } from '@/lib/remote-pairing/remote-server-pairing-error-copy'
+import { EdgeAccessRefusalNotice } from '../settings/team/edge-access/EdgeAccessRefusalNotice'
 
 export type RuntimeHostAccessFailure = Omit<RemotePairingFailure, 'ok'>
 
@@ -49,13 +51,33 @@ function failureTitle(kind: RemotePairingFailureKind, t: Translate = translate):
 export function RuntimeHostAccessFailureAlert({
   id,
   failure,
-  endpoint
+  endpoint,
+  dialed = null,
+  onEdgeAccessChanged
 }: {
   id: string
   failure: RuntimeHostAccessFailure
   endpoint: string | null
+  /** The link's full address, which a Cloudflare Access token is saved for. */
+  dialed?: string | null
+  onEdgeAccessChanged?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  if (edgeAccessRefusalIn(failure.message)) {
+    return (
+      <div
+        id={id}
+        role="alert"
+        className="rounded-md border border-destructive/50 p-3 wrap-anywhere"
+      >
+        <EdgeAccessRefusalNotice
+          message={failure.message}
+          endpoint={onEdgeAccessChanged ? dialed : null}
+          onChanged={() => onEdgeAccessChanged?.()}
+        />
+      </div>
+    )
+  }
   return (
     <div
       id={id}
