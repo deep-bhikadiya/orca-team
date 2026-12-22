@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { GITHUB_PAGE_BODY, GITHUB_PAGE_SCRIPT } from './team-github-page'
+import { SETUP_PAGE_BODY } from './team-setup-page'
 
 const STYLE = `
 :root { color-scheme: light dark; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -66,11 +67,12 @@ const JOIN_BODY = `
   </form>
 </main>`
 
-// One script for signing in and joining: the invite token is read from the fragment, which browsers never send.
+// One script for signing in, joining and first setup: the invite token is read from the fragment, which browsers never send.
 const SCRIPT = `
 const form = document.getElementById('form');
 const error = document.getElementById('error');
 const submit = document.getElementById('submit');
+const setup = document.body.dataset.page === 'setup';
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 // The desktop app and CLI pair with a code; the browser opens Orca Web directly.
 const forApp = new URLSearchParams(location.search).get('for') === 'app';
@@ -112,7 +114,7 @@ form.addEventListener('submit', async (event) => {
   body.clientKind = forApp ? 'desktop' : 'web';
   if (invite) body.token = invite;
   try {
-    const path = invite ? 'invites/redeem' : 'sign-in';
+    const path = setup ? 'setup-owner' : invite ? 'invites/redeem' : 'sign-in';
     const response = await fetch('/team/api/' + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -120,6 +122,7 @@ form.addEventListener('submit', async (event) => {
       credentials: 'same-origin'
     });
     const result = await response.json();
+    if (setup && result.error === 'already_set_up') return location.replace('/team/sign-in');
     if (!response.ok) throw new Error(result.message || 'Sign-in failed.');
     history.replaceState(null, '', location.pathname + location.search);
     if (forApp) {
@@ -144,11 +147,12 @@ form.addEventListener('submit', async (event) => {
 });
 `
 
-export type TeamWebPage = 'sign-in' | 'join' | 'github'
+export type TeamWebPage = 'sign-in' | 'join' | 'github' | 'setup'
 
 const PAGES: Record<TeamWebPage, { title: string; body: string; script: string }> = {
   'sign-in': { title: 'Sign in', body: SIGN_IN_BODY, script: SCRIPT },
   join: { title: 'Join the team', body: JOIN_BODY, script: SCRIPT },
+  setup: { title: 'Set up your team server', body: SETUP_PAGE_BODY, script: SCRIPT },
   github: { title: 'Your GitHub account', body: GITHUB_PAGE_BODY, script: GITHUB_PAGE_SCRIPT }
 }
 

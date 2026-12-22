@@ -11,7 +11,7 @@ next, and each has its own rollback in the linked guide.
    To run it in a Linux container instead, follow [docker.md](docker.md) for steps 2 to 5.
 3. **Set up the shared AI providers** as `orca-agent`: [shared-providers.md](shared-providers.md).
 4. **Turn on team mode** (`ORCA_TEAM_MODE=1`, `ORCA_TEAM_PUBLIC_ADDRESS`), restart, and create the
-   owner from the server's shell: [team-sign-in.md](team-sign-in.md).
+   owner on its setup page, or from the server's shell: [team-sign-in.md](team-sign-in.md).
 5. **Invite admins and members** in Orca under **Settings › Team**, choose each member's projects there,
    and have each member connect their GitHub account under **Settings › Your account**
    ([steps](team-sign-in.md#each-persons-own-github-account)).

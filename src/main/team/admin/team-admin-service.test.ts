@@ -146,7 +146,12 @@ describe('team administration', () => {
     directory.replace(store.listUsers(true), store.listDevices())
     setActiveTeamDirectory(directory)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method under test uses only these parts.
-    setTeamRuntime({ store: remote(store), directory, admin } as TeamRuntime)
+    setTeamRuntime({
+      store: remote(store),
+      directory,
+      admin,
+      ownerSetupCode: async () => 'code'
+    } as TeamRuntime)
     const dispatcher = new RpcDispatcher({
       runtime: new OrcaRuntimeService(),
       methods: TEAM_ADMIN_METHODS
@@ -170,8 +175,14 @@ describe('team administration', () => {
       'a phone': { kind: 'mobile' },
       'a call without a scope, such as a plugin’s': undefined
     }
+    const setupCode = (callerScope: RpcCallerScope | undefined) =>
+      dispatcher.dispatch(
+        { id: '1', authToken: '', method: 'team.owner.setupCode' },
+        { callerScope }
+      )
     for (const [who, scope] of Object.entries(refused)) {
       expect((await reset(scope)).ok, who).toBe(false)
+      expect((await setupCode(scope)).ok, who).toBe(false)
     }
     expect((await reset({ kind: 'owner' }, 'short')).ok).toBe(false)
     expect((await reset({ kind: 'owner' }, ' '.repeat(12))).ok).toBe(false)

@@ -27,7 +27,7 @@ describe('team API', () => {
 
   async function start(
     proxies?: TrustedProxies
-  ): Promise<{ store: TeamStore; post: PostFn; minted: string[] }> {
+  ): Promise<{ store: TeamStore; service: TeamSignInService; post: PostFn; minted: string[] }> {
     const store = TeamStore.open(':memory:')
     stores.push(store)
     const minted: string[] = []
@@ -60,7 +60,7 @@ describe('team API', () => {
       const json: Record<string, unknown> = await response.json()
       return { status: response.status, body: json }
     }
-    return { store, post, minted }
+    return { store, service, post, minted }
   }
 
   type PostFn = (
@@ -82,6 +82,37 @@ describe('team API', () => {
     )
     expect((await post('setup-owner', owner)).status).toBe(201)
     expect((await post('setup-owner', { ...owner, email: 'x@example.com' })).status).toBe(409)
+  })
+
+  it('lets a visitor become the owner only with the setup code, and only the first time', async () => {
+    const { store, service, post } = await start()
+    const visitor = { 'cf-connecting-ip': '203.0.113.9' }
+    const setupCode = (await service.ownerSetupCode()) ?? ''
+    expect(setupCode).toMatch(/^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/)
+    const wrong = await post('setup-owner', { ...owner, setupCode: '00000-00000' }, visitor)
+    expect(wrong.status).toBe(401)
+    // A wrong code is refused on the server itself too, rather than treated as the command.
+    expect((await post('setup-owner', { ...owner, setupCode: '' })).status).toBe(400)
+    expect(store.getOwner()).toBeNull()
+
+    const typed = setupCode.toLowerCase().replaceAll('-', ' ')
+    const done = await post('setup-owner', { ...owner, setupCode: typed }, visitor)
+    expect(done.status).toBe(201)
+    expect(store.userIdForDevice(`device-1-${store.getOwner()?.id}`)).toBe(store.getOwner()?.id)
+
+    const again = { ...owner, email: 'x@example.com', setupCode }
+    expect((await post('setup-owner', again, visitor)).status).toBe(409)
+    expect(await service.ownerSetupCode()).toBeNull()
+  })
+
+  it('stops guessing at the setup code after repeated failures', async () => {
+    const { service, post } = await start()
+    const setupCode = await service.ownerSetupCode()
+    for (let i = 0; i < 10; i += 1) {
+      const guess = { ...owner, email: `${i}@example.com`, setupCode: `guess ${i}` }
+      expect((await post('setup-owner', guess)).status).toBe(401)
+    }
+    expect((await post('setup-owner', { ...owner, setupCode })).status).toBe(429)
   })
 
   it('says what is wrong with a password that is too short', async () => {
