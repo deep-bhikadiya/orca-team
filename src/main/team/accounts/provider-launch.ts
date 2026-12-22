@@ -6,17 +6,14 @@ import {
 } from '../../provider-process/provider-process-launch'
 import { currentTeamPerson, teamPersonEnv } from '../attribution/team-attribution'
 import { activeTeamDirectory } from '../authz/team-directory'
-import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled, personLaunch } from './account-launch'
+import { TEAM_ACCOUNT_ENV, personLaunch } from './account-launch'
 
 /** The launch as the person it is for. Only what the server asks for itself, such as which models an
  *  agent offers, keeps the server's account; a chat never does. */
-export function providerLaunchAsPerson(
+export function providerLaunchForPerson(
   launch: ProviderProcessLaunch,
   baseEnv: NodeJS.ProcessEnv
 ): ProviderProcessLaunch {
-  if (!areTeamAccountsEnabled()) {
-    return launch
-  }
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(resolveProviderChildEnv(launch, baseEnv))) {
     if (value !== undefined) {

@@ -1,4 +1,5 @@
 // Orca Team: finds the connected team servers and who this person is on each.
+import { noteTeamMemberHost } from '@/runtime/team/team-admins-only'
 import { useEffect, useMemo, useState } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
@@ -60,6 +61,7 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
         .catch(() => null)
         .then((me) => {
           if (live) {
+            noteTeamMemberHost(target, me?.user.role === 'member')
             const key = getRuntimeTargetHostId(target)
             const next = new Map(knownHosts)
             if (me) {

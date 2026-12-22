@@ -9,6 +9,8 @@ import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
 import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
+import { setProviderLaunchAccount } from './accounts/provider-account'
+import { providerLaunchForPerson } from './accounts/provider-launch'
 import { TeamAccounts } from './accounts/team-accounts'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
@@ -97,6 +99,7 @@ export function startOrcaTeamMode(
     rpc.reconnectTeamMembers(userIds)
   )
   if (serverAccounts) {
+    setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
     setHookPaneAccounts((paneKey) => {

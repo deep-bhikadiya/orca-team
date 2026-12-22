@@ -26862,6 +26862,9 @@
       },
       "plugins": {
         "localOnlyNotice": "Plugins installed on this computer. {{host}} keeps its own plugins."
+      },
+      "team": {
+        "adminsOnly": "Only team admins can change this."
       }
     },
     "agentChildRow": {

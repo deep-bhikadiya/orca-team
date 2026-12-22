@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useConsentFleet } from './agent-cli-consent-fleet'
 import { BulkCliConsent } from './BulkCliConsent'
 import { CircleHelp, Info, Lock } from 'lucide-react'
@@ -106,19 +107,23 @@ export function AgentsPane({
           {isPairedWebClientWindow() ? (
             <AgentCliUpdateCheckSetting settings={settings} />
           ) : (
-            <MachineUpdates settings={settings} hostScope={hostScope} />
+            <TeamAdminOnly target={hostScope.target}>
+              <MachineUpdates settings={settings} hostScope={hostScope} />
+            </TeamAdminOnly>
           )}
         </SearchableSetting>
       </SettingsGroup>
       <SettingsGroup>
-        <CodexHistorySharingSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
-        {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
-          <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
-        ) : null}
+        <TeamAdminOnly target={hostScope.target}>
+          <CodexHistorySharingSetting
+            settings={settings}
+            updateSettings={updateSettings}
+            hostScope={hostScope}
+          />
+          {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
+            <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
+          ) : null}
+        </TeamAdminOnly>
       </SettingsGroup>
       <SettingsGroup title={translateLocalExecutionHostLabel()}>
         <AgentRuntimeSetting

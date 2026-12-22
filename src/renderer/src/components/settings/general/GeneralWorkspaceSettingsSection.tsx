@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 import { getGeneralWorkspaceSettingKeywords } from './general-search'
 import type { GeneralSubPage } from './general-sub-pages'
@@ -61,7 +62,7 @@ export function GeneralWorkspaceSettingsSection({
   return (
     <SettingsGroup>
       {page === 'folder' ? (
-        <div>
+        <TeamAdminOnly target={hostScope.target} onServer>
           <WorkspaceDirectorySetting
             settings={settings}
             updateSettings={updateSettings}
@@ -91,7 +92,7 @@ export function GeneralWorkspaceSettingsSection({
               onChange={() => void nestWorkspaces.update(!nested)}
             />
           </SearchableSetting>
-        </div>
+        </TeamAdminOnly>
       ) : page === 'worktrees' ? (
         <div
           data-settings-section={GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID}
@@ -110,10 +111,12 @@ export function GeneralWorkspaceSettingsSection({
             className="py-3"
             keywords={getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.worktrees)}
           >
-            <GlobalWorktreeVisibilitySourcesSetting
-              key={getRuntimeTargetHostId(hostScope.target)}
-              hostScope={hostScope}
-            />
+            <TeamAdminOnly target={hostScope.target} onServer>
+              <GlobalWorktreeVisibilitySourcesSetting
+                key={getRuntimeTargetHostId(hostScope.target)}
+                hostScope={hostScope}
+              />
+            </TeamAdminOnly>
           </SearchableSetting>
         </div>
       ) : (

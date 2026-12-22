@@ -1,3 +1,4 @@
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useTranslate } from '@/i18n/use-translate'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -40,22 +41,29 @@ export function NativeChatHostSwitchSetting({
       { host: hostLabel }
     )
   })
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: hostScope.target,
+    // A browser keeps the others itself.
+    onServer: settingKey === 'nativeChatAutoContinueAfterUsageLimit'
+  })
   const enabled = setting.state === 'ready' && setting.value
   return (
     <SettingsSwitchRow
       label={label}
       description={
-        setting.state === 'unsupported'
+        adminsOnly ??
+        (setting.state === 'unsupported'
           ? t(
               'components.settings.nativeChat.usageLimitContinueUnsupported',
               'Update Orca on {{host}} to change this setting there.',
               { host: hostLabel }
             )
-          : description
+          : description)
       }
       checked={enabled}
       // A paired web client learns its host's value after load; until then it has none to show.
       disabled={
+        adminsOnly !== null ||
         setting.state !== 'ready' ||
         !hostScope.available ||
         (hostScope.target.kind === 'local' && settings[settingKey] === undefined)

@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import type { BundledSkillPlan } from '../../../../../shared/skills/bundled/bundled-skill-plan'
 import { useCallback, useState } from 'react'
 import { OrchestrationSkillPromptDialog } from './OrchestrationSkillPromptDialog'
@@ -150,11 +151,13 @@ export function OrchestrationPane({
           />
         </div>
         {showLocalRuntimeSettings ? (
-          <OrchestrationHostWorkerSettings
-            hostScope={hostScope}
-            settings={settings}
-            updateSettings={updateSettings}
-          />
+          <TeamAdminOnly target={hostScope.target}>
+            <OrchestrationHostWorkerSettings
+              hostScope={hostScope}
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+          </TeamAdminOnly>
         ) : null}
       </SettingsGroup>
 

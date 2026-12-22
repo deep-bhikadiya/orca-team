@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useChatSettingsOwnPermissions } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { toast } from 'sonner'
@@ -53,13 +54,15 @@ export function AgentLaunchSettingsSection({
           renderPermissions={renderPermissions}
         />
       ) : environment ? (
-        <HostAgentLaunchSettings
-          key={`${environmentId}:${environment.pairingRevision ?? environment.createdAt}`}
-          environmentId={environmentId}
-          pairingRevision={environment.pairingRevision ?? environment.createdAt}
-          hostName={environment.name}
-          renderPermissions={renderPermissions}
-        />
+        <TeamAdminOnly target={hostScope.target} className="space-y-10">
+          <HostAgentLaunchSettings
+            key={`${environmentId}:${environment.pairingRevision ?? environment.createdAt}`}
+            environmentId={environmentId}
+            pairingRevision={environment.pairingRevision ?? environment.createdAt}
+            hostName={environment.name}
+            renderPermissions={renderPermissions}
+          />
+        </TeamAdminOnly>
       ) : !hostScope.available ? (
         <SettingsHostScopeUnavailableNotice />
       ) : (

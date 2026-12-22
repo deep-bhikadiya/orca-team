@@ -1,3 +1,4 @@
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
@@ -35,11 +36,13 @@ export function renderAgentsSettingsSection(
         <div className="space-y-10">
           {/* A web page's server is set from a desktop; its caption names "this computer". */}
           {model.showDesktopOnlySettings || model.settingsHostScope.target.kind === 'local' ? (
-            <AgentDefaultSurfaceSection
-              key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
-              settings={model.settings}
-              hostScope={model.settingsHostScope}
-            />
+            <TeamAdminOnly target={model.settingsHostScope.target}>
+              <AgentDefaultSurfaceSection
+                key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
+                settings={model.settings}
+                hostScope={model.settingsHostScope}
+              />
+            </TeamAdminOnly>
           ) : null}
           <AgentsPane
             settings={model.settings}
