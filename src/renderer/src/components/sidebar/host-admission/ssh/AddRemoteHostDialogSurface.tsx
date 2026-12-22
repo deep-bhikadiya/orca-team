@@ -8,6 +8,9 @@ import { parseHostAccessLink } from '../../../../../../shared/remote-runtime/pai
 import { translateRemotePairingFailureDescription } from '@/lib/remote-pairing/remote-pairing-copy'
 import { AddRemoteHostSshConfigPicker } from './AddRemoteHostSshConfigPicker'
 import { AddRemoteHostSshFormPanel } from './AddRemoteHostSshFormPanel'
+import { edgeAccessRefusalIn } from '../../../../../../shared/team/edge-access-refusal'
+import { EdgeAccessTokenDialog } from '../../../settings/team/edge-access/EdgeAccessTokenDialog'
+import { canHaveEdgeAccess } from '../../../settings/team/edge-access/edge-access-client'
 import { AddRemoteHostServerFormPanel } from './AddRemoteHostServerFormPanel'
 import { AddWslHostDialogBody } from '../wsl/AddWslHostDialogBody'
 import { remoteServerPairingFailureMessage } from '@/lib/remote-pairing/remote-server-pairing-error-copy'
@@ -236,6 +239,9 @@ export function AddRemoteHostDialog({
     )
   }
 
+  // Orca Team: set when Cloudflare Access refused the server that is being added.
+  const [edgeAccess, setEdgeAccess] = useState<{ endpoint: string; message: string } | null>(null)
+
   const saveRemoteServer = async () => {
     const trimmedName = serverName.trim()
     const trimmedPairingCode = pairingCode.trim()
@@ -252,6 +258,11 @@ export function AddRemoteHostDialog({
             allowLoopback
           })
           if (!result.ok) {
+            const { endpoint } = parsedServerLink.value.pairing
+            if (edgeAccessRefusalIn(result.message) && canHaveEdgeAccess(endpoint)) {
+              setEdgeAccess({ endpoint, message: result.message })
+              return
+            }
             toast.error(
               result.kind === 'environment-save-failed'
                 ? remoteServerPairingFailureMessage(result)
@@ -370,6 +381,14 @@ export function AddRemoteHostDialog({
             onCancel={close}
           />
         )}
+        {edgeAccess ? (
+          <EdgeAccessTokenDialog
+            endpoint={edgeAccess.endpoint}
+            refusal={edgeAccess.message}
+            onChanged={() => void saveRemoteServer()}
+            onClose={() => setEdgeAccess(null)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

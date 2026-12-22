@@ -1,6 +1,7 @@
 import { classifyRemotePairingHostname } from './pairing/remote-pairing-address'
 import { REMOTE_RUNTIME_CONNECT_FAILURE_PHRASE } from './remote-runtime-connect-bound'
 import { isTailscaleEndpoint } from './remote-runtime-tailscale-hint'
+import { edgeAccessRefusalIn } from '../team/edge-access-refusal'
 
 /** Pure guidance shared by desktop/web presentation paths; keep copy out of error constructors consumed by CLI/logs/mobile. */
 
@@ -38,7 +39,8 @@ export function withRemoteRuntimeConnectionHint(
   message: string,
   endpoint: string | null | undefined
 ): string {
-  if (!REMOTE_RUNTIME_UNREACHABLE_RE.test(message)) {
+  // Cloudflare answered, so the network is fine and advice about it would mislead.
+  if (!REMOTE_RUNTIME_UNREACHABLE_RE.test(message) || edgeAccessRefusalIn(message)) {
     return message
   }
   // Deduplicate exact hint suffixes; the endpoint itself may contain “tailscale”.

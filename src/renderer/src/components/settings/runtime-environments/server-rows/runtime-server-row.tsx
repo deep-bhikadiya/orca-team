@@ -32,6 +32,8 @@ import {
   type ServerRowStatus
 } from '../../host-rows/ServerListRow'
 import { RuntimeSshAccessControl } from '../ssh-access/RuntimeSshAccessControl'
+import { EdgeAccessTokenDialog } from '../../team/edge-access/EdgeAccessTokenDialog'
+import { canHaveEdgeAccess } from '../../team/edge-access/edge-access-client'
 import { RuntimeSshAccessDialog } from '../ssh-access/runtime-ssh-access-dialog'
 import {
   getManagedServerSummary,
@@ -119,6 +121,7 @@ export function RuntimeServerRow({
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const [sshDialogOpen, setSshDialogOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [edgeAccessOpen, setEdgeAccessOpen] = useState(false)
   const row = useRuntimeServerRowState(environment, details)
   const managedForgettable = managed ? managedServerForgettable(managed, row.serverReplaced) : false
   const actionBusy = connecting || switching || disconnecting || removing
@@ -287,6 +290,7 @@ export function RuntimeServerRow({
             problem={row.problem ?? problemLine?.text ?? null}
             sshRoute={sshRoute}
             unreachable={row.probeFailed}
+            onEdgeAccessChanged={() => onConnect(environment)}
           >
             {managed ? <ManagedServerDetailLines lifecycle={managed} /> : null}
           </RuntimeServerRowDetails>
@@ -337,6 +341,11 @@ export function RuntimeServerRow({
             showMakeDefault={Boolean(onMakeDefault) && !isActive}
             showMakeLocalDefault={Boolean(onMakeLocalDefault) && isActive}
             sshAccessLinked={showSshAccess ? Boolean(sshAccess) : null}
+            onEdgeAccess={
+              !deployment && !sshAccess && canHaveEdgeAccess(endpoint)
+                ? () => setEdgeAccessOpen(true)
+                : undefined
+            }
             detailsExpanded={expanded}
             actionBusy={actionBusy}
             isBusy={isBusy}
@@ -379,6 +388,17 @@ export function RuntimeServerRow({
           }
         }}
       />
+      {edgeAccessOpen && endpoint ? (
+        <EdgeAccessTokenDialog
+          endpoint={endpoint}
+          onChanged={() => onConnect(environment)}
+          onClose={() => setEdgeAccessOpen(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            menuTriggerRef.current?.focus()
+          }}
+        />
+      ) : null}
       {showSshAccess && sshAccessApi ? (
         <RuntimeSshAccessDialog
           open={sshDialogOpen}

@@ -23,6 +23,7 @@ import {
   isEphemeralVmRuntimeEnvironment,
   redactRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { edgeAccessRefusalIn } from '../../../../shared/team/edge-access-refusal'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   remoteServerPairingFailureText,
@@ -223,6 +224,9 @@ function classifyPairingVerificationError(error: unknown, endpoint: string): Rem
         kind: 'connection-interrupted',
         message: `The connection to ${endpoint} was interrupted during verification.`
       }
+    }
+    if (edgeAccessRefusalIn(error.message)) {
+      return { ok: false, kind: 'host-unreachable', message: error.message }
     }
     if (error.pairingStage === 'connect') {
       return unreachableHostResult(endpoint)

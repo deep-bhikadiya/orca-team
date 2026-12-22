@@ -1,4 +1,5 @@
 import type { ClientOptions } from 'ws'
+import { edgeAccessRefusalText } from '../team/edge-access-refusal'
 
 /** Bound silent Node WebSocket connects before the whole-RPC timeout (15s, or 60s in the CLI).
  * Node resets this inactivity timer on connect and response chunks; it is not a wall-clock budget.
@@ -52,6 +53,10 @@ export function isRemoteRuntimeConnectTimeout(error: unknown): boolean {
 
 /** Loss of contact leaves remote work unverifiable; never imply its terminals stopped (ssh-execution-boundary.md). */
 export function remoteRuntimeConnectFailureMessage(error: unknown, endpoint: string): string {
+  const edgeRefusal = edgeAccessRefusalText(error, endpoint)
+  if (edgeRefusal) {
+    return `${REMOTE_RUNTIME_CONNECT_FAILURE_PHRASE}. ${edgeRefusal}`
+  }
   if (!isRemoteRuntimeConnectTimeout(error)) {
     return `${REMOTE_RUNTIME_CONNECT_FAILURE_PHRASE}.`
   }

@@ -11,6 +11,8 @@ import {
   getRuntimeCapabilitiesSummary,
   type RuntimeHostDetails
 } from '../catalog/runtime-environment-host-details'
+import { edgeAccessRefusalIn } from '../../../../../../shared/team/edge-access-refusal'
+import { EdgeAccessRefusalNotice } from '../../team/edge-access/EdgeAccessRefusalNotice'
 import { getRemoteServerManualUpdateHelp } from '../updates/RemoteServerUpdateStatus'
 
 type RuntimeServerRowDetailsProps = {
@@ -21,6 +23,8 @@ type RuntimeServerRowDetailsProps = {
   problem: string | null
   sshRoute: string | null
   unreachable: boolean
+  /** Tries the server again after its Cloudflare Access token changed. */
+  onEdgeAccessChanged: () => void
   children?: React.ReactNode
 }
 
@@ -43,12 +47,16 @@ export function RuntimeServerRowDetails({
   remoteUpdate,
   problem,
   sshRoute,
-  unreachable,
+  unreachable: probeFailed,
+  onEdgeAccessChanged,
   children
 }: RuntimeServerRowDetailsProps): React.JSX.Element {
   const t = useTranslate()
   // Lead with explanatory copy; keep raw diagnostic errors collapsed for copying.
   const [errorOpen, setErrorOpen] = useState(false)
+  const edgeRefused = edgeAccessRefusalIn(problem) !== null
+  // Cloudflare answered, so advice about the network would mislead.
+  const unreachable = probeFailed && !edgeRefused
   const runtimeStatus = details?.runtimeStatus ?? null
   const hostModelSummary = getHostModelCapabilitySummary(runtimeStatus, t)
   const updateError = remoteUpdate?.phase === 'failed' ? remoteUpdate.error : null
@@ -61,6 +69,13 @@ export function RuntimeServerRowDetails({
       : null
   return (
     <div className="space-y-2 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-xs">
+      {edgeRefused && problem ? (
+        <EdgeAccessRefusalNotice
+          message={problem}
+          endpoint={endpoint}
+          onChanged={onEdgeAccessChanged}
+        />
+      ) : null}
       {lead ? <p className="text-foreground">{lead}</p> : null}
       {unreachable ? (
         <p className="text-muted-foreground">
