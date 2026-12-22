@@ -99,8 +99,10 @@ export function TeamShareDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle className="truncate">
-            {t('team.share.title', 'Share “{{session}}”', { session: title })}
+          <DialogTitle>
+            <span className="block truncate">
+              {t('team.share.title', 'Share “{{session}}”', { session: title })}
+            </span>
           </DialogTitle>
           <DialogDescription>
             {t(

@@ -173,21 +173,18 @@ function withSessionContent<M extends RpcMethod | RpcStreamingMethod>(
       narrowSessionContent(method.name, result, runtime, member)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     const run = method.handler as RpcStreamingMethod['handler']
-    return narrow(
-      await run(
-        admitted.params,
-        context,
-        // Only streams get an emitter.
-        emit &&
-          ((frame) => {
-            const kept = narrow(frame)
-            if (kept !== null) {
-              emit(kept)
-            }
-          })
-      )
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stream's own result is undefined, which no narrowing changes.
-    ) as undefined
+    // Only streams get an emitter.
+    const send =
+      emit &&
+      ((frame: unknown) => {
+        const kept = narrow(frame)
+        if (kept !== null) {
+          emit(kept)
+        }
+      })
+    const result = narrow(await run(admitted.params, context, send))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stream's own result is undefined, which no narrowing changes.
+    return result as undefined
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
   return { ...method, handler } as M
