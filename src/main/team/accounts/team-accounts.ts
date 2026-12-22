@@ -3,6 +3,7 @@
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
+import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, SERVER_HOME } from './account-launch'
 import { writeFolderAccounts } from './folder-account-list'
@@ -11,20 +12,32 @@ import { shareSignIns } from './shared-sign-ins'
 import { openWayToHomes, preparePersonHome } from './team-homes'
 import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
+const RETRY_MS = 15_000
+
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
   private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
+  private readonly endedAccess: EndedAccess
   private shared: Promise<void> | null = null
+  private retry: NodeJS.Timeout | null = null
 
   constructor(
     private readonly deps: {
       store: Pick<TeamStoreRemote, 'ensureUserAccounts' | 'ensureProjectAccount'>
-      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner'>
+      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'user'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
+      /** Work of a person's that was stopped because they lost its project. */
+      onStopped: (userId: string, work: readonly StoppedTeamWork[]) => void
     }
   ) {
+    this.endedAccess = new EndedAccess({
+      people: this.uids,
+      isActive: (userId) => this.isActive(userId),
+      projectAccounts: this.projectUids,
+      onStopped: deps.onStopped
+    })
     this.folders = new TeamProjectFolders({
       folders: deps.projectFolders,
       accountsFor: (project) =>
@@ -34,6 +47,7 @@ export class TeamAccounts {
           .filter((uid) => uid !== undefined),
       projectAccount: (project) => this.projectAccount(project),
       list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
+      ended: (folders) => this.endedAccess.end(folders),
       roots: PROJECT_ROOTS,
       serverHome: SERVER_HOME
     })
@@ -41,7 +55,11 @@ export class TeamAccounts {
 
   /** Known once the person's home is ready, so nothing starts under an account without one. */
   accountOf(userId: string): number | undefined {
-    return this.uids.get(userId)
+    return this.isActive(userId) ? this.uids.get(userId) : undefined
+  }
+
+  private isActive(userId: string): boolean {
+    return this.deps.directory.user(userId)?.status === 'active'
   }
 
   /** The folders open to a project's people, once they match the access there is now. */
@@ -78,8 +96,11 @@ export class TeamAccounts {
     try {
       await this.update()
     } catch (error) {
-      // Folders not updated stay as closed as they were; the next change tries again.
-      console.warn('[team] could not update project folders:', error)
+      console.warn('[team] could not update project folders, retrying:', error)
+      this.retry ??= setTimeout(() => {
+        this.retry = null
+        void this.sync()
+      }, RETRY_MS).unref()
     }
   }
 
@@ -102,7 +123,9 @@ export class TeamAccounts {
         )
       }
     }
+    await this.endedAccess.stopInactive()
     await this.folders.sync()
+    await this.endedAccess.finish()
   }
 
   private async prepare(userId: string, uid: number): Promise<void> {

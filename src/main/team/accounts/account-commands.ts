@@ -10,7 +10,7 @@ export type AccountCommand = (file: string, args: string[], input?: string) => P
 /** What the command printed. */
 export const runAccountCommand: AccountCommand = (file, args, input) =>
   new Promise((resolve, reject) => {
-    const child = spawnProcess({ program: file, args, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawnProcess({ program: file, args, cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] })
     const printed: Buffer[] = []
     let said = ''
     child.stdout?.on('data', (chunk: Buffer) => printed.push(chunk))

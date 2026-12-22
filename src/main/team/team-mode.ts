@@ -91,7 +91,9 @@ export function startOrcaTeamMode(
         store,
         directory,
         projectFolders: () => rpc.listTeamProjectFolders(),
-        userDataPath
+        userDataPath,
+        onStopped: (userId, work) =>
+          console.info(`[team] stopped ${work.length} running for ${userId}: their access ended`)
       })
     : undefined
   const syncAccounts = (): void => void serverAccounts?.sync()

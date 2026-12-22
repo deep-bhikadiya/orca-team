@@ -16,6 +16,14 @@ import { planTeamFolders, type TeamFolderGate, type TeamProjectFolder } from './
 
 const FIND = '/usr/bin/find'
 
+/** Who can no longer enter a folder. `lost` is null when the server just started and can't know. */
+export type EndedFolder = {
+  path: string
+  project: string | null
+  kept: readonly number[]
+  lost: readonly number[] | null
+}
+
 export type TeamProjectFoldersDeps = {
   /** Every project's folders on this server, worktrees included. */
   folders: () => Promise<TeamProjectFolder[]>
@@ -25,6 +33,8 @@ export type TeamProjectFoldersDeps = {
   projectAccount: (project: string) => Promise<number>
   /** Tells everything that starts programs which folders have an account. */
   list: (folders: readonly FolderAccount[]) => Promise<void>
+  /** Told once the folders are closed, so nothing can enter them while programs are being stopped. */
+  ended: (folders: readonly EndedFolder[]) => Promise<void>
   roots: readonly string[]
   /** The home folder people's projects may be under; the rest of it stays private. */
   serverHome: string
@@ -34,6 +44,10 @@ export type TeamProjectFoldersDeps = {
 export class TeamProjectFolders {
   private readonly applied = new Map<string, string>()
   private readonly openTo = new Map<string, string>()
+  /** The accounts each folder was last open to. */
+  private readonly entered = new Map<string, readonly number[]>()
+  private ended: EndedFolder[] = []
+  private started = false
   private readonly passable = new Set<string>()
   private readonly reported = new Set<string>()
   private running: Promise<void> | null = null
@@ -96,6 +110,11 @@ export class TeamProjectFolders {
     for (const { gate, account } of listed) {
       await this.open(gate, account).catch((error: unknown) => failures.push(error))
     }
+    this.started = true
+    const ended = this.ended.splice(0)
+    if (ended.length > 0) {
+      await this.deps.ended(ended).catch((error: unknown) => failures.push(error))
+    }
     if (failures.length > 0) {
       throw new AggregateError(failures, `${failures.length} project folders could not be updated`)
     }
@@ -107,6 +126,7 @@ export class TeamProjectFolders {
       await this.gate(path, [], (await lstat(path)).uid)
       this.applied.delete(path)
     }
+    this.noteEnded(path, null, [])
     if (!this.reported.has(path)) {
       this.reported.add(path)
       console.warn(
@@ -166,6 +186,7 @@ export class TeamProjectFolders {
     }
     await this.gate(path, accounts, owner)
     this.applied.set(path, wanted)
+    this.noteEnded(path, project, accounts)
     this.openTo.set(path, project)
     for (const above of [this.deps.serverHome, ...passThrough]) {
       await this.letThrough(above, path)
@@ -174,6 +195,15 @@ export class TeamProjectFolders {
     const [root, parent] = passThrough
     if (parent && parent !== root) {
       openToAccount(parent, projectAccount)
+    }
+  }
+
+  private noteEnded(path: string, project: string | null, kept: readonly number[]): void {
+    const before = this.entered.get(path) ?? []
+    this.entered.set(path, kept)
+    const lost = before.filter((account) => !kept.includes(account))
+    if (!this.started || lost.length > 0) {
+      this.ended.push({ path, project, kept, lost: this.started ? lost : null })
     }
   }
 
