@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { isOrcaTeamForkBuild } from '../../shared/team/fork-build'
+import { isOrcaTeamForkBuild } from '../team/fork-build'
 
 // Fork builds are unsigned and deployed by our own script, so the updater must never check, download
 // or install stablyai/orca releases, for this app or for a paired client asking this host to update.

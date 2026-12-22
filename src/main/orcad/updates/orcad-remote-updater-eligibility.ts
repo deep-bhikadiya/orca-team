@@ -35,7 +35,7 @@ import {
   ORCAD_ACTIVATION_TRANSACTION_DIRNAME,
   ORCAD_ACTIVATION_TRANSACTION_FILENAME
 } from '../../managed-server/activation/orcad-activation-transaction'
-import { isOrcaTeamForkBuild } from '../../../shared/team/fork-build'
+import { isOrcaTeamForkBuild } from '../../team/fork-build'
 
 export function asLinuxServerArch(platform: NodeJS.Platform, arch: string): LinuxServerArch | null {
   if (platform !== 'linux') {
