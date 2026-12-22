@@ -31,12 +31,12 @@ export class TeamAccessNotices {
     }
   }
 
-  /** Sends what came after `since`, then every new one. A first visit (null) starts from now. */
-  watch(userId: string, since: number | null, listener: Listener): () => void {
+  /** Sends everything kept, then every new one. The client drops what it has shown: its transport
+   *  repeats the first request after a reconnect, so a cursor in the request would be out of date. */
+  watch(userId: string, listener: Listener): () => void {
     const cursor = Math.max(this.now(), this.last)
-    const notices =
-      since === null ? [] : (this.kept.get(userId) ?? []).filter(({ at }) => at > since)
-    listener({ notices, cursor })
+    const kept = (this.kept.get(userId) ?? []).filter(({ at }) => at > cursor - KEEP_MS)
+    listener({ notices: kept, cursor })
     const watching = this.listeners.get(userId) ?? new Set<Listener>()
     this.listeners.set(userId, watching.add(listener))
     return () => {

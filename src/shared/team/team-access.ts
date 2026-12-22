@@ -32,5 +32,5 @@ export type TeamAccessChange =
 
 export type TeamAccessNotice = TeamAccessChange & { at: number }
 
-/** `cursor` is the newest notice's time: a client that comes back asks for what came after it. */
+/** The first frame holds everything kept. `cursor` is what a client remembers, to show only newer ones. */
 export type TeamAccessNoticesFrame = { notices: TeamAccessNotice[]; cursor: number }

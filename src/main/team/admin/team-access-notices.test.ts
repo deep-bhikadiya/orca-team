@@ -22,14 +22,15 @@ describe('team access notices', () => {
   it('gives a returning client exactly what it missed, even within one millisecond', () => {
     const notices = new TeamAccessNotices(() => 1_000)
     const frames: TeamAccessNoticesFrame[] = []
-    const seen = (): number => frames.at(-1)?.cursor ?? 0
     notices.add('mia', { kind: 'role-changed', role: 'admin' })
-    notices.watch('mia', null, (frame) => frames.push(frame))()
-    expect(frames.at(-1)?.notices).toEqual([])
+    notices.watch('mia', (frame) => frames.push(frame))()
+    const lastSeen = frames[0].cursor
     notices.add('mia', { kind: 'role-changed', role: 'member' })
     notices.add('other', { kind: 'role-changed', role: 'admin' })
-    notices.watch('mia', seen(), (frame) => frames.push(frame))
-    expect(frames.at(-1)?.notices).toMatchObject([{ kind: 'role-changed', role: 'member' }])
+    notices.watch('mia', (frame) => frames.push(frame))
+    expect(frames[1].notices.filter(({ at }) => at > lastSeen)).toMatchObject([
+      { kind: 'role-changed', role: 'member' }
+    ])
   })
 
   it('tells a member about a project only when an admin really gave or took it', async () => {
@@ -42,9 +43,7 @@ describe('team access notices', () => {
     const notices = new TeamAccessNotices(() => 1_000)
     const told: string[] = []
     for (const id of ['mia', 'sam']) {
-      notices.watch(id, 0, (frame) =>
-        told.push(...frames(frame).map((change) => `${id} ${change}`))
-      )
+      notices.watch(id, (frame) => told.push(...frames(frame).map((change) => `${id} ${change}`)))
     }
     const runtime = {
       listRepos: () => [],

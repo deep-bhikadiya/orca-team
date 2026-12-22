@@ -19,7 +19,8 @@ export function getTeamAccountPaneSearchEntries(t: Translate = translate): Setti
         ...translateSearchKeyword('settings.teamAccount.search.signedIn', 'signed in'),
         ...translateSearchKeyword('settings.teamAccount.search.logOut', 'log out'),
         ...translateSearchKeyword('settings.teamAccount.search.github', 'github'),
-        ...translateSearchKeyword('settings.teamAccount.search.token', 'token')
+        ...translateSearchKeyword('settings.teamAccount.search.token', 'token'),
+        ...translateSearchKeyword('settings.teamAccount.search.devices', 'devices')
       ]
     }
   ]

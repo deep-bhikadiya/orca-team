@@ -11,6 +11,11 @@ type Ended = TeamAccessEnded | 'checking' | null
 let ended: Ended = null
 const listeners = new Set<() => void>()
 
+/** Someone who signed in before the sign-in page stored this is told why, too. */
+export function rememberTeamPerson(userId: string): void {
+  window.localStorage.setItem(PERSON_KEY, userId)
+}
+
 function setEnded(next: Ended): void {
   ended = next
   listeners.forEach((listener) => listener())

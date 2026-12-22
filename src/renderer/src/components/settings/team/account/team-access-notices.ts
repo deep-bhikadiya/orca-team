@@ -2,10 +2,12 @@
 // a reconnect or a closed app, what they missed.
 import { useEffect } from 'react'
 import { toast } from 'sonner'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
+import { rememberTeamPerson } from '@/web/team/team-access-ended'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
@@ -16,6 +18,9 @@ import { useTeamHosts } from '../use-team-host'
 
 const REOPEN_FIRST_MS = 1_000
 const REOPEN_MAX_MS = 60_000
+const LIST_REFRESH_MS = 30_000
+/** Longer than usual: it can come up while Orca is still opening. */
+const GOOD_NEWS_MS = 10_000
 
 const cursorKey = (target: RuntimeClientTarget, userId: string): string =>
   `orca.team.accessSeen.${getRuntimeTargetHostId(target)}.${userId}`
@@ -23,14 +28,26 @@ const cursorKey = (target: RuntimeClientTarget, userId: string): string =>
 export function useTeamAccessNotices(enabled: boolean): void {
   const hosts = useTeamHosts(enabled)
   useEffect(() => {
+    if (hosts[0] && isWebClientLocation()) {
+      rememberTeamPerson(hosts[0].me.user.id)
+    }
     const stops = hosts.map(({ target, me }) => watchAccess(target, me.user.id))
     return () => stops.forEach((stop) => stop())
   }, [hosts])
 }
 
+/** A browser's local stream ends without a word when its connection drops; the same server as an
+ *  environment says so. */
+async function reportingTarget(target: RuntimeClientTarget): Promise<RuntimeClientTarget> {
+  if (target.kind !== 'local') {
+    return target
+  }
+  const [server] = await window.api.runtimeEnvironments.list()
+  return server ? { kind: 'environment', environmentId: server.id } : target
+}
+
 function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
   const key = cursorKey(target, userId)
-  // Null on a first visit, which has nothing to catch up on.
   const seen = (): number | null => Number(localStorage.getItem(key)) || null
   let stopped = false
   let opened: { unsubscribe: () => void } | null = null
@@ -38,45 +55,46 @@ function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
   let wait = REOPEN_FIRST_MS
 
   const reopen = (): void => {
-    opened?.unsubscribe()
+    const previous = opened
     opened = null
+    previous?.unsubscribe()
     clearTimeout(timer)
     if (!stopped) {
-      timer = setTimeout(open, wait)
+      timer = setTimeout(start, wait)
       wait = Math.min(wait * 2, REOPEN_MAX_MS)
     }
   }
-  const open = (): void => {
-    subscribeRuntimeRpc(
-      target,
+  const open = async (): Promise<void> => {
+    const handle = await subscribeRuntimeRpc(
+      await reportingTarget(target),
       'team.account.watchAccess',
-      { since: seen() },
+      {},
       {
         onEvent: (result) => {
           wait = REOPEN_FIRST_MS
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this method emits only these frames.
           const { notices, cursor } = result as TeamAccessNoticesFrame
-          // A transport that reconnects by itself asks with its first cursor again.
-          const last = seen() ?? 0
-          for (const notice of notices.filter(({ at }) => at > last)) {
+          const last = seen()
+          // A first visit has nothing to catch up on.
+          for (const notice of last === null ? [] : latestOnly(notices, last)) {
             showNotice(notice)
-            void leaveLostProject(notice)
+            leaveLostProject(notice)
           }
-          localStorage.setItem(key, String(Math.max(last, cursor)))
+          localStorage.setItem(key, String(Math.max(last ?? 0, cursor)))
         },
         onError: reopen,
         onClose: reopen
       }
-    ).then((handle) => {
-      if (stopped) {
-        handle.unsubscribe()
-      } else {
-        opened = handle
-      }
-    }, reopen)
+    )
+    if (stopped) {
+      handle.unsubscribe()
+    } else {
+      opened = handle
+    }
   }
+  const start = (): void => void open().catch(reopen)
 
-  open()
+  start()
   return () => {
     stopped = true
     clearTimeout(timer)
@@ -84,30 +102,47 @@ function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
   }
 }
 
-/** Closes the open project if this change took it away: its tabs would stay as an empty page. */
-async function leaveLostProject(notice: TeamAccessNotice): Promise<void> {
-  const demoted = notice.kind === 'role-changed' && notice.role === 'member'
-  if (notice.kind !== 'project-removed' && !demoted) {
+/** What is new since `last`, without what a later change to the same project or role undid. */
+function latestOnly(notices: readonly TeamAccessNotice[], last: number): TeamAccessNotice[] {
+  const latest = new Map<string, TeamAccessNotice>()
+  for (const notice of notices.filter(({ at }) => at > last)) {
+    const subject =
+      notice.kind === 'stopped'
+        ? `stopped:${notice.at}`
+        : notice.kind === 'role-changed'
+          ? 'role'
+          : `project:${notice.projectId}`
+    latest.set(subject, notice)
+  }
+  return [...latest.values()]
+}
+
+/** Closes the open project once this change has taken it off the list: its tabs would stay as an
+ *  empty page. */
+function leaveLostProject(notice: TeamAccessNotice): void {
+  const takesAway =
+    notice.kind === 'project-removed' ||
+    (notice.kind === 'role-changed' && notice.role === 'member')
+  if (!takesAway || leaveIfUnlisted()) {
     return
   }
-  if (demoted) {
-    // The notice names no projects, so what is left of the list decides.
-    await useAppStore.getState().fetchReposForAllHosts()
-  }
+  // The list refreshes on its own after the reconnect that comes with the change.
+  const stop = useAppStore.subscribe(() => leaveIfUnlisted() && stop())
+  setTimeout(stop, LIST_REFRESH_MS)
+}
+
+function leaveIfUnlisted(): boolean {
   const { activeWorktreeId, repos, folderWorkspaces, setActiveWorktree } = useAppStore.getState()
   if (!activeWorktreeId) {
-    return
+    return false
   }
-  const folder = activeWorktreeId.startsWith('folder:') ? activeWorktreeId.split('::')[0] : null
-  const open = folder ?? getRepoIdFromWorktreeId(activeWorktreeId)
-  const lost =
-    notice.kind === 'project-removed'
-      ? open === notice.projectId
-      : !repos.some(({ id }) => id === open) &&
-        !folderWorkspaces.some(({ id }) => `folder:${id}` === open)
-  if (lost) {
+  const listed = activeWorktreeId.startsWith('folder:')
+    ? folderWorkspaces.some(({ id }) => activeWorktreeId.split('::')[0] === `folder:${id}`)
+    : repos.some(({ id }) => id === getRepoIdFromWorktreeId(activeWorktreeId))
+  if (!listed) {
     setActiveWorktree(null)
   }
+  return !listed
 }
 
 function showNotice(notice: TeamAccessNotice): void {
@@ -120,7 +155,7 @@ function showNotice(notice: TeamAccessNotice): void {
         translate('settings.teamAccount.access.added', 'You now have access to {{project}}', {
           project: notice.projectName
         }),
-        { id }
+        { id, duration: GOOD_NEWS_MS }
       )
       return
     case 'project-removed':
@@ -147,7 +182,7 @@ function showNotice(notice: TeamAccessNotice): void {
           ? translate('settings.teamAccount.access.admin', 'You are now a team admin')
           : translate('settings.teamAccount.access.member', 'You are now a team member'),
         notice.role === 'admin'
-          ? { id }
+          ? { id, duration: GOOD_NEWS_MS }
           : {
               ...lost,
               description: translate(
