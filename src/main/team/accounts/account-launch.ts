@@ -1,0 +1,73 @@
+// Orca Team: starts a program under a person's own account in the server container. Used by the server
+// and by its terminal daemon, so it knows a person only by the account number in the program's
+// environment, which the server sets last.
+import { join } from 'node:path'
+
+const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
+/** The account a program is to run as. Set by the server only. */
+export const TEAM_ACCOUNT_ENV = 'ORCA_TEAM_ACCOUNT'
+export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
+export const SERVER_HOME = '/home/orca'
+export const PEOPLE_ROOT = '/people'
+
+/** What the server's own home stands for in these must become the person's. */
+const HOME_KEYS = [
+  'PATH',
+  'NPM_CONFIG_PREFIX',
+  'ORCA_CLAUDE_CONFIG_DIR',
+  'CLAUDE_CONFIG_DIR',
+  'CODEX_HOME'
+]
+const KEPT_TEAM_KEYS = new Set(['ORCA_TEAM_USER_ID', 'ORCA_TEAM_USER_EMAIL', 'ORCA_TEAM_USER_NAME'])
+
+type Launch = { file: string; args: string[]; env: Record<string, string> }
+
+export function areTeamAccountsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return process.platform === 'linux' && env[TEAM_ACCOUNTS_ENV] === '1'
+}
+
+export const personFolder = (uid: number | string): string => join(PEOPLE_ROOT, String(uid))
+export const personHome = (uid: number | string): string => join(personFolder(uid), 'home')
+export const personTmp = (uid: number | string): string => join(personFolder(uid), 'tmp')
+
+/** The same launch, as the person it is for. Refuses when nobody is named: never the server's account. */
+export function launchAsPerson(launch: Launch, enabled = areTeamAccountsEnabled()): Launch {
+  if (!enabled) {
+    return launch
+  }
+  const uid = launch.env[TEAM_ACCOUNT_ENV]
+  if (!uid || !/^[2-5]\d{4}$/.test(uid)) {
+    throw new Error('This could not be started: the server does not know whose account to use.')
+  }
+  return {
+    file: ORCA_AS,
+    args: [uid, '--', launch.file, ...launch.args],
+    env: personEnv(launch.env, uid)
+  }
+}
+
+function personEnv(env: Record<string, string>, uid: string): Record<string, string> {
+  const own: Record<string, string> = {}
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith('ORCA_TEAM_') || KEPT_TEAM_KEYS.has(key)) {
+      own[key] = value
+    }
+  }
+  // The server's own gh setup is closed to people; theirs is in their home.
+  delete own.GH_CONFIG_DIR
+  const home = personHome(uid)
+  for (const key of HOME_KEYS) {
+    if (own[key]) {
+      own[key] = own[key]
+        .split(':')
+        .map((path) =>
+          path === SERVER_HOME || path.startsWith(`${SERVER_HOME}/.`)
+            ? home + path.slice(SERVER_HOME.length)
+            : path
+        )
+        .join(':')
+    }
+  }
+  const name = `p${uid}`
+  return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }
+}

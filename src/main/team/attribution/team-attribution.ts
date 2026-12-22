@@ -2,6 +2,7 @@
 // audit entries name that person instead of the server's account.
 import { getActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import type { RpcCallerIdentity } from '../../runtime/rpc/callers/rpc-caller-identity'
+import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import {
   activeTeamDirectory,
   type TeamDirectory,
@@ -72,6 +73,9 @@ export function withTeamAttribution<
   }
   const person = teamPersonForCaller(directory, getActiveRpcCaller())
   if (!person) {
+    if (areTeamAccountsEnabled()) {
+      throw new Error('Only a signed-in person can start this here.')
+    }
     return args
   }
   recordStart?.(person, args.preAllocatedHandle)

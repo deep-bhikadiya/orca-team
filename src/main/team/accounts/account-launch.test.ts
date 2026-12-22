@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { launchAsPerson } from './account-launch'
+
+const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
+
+describe('launchAsPerson', () => {
+  it("starts the program through the helper, with the person's own home", () => {
+    const started = launchAsPerson(
+      launch({
+        ORCA_TEAM_ACCOUNT: '20002',
+        ORCA_TEAM_USER_NAME: 'Mia',
+        ORCA_TEAM_PROVIDER_ENV_FILE: '/run/secret',
+        HOME: '/home/orca',
+        PATH: '/data/profile/cli/bin:/home/orca/.local/bin:/usr/bin',
+        ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
+      }),
+      true
+    )
+    expect([started.file, ...started.args]).toEqual([
+      '/usr/local/lib/orca-team/orca-as',
+      '20002',
+      '--',
+      '/bin/bash',
+      '-l'
+    ])
+    expect(started.env).toEqual({
+      ORCA_TEAM_USER_NAME: 'Mia',
+      HOME: '/people/20002/home',
+      USER: 'p20002',
+      LOGNAME: 'p20002',
+      TMPDIR: '/people/20002/tmp',
+      PATH: '/data/profile/cli/bin:/people/20002/home/.local/bin:/usr/bin',
+      ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
+    })
+  })
+
+  it('never falls back to the server account', () => {
+    for (const account of [undefined, '', '0', '10001', '20001 ', '-20001', '99999']) {
+      expect(() =>
+        launchAsPerson(launch(account === undefined ? {} : { ORCA_TEAM_ACCOUNT: account }), true)
+      ).toThrow(/whose account/)
+    }
+  })
+
+  it('changes nothing where people have no own accounts', () => {
+    const plain = launch({ HOME: '/home/orca' })
+    expect(launchAsPerson(plain, false)).toBe(plain)
+  })
+})
