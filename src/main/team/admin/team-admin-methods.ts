@@ -26,6 +26,7 @@ import { TEAM_AUDIT_METHODS } from './team-audit-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
 import type { TeamUser } from '../store/team-store-types'
 import { describeTeamTerminals } from './team-terminal-people'
+import { teamProviderKeys } from './team-provider-keys'
 import {
   callerTeamDeviceId,
   requireServerCall,
@@ -263,6 +264,14 @@ export const TEAM_ADMIN_METHODS = [
         await team.access.revokeSessionAccess(actor, params.userId, params.terminal)
         return { revoked: true }
       })
+  }),
+  defineMethod({
+    name: 'team.providerKeys',
+    // Not 'workspace' like its neighbours: the gate then refuses members.
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) => withActor(ctx, async () => teamProviderKeys())
   }),
   defineMethod({
     name: 'team.github.status',

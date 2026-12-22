@@ -3642,6 +3642,10 @@
         "inviteHint": "As members. Inviting an admin also needs “Change roles”.",
         "rolesHint": "Make someone an admin, or a member again.",
         "devicesHint": "Except the owner's."
+      },
+      "accounts": {
+        "shared": "These accounts belong to the team server. Everyone on the team uses them.",
+        "key": "The server’s settings file also sets {{names}}, for sessions on “System default”."
       }
     },
     "teamAccount": {

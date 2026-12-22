@@ -1391,6 +1391,7 @@
     "team.sessionAccess.list",
     "team.sessionAccess.grant",
     "team.sessionAccess.revoke",
+    "team.providerKeys",
     "team.github.status",
     "team.github.connect",
     "team.github.disconnect"

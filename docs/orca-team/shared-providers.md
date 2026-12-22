@@ -12,7 +12,12 @@ shared use.
 
 Orca's managed accounts keep each provider login in its own profile folder and renew tokens in one
 place, so many sessions can use the same login at once without corrupting each other's auth files.
-Add them from a shell on the server, as the service user:
+The owner and admins add them in Orca, in a browser or the desktop app, under **Settings › AI provider
+accounts**: press **+** next to Claude or Codex, open the sign-in link and finish it there. The same page
+signs in again, picks the default account and removes one. It says that the accounts are the server's, and
+names the key from the settings file (option B) if there is one, never its value.
+
+From a shell on the server, as the service user:
 
 ```bash
 sudo -u orca-agent -H /Applications/Orca.app/Contents/Resources/bin/orca account add --agent claude
