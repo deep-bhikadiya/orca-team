@@ -84,6 +84,16 @@ describe('team API', () => {
     expect((await post('setup-owner', { ...owner, email: 'x@example.com' })).status).toBe(409)
   })
 
+  it('says what is wrong with a password that is too short', async () => {
+    const { post } = await start()
+    const setUp = await post('setup-owner', { ...owner, password: 'short' })
+    expect(setUp.status).toBe(400)
+    expect(setUp.body.message).toBe('The password needs at least 10 characters.')
+    await post('setup-owner', owner)
+    const joined = await post('invites/redeem', { ...owner, token: 'any', password: 'short' })
+    expect(joined.status).toBe(400)
+  })
+
   it('links the minted device to the person who signed in, and refuses wrong passwords', async () => {
     const { store, post, minted } = await start()
     await post('setup-owner', owner)

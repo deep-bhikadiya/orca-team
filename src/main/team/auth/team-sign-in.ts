@@ -6,6 +6,7 @@ import { TeamStoreError } from '../store/team-store-error'
 import {
   createTeamToken,
   hashTeamPassword,
+  TEAM_PASSWORD_MIN_LENGTH,
   hashTeamToken,
   verifyTeamPassword
 } from './team-secrets'
@@ -52,6 +53,16 @@ export class TeamSignInError extends Error {
 
 const GENERIC_FAILURE = 'That email and password do not match an active team member.'
 
+function hashNewPassword(password: string): Promise<string> {
+  if (password.length < TEAM_PASSWORD_MIN_LENGTH) {
+    throw new TeamSignInError(
+      'invalid_request',
+      `The password needs at least ${TEAM_PASSWORD_MIN_LENGTH} characters.`
+    )
+  }
+  return hashTeamPassword(password)
+}
+
 export class TeamSignInService {
   constructor(
     private readonly store: TeamStoreRemote,
@@ -73,7 +84,7 @@ export class TeamSignInService {
     if (await this.store.getOwner()) {
       throw new TeamSignInError('already_set_up', 'This team already has an owner.')
     }
-    const passwordHash = await hashTeamPassword(input.password)
+    const passwordHash = await hashNewPassword(input.password)
     try {
       const owner = await this.store.createUser({
         email: input.email,
@@ -131,7 +142,7 @@ export class TeamSignInService {
     clientKind: Exclude<TeamClientKind, 'pairing'>
     deviceName?: string
   }): Promise<TeamSignInResult> {
-    const passwordHash = await hashTeamPassword(input.password)
+    const passwordHash = await hashNewPassword(input.password)
     const user = await this.store.redeemInvite({
       tokenHash: hashTeamToken(input.token),
       email: input.email,

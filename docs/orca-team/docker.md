@@ -292,7 +292,7 @@ change, because the container takes over the same port.
    docker compose exec -u orca orca orca-team invite --email member@example.com
    ```
 
-   Add `--role admin` for an admin. A new member sees no projects until you grant them. Get the member's
+   The link works once, for 72 hours; `--hours` changes that. Add `--role admin` for an admin. A new member sees no projects until you grant them. Get the member's
    id and the project's id, then grant it:
 
    ```bash
