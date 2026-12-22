@@ -46,7 +46,7 @@ async function forgetBrowserData(): Promise<void> {
   const databases: IDBDatabaseInfo[] =
     (await window.indexedDB?.databases?.().catch(() => undefined)) ?? []
   await Promise.race([
-    Promise.all(databases.map(({ name }) => (name ? deleteDatabase(name) : undefined))),
+    Promise.all(databases.flatMap(({ name }) => (name ? [deleteDatabase(name)] : []))),
     // Another tab may still hold one open; the delete then finishes when that tab leaves.
     new Promise((resolve) => setTimeout(resolve, DELETE_WAIT_MS))
   ])
