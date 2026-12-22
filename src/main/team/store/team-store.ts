@@ -198,6 +198,9 @@ export class TeamStore {
   listTerminalOwners() {
     return grants.listTerminalOwners(this.db)
   }
+  ensureUserAccounts() {
+    return grants.ensureUserAccounts(this.db, this.clock())
+  }
   setGithubConnection(input: Omit<grants.TeamGithubConnection, 'connectedAt'>) {
     return grants.setGithubConnection(this.db, input, this.clock())
   }
