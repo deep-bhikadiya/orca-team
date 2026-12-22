@@ -16,6 +16,7 @@ import {
   mcpMoveRemovesFrom,
   type DiscoveredMcpServer
 } from '../../../../../shared/mcp-servers/mcp-servers'
+import { useMcpServersLocked } from './McpServersLock'
 import type { McpRowStatus } from './mcp-server-words'
 import { mcpAgentLabel, mcpServerTitle } from './mcp-server-words'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -82,11 +83,14 @@ export function McpServerListRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const title = mcpServerTitle(name)
-  const action = onSignIn
-    ? { label: t('settings.mcpServers.signIn', 'Sign in'), onClick: onSignIn }
-    : onEnterKey
-      ? { label: t('bots.toolApp.enterKey', 'Enter key'), onClick: onEnterKey }
-      : null
+  const locked = useMcpServersLocked()
+  const action = locked
+    ? null
+    : onSignIn
+      ? { label: t('settings.mcpServers.signIn', 'Sign in'), onClick: onSignIn }
+      : onEnterKey
+        ? { label: t('bots.toolApp.enterKey', 'Enter key'), onClick: onEnterKey }
+        : null
   return (
     <div data-settings-row="" className="relative flex items-center gap-3">
       <button type="button" onClick={onOpen} className={cn(ROW, 'min-w-0 flex-1')}>
@@ -176,7 +180,10 @@ export function McpAddServerRow({
   label: string
   disabled?: boolean
   onOpen: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  if (useMcpServersLocked()) {
+    return null
+  }
   return (
     <button
       type="button"

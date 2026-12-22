@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { RpcMethod } from '../../runtime/rpc/core'
+import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { namedInCall, namesOtherProject } from './team-named-projects'
@@ -98,6 +99,7 @@ describe('team project scope', () => {
       projects: [],
       selectors: [],
       chats: [],
+      pages: [],
       agents: []
     })
   })
@@ -116,7 +118,7 @@ describe('team project scope', () => {
     }
     const reaches = (selector: string): Promise<boolean> =>
       namesOtherProject(
-        { projects: [], selectors: [selector], chats: [], agents: [] },
+        { projects: [], selectors: [selector], chats: [], pages: [], agents: [] },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
         runtime as unknown as Parameters<typeof namesOtherProject>[1],
         { has: (project) => project === 'repo-a', terminal: () => null }
@@ -139,6 +141,26 @@ describe('team project scope', () => {
     expect(admitTeamProjectCall(adminScope, create, { worktree: 'id:repo-b::/w' })).toEqual({
       method: create
     })
+  })
+
+  it('reaches a browser page only through its project', async () => {
+    setUp()
+    const pages: Record<string, string> = { 'page-a': 'repo-a::/w/a', 'page-b': 'repo-b::/w/b' }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the page's workspace is read.
+    const runtime = {} as Parameters<typeof namesOtherProject>[1]
+    getRuntimeBrowserPageRegistry(runtime).getPage = (id) =>
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
+      (pages[id] ? { workspaceId: pages[id] } : null) as never
+    const member = { has: (project?: string) => project === 'repo-a', terminal: () => null }
+    const reaches = (page: string) =>
+      namesOtherProject(namedInCall('browser.screenshot', { page }), runtime, member)
+    expect(await reaches('page-a')).toBe(false)
+    expect(await reaches('page-b')).toBe(true)
+    const shot = method('browser.screenshot', {})
+    expect(admitTeamProjectCall(memberScope, shot, {})).toHaveProperty('refusal')
+    expect(admitTeamProjectCall(adminScope, shot, {})).toEqual({ method: shot })
+    const profiles = method('browser.profileList', {})
+    expect(admitTeamProjectCall(memberScope, profiles, {})).toEqual({ method: profiles })
   })
 
   it("keeps a member's lists to their projects and leaves admins' lists whole", async () => {
