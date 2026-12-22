@@ -142,7 +142,7 @@ export class TeamProjectFolders {
     this.passable.add(folder)
   }
 
-  private run(file: string, args: string[]): Promise<void> {
+  private run(file: string, args: string[]): Promise<string> {
     return (this.deps.run ?? runAccountCommand)(file, args)
   }
 }
