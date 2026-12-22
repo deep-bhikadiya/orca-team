@@ -15,11 +15,24 @@ const TOOLS = [
   'agent-hooks/endpoint.curl'
 ]
 
+/** Links in each person's home lead to these. */
+const HOME_TOOLS = [
+  ['.orca/agent-hooks', 'agent-hooks'],
+  ['.codex/hooks.json', 'codex-hooks.json']
+] as const
+
 /** Brings the copies up to date. Files change by replacement, so a program reading one is not cut off. */
-export async function publishServerTools(userDataPath: string, to: string): Promise<void> {
+export async function publishServerTools(
+  userDataPath: string,
+  serverHome: string,
+  to: string
+): Promise<void> {
   await openFolder(to)
   for (const tool of TOOLS) {
     await mirror(join(userDataPath, tool), join(to, tool))
+  }
+  for (const [from, name] of HOME_TOOLS) {
+    await mirror(join(serverHome, from), join(to, 'server-home', name))
   }
 }
 

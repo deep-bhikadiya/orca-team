@@ -12,6 +12,7 @@ describe('starting a program as a person', () => {
         ORCA_TEAM_PROVIDER_ENV_FILE: '/run/secret',
         HOME: '/home/orca',
         PATH: '/data/profile/cli/bin:/home/orca/.local/bin:/usr/bin',
+        HISTFILE: '/data/profile/terminal-history/0123456789abcdef/bash_history',
         ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
       }),
       '/data/profile'
@@ -30,6 +31,7 @@ describe('starting a program as a person', () => {
       LOGNAME: 'p20002',
       TMPDIR: '/people/20002/tmp',
       PATH: '/people/.tools/cli/bin:/people/20002/home/.local/bin:/usr/bin',
+      HISTFILE: '/people/20002/home/.orca/terminal-history/0123456789abcdef-bash_history',
       ORCA_WORKTREE_ID: 'a::/home/orca/orca/workspaces/a/x'
     })
   })

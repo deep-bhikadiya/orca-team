@@ -53,7 +53,7 @@ export class TeamAccounts {
   private async update(): Promise<void> {
     const accounts = await this.deps.store.ensureUserAccounts()
     // Terminals from before a restart read here where to report agent status now.
-    await publishServerTools(this.deps.userDataPath, PEOPLE_TOOLS)
+    await publishServerTools(this.deps.userDataPath, SERVER_HOME, PEOPLE_TOOLS)
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
         await preparePersonHome(uid)

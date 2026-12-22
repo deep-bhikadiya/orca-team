@@ -5,18 +5,26 @@ import { spawnProcess } from '@orca/process-host'
 
 export const SETFACL = '/usr/bin/setfacl'
 
-export type AccountCommand = (file: string, args: string[]) => Promise<void>
+export type AccountCommand = (file: string, args: string[], input?: string) => Promise<string>
 
-export const runAccountCommand: AccountCommand = (file, args) =>
+/** What the command printed. */
+export const runAccountCommand: AccountCommand = (file, args, input) =>
   new Promise((resolve, reject) => {
-    const child = spawnProcess({ program: file, args, stdio: ['ignore', 'ignore', 'pipe'] })
+    const child = spawnProcess({ program: file, args, stdio: ['pipe', 'pipe', 'pipe'] })
+    const printed: Buffer[] = []
     let said = ''
+    child.stdout?.on('data', (chunk: Buffer) => printed.push(chunk))
+    // A command that never reads its input may be gone before it is written.
+    child.stdin?.on('error', () => undefined)
+    child.stdin?.end(input ?? '')
     child.stderr?.on('data', (chunk: Buffer) => {
       said = (said + chunk.toString()).slice(0, 2_000)
     })
     child.on('error', reject)
     child.on('close', (code) =>
-      code === 0 ? resolve() : reject(new Error(`${file} failed (${code}): ${said.trim()}`))
+      code === 0
+        ? resolve(Buffer.concat(printed).toString())
+        : reject(new Error(`${file} failed (${code}): ${said.trim()}`))
     )
   })
 

@@ -40,7 +40,7 @@ export async function launchAsPerson(launch: Launch): Promise<Launch> {
   // This process's own setting: a client can set the launch's, and everyone runs these tools.
   const userDataPath = process.env.ORCA_USER_DATA_PATH ?? ''
   if (userDataPath) {
-    await publishServerTools(userDataPath, PEOPLE_TOOLS)
+    await publishServerTools(userDataPath, SERVER_HOME, PEOPLE_TOOLS)
   }
   return personLaunch(launch, userDataPath)
 }
@@ -81,6 +81,13 @@ function personEnv(env: Record<string, string>, uid: string): Record<string, str
             : path
         )
         .join(':')
+    }
+  }
+  // Orca keeps history per project in its own data folder; a person's is in their home.
+  for (const key of ['HISTFILE', 'ORCA_HISTFILE']) {
+    const minted = /\/terminal-history\/([0-9a-f]{16})\/(\w+)$/.exec(own[key] ?? '')
+    if (minted) {
+      own[key] = join(home, '.orca', 'terminal-history', `${minted[1]}-${minted[2]}`)
     }
   }
   const name = `p${uid}`
