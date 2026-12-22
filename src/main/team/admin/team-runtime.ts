@@ -7,6 +7,7 @@ import type { TeamAdminService } from './team-admin-service'
 import type { TeamAccountService } from './team-account-service'
 import type { TeamRoleService } from './team-role-service'
 import type { TeamAccessService } from './team-access-service'
+import type { TeamAccounts } from '../accounts/team-accounts'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
 
 export type TeamRuntime = {
@@ -17,6 +18,8 @@ export type TeamRuntime = {
   account: TeamAccountService
   roles: TeamRoleService
   github: TeamGithubAccounts
+  /** Set only where people have their own accounts on the server. */
+  serverAccounts?: TeamAccounts
   /** Null once there is an owner. */
   ownerSetupCode: () => Promise<string | null>
 }

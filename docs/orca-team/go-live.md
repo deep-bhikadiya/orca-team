@@ -13,7 +13,7 @@ next, and each has its own rollback in the linked guide.
 4. **Turn on team mode** (`ORCA_TEAM_MODE=1`, `ORCA_TEAM_PUBLIC_ADDRESS`), restart, and create the
    owner on its setup page, or from the server's shell: [team-sign-in.md](team-sign-in.md).
 5. **Invite admins and members** in Orca under **Settings › Team**, choose each member's projects there,
-   and have each member connect their GitHub account at `/team/github` on the team address
+   and have each member connect their GitHub account under **Settings › Your account**
    ([steps](team-sign-in.md#each-persons-own-github-account)).
 6. **Put Cloudflare Access in front** of code.sedani.digital and hand the desktop service token to
    people who use the desktop app or CLI: [cloudflare-access.md](cloudflare-access.md).

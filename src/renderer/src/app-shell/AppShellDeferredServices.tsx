@@ -10,6 +10,7 @@ import { useCodexTerminalServerIsolationNotice } from '../components/terminal-pa
 import { useClaudeThemeSyncOffer } from '../components/terminal-pane/provider-notices/claude-theme-sync/claude-theme-sync-offer'
 import { usePerfNotices } from '../components/perf-notices/use-perf-notices'
 import { useVisibleHostedReviewRefresh } from '../store/slices/hosted-review/refresh/use-visible-hosted-review-refresh'
+import { useTeamGithubNotice } from '../components/settings/team/account/team-github-notice'
 import { useProfileStateSaveDelayNotice } from './storage/use-profile-state-save-delay-notice'
 
 /** Notices and store-reconciling services that tolerate mounting a chunk load after first paint. */
@@ -29,5 +30,6 @@ export default function AppShellDeferredServices(): null {
   useBotFollowUpsChangeNotice()
   useClaudeThemeSyncOffer()
   usePerfNotices()
+  useTeamGithubNotice(workspaceSessionReady)
   return null
 }

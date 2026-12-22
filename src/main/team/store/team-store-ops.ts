@@ -43,6 +43,7 @@ export const TEAM_STORE_OPS = [
   'listSessionAccess',
   'recordTerminalOwner',
   'listTerminalOwners',
+  'ensureUserAccounts',
   'setGithubConnection',
   'removeGithubConnection',
   'listGithubConnections',

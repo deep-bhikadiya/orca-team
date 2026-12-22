@@ -117,6 +117,16 @@ export class TeamDirectory {
     return this.projects.get(userId) ?? new Set()
   }
 
+  /** Everyone who may work in a project now: the owner, admins, and the members who were granted it. */
+  activeUserIdsFor(projectId: string): string[] {
+    return [...this.users.values()]
+      .filter(
+        ({ id, role, status }) =>
+          status === 'active' && (role !== 'member' || this.projectsOf(id).has(projectId))
+      )
+      .map(({ id }) => id)
+  }
+
   /** Adds projects a person just created, before the next full reload. */
   noteProjects(userId: string, projectIds: readonly string[]): void {
     this.projects.set(userId, new Set([...this.projectsOf(userId), ...projectIds]))

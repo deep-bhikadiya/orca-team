@@ -9,8 +9,21 @@ export type TeamGithubStatus = { connected: boolean; login: string | null; scope
 type GithubIdentity = { login: string; scopes: string | null }
 export type GithubTokenCheck = (token: string) => Promise<GithubIdentity>
 
+/** A token that could not be connected. The message never holds the token. */
+export class TeamGithubError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TeamGithubError'
+  }
+}
+
 async function seal(token: string): Promise<string> {
   const store = getSecretStore()
+  if (!store.isEncryptionAvailable()) {
+    throw new TeamGithubError(
+      "This server can't store tokens encrypted, so it did not keep yours. Ask whoever runs it."
+    )
+  }
   const sealed = store.encryptStringAsync
     ? await store.encryptStringAsync(token)
     : store.encryptString(token)
@@ -21,14 +34,6 @@ async function unseal(sealed: string): Promise<string> {
   const store = getSecretStore()
   const cipher = Buffer.from(sealed, 'base64')
   return store.decryptStringAsync ? store.decryptStringAsync(cipher) : store.decryptString(cipher)
-}
-
-/** A token that could not be connected. The message never holds the token. */
-export class TeamGithubError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'TeamGithubError'
-  }
 }
 
 const UNREACHABLE = 'GitHub could not check that token right now. Try again in a few minutes.'
@@ -136,7 +141,7 @@ export class TeamGithubAccounts {
 }
 
 const NOT_CONNECTED =
-  'Connect your GitHub account to use GitHub from this session: open /team/github on your Orca Team address, then start a new terminal.'
+  'Connect your GitHub account to use GitHub from this session: in Orca, open Settings > Your account, then start a new terminal.'
 
 /** The GitHub environment for one person's session: their own token, or a refusal that never falls
  *  back to the server account's GitHub login. Null for the owner without a token: their server's

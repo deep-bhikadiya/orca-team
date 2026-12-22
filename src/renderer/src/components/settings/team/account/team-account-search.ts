@@ -10,7 +10,7 @@ export function getTeamAccountPaneSearchEntries(t: Translate = translate): Setti
       title: t('settings.teamAccount.title', 'Your account'),
       description: t(
         'settings.teamAccount.description',
-        'Who you are on this team server, and your password.'
+        'Who you are on this team server, your password and your GitHub account.'
       ),
       keywords: [
         ...translateSearchKeyword('settings.teamAccount.search.password', 'password'),
@@ -18,6 +18,8 @@ export function getTeamAccountPaneSearchEntries(t: Translate = translate): Setti
         ...translateSearchKeyword('settings.teamAccount.search.role', 'role'),
         ...translateSearchKeyword('settings.teamAccount.search.signedIn', 'signed in'),
         ...translateSearchKeyword('settings.teamAccount.search.logOut', 'log out'),
+        ...translateSearchKeyword('settings.teamAccount.search.github', 'github'),
+        ...translateSearchKeyword('settings.teamAccount.search.token', 'token'),
         ...translateSearchKeyword('settings.teamAccount.search.devices', 'devices')
       ]
     }

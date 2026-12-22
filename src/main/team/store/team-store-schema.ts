@@ -153,8 +153,19 @@ const TEAM_STORE_V3 = `
   );
 `
 
+/** Each person's own account number on the server. Numbers are never given to someone else, because
+ *  files on disk keep them. */
+const TEAM_STORE_V4 = `
+  CREATE TABLE user_accounts (
+    user_id TEXT PRIMARY KEY REFERENCES users(id),
+    uid INTEGER NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V3, apply: (db) => db.exec(TEAM_STORE_V3) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V3, apply: (db) => db.exec(TEAM_STORE_V3) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V4, apply: (db) => db.exec(TEAM_STORE_V4) }
 ]
