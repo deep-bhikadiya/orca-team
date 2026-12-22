@@ -76,18 +76,18 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   setActiveTeamDirectory(directory)
-  const accounts = areTeamAccountsEnabled(env)
+  const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({
         store,
         directory,
         projectFolders: () => rpc.listTeamProjectFolders()
       })
     : undefined
-  const syncAccounts = (): void => void accounts?.sync()
+  const syncAccounts = (): void => void serverAccounts?.sync()
   keepTeamDirectoryFresh(directory, store, syncAccounts, (userIds) =>
     rpc.reconnectTeamMembers(userIds)
   )
-  if (accounts) {
+  if (serverAccounts) {
     rpc.onTeamProjectsChanged(syncAccounts)
   }
   const service = new TeamSignInService(store, mintOffer, Date.now, (deviceId, user) =>
@@ -125,7 +125,16 @@ export function startOrcaTeamMode(
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
   setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
-  setTeamRuntime({ store, directory, admin, access, github, accounts })
+  setTeamRuntime({
+    store,
+    directory,
+    admin,
+    access,
+    github,
+    serverAccounts,
+    ownerSetupCode: () => service.ownerSetupCode()
+  })
+  logOwnerSetupCode(service, address ?? null)
   setTeamStartRecorder((person, handle) => {
     if (handle) {
       directory.noteTerminalOwner(handle, person.id)
@@ -143,6 +152,21 @@ export function startOrcaTeamMode(
       .catch((error: unknown) => console.warn('[team] could not record a terminal start:', error))
   })
   return true
+}
+
+/** Tells whoever started a new server how to create its owner. Says nothing once there is one. */
+function logOwnerSetupCode(service: TeamSignInService, address: string | null): void {
+  service.ownerSetupCode().then(
+    (code) => {
+      if (code) {
+        const page = address ? `${address.replace(/\/+$/, '')}/team/setup` : 'it in a browser'
+        console.log(
+          `[team] This server has no owner yet. Open ${page} and enter setup code ${code}`
+        )
+      }
+    },
+    (error: unknown) => console.warn('[team] could not check for an owner:', error)
+  )
 }
 
 const RETRY_FIRST_MS = 1_000

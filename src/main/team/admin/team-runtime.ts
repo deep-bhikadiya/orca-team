@@ -15,7 +15,9 @@ export type TeamRuntime = {
   access: TeamAccessService
   github: TeamGithubAccounts
   /** Set only where people have their own accounts on the server. */
-  accounts?: TeamAccounts
+  serverAccounts?: TeamAccounts
+  /** Null once there is an owner. */
+  ownerSetupCode: () => Promise<string | null>
 }
 
 let current: TeamRuntime | null = null
