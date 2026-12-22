@@ -33,6 +33,8 @@ export type SettingsNavigationBuildOptions = {
   accountSelfDeleteAvailable?: boolean
   /** This computer or the default host serves `mcpServers.*`. */
   mcpServersAvailable?: boolean
+  /** Connected to a team server this person administers. */
+  teamAvailable?: boolean
   /** At least one remote host is configured or a default worktree host is saved. */
   defaultWorktreeHostAvailable?: boolean
   /** Settings › Agents › Prompt cache timer is enabled, revealing Timer duration. */

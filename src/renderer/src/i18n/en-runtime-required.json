@@ -3954,6 +3954,12 @@
         "permissionDeniedPublickey": "Permission denied (publickey)"
       }
     },
+    "team": {
+      "invite": {
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days"
+      }
+    },
     "uninstall": {
       "hookTargets": {
         "agents_one": "1 agent",
