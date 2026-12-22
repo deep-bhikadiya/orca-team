@@ -59,3 +59,15 @@ export function applyAddedAccounts(
     }
   }
 }
+
+/** Orca turns its own hooks off for chats by naming the hook file; the person's Codex has its own. */
+export function withPersonHookFile(arg: string, home: string, userDataPath: string): string {
+  const root = userDataPath ? `${join(userDataPath, ADDED_ACCOUNTS.codex)}/` : null
+  const usual = arg.replaceAll('"/home/orca/.codex/hooks.json:', `"${home}/.codex/hooks.json:`)
+  return root === null || !usual.includes(root)
+    ? usual
+    : usual.replace(/"([^"]+)\/hooks\.json:/g, (whole, codexHome: string) => {
+        const id = addedAccount('codex', codexHome, userDataPath)
+        return id ? `"${personCodexHome(home, id)}/hooks.json:` : whole
+      })
+}

@@ -62,6 +62,21 @@ describe('starting a program as a person', () => {
     })
   })
 
+  it("turns Orca's hooks off in the person's own Codex folders", () => {
+    const off = (codexHome: string) =>
+      `hooks.state={"${codexHome}/hooks.json:stop:0:0"={enabled=false}}`
+    const { args } = personLaunch(
+      {
+        file: 'codex',
+        args: ['-c', off('/home/orca/.codex'), off('/data/profile/codex-accounts/x/home')],
+        env: { ORCA_TEAM_ACCOUNT: '20002' }
+      },
+      '/data/profile'
+    )
+    const home = '/home/orca/people/20002/home'
+    expect(args.slice(-2)).toEqual([off(`${home}/.codex`), off(`${home}/.codex-accounts/x`)])
+  })
+
   it('never falls back to the server account', () => {
     for (const account of [undefined, '', '0', '10001', '20001 ', '-20001', '99999']) {
       expect(() =>

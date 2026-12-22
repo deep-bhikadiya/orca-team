@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
-import { applyAddedAccounts } from './added-account-launch'
+import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
 const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
@@ -96,7 +96,9 @@ export function personLaunch(launch: Launch, userDataPath: string): Launch {
     userDataPath ? withPublishedTools(text, userDataPath, PEOPLE_TOOLS) : text
   return {
     file: ORCA_AS,
-    args: [uid, '--', launch.file, ...launch.args].map(published),
+    args: [uid, '--', launch.file, ...launch.args].map((arg) =>
+      withPersonHookFile(published(arg), personHome(uid), userDataPath)
+    ),
     env: Object.fromEntries(
       Object.entries(personEnv(launch.env, uid, userDataPath)).map(([key, value]) => [
         key,
