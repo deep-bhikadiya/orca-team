@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { teamRoleLabel } from '../TeamMemberRow'
 import type { TeamHost } from '../use-team-host'
+import { TeamGithubGroup } from './TeamGithubGroup'
 import { TeamPasswordDialog } from './TeamPasswordDialog'
 import { useTeamLogOut } from './use-team-log-out'
 
@@ -48,6 +49,7 @@ export function TeamAccountPane({ host }: { host: TeamHost }): React.JSX.Element
           </Button>
         </div>
       </SettingsGroup>
+      <TeamGithubGroup host={host} />
       {changingPassword ? (
         <TeamPasswordDialog
           target={target}
