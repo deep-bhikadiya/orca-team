@@ -60,7 +60,7 @@ describe('TeamProjectFolders', () => {
       folders: async () => [{ project: 'a', path }],
       accountsFor: () => people,
       projectAccount: async () => 30_001,
-      list: async (listed) => void commands.push(`list ${listed.map((one) => one.account)}`),
+      list: async (listed) => void commands.push(`list ${listed.map((one) => one.account).join()}`),
       ended: async () => {},
       roots: [root],
       serverHome: home,

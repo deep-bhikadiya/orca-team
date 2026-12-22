@@ -46,6 +46,7 @@ import { routeLocalGitOptions, runAdmittedWslGit } from './host-routing/local-gi
 import { throwIfWslStopTripped } from '../../wsl/filesystem/wsl-stop-tripwire-scope'
 import { gitRunsIn } from './host-routing/git-runs-in'
 import { withTeamGitEnv } from '../../team/attribution/team-git-env'
+import { pendingWorktreePlace } from '../../team/accounts/worktree-place'
 import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 
 async function gitExecFileAsyncUnlocked(
@@ -63,6 +64,7 @@ async function gitExecFileAsyncUnlocked(
       if (options.allowTruncatedOutput && !options.terminationBarrier) {
         throw new Error('allowTruncatedOutput requires terminationBarrier.')
       }
+      await pendingWorktreePlace(args, options.cwd)
       const checkoutRoutingReady = pendingWslDriveCheckoutGitRouting(args, options)
       if (checkoutRoutingReady) {
         await checkoutRoutingReady

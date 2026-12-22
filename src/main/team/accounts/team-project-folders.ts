@@ -194,7 +194,7 @@ export class TeamProjectFolders {
     // Git removes and moves worktrees under the project's account, in the folder that holds them.
     const [root, parent] = passThrough
     if (parent && parent !== root) {
-      openToAccount(parent, projectAccount)
+      await openToAccount(parent, projectAccount)
     }
   }
 
