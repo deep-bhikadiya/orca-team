@@ -2,7 +2,7 @@
 // They live in a folder all accounts here can write; the server's own files link to them.
 import { randomUUID } from 'node:crypto'
 import { constants, watch, type Stats } from 'node:fs'
-import { chmod, copyFile, lstat, mkdir, open, readdir, rename, symlink } from 'node:fs/promises'
+import { chmod, copyFile, lstat, mkdir, open, readdir, rename, rm, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { runAccountCommand } from './account-commands'
@@ -33,12 +33,22 @@ export async function shareSignIn(
 ): Promise<void> {
   await mkdir(shared, { recursive: true })
   await chmod(shared, 0o777)
-  const link = (): Promise<void> => moveBehindLink(join(folder, file), join(shared, file), always)
-  await link()
+  const own = join(folder, file)
+  await moveBehindLink(own, join(shared, file), always)
   await openToAll(shared)
   // Each tool saves its sign-in for its own account only, and a new sign-in may replace the link.
   onFolderChange(shared, () => openToAll(shared))
-  onFolderChange(folder, link, file)
+  onFolderChange(
+    folder,
+    async () => {
+      if (!(await settled(own))) {
+        // Signed out, or the account was removed: the shared copy must not outlive that.
+        await rm(join(shared, file), { force: true })
+      }
+      await moveBehindLink(own, join(shared, file), always)
+    },
+    file
+  )
 }
 
 /** Moves a sign-in saved in one of the server's folders to the shared one and leaves a link behind. */
@@ -61,10 +71,15 @@ async function moveBehindLink(own: string, shared: string, always: boolean): Pro
 /** The file once nobody is writing it any more: a half-written sign-in would be lost for good. */
 async function settled(path: string): Promise<Stats | null> {
   let before = await lstat(path).catch(() => null)
-  while (before && !before.isSymbolicLink()) {
+  while (!before?.isSymbolicLink()) {
     await setTimeout(SETTLE_MS)
     const now = await lstat(path).catch(() => null)
+    // Missing twice in a row, so it isn't just being replaced.
+    if (!before && !now) {
+      return null
+    }
     if (
+      before &&
       now &&
       now.ino === before.ino &&
       now.size === before.size &&

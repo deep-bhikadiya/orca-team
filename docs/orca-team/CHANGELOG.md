@@ -17,6 +17,14 @@
   coordinated agent work, browser pages and the sidebar, and can only write in chats they started. Only
   the owner and admins change the server's MCP servers and SSH hosts.
 - Members see which settings only team admins can change, instead of errors.
+- The owner and admins can add the team's Claude and Codex accounts from the browser, sign in to one
+  again, choose the default and remove one. People's agents use them with separate accounts on, too.
+- Orca says when your access changes: a page when you are suspended, removed or signed out, and a notice
+  when you get or lose a project or role, or when your agents or terminals were stopped because of it.
+- The desktop app can store, replace and remove the Cloudflare Access token for a server, and says when
+  Cloudflare refuses it.
+- View settings, such as the last open page, filters and grouping, are now each person's own. Members and
+  admins start with fresh ones; the owner keeps the ones the server has.
 - Fixed: creating a new project, and commits from Orca's own panel, for people on a Docker server.
 
 ## v0.1.5
