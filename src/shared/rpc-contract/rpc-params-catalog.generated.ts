@@ -2550,6 +2550,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'stats.summary': null,
   'status.get': StatusGetParams,
   'team.account.changePassword': TeamChangePasswordParams,
+  'team.account.signOut': null,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,
   'team.github.connect': TeamGithubConnectParams,

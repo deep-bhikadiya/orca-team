@@ -16,6 +16,7 @@ import {
   type HelpMenuController,
   type SetupMilestones
 } from '@/components/sidebar/chrome/help-menu-controller'
+import { TeamLogOutMenuItem } from '@/components/settings/team/account/TeamLogOutMenuItem'
 import { refocusTriggerIfFocusLost } from './app-rail-menu-focus'
 import type { AppRailAccount } from './AppRailAccountMenu'
 
@@ -136,6 +137,7 @@ export function AppRailAccountMenuContent({
           </DropdownMenuItem>
         </>
       ) : null}
+      <TeamLogOutMenuItem />
     </DropdownMenuContent>
   )
 }
