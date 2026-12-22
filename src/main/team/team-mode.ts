@@ -4,7 +4,7 @@ import { setTeamAutomationRecorder } from './attribution/team-automations'
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
-import { TeamAccessNotices } from './admin/team-access-notices'
+import { TeamAccessNotices, addStoppedNotices } from './admin/team-access-notices'
 import { TeamRoleService } from './admin/team-role-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
@@ -48,6 +48,7 @@ export function startOrcaTeamMode(
     | 'revokeTeamDevice'
     | 'listTeamPairedDevices'
     | 'reconnectTeamMembers'
+    | 'teamProjectName'
     | 'terminalOfPane'
     | 'listTeamProjectFolders'
     | 'onTeamProjectsChanged'
@@ -86,6 +87,7 @@ export function startOrcaTeamMode(
   }
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
+  const notices = new TeamAccessNotices()
   setActiveTeamDirectory(directory)
   const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({
@@ -94,7 +96,7 @@ export function startOrcaTeamMode(
         projectFolders: () => rpc.listTeamProjectFolders(),
         userDataPath,
         onStopped: (userId, work) =>
-          console.info(`[team] stopped ${work.length} running for ${userId}: their access ended`)
+          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project))
       })
     : undefined
   const syncAccounts = (): void => void serverAccounts?.sync()
@@ -164,7 +166,7 @@ export function startOrcaTeamMode(
     admin,
     access,
     account,
-    notices: new TeamAccessNotices(),
+    notices,
     roles,
     github,
     serverAccounts,
