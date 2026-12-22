@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # Without this, gh follows the upstream remote and files issues and PRs on stablyai/orca.
+      GH_REPO: ${{ github.repository }}
       HAS_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
     steps:
       - name: Check out fork main
