@@ -20,13 +20,28 @@ server behaves exactly as stock Orca.
 
 ## Creating the owner (once)
 
-From a shell **on the Mac mini itself** (the request is refused if it comes through the tunnel):
+Until there is an owner, every page of a new server leads to its setup page,
+`https://code.sedani.digital/team/setup`. It asks for a one-time setup code that only the server shows,
+so someone who finds the address first can't become the owner. The code is in the server's log:
+
+```
+[team] This server has no owner yet. Open https://code.sedani.digital/team/setup and enter setup code …
+```
+
+Or ask for it on the server with `orca-team setup-code`
+([installing the command](#resetting-the-owners-password) without Docker). Enter it with a name, an email
+and a password of at least 10 characters, and Orca opens signed in as the owner. The code changes each
+time the server starts and stops working once there is an owner. Wrong codes count toward the same limit
+as sign-in.
+
+To do it without a browser, run `orca-team setup-owner` or, from a shell **on the server itself** (without
+the code, the request is refused if it comes through the tunnel):
 
 ```bash
 curl -s -X POST http://127.0.0.1:6768/team/api/setup-owner -H 'content-type: application/json' -d '{"email":"owner@sedani.digital","displayName":"Owner","password":"choose-a-long-password"}'
 ```
 
-Passwords need at least 10 characters. A second call answers `409`: there is only ever one owner.
+A second call answers `409`: there is only ever one owner.
 
 ## Resetting the owner's password
 

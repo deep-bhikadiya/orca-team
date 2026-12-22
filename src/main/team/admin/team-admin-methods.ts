@@ -1,6 +1,6 @@
 // Orca Team: team administration over Orca's RPC. Callable by every signed-in person (permission
-// 'workspace'); each handler checks the caller's team permissions itself. The owner's password reset
-// is the exception: only the server itself may call it.
+// 'workspace'); each handler checks the caller's team permissions itself. The owner's setup code and
+// password reset are the exceptions: only the server itself may call them.
 import { defineMethod, type RpcContext } from '../../runtime/rpc/core'
 import {
   TeamDeviceIdParams,
@@ -77,6 +77,16 @@ export const TEAM_ADMIN_METHODS = [
     params: TeamUserIdParams,
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.admin.resetAccess(actor, params.userId))
+  }),
+  defineMethod({
+    name: 'team.owner.setupCode',
+    permission: 'pairing-admin',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, ctx) => {
+      requireServerCall(ctx.callerScope)
+      return { code: await requireTeamRuntime().ownerSetupCode() }
+    }
   }),
   defineMethod({
     name: 'team.owner.resetPassword',

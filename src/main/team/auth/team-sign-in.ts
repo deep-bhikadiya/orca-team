@@ -10,6 +10,7 @@ import {
   hashTeamToken,
   verifyTeamPassword
 } from './team-secrets'
+import { TeamSetupCode } from './team-setup-code'
 
 export const TEAM_OFFER_TTL_MS = 10 * 60_000
 export const TEAM_SESSION_TTL_MS = 30 * 24 * 60 * 60_000
@@ -51,6 +52,7 @@ export class TeamSignInError extends Error {
   }
 }
 
+const ALREADY_SET_UP = 'This team already has an owner.'
 const GENERIC_FAILURE = 'That email and password do not match an active team member.'
 
 function hashNewPassword(password: string): Promise<string> {
@@ -64,6 +66,8 @@ function hashNewPassword(password: string): Promise<string> {
 }
 
 export class TeamSignInService {
+  private readonly setupCode = new TeamSetupCode()
+
   constructor(
     private readonly store: TeamStoreRemote,
     private readonly mintOffer: TeamOfferMinter,
@@ -72,17 +76,49 @@ export class TeamSignInService {
   ) {}
 
   async status(): Promise<{ setUp: boolean }> {
-    return { setUp: (await this.store.getOwner()) !== null }
+    const setUp = (await this.store.getOwner()) !== null
+    if (setUp) {
+      this.setupCode.retire()
+    }
+    return { setUp }
   }
 
-  /** First-run only: creates the owner. The HTTP layer accepts this from the server itself only. */
+  /** The code the setup page asks for, or null once there is an owner. Only for the server's own log and shell. */
+  async ownerSetupCode(): Promise<string | null> {
+    await this.status()
+    return this.setupCode.current()
+  }
+
+  /** First-run only, from the setup page: creates the owner and signs them in on this device. */
+  async setUpOwnerWithCode(input: {
+    setupCode: string
+    email: string
+    displayName: string
+    password: string
+    clientKind: Exclude<TeamClientKind, 'pairing'>
+    deviceName?: string
+  }): Promise<TeamSignInResult> {
+    if ((await this.status()).setUp) {
+      throw new TeamSignInError('already_set_up', ALREADY_SET_UP)
+    }
+    if (!this.setupCode.matches(input.setupCode)) {
+      throw new TeamSignInError(
+        'invalid_credentials',
+        'That setup code is not right. The server makes a new one each time it starts.'
+      )
+    }
+    const owner = await this.setUpOwner(input)
+    return this.startSession(owner, input.clientKind, input.deviceName)
+  }
+
+  /** First-run only: creates the owner. The caller has checked the setup code, or that the server itself asks. */
   async setUpOwner(input: {
     email: string
     displayName: string
     password: string
   }): Promise<TeamUser> {
     if (await this.store.getOwner()) {
-      throw new TeamSignInError('already_set_up', 'This team already has an owner.')
+      throw new TeamSignInError('already_set_up', ALREADY_SET_UP)
     }
     const passwordHash = await hashNewPassword(input.password)
     try {
@@ -92,6 +128,7 @@ export class TeamSignInService {
         role: 'owner',
         passwordHash
       })
+      this.setupCode.retire()
       await this.store.appendAudit({
         actorUserId: owner.id,
         action: 'team.owner.created',
@@ -101,7 +138,7 @@ export class TeamSignInService {
       return owner
     } catch (error) {
       if (error instanceof TeamStoreError && error.code === 'owner_exists') {
-        throw new TeamSignInError('already_set_up', 'This team already has an owner.')
+        throw new TeamSignInError('already_set_up', ALREADY_SET_UP)
       }
       throw error
     }

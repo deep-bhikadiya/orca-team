@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 
 const USAGE = `Usage:
+  orca-team setup-code                 the code the browser's setup page asks for
   orca-team setup-owner [--email <email>] [--name <name>] [--password-stdin]
   orca-team reset-owner-password [--password-stdin]
   orca-team invite [--role member|admin] [--hours <1-720>] [--email <email>]
@@ -242,6 +243,18 @@ async function setUpOwner(options) {
   console.log(`Owner created: ${user.email}`)
 }
 
+async function showSetupCode() {
+  const { code } = await call('team.owner.setupCode')
+  if (!code) {
+    throw new Error('This team already has an owner.')
+  }
+  // Only the code goes to standard output, so a script can capture it.
+  console.error(
+    'Enter this on the setup page. It works until there is an owner or the server restarts:'
+  )
+  console.log(code)
+}
+
 async function resetOwnerPassword({ 'password-stdin': fromStdin }) {
   checkCanReadPassword(fromStdin)
   if (!(await teamApi('status')).setUp) {
@@ -331,6 +344,8 @@ async function main() {
     console.log(USAGE)
   } else if (command === 'setup-owner' && rest.length === 0) {
     await setUpOwner(values)
+  } else if (command === 'setup-code' && rest.length === 0) {
+    await showSetupCode()
   } else if (command === 'reset-owner-password' && rest.length === 0) {
     await resetOwnerPassword(values)
   } else if (command === 'invite' && rest.length === 0) {
