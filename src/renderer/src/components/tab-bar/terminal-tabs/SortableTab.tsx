@@ -33,7 +33,10 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
-import { TeamSessionTabOwner } from '../../team-sessions/TeamSessionTabOwner'
+import {
+  TEAM_TAB_LABEL_CLASSES,
+  TeamSessionTabOwner
+} from '../../team-sessions/TeamSessionTabOwner'
 import { useTeamTabClosable } from '../../team-sessions/team-terminals'
 
 import {
@@ -271,7 +274,9 @@ export default function SortableTab({
           onAuxClick={(event) => event.stopPropagation()}
         />
       ) : (
-        <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}>
+        <span
+          className={`${TAB_LABEL_WIDTH_CLASSES} ${TEAM_TAB_LABEL_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}
+        >
           {titleNode}
         </span>
       )}
