@@ -2565,6 +2565,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.members.setRole': TeamSetRoleParams,
   'team.members.setStatus': TeamSetStatusParams,
   'team.owner.resetPassword': TeamOwnerPasswordParams,
+  'team.owner.setupCode': null,
   'team.projects.grant': TeamProjectGrantParams,
   'team.projects.list': TeamProjectListParams,
   'team.projects.revoke': TeamProjectRevokeParams,

@@ -87,8 +87,15 @@ The current server keeps running on port 6768 while you set this one up on 6769.
 
    `--wait` returns when the server answers. If it fails, read `docker compose logs --tail 50`.
 
-4. **Create the owner.** The command asks for the password without showing it, so it stays out of your
-   shell history:
+4. **Create the owner.** Open `http://127.0.0.1:6769/` in a browser on the Mac. A new server shows its
+   setup page, which asks for a code that only the server can show:
+
+   ```bash
+   docker compose exec -u orca orca orca-team setup-code
+   ```
+
+   The code is also in `docker compose logs`, and changes each time the server starts. Or skip the page
+   and create the owner with a command, which asks for the password without showing it:
 
    ```bash
    docker compose exec -u orca orca orca-team setup-owner

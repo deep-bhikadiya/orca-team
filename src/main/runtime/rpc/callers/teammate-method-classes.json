@@ -1373,6 +1373,7 @@
     "team.members.resetAccess",
     "team.members.setRole",
     "team.members.setStatus",
+    "team.owner.setupCode",
     "team.owner.resetPassword",
     "team.settings.get",
     "team.settings.set",
