@@ -16,6 +16,8 @@ export type TeamDevicePrincipal =
 
 type TerminalGrant = { userId: string; agentSessionId: string; level: 'view' | 'control' }
 
+type RolePermissions = Partial<Record<TeamRole, readonly string[]>>
+
 export type TeamDirectoryUser = Pick<
   TeamUser,
   'id' | 'role' | 'status' | 'email' | 'displayName' | 'gitName' | 'gitEmail'
@@ -32,6 +34,8 @@ export class TeamDirectory {
   /** `${userId}\n${handle}` → the access an admin granted to someone else's terminal. */
   private readonly terminalGrants = new Map<string, 'view' | 'control'>()
 
+  private rolePermissions: RolePermissions = {}
+
   /** Takes the store's current state and names the known people whose access it changed. */
   replace(
     users: readonly TeamUser[],
@@ -40,9 +44,11 @@ export class TeamDirectory {
     terminals: {
       owners?: readonly { handle: string; userId: string }[]
       grants?: readonly TerminalGrant[]
-    } = {}
+    } = {},
+    rolePermissions: RolePermissions = {}
   ): string[] {
     const before = new Map([...this.users.keys()].map((id) => [id, this.accessOf(id)]))
+    this.rolePermissions = rolePermissions
     this.users.clear()
     this.links.clear()
     this.projects.clear()
@@ -78,6 +84,7 @@ export class TeamDirectory {
     return JSON.stringify([
       user?.role,
       user?.status,
+      user && this.rolePermissions[user.role]?.toSorted(),
       [...this.projectsOf(userId)].toSorted(),
       grants.toSorted()
     ])

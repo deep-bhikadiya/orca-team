@@ -2,6 +2,7 @@
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
+import { TeamRoleService } from './admin/team-role-service'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
@@ -115,12 +116,14 @@ export function startOrcaTeamMode(
   const emptyGhConfigDir = join(userDataPath, 'orca-team', 'gh-none')
   mkdir(emptyGhConfigDir, { recursive: true, mode: 0o700 }).catch(() => {})
   setTeamSessionEnv((person) => teamGithubEnv(person, github.tokenFor(person.id), emptyGhConfigDir))
+  const roles = new TeamRoleService({ store, reloadDirectory: requestTeamDirectoryReload })
   setTeamRuntime({
     store,
     directory,
     admin,
     access,
     account,
+    roles,
     github,
     ownerSetupCode: () => service.ownerSetupCode()
   })
@@ -166,17 +169,24 @@ export async function reloadTeamDirectory(
   directory: TeamDirectory,
   store: Pick<
     TeamStoreRemote,
-    'listUsers' | 'listDevices' | 'listProjectAccess' | 'listTerminalOwners' | 'listSessionAccess'
+    | 'listUsers'
+    | 'listDevices'
+    | 'listProjectAccess'
+    | 'listTerminalOwners'
+    | 'listSessionAccess'
+    | 'permissionsForRole'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants] = await Promise.all([
+  const [users, links, projects, owners, grants, admin, member] = await Promise.all([
     store.listUsers(true),
     store.listDevices(),
     store.listProjectAccess(),
     store.listTerminalOwners(),
-    store.listSessionAccess()
+    store.listSessionAccess(),
+    store.permissionsForRole('admin'),
+    store.permissionsForRole('member')
   ])
-  return directory.replace(users, links, projects, { owners, grants })
+  return directory.replace(users, links, projects, { owners, grants }, { admin, member })
 }
 
 let requestReload: (() => void) | null = null

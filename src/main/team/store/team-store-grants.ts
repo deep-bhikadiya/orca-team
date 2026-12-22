@@ -58,6 +58,19 @@ export function setRolePermissions(
   })
 }
 
+/** Adds or takes away some of a role's grants and leaves the rest. */
+export function changeRolePermissions(
+  db: SyncDatabase,
+  role: Exclude<TeamRole, 'owner'>,
+  permissions: readonly TeamPermission[],
+  allowed: boolean
+): TeamPermission[] {
+  return inTeamTransaction(db, () => {
+    const others = permissionsForRole(db, role).filter((held) => !permissions.includes(held))
+    return setRolePermissions(db, role, allowed ? [...others, ...permissions] : others)
+  })
+}
+
 /** False for anyone not active, whatever their role grants. */
 export function userHasPermission(
   db: SyncDatabase,

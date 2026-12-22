@@ -28,10 +28,12 @@ const DAYS = [1, 3, 7, 30] as const
 
 export function TeamInviteDialog({
   target,
+  canInviteAdmins,
   onCreated,
   onClose
 }: {
   target: RuntimeClientTarget
+  canInviteAdmins: boolean
   onCreated: (link: TeamInviteLink) => void
   onClose: () => void
 }): React.JSX.Element {
@@ -114,7 +116,11 @@ export function TeamInviteDialog({
                     <SelectItem value="member">
                       {t('settings.team.role.member', 'Member')}
                     </SelectItem>
-                    <SelectItem value="admin">{t('settings.team.role.admin', 'Admin')}</SelectItem>
+                    {canInviteAdmins ? (
+                      <SelectItem value="admin">
+                        {t('settings.team.role.admin', 'Admin')}
+                      </SelectItem>
+                    ) : null}
                   </SelectContent>
                 </Select>
               </div>
