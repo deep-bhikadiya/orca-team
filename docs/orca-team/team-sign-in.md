@@ -176,7 +176,7 @@ Members connect their own GitHub account so `git` and `gh` in their sessions act
 3. Open a new terminal. Terminals and agents that were already open keep the old setting.
 
 The same place replaces the token or disconnects it. The token is never shown again. Until they
-connect, Orca tells a member or admin once, when it opens, that GitHub is missing.
+connect or close the notice, Orca tells a member or admin when it opens that GitHub is missing.
 
 Without Orca open, `/team/github` on the team address does the same, for example
 `https://team.example.com/team/github`; the sign-in page links to it. It asks for the team email and
