@@ -47,12 +47,10 @@ describe('team access notices', () => {
     }
     const runtime = {
       listRepos: () => [],
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the id and name are read.
-      listFolderWorkspaces: () =>
-        [
-          { id: 'alpha', name: 'Alpha' },
-          { id: 'beta', name: 'Beta' }
-        ] as never
+      listFolderWorkspaces: () => [
+        { id: 'alpha', name: 'Alpha' },
+        { id: 'beta', name: 'Beta' }
+      ]
     }
     const change = (kind: 'project-added' | 'project-removed', userId: string, projectId: string) =>
       withProjectNotice(

@@ -5,7 +5,6 @@ import type {
   TeamAccessNotice,
   TeamAccessNoticesFrame
 } from '../../../shared/team/team-access'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { TeamRuntime } from './team-runtime'
 
 const KEEP_MS = 24 * 60 * 60_000
@@ -48,7 +47,10 @@ export class TeamAccessNotices {
   }
 }
 
-type ProjectNames = Pick<OrcaRuntimeService, 'listRepos' | 'listFolderWorkspaces'>
+type ProjectNames = {
+  listRepos: () => readonly { id: string; displayName: string }[]
+  listFolderWorkspaces: () => readonly { id: string; name: string }[]
+}
 
 /** What people call a project (a repo id, or `folder:<id>`); null for one that is gone. */
 export function teamProjectName(runtime: ProjectNames, projectId: string): string | null {
@@ -57,6 +59,20 @@ export function teamProjectName(runtime: ProjectNames, projectId: string): strin
     runtime.listFolderWorkspaces().find((folder) => `folder:${folder.id}` === projectId)?.name ??
     null
   )
+}
+
+/** Changes someone's role, then tells them if it is a new one. */
+export async function withRoleNotice<T>(
+  team: Pick<TeamRuntime, 'directory' | 'notices'>,
+  { userId, role }: { userId: string; role: 'admin' | 'member' },
+  change: () => Promise<T>
+): Promise<T> {
+  const before = team.directory.user(userId)?.role
+  const result = await change()
+  if (before !== role) {
+    team.notices.add(userId, { kind: 'role-changed', role })
+  }
+  return result
 }
 
 /** Makes an admin's change to one member's project, then tells them if it gave or took something. */

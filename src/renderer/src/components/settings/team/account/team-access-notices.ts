@@ -7,6 +7,7 @@ import { translate } from '@/i18n/i18n'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { rememberTeamPerson } from '@/web/team/team-access-ended'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -127,7 +128,11 @@ function leaveLostProject(notice: TeamAccessNotice): void {
     return
   }
   // The list refreshes on its own after the reconnect that comes with the change.
-  const stop = useAppStore.subscribe(() => leaveIfUnlisted() && stop())
+  const stop = subscribeAppStoreKeys(['repos', 'folderWorkspaces'], () => {
+    if (leaveIfUnlisted()) {
+      stop()
+    }
+  })
   setTimeout(stop, LIST_REFRESH_MS)
 }
 

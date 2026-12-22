@@ -1388,6 +1388,7 @@
     "team.projects.list",
     "team.projects.grant",
     "team.projects.revoke",
+    "team.terminals.describe",
     "team.sessionAccess.list",
     "team.sessionAccess.grant",
     "team.sessionAccess.revoke",
