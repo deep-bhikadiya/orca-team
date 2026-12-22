@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## v0.1.5
+
+- New: a member who creates, clones or adds a project gets access to it at once. Folders of projects
+  they don't have are refused.
+
 ## v0.1.4
 
 - New: `orca-team reset-owner-password` sets a new owner password from the server itself.

@@ -94,7 +94,11 @@ export function startOrcaTeamMode(
       store.removeGithubConnection(userId).catch(() => {})
     }
   })
-  const access = new TeamAccessService({ store, reloadDirectory: requestTeamDirectoryReload })
+  const access = new TeamAccessService({
+    store,
+    reloadDirectory: requestTeamDirectoryReload,
+    noteProjects: (userId, projectIds) => directory.noteProjects(userId, projectIds)
+  })
   github
     .load()
     .catch((error: unknown) => console.warn('[team] could not load GitHub accounts:', error))

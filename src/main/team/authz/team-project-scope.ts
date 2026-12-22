@@ -1,4 +1,4 @@
-// Orca Team: members work only in the projects an admin granted them. A call that names another
+// Orca Team: members work only in the projects an admin granted them or they created. A call that names another
 // project is refused, and the main lists are kept to their projects. Owner and admins see everything.
 //
 // A project is a repo id, or `folder:<id>` for a folder workspace. With one shared service account a
@@ -8,6 +8,7 @@ import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
+import { withTeamProjectCreation } from './team-project-creation'
 import { withTeamStreamScope } from './team-stream-scope'
 
 type Row = Record<string, unknown>
@@ -40,6 +41,7 @@ export function projectsNamedBy(params: unknown): string[] {
 }
 
 type Membership = {
+  userId: string
   has: (project: string | undefined) => boolean
   /** Theirs, granted view or control, or null: another person's terminal (or one nobody recorded). */
   terminal: (handle: string | undefined) => 'owner' | 'view' | 'control' | null
@@ -63,10 +65,12 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
   if (principal.kind !== 'member' || principal.role !== 'member') {
     return null
   }
-  const granted = directory.projectsOf(principal.userId)
+  const { userId } = principal
   return {
-    has: (project) => project !== undefined && granted.has(project),
-    terminal: (handle) => (handle ? directory.terminalAccess(principal.userId, handle) : null)
+    userId,
+    // Read on every use: a stream outlives the grants it was opened with.
+    has: (project) => project !== undefined && directory.projectsOf(userId).has(project),
+    terminal: (handle) => (handle ? directory.terminalAccess(userId, handle) : null)
   }
 }
 
@@ -140,7 +144,8 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   }
   const filter = LISTS[method.name]
   if (!filter) {
-    return { method }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary method stays a unary method of the same signature.
+    return { method: withTeamProjectCreation(method, member.userId, member.has) as M }
   }
   const handler: RpcMethod['handler'] = async (handlerParams, context) =>
     filter(await method.handler(handlerParams, context), member)

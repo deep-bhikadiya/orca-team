@@ -11,7 +11,13 @@ import type { TeamPermission } from '../store/team-permissions'
 import { TeamAdminError } from './team-admin-service'
 
 export class TeamAccessService {
-  constructor(private readonly deps: { store: TeamStoreRemote; reloadDirectory: () => void }) {}
+  constructor(
+    private readonly deps: {
+      store: TeamStoreRemote
+      reloadDirectory: () => void
+      noteProjects: (userId: string, projectIds: readonly string[]) => void
+    }
+  ) {}
 
   async listProjectAccess(actor: TeamUser, userId?: string): Promise<TeamProjectAccess[]> {
     if (userId !== actor.id) {
@@ -32,6 +38,29 @@ export class TeamAccessService {
     })
     this.deps.reloadDirectory()
     return grant
+  }
+
+  /** Gives a person the projects they just created; the caller has checked that they are new. */
+  async grantCreatedProjects(userId: string, projectIds: readonly string[]): Promise<void> {
+    for (const projectId of projectIds) {
+      await this.deps.store.grantProjectAccess({
+        userId,
+        projectId,
+        level: 'use',
+        grantedBy: userId
+      })
+      await this.deps.store.appendAudit({
+        actorUserId: userId,
+        action: 'access.project.created',
+        targetType: 'user',
+        targetId: userId,
+        detail: { projectId }
+      })
+    }
+    // Noted at once, so the answer to this call isn't cut off by an access-change reconnect.
+    this.deps.noteProjects(userId, projectIds)
+    // A reload already under way may have read the store before the grant.
+    this.deps.reloadDirectory()
   }
 
   async revokeProject(actor: TeamUser, userId: string, projectId: string): Promise<void> {
