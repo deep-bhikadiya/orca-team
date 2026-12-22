@@ -516,6 +516,7 @@ Logs are limited to five files of 10 MB.
 | `Pool overlaps with other one on this address space`    | Another Docker network uses 172.30.68.0/24. Set both `ORCA_TEAM_SUBNET` and `ORCA_TEAM_GATEWAY` in `.env`, for example `172.30.69.0/24` and `172.30.69.1` |
 | `the firewall rules could not be applied`               | The server stays off on purpose. Check that `COMPOSE_FILE` names both files, in that order                                                                |
 | Too many failed sign-ins for everyone at once           | The server sees all visitors as one address. Check that `ORCA_TEAM_GATEWAY` is the gateway shown by `docker network inspect orca-team_team`               |
+| `another container is already running a server`         | Two containers use the same volumes. Stop the other one                                                                                                   |
 | The container restarts over and over                    | Read `docker compose logs --tail 50`. After 6 failures in 15 minutes the server refuses to start again. Fix the cause, then run the two commands below    |
 
 ```bash

@@ -45,13 +45,14 @@ COPY --chmod=755 orca-team.mjs /usr/local/bin/orca-team
 RUN userdel -r node \
   && groupadd --gid 10001 orca && useradd --uid 10001 --gid orca --shell /bin/bash --no-create-home --home-dir /home/orca orca \
   && install -d -o orca -g orca -m 700 /home/orca /home/orca/.orca /data /workspaces \
-  && ln -sfn /home/orca/.orca/machine-id /etc/machine-id
+  && ln -sfn /home/orca/.orca/machine-id /etc/machine-id \
+  && echo '[ "$(id -u)" = 0 ] || PATH="$HOME/.local/bin:$PATH:/opt/orca-server/bin"' >/etc/profile.d/orca-team.sh
 
-ENV HOME=/home/orca \
-  LANG=C.UTF-8 \
+# Root runs the health check and the firewall setup when the firewall is on. So nothing here may point at
+# a folder members can write to; the entrypoint adds those after it has given up root.
+ENV LANG=C.UTF-8 \
   SHELL=/bin/bash \
-  PATH=/home/orca/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/orca-server/bin \
-  NPM_CONFIG_PREFIX=/home/orca/.local \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/orca-server/bin \
   DISABLE_AUTOUPDATER=1 \
   ORCA_USER_DATA_PATH=/data/profile \
   ORCA_TEAM_MODE=1 \
@@ -64,6 +65,6 @@ VOLUME ["/home/orca", "/data", "/workspaces"]
 EXPOSE 6768
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=3s --retries=3 \
-  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:6768/web-index.html"]
+  CMD ["/usr/bin/curl", "-q", "-fsS", "-o", "/dev/null", "http://127.0.0.1:6768/web-index.html"]
 ENTRYPOINT ["/usr/local/lib/orca-team/entrypoint.sh"]
 CMD ["orca-ide", "serve", "--supervise", "--no-pairing", "--port", "6768", "--bind", "0.0.0.0"]

@@ -63,7 +63,7 @@ function call(method, params) {
     )
     client.on('close', () => reject(new Error('The team server closed the connection.')))
     client.on('data', (chunk) => {
-      buffer += chunk
+      buffer += String(chunk)
       for (let end = buffer.indexOf('\n'); end !== -1; end = buffer.indexOf('\n')) {
         const line = buffer.slice(0, end)
         buffer = buffer.slice(end + 1)

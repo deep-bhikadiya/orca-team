@@ -2,6 +2,7 @@
 # Blocks new connections from the container to the host and to private networks; the internet stays
 # open. Replies to visitors still leave, because they belong to connections that came in.
 set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # Comma-separated IPv4 addresses or ranges to allow anyway, such as a Git server on the local network.
 allow=""
