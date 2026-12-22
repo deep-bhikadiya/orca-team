@@ -17,10 +17,10 @@ export function setHookPaneAccounts(next: ((paneKey: string) => number[]) | null
 
 export function withPersonTranscripts(body: unknown): unknown {
   const payload = accountsOfPane && parseHookBodyPayloadRecord(body)
-  if (!accountsOfPane || !payload) {
+  if (!accountsOfPane || !payload || typeof body !== 'object' || body === null) {
     return body
   }
-  const { paneKey } = body as { paneKey?: unknown }
+  const paneKey = 'paneKey' in body ? body.paneKey : undefined
   const accounts = typeof paneKey === 'string' ? accountsOfPane(paneKey.trim()) : []
   const own: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(payload)) {
@@ -32,7 +32,7 @@ export function withPersonTranscripts(body: unknown): unknown {
       own[key] = path
     }
   }
-  return { ...(body as object), payload: own }
+  return { ...body, payload: own }
 }
 
 export function serverNameOf(

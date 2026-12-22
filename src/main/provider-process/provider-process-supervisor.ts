@@ -2,7 +2,7 @@ import { resolveProviderChildEnv, type ProviderProcessLaunch } from './provider-
 import { PROVIDER_SPAWN_FAILURE_MARKER } from './provider-spawn-failure-report'
 import { isBunStandaloneRuntime } from '../../shared/runtime/bun-compiled-executable'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
-import { providerLaunchAsPerson } from '../team/accounts/provider-launch'
+import { providerLaunchAsPerson } from '../team/accounts/provider-account'
 import { resolveProviderExecPath } from './provider-exec-path'
 
 /** Time the provider gets to exit on its own after its stdin ends, before SIGTERM. */
