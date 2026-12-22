@@ -13,10 +13,10 @@ services:
     hostname: orca-team
     restart: unless-stopped
     stop_grace_period: 30s
-    user: "10001:10001"
+    user: '10001:10001'
     read_only: true
     cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    security_opt: ['no-new-privileges:true']
     mem_limit: ${ORCA_TEAM_MEMORY:-6g}
     memswap_limit: ${ORCA_TEAM_MEMORY:-6g}
     cpus: ${ORCA_TEAM_CPUS:-4}
@@ -28,7 +28,7 @@ services:
       ORCA_TEAM_PROVIDER_ENV_FILE: ${ORCA_TEAM_PROVIDER_ENV_FILE:-}
     ports:
       # The host's loopback only: the tunnel reaches it, the local network does not.
-      - "127.0.0.1:${ORCA_TEAM_PORT:-6768}:6768"
+      - '127.0.0.1:${ORCA_TEAM_PORT:-6768}:6768'
     networks: [team]
     volumes:
       - home:/home/orca
@@ -39,7 +39,7 @@ services:
       - /run:mode=755,size=16m
     logging:
       driver: local
-      options: { max-size: 10m, max-file: "5" }
+      options: { max-size: 10m, max-file: '5' }
 
 networks:
   team:

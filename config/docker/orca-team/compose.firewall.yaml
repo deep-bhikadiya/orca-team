@@ -3,8 +3,8 @@
 # server starts. COMPOSE_FILE in .env turns this file on.
 services:
   orca:
-    user: "0:0"
+    user: '0:0'
     cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP]
     environment:
-      ORCA_TEAM_FIREWALL: "1"
+      ORCA_TEAM_FIREWALL: '1'
       ORCA_TEAM_FIREWALL_ALLOW: ${ORCA_TEAM_FIREWALL_ALLOW:-}
