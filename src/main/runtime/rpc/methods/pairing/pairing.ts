@@ -1,5 +1,6 @@
 import { SHARE_SELF } from '../../../../../shared/bots/bot-share-rpc-methods'
 import { defineMethod } from '../../core'
+import { teamPairingCreator } from '../../../../team/authz/team-pairing-creator'
 import {
   RENEW_PHONE_PASS_METHOD,
   RenewPhonePassParamsSchema
@@ -69,7 +70,7 @@ export const PAIRING_METHODS = [
       const { callerTerminalHandle, ...offer } = params
       return await ctx.pairingAdmin.create(
         offer,
-        pairedCreatorOfTerminal(callerTerminalHandle),
+        teamPairingCreator(pairedCreatorOfTerminal(callerTerminalHandle), callerTerminalHandle),
         pairedCreatorInstanceOfTerminal(callerTerminalHandle)
       )
     }

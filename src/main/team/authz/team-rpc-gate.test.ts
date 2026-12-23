@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { teamAccessEndedIn } from '../../../shared/team/team-access'
 import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
+import { setTeamDeviceLookup } from './team-device-ids'
+import { denyTeamPhone } from './team-phone-gate'
 import { denyTeamRpcCall } from './team-rpc-gate'
 
 const user = (
@@ -65,6 +67,29 @@ describe('team RPC gate', () => {
     expect(denyTeamRpcCall(['new-key', 'mem-device'], 'settings.set', 'settings-write')).toContain(
       'admins'
     )
+  })
+
+  it('counts a phone as the person it was paired through, and refuses members on phones', () => {
+    const directory = new TeamDirectory()
+    directory.replace(
+      [user('own', 'owner'), user('mem', 'member'), user('adm', 'admin')],
+      [link('mem-computer', 'mem'), link('adm-computer', 'adm')]
+    )
+    setActiveTeamDirectory(directory)
+    const devices = [
+      { deviceId: 'mem-phone', parentDeviceId: 'mem-computer' },
+      { deviceId: 'adm-phone', parentDeviceId: 'adm-computer' }
+    ]
+    setTeamDeviceLookup((id) => devices.find(({ deviceId }) => deviceId === id))
+    expect(denyTeamPhone(devices[0])).toContain('Phones')
+    // Paired from that phone, not from the computer.
+    expect(denyTeamPhone({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toContain('Phones')
+    expect(directory.principalForDevice('next')).toMatchObject({ userId: 'mem' })
+    expect(denyTeamPhone(devices[1])).toBeNull()
+    expect(denyTeamPhone({ deviceId: 'paired-by-owner' })).toBeNull()
+    directory.replace([user('adm', 'admin', 'suspended')], [link('adm-computer', 'adm')])
+    expect(teamAccessEndedIn(denyTeamPhone(devices[1]) ?? '')).toBe('suspended')
+    setTeamDeviceLookup(() => undefined)
   })
 
   it("lets members use the server's shared connections, not change them", () => {

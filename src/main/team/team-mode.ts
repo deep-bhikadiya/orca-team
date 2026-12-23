@@ -24,6 +24,7 @@ import { setTeamHttpHandler } from './http/team-http-registry'
 import { TEAM_TRUSTED_PROXIES_ENV, parseTrustedProxies } from './http/team-trusted-proxies'
 import { TeamStoreWorkerClient } from './store/team-store-client'
 import type { TeamStoreRemote } from './store/team-store-ops'
+import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { join } from 'node:path'
 
@@ -53,6 +54,7 @@ export function startOrcaTeamMode(
     | 'terminalOfPane'
     | 'listTeamProjectFolders'
     | 'onTeamProjectsChanged'
+    | 'pairedDevice'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -89,6 +91,7 @@ export function startOrcaTeamMode(
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
   const directory = new TeamDirectory()
   const notices = new TeamAccessNotices()
+  setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
   const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({

@@ -8,10 +8,14 @@ import {
 import { activeTeamDirectory } from './authz/team-directory'
 import { projectFolders } from './authz/team-project-folders'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
-import { isExpiredPairingOffer } from '../runtime/rpc/server/pairing/device-entry'
+import { isExpiredPairingOffer, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
 
 export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
+  pairedDevice(deviceId: string): DeviceEntry | undefined {
+    return this.deviceRegistry?.getDevice(deviceId) ?? undefined
+  }
+
   /** The devices the owner's Remote Orca Servers list shows, less the sign-in links nobody used in time. */
   listTeamPairedDevices(): TeamPairedDevice[] {
     const now = Date.now()

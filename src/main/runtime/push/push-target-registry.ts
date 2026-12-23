@@ -4,6 +4,7 @@ import type {
   MobilePushRegisterInput
 } from '../../../shared/notifications/mobile-push-contract'
 import { mobilePushTokenDigest } from './push-token-digest'
+import { isRefusedTeamPhone } from '../../team/authz/team-phone-gate'
 
 export type PushDispatcherRegistry = {
   listDevices(): readonly { deviceId: string; pushRegistration?: MobilePushRegistration }[]
@@ -25,7 +26,7 @@ export function livePushTargets(
   const targets: PushTarget[] = []
   const indexByDigest = new Map<string, number>()
   for (const { deviceId, pushRegistration: registration } of devices) {
-    if (!registration || registration.expiresAt <= now) {
+    if (!registration || registration.expiresAt <= now || isRefusedTeamPhone(deviceId)) {
       continue
     }
     const digest = registration.tokenDigest
