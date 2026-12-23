@@ -2,9 +2,10 @@
 // person's own home, for that person only. The server keeps a second name for every such file at the
 // same place in its own home, where Orca looks, so nothing it reads can be swapped for another file.
 import { randomUUID } from 'node:crypto'
-import { constants, lstatSync, renameSync, watch } from 'node:fs'
-import { link, lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
+import { constants, watch } from 'node:fs'
+import { link, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
+import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { SETFACL, runAccountCommand } from './account-commands'
 import { ORCA_AS, SERVER_HOME, personHome } from './account-launch'
 
@@ -108,6 +109,8 @@ async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void>
 const followed = new Set<string>()
 /** The server's name for each conversation, and the account it belongs to. */
 const owners = new Map<string, number>()
+/** One change of a name at a time, so what was checked still holds. */
+const naming = new Map<string, Promise<void>>()
 
 export function transcriptOwner(path: string): number | undefined {
   return owners.get(path)
@@ -146,13 +149,15 @@ async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = fal
   await mkdir(dirname(own), { recursive: true, mode: 0o700 })
   const fresh = `${own}.${randomUUID()}`
   await link(path, fresh)
-  // Either name may have become something else since. Nothing else here runs between these.
-  const linked = lstatSync(fresh)
-  const now = lstatSync(own, { throwIfNoEntry: false })
-  if (linked.isFile() && linked.uid === tree.uid && (!now || mayReplace(now.uid))) {
-    owners.set(own, tree.uid)
-    renameSync(fresh, own)
-  }
+  await runKeyedSerializedOperation(naming, own, async () => {
+    // Either name may have become something else since.
+    const linked = await lstat(fresh)
+    const now = await lstat(own).catch(() => null)
+    if (linked.isFile() && linked.uid === tree.uid && (!now || mayReplace(now.uid))) {
+      owners.set(own, tree.uid)
+      await rename(fresh, own)
+    }
+  })
   // Renaming over another name of the same file leaves both.
   await unlink(fresh).catch(() => undefined)
 }

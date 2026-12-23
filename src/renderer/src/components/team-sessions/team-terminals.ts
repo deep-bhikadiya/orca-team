@@ -1,8 +1,8 @@
 // Orca Team: who started each terminal and chat, asked once and kept here for tabs and panes. Any other
 // Orca server refuses the question, so nothing changes there.
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { useAppStore } from '@/store'
-import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import { useAppStoreEntry, useAppStoreFields } from '@/store/use-app-store-keys'
 import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForHost
@@ -135,16 +135,14 @@ export function useTeamChatReader(target: RuntimeClientTarget, sessionId: string
 
 /** The chat a tab shows, on whichever server has it; undefined for a terminal's tab. */
 export function useTeamTabChat(tabId: string, worktreeId: string): TeamSession | undefined {
+  const tab = useAppStoreEntry('unifiedTabsByWorktree', worktreeId, (tabs) =>
+    tabs?.find(({ id, contentType }) => id === tabId && contentType === 'agent-session')
+  )
+  const host = useAppStoreFields(workspaceOwnerKeys, (state) =>
+    tab ? structuredAgentSessionOwnerForTab(state, tab) : null
+  )
   return useTeamSession(
-    useAppStore((state) => {
-      const tab = state.unifiedTabsByWorktree[worktreeId]?.find(({ id }) => id === tabId)
-      return tab?.contentType === 'agent-session'
-        ? chatKey(
-            structuredAgentSessionTargetForHost(structuredAgentSessionOwnerForTab(state, tab)),
-            tab.entityId
-          )
-        : null
-    })
+    tab ? chatKey(structuredAgentSessionTargetForHost(host), tab.entityId) : null
   )
 }
 
