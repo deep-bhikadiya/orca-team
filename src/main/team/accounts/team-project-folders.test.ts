@@ -9,7 +9,8 @@ describe('planTeamFolders', () => {
   const plan = (...folders: [string, string][]) =>
     planTeamFolders(
       folders.map(([project, path]) => ({ project, path })),
-      ['/workspaces', '/home/orca/orca']
+      ['/workspaces', '/home/orca/orca'],
+      ['/home/orca/orca/projects', '/home/orca/orca/workspaces']
     )
 
   it('gates a project and its worktrees, and lets people pass the folders above', () => {
@@ -37,6 +38,17 @@ describe('planTeamFolders', () => {
     // One project around another would open the inner one to the outer one's people.
     expect(plan(['a', '/workspaces/a'], ['b', '/workspaces/a/b']).gates).toEqual([])
   })
+
+  it("opens a project although a folder that holds everyone's projects was added as one too", () => {
+    const around = ['/home/orca', '/home/orca/orca', '/home/orca/orca/projects', '/workspaces']
+    const { gates, closed } = plan(
+      ...around.map((path): [string, string] => [path, path]),
+      ['a', '/home/orca/orca/projects/a'],
+      ['b', '/workspaces/b']
+    )
+    expect(gates.map((gate) => gate.path)).toEqual(['/home/orca/orca/projects/a', '/workspaces/b'])
+    expect(closed.map((folder) => folder.path)).toEqual(around)
+  })
 })
 
 describe('TeamProjectFolders', () => {
@@ -63,6 +75,7 @@ describe('TeamProjectFolders', () => {
       list: async (listed) => void commands.push(`list ${listed.map((one) => one.account).join()}`),
       ended: async () => {},
       roots: [root],
+      shelves: [join(root, 'worktrees')],
       serverHome: home,
       run: async (file, args) => {
         const gate = args[0] === '--set' ? (args[1]?.match(/u:\d+:rwx/g) ?? []).join(' ') : ''
@@ -80,6 +93,8 @@ describe('TeamProjectFolders', () => {
     ])
     expect(statSync(home).mode & 0o777).toBe(0o711)
     expect(statSync(join(home, 'secrets')).mode & 0o777).toBe(0o700)
+    // Ready for a first worktree.
+    expect(statSync(join(root, 'worktrees')).mode & 0o777).toBe(0o711)
 
     await folders.sync()
     expect(commands.splice(0)).toEqual(['list 30001'])

@@ -16,6 +16,8 @@ export const SERVER_HOME = '/home/orca'
 export const PEOPLE_ROOT = '/home/orca/people'
 /** Where a project must be for people's own accounts to open it. */
 export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
+/** Where Orca puts new projects and worktrees. They hold everyone's, so neither opens as a project itself. */
+export const PROJECT_SHELVES = [`${SERVER_HOME}/orca/projects`, `${SERVER_HOME}/orca/workspaces`]
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
 export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')

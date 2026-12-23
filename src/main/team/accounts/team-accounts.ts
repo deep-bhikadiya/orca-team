@@ -5,7 +5,7 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
 import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
-import { PEOPLE_TOOLS, PROJECT_ROOTS, SERVER_HOME } from './account-launch'
+import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
 import { writeFolderAccounts } from './folder-account-list'
 import { AddedAccounts } from './added-accounts'
 import { publishServerTools } from './server-tools'
@@ -52,6 +52,7 @@ export class TeamAccounts {
       list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
       ended: (folders) => this.endedAccess.end(folders),
       roots: PROJECT_ROOTS,
+      shelves: PROJECT_SHELVES,
       serverHome: SERVER_HOME
     })
   }
