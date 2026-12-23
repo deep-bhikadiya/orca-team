@@ -124,9 +124,11 @@ describe('TeamProjectFolders', () => {
     mkdirSync(join(home, 'secrets'), { mode: 0o755 })
     let people = [20_001, 20_002]
     let admins = [20_001]
+    let breaks = ''
+    const projects = [{ project: 'a', path }]
     const commands: string[] = []
     const folders = new TeamProjectFolders({
-      folders: async () => [{ project: 'a', path }],
+      folders: async () => projects,
       accountsFor: () => people,
       listers: () => ({ all: admins, people: [20_001, 20_002] }),
       projectAccount: async () => 30_001,
@@ -137,7 +139,11 @@ describe('TeamProjectFolders', () => {
       serverHome: home,
       run: async (file, args) => {
         if (args.includes('-x')) {
-          commands.push(`${args.at(-1)?.slice(home.length)} ${args.slice(0, 4).join(' ')}`)
+          commands.push(`${args.at(-1)?.slice(home.length)} ${args.slice(0, -2).join(' ')}`)
+          if (args.at(-1) === breaks) {
+            breaks = ''
+            throw new Error('busy')
+          }
           return ''
         }
         const gate = args[0] === '--set' ? (args[1]?.match(/u:\d+:rwx/g) ?? []).join(' ') : ''
@@ -152,6 +158,9 @@ describe('TeamProjectFolders', () => {
       'setfacl',
       'find',
       'setfacl u:20001:rwx u:20002:rwx u:30001:rwx',
+      ' -x u:20001,u:20002',
+      '/orca -x u:20001,u:20002',
+      '/orca/worktrees -x u:20001,u:20002',
       '/orca/worktrees -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x',
       '/orca -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x'
     ])
@@ -167,5 +176,15 @@ describe('TeamProjectFolders', () => {
     await Promise.all([folders.sync(), folders.sync()])
     expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
     expect(commands).toContain('/orca -x u:20001,u:20002 -m g::---,m::rwx,o::--x')
+
+    // The way to a new folder could not be made: the next run makes it, though the folder is open.
+    const side = join(root, 'side')
+    mkdirSync(join(side, 'b'), { recursive: true })
+    projects.push({ project: 'a', path: join(side, 'b') })
+    breaks = side
+    await expect(folders.sync()).rejects.toThrow('1 project folders')
+    expect(statSync(side).mode & 0o777).not.toBe(0o711)
+    await folders.sync()
+    expect(statSync(side).mode & 0o777).toBe(0o711)
   })
 })

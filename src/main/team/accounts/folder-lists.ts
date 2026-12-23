@@ -93,7 +93,7 @@ export class FolderLists {
   }
 }
 
-const entriesOf = (accounts: readonly number[]): string =>
+export const entriesOf = (accounts: readonly number[]): string =>
   accounts.map((account) => `u:${account}`).join()
 
 /** Only the server's own folders: a person could point any other one elsewhere. */

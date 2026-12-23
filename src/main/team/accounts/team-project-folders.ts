@@ -4,7 +4,7 @@
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { INHERITED, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
-import { FolderLists, planFolderLists, type FolderListers } from './folder-lists'
+import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
 import { openToAccount } from './worktree-place'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
@@ -49,6 +49,8 @@ export type TeamProjectFoldersDeps = {
 
 export class TeamProjectFolders {
   private readonly applied = new Map<string, string>()
+  /** The open folders whose way in is ready too; the others are tried again. */
+  private readonly reached = new Set<string>()
   private readonly openTo = new Map<string, string>()
   /** The accounts each folder was last open to. */
   private readonly entered = new Map<string, readonly number[]>()
@@ -169,9 +171,11 @@ export class TeamProjectFolders {
       throw new Error(`${path} is owned by account ${owner}, so it stays closed to everyone else`)
     }
     const wanted = `${ino} ${accounts.join(',')}`
-    if (this.applied.get(path) === wanted) {
+    if (this.applied.get(path) === wanted && this.reached.has(path)) {
       return
     }
+    this.reached.delete(path)
+    this.passable.delete(path)
     if (this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]) {
       // New here, or replaced: shut the gate, then open what is behind it. Only the server's own files
       // need that; people's files are made with the inherited access.
@@ -222,6 +226,7 @@ export class TeamProjectFolders {
     for (const folder of higher) {
       await keepSticky(folder)
     }
+    this.reached.add(path)
   }
 
   /** A project's first worktree goes on a shelf, which its account must be able to reach by then. */
@@ -247,6 +252,11 @@ export class TeamProjectFolders {
   private async letThrough(folder: string, project: string): Promise<void> {
     if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
       return
+    }
+    // It may have been a project itself, or a folder more people could list: nobody keeps that access.
+    const { people } = this.deps.listers()
+    if (people.length > 0) {
+      await this.run(SETFACL, ['-x', entriesOf(people), '--', folder])
     }
     await letPeopleThrough(
       folder,
