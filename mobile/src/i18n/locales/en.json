@@ -2123,7 +2123,8 @@
       "typedBy": {
         "anotherComputer": "another computer",
         "fromVia": "From {{name}} via {{computer}}",
-        "fromViaPhone": "From {{name}}, typed on {{phone}} via {{computer}}"
+        "fromViaPhone": "From {{name}}, typed on {{phone}} via {{computer}}",
+        "teamUser": "Written by {{name}}"
       },
       "fork": {
         "pending": "Forking this chat…",

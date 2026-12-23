@@ -23,8 +23,12 @@ export function NativeChatTypedByTag({ typist }: { typist: PersonTypist }): Reac
   return (
     <Badge variant="chatSender" title={label}>
       <span className="min-w-0 truncate font-medium text-chat-foreground">{name}</span>
-      <span aria-hidden>·</span>
-      <span className="min-w-0 truncate">{computer}</span>
+      {computer ? (
+        <>
+          <span aria-hidden>·</span>
+          <span className="min-w-0 truncate">{computer}</span>
+        </>
+      ) : null}
     </Badge>
   )
 }
@@ -46,10 +50,14 @@ export function NativeChatTypedByQueuedLine({
         {t('components.native-chat.queuedMessages.fromSender', 'From')}
       </span>
       <span className="min-w-0 truncate pr-1 pl-2">{name}</span>
-      <span aria-hidden className="shrink-0 pr-1">
-        ·
-      </span>
-      <span className="min-w-0 truncate">{computer}</span>
+      {computer ? (
+        <>
+          <span aria-hidden className="shrink-0 pr-1">
+            ·
+          </span>
+          <span className="min-w-0 truncate">{computer}</span>
+        </>
+      ) : null}
     </div>
   )
 }
