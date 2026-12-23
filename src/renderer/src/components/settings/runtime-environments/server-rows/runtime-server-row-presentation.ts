@@ -29,6 +29,8 @@ export function isRemoteServerUpdateInFlight(entry: RemoteServerUpdateEntry | un
 export type RuntimeServerStatusInput = {
   connectionState: RuntimeServerConnectionState
   accessRevoked: boolean
+  /** Orca Team: the account is suspended, which is not a lost pairing. */
+  suspended?: boolean
   compatibilityBlocked: boolean
   /** The latest probe failed with an error rather than being a user disconnect. */
   probeFailed: boolean
@@ -46,6 +48,9 @@ export function getRuntimeServerStatusIndicator(
   t: Translate = translate
 ): ServerRowStatus {
   // Token refusal proves reachability; Disconnected would misdescribe the host.
+  if (input.suspended) {
+    return { label: t('runtime.health.suspended', 'Suspended'), tone: 'destructive' }
+  }
   if (input.accessRevoked) {
     return {
       label: t(

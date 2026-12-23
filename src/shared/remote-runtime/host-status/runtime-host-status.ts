@@ -1,6 +1,7 @@
 import type { RemoteRuntimeSharedConnectionDiagnostics } from '../control/remote-runtime-shared-control-types'
 import type { RuntimeRpcFailure, RuntimeRpcResponse } from '../rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../session-graph/runtime-session-contracts'
+import { teamAccessEndedIn, type TeamAccessEnded } from '../../team/team-access'
 
 export const RUNTIME_HOST_STATUS_CHANNEL = 'runtimeEnvironments:statusChanged'
 
@@ -20,6 +21,8 @@ export type RuntimeHostStatusSnapshot = {
   verification: 'checking' | 'verified' | 'unavailable' | 'blocked'
   /** Set only while a refused status probe holds `verification` at blocked. */
   blockedReason?: RuntimeHostBlockedReason
+  /** Orca Team: why a team server refused this person; set only while blocked. */
+  teamAccessEnded?: TeamAccessEnded
   transport: 'unknown' | 'connecting' | 'ready' | 'disconnected'
   remoteControl?: RemoteRuntimeSharedConnectionDiagnostics | null
   retired?: true
@@ -96,6 +99,11 @@ export function isRuntimeHostPairingRefused(
   )
 }
 
+/** Orca Team: an admin can lift a suspension at any time, so that refusal alone is asked about again. */
+export function isRuntimeHostRefusalFinal(snapshot: RuntimeHostStatusSnapshot): boolean {
+  return snapshot.verification === 'blocked' && snapshot.teamAccessEnded !== 'suspended'
+}
+
 export type RuntimeHostStatusResponse = RuntimeRpcResponse<RuntimeStatus>
 
 export function runtimeHostStatusFailure(code: string, message: string): RuntimeRpcFailure {
@@ -137,4 +145,19 @@ export function runtimeHostStatusBlockedReason(
   ].includes(response.error.code)
     ? 'incompatible'
     : null
+}
+
+/** What a failed check says about the host: refused, and why, or only out of reach. */
+export function runtimeHostStatusVerdict(
+  response: RuntimeRpcFailure
+): Partial<RuntimeHostStatusSnapshot> {
+  const blockedReason = runtimeHostStatusBlockedReason(response)
+  return blockedReason
+    ? {
+        verification: 'blocked',
+        blockedReason,
+        teamAccessEnded: teamAccessEndedIn(response.error.message) ?? undefined,
+        status: null
+      }
+    : { verification: 'unavailable' }
 }

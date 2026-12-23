@@ -45,7 +45,7 @@ const SIGN_IN_BODY = `
     <textarea id="pairing" readonly aria-label="Sign-in code"></textarea>
     <button id="copy" type="button">Copy code</button>
     <ol>
-      <li>Desktop app: Settings → Remote Orca Servers → Add server, then paste the code.</li>
+      <li>Desktop app: Settings → Remote hosts → Add server → Paste access link, then paste the code.<span id="same-computer" hidden> This server runs on this computer, so also tick “I reach this address through an SSH tunnel”.</span></li>
       <li>CLI: <code>orca environment add --name team --pairing-code '&lt;code&gt;'</code></li>
     </ol>
   </section>
@@ -128,6 +128,8 @@ form.addEventListener('submit', async (event) => {
     if (forApp) {
       form.hidden = true;
       document.getElementById('pairing').value = result.pairingUrl;
+      // The app refuses a link to its own computer until told that is meant.
+      document.getElementById('same-computer').hidden = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
       document.getElementById('code').hidden = false;
       document.getElementById('copy').addEventListener('click', () =>
         navigator.clipboard.writeText(result.pairingUrl));

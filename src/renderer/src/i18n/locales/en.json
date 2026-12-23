@@ -3717,6 +3717,16 @@
         "terminal": "Your terminal",
         "stopped": "{{name}} was stopped",
         "stoppedDetail": "Your access to {{project}} ended. If you still need it, ask a team admin."
+      },
+      "ended": {
+        "suspendedRow": "Your account on {{server}} is suspended. Ask a team admin.",
+        "removedRow": "Your account on {{server}} was removed. Ask a team admin for a new invite.",
+        "suspended": "Your account on {{server}} is suspended",
+        "suspendedDetail": "Ask a team admin. Once they let you back in, you can sign in here again.",
+        "removed": "Your account on {{server}} was removed",
+        "removedDetail": "If you still need it, ask a team admin for a new invite.",
+        "signedOut": "You are signed out of {{server}}",
+        "signedOutDetail": "To use it here again, get a new code from its sign-in page and choose Re-pair in Settings › Remote hosts. If you can't sign in, ask a team admin."
       }
     },
     "edgeAccess": {

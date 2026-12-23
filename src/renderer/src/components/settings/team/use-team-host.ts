@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { isRuntimeHostPairingRefused } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { canManageTeam, readTeamMe, type TeamMe } from './team-client'
 
@@ -90,8 +93,23 @@ export function useTeamHosts(enabled: boolean): readonly TeamHost[] {
     }
   }, [enabled, hostIds, isWebClient, targets])
 
+  // A server that no longer lets this person in has nothing to manage; its last answer is stale.
+  const refused = useRefusedHostIds()
   return useMemo(
-    () => targets.flatMap((target) => hosts.get(getRuntimeTargetHostId(target)) ?? []),
-    [hosts, targets]
+    () =>
+      targets.flatMap((target) => {
+        const id = getRuntimeTargetHostId(target)
+        return refused.includes(id) ? [] : (hosts.get(id) ?? [])
+      }),
+    [hosts, refused, targets]
   )
+}
+
+function useRefusedHostIds(): readonly string[] {
+  const statuses = useRuntimeStatusByEnvironmentId()
+  const ids = [...statuses]
+    .filter(([, entry]) => isRuntimeHostPairingRefused(entry))
+    .map(([environmentId]) => toRuntimeExecutionHostId(environmentId))
+    .join('\n')
+  return useMemo(() => ids.split('\n'), [ids])
 }

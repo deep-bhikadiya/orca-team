@@ -125,7 +125,9 @@ export function RuntimeServerRow({
   const row = useRuntimeServerRowState(environment, details)
   const managedForgettable = managed ? managedServerForgettable(managed, row.serverReplaced) : false
   const actionBusy = connecting || switching || disconnecting || removing
-  const repairable = row.repairRoute === 'access-link'
+  const suspended = row.teamAccessEnded === 'suspended'
+  // A new link can't lift a suspension; Connect asks the server again.
+  const repairable = row.repairRoute === 'access-link' && !suspended
   // Revoked access-link tokens fail every Connect; only Re-pair can restore access.
   const canConnect = !(row.accessRevoked && repairable)
   const updateActionable = remoteUpdate?.phase === 'available' || remoteUpdate?.phase === 'failed'
@@ -158,6 +160,7 @@ export function RuntimeServerRow({
     {
       connectionState: row.connectionState,
       accessRevoked: row.accessRevoked,
+      suspended,
       compatibilityBlocked: row.compatibilityBlocked,
       probeFailed: row.probeFailed,
       connecting,
