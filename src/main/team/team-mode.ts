@@ -18,6 +18,8 @@ import { TeamAccounts } from './accounts/team-accounts'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
 import { restoreChatWriters, setChatWriterServer } from './github/chat-writer'
+import { writeChatGitFile } from './github/go-between-config'
+import { startProjectGithub } from './github/start-project-github'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
@@ -97,7 +99,10 @@ export function startOrcaTeamMode(
   setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
   setChatWriterServer({
-    save: (writer) => store.recordChatWriter(writer),
+    save: async (writer) => {
+      await store.recordChatWriter(writer)
+      await writeChatGitFile(writer.sessionId, writer.userId)
+    },
     projectOf: projectOfChat
   })
   const serverAccounts = areTeamAccountsEnabled(env)
@@ -184,6 +189,15 @@ export function startOrcaTeamMode(
     roles,
     github,
     serverAccounts,
+    repositories:
+      serverAccounts &&
+      startProjectGithub({
+        store,
+        directory,
+        github,
+        accounts: serverAccounts,
+        projectFolders: () => rpc.listTeamProjectFolders()
+      }),
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)

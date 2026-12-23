@@ -10,6 +10,7 @@ import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { imageSourcePathFromText } from '../../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
+import { messageWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import { claudeContentBlocks } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
@@ -84,7 +85,7 @@ export function decodeClaudeTranscriptLine(
   if (!parsed) {
     return null
   }
-  return decodeClaudeTranscriptRecord(parsed, fallbackId)
+  return messageWithoutPromptWriter(decodeClaudeTranscriptRecord(parsed, fallbackId))
 }
 
 function decodeClaudeTranscriptRecord(

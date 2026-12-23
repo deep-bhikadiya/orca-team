@@ -1,7 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import type { TeamHost } from '../settings/team/use-team-host'
 
-export type ProjectPeopleRequest = { host: TeamHost; projectId: string; name: string }
+export type ProjectPeopleRequest = {
+  host: TeamHost
+  projectId: string
+  name: string
+  dialog: 'people' | 'github'
+}
 
 let open: { headerKey: string; request: ProjectPeopleRequest } | null = null
 const listeners = new Set<() => void>()

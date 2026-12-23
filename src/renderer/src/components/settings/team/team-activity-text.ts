@@ -21,6 +21,7 @@ export function teamActivityText(
     project:
       projects.get(String(detail.projectId)) ?? t('settings.team.activity.aProject', 'a project'),
     login: String(detail.login ?? ''),
+    repository: String(detail.repository ?? ''),
     action: entry.action
   }
   switch (entry.action) {
@@ -118,6 +119,18 @@ export function teamActivityText(
       )
     case 'access.project.created':
       return t('settings.team.activity.projectAdded', '{{actor}} added {{project}}', names)
+    case 'project.github.linked':
+      return t(
+        'settings.team.activity.repositoryLinked',
+        '{{actor}} linked {{repository}} to {{project}}',
+        names
+      )
+    case 'project.github.unlinked':
+      return t(
+        'settings.team.activity.repositoryUnlinked',
+        '{{actor}} unlinked {{repository}} from {{project}}',
+        names
+      )
     case 'access.session.granted':
       return detail.level === 'control'
         ? t(

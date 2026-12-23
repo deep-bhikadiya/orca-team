@@ -69,10 +69,19 @@ function firstOf<T>(paths: string[], find: (path: string) => T | undefined): T |
   return undefined
 }
 
+/** Everyone in the project can read what its programs are given. */
+const SERVER_ONLY_ENV: ReadonlySet<string> = new Set([
+  'GH_CONFIG_DIR',
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN'
+])
+
 function asAccount(spec: ProcessSpec, folder: FolderEntry, helper: string): ProcessSpec {
   const env: NodeJS.ProcessEnv = {}
   for (const [key, value] of Object.entries({ ...(spec.env ?? process.env), ...folder.env })) {
-    if (!key.startsWith('ORCA_TEAM_') && key !== 'GH_CONFIG_DIR') {
+    if (!key.startsWith('ORCA_TEAM_') && !SERVER_ONLY_ENV.has(key)) {
       env[key] = folder.replacedEnv[key] ?? value
     }
   }

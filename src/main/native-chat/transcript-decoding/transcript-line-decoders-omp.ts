@@ -1,6 +1,7 @@
 // OMP history is a tree, but this stateless decoder renders file order, including abandoned branches.
 // Correct branch selection requires state across records.
 
+import { messageWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
@@ -43,6 +44,13 @@ export function decodeOmpChatTranscriptLine(
 }
 
 function decodeOmpRecord(
+  record: Record<string, unknown> | null,
+  fallbackId: string
+): NativeChatMessage | null {
+  return messageWithoutPromptWriter(decodeOmpRow(record, fallbackId))
+}
+
+function decodeOmpRow(
   record: Record<string, unknown> | null,
   fallbackId: string
 ): NativeChatMessage | null {

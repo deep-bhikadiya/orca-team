@@ -44,6 +44,8 @@ const user = (id: string, role: TeamUser['role']): TeamUser => ({
   lastSignInAt: null
 })
 const mia = { by: 'device', deviceId: 'team:mia', account: 'mia', accountId: 'team:mia' }
+// Another program can say it runs in Mia's terminal, so it is not signed as her own typing.
+const miasProgram = { ...mia, deviceId: 'team-program:mia' }
 
 beforeEach(() => {
   accounts.on = true
@@ -68,7 +70,10 @@ function fromCommand<T>(run: () => T, inChat = false): T {
 
 it('signs what Orca writes for a person, but not what an agent in a chat sends', () => {
   const typedBy = (body: AgentJournalMessageItem) => withActingTypist(body).typedBy
-  expect(fromCommand(() => typedBy(message))).toEqual(mia)
+  expect(fromCommand(() => typedBy(message))).toEqual(miasProgram)
+  // One that doesn't say where it runs is nobody's, least of all the owner's.
+  const unknown = { kind: 'local-cli' } as const
+  expect(runWithActiveRpcCaller(unknown, () => typedBy(message))).toBeUndefined()
   // The chat was started by Mia, but others write in it too.
   expect(fromCommand(() => typedBy(message), true)).toBeUndefined()
   // An automation stays its person's, whoever started this run.
@@ -77,8 +82,11 @@ it('signs what Orca writes for a person, but not what an agent in a chat sends',
     by: 'host'
   })
   expect(fromCommand(() => typedBy({ ...message, origin: 'connector' }))).toBeUndefined()
+  // The agent is told who wrote it either way, but never the owner's name for work nobody asked for.
   accounts.on = false
-  expect(fromCommand(() => typedBy(message))).toBeUndefined()
+  expect(fromCommand(() => typedBy(message))).toEqual(miasProgram)
+  expect(runWithActiveRpcCaller(unknown, () => typedBy(message))).toBeUndefined()
+  expect(typedBy(message)).toBeUndefined()
 })
 
 it('signs `orca agent send`', async () => {
@@ -101,7 +109,7 @@ it('signs `orca agent send`', async () => {
     }
   } as unknown as Parameters<typeof sendToAgentConversation>[0]
   await fromCommand(() => sendToAgentConversation(ctx, { id: CHAT, text: 'hello' }))
-  expect(send.mock.lastCall?.[1].body).toEqual({ ...message, typedBy: mia })
+  expect(send.mock.lastCall?.[1].body).toEqual({ ...message, typedBy: miasProgram })
 })
 
 it("signs a new chat's first message", async () => {
@@ -126,7 +134,7 @@ it("signs a new chat's first message", async () => {
   const { atRest } = await fromCommand(() => prepareStructuredAgentSessionCreateForWorktree(args))
   expect(atRest?.firstMessage).toEqual({
     clientMessageId: 'm1',
-    body: { ...message, typedBy: mia }
+    body: { ...message, typedBy: miasProgram }
   })
 })
 

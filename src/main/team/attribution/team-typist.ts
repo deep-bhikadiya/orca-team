@@ -7,7 +7,19 @@ import type { AgentJournalMessageItem } from '../../../shared/agent-session/jour
 import type { RpcCallerIdentity } from '../../runtime/rpc/callers/rpc-caller-identity'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { activeTeamDirectory, type TeamDirectoryUser } from '../authz/team-directory'
-import { teamPersonForCaller, teamPersonWriting } from './team-attribution'
+import {
+  isAutomationActing,
+  isProgramWriting,
+  hasPersonActing,
+  isSomeoneActing,
+  teamPersonForCaller,
+  teamPersonWriting
+} from './team-attribution'
+
+/** Stands for the device on a prompt that an automation sent, with its person's id if it has one. */
+export const TEAM_AUTOMATION = 'team-automation:'
+/** The same for one that a program sent, such as `orca` in a person's terminal. */
+export const TEAM_PROGRAM = 'team-program:'
 
 /** Never the name the device claims: anyone could claim another person's. */
 export function withTeamTypist(
@@ -34,16 +46,28 @@ const accountOf = (person: TeamDirectoryUser) => ({
 /** A message Orca itself writes for a person (an automation's prompt, `orca agent send`, a new chat's
  *  first message), stamped as theirs. One that already says where it comes from stays as it is. */
 export function withActingTypist<T extends AgentJournalMessageItem>(body: T): T {
-  const directory = areTeamAccountsEnabled() ? activeTeamDirectory() : null
+  // Without accounts of their own, work nobody asked for would count as the owner's.
+  const automation = isAutomationActing()
+  const stamps = areTeamAccountsEnabled() || automation || isSomeoneActing()
+  const directory = stamps ? activeTeamDirectory() : null
   if (!directory || body.typedBy || body.from || body.origin || body.memorySource) {
     return body
   }
+  // One that nobody owns is not the words of whoever pressed Run.
+  if (automation && !hasPersonActing()) {
+    return { ...body, typedBy: { by: 'device', deviceId: TEAM_AUTOMATION } }
+  }
   const person = teamPersonWriting(directory)
+  const sender = automation ? TEAM_AUTOMATION : isProgramWriting() ? TEAM_PROGRAM : TEAM_TYPIST
   // No device typed it, so the person stands in its place.
   return person
     ? {
         ...body,
-        typedBy: { by: 'device', deviceId: TEAM_TYPIST + person.id, ...accountOf(person) }
+        typedBy: {
+          by: 'device',
+          deviceId: sender + person.id,
+          ...accountOf(person)
+        }
       }
     : body
 }

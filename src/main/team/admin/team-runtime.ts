@@ -12,6 +12,7 @@ import type { TeamRoleService } from './team-role-service'
 import type { TeamAccessService } from './team-access-service'
 import type { TeamAccounts } from '../accounts/team-accounts'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
+import type { ProjectRepositories } from '../github/project-repositories'
 
 export type TeamRuntime = {
   store: TeamStoreRemote
@@ -24,6 +25,8 @@ export type TeamRuntime = {
   github: TeamGithubAccounts
   /** Set only where people have their own accounts on the server. */
   serverAccounts?: TeamAccounts
+  /** Only there do projects have linked GitHub repositories. */
+  repositories?: ProjectRepositories
   /** Null once there is an owner. */
   ownerSetupCode: () => Promise<string | null>
 }

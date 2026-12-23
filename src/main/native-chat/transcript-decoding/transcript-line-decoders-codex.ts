@@ -8,6 +8,7 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
+import { messageWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import { blockText, claudeContentBlocks, toolResultOutput } from './transcript-record-blocks'
 import { CODEX_EVENT_TURN_ABORTED } from './transcript-turn-markers'
 import { codexRolloutItem } from '../../codex/history/rollouts/codex-rollout-item-projection'
@@ -39,11 +40,11 @@ export function decodeCodexTranscriptLine(
     return null
   }
   const payload = asRecord(record.payload)
+  const timestamp = parseTimestamp(record.timestamp)
   if (!payload) {
     const id = extractString(record.id) ?? fallbackId
-    return codexUnwrappedResponseItem(record, id, parseTimestamp(record.timestamp))
+    return messageWithoutPromptWriter(codexUnwrappedResponseItem(record, id, timestamp))
   }
-  const timestamp = parseTimestamp(record.timestamp)
   const baseId = extractString(payload.id) ?? fallbackId
 
   if (record.type === 'response_item') {
@@ -51,12 +52,12 @@ export function decodeCodexTranscriptLine(
     if (payload.type === 'image_generation_call' && typeof record.ordinal === 'number') {
       return null
     }
-    return codexResponseItem(payload, baseId, timestamp)
+    return messageWithoutPromptWriter(codexResponseItem(payload, baseId, timestamp))
   }
-  if (record.type === 'event_msg') {
-    return codexEventMessage(payload, baseId, timestamp, options?.historyImport === true)
-  }
-  return null
+  const historyImport = options?.historyImport === true
+  return record.type === 'event_msg'
+    ? messageWithoutPromptWriter(codexEventMessage(payload, baseId, timestamp, historyImport))
+    : null
 }
 
 function codexUnwrappedResponseItem(

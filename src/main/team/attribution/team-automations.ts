@@ -1,8 +1,12 @@
 // Orca Team: a scheduled automation runs as the person who last saved it, so its prompt can reach only
 // what they can. Whoever changes it takes it over.
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
-import { activeTeamDirectory } from '../authz/team-directory'
-import { currentTeamPerson, runAsTeamPerson } from './team-attribution'
+import {
+  activeTeamDirectory,
+  type TeamDirectory,
+  type TeamDirectoryUser
+} from '../authz/team-directory'
+import { currentTeamPerson, runAsAutomation } from './team-attribution'
 
 let record: ((key: string, userId: string) => void) | null = null
 
@@ -13,6 +17,14 @@ export function setTeamAutomationRecorder(
 }
 
 const keyOf = (automationId: string): string => `automation:${automationId}`
+
+/** Who an automation runs as; undefined for one nobody saved here. */
+export function automationPerson(
+  directory: TeamDirectory,
+  automationId: string
+): TeamDirectoryUser | undefined {
+  return directory.terminalOwner(keyOf(automationId))
+}
 
 export function noteAutomationSaved(automationId: string): void {
   const directory = activeTeamDirectory()
@@ -32,7 +44,7 @@ export async function runAsAutomationPerson<T>(
   const directory = activeTeamDirectory()
   // Schedules start with the server, before the team list has loaded.
   await directory?.ready
-  const person = directory?.terminalOwner(keyOf(automationId))
+  const person = directory ? automationPerson(directory, automationId) : undefined
   if (directory && person) {
     const assertAccess = (): void => {
       const allowed = project
@@ -45,10 +57,10 @@ export async function runAsAutomationPerson<T>(
       }
     }
     assertAccess()
-    return runAsTeamPerson(person.id, () => run(assertAccess))
+    return runAsAutomation(person.id, () => run(assertAccess))
   }
   if (directory && areTeamAccountsEnabled()) {
     throw new Error('This automation has nobody to run as. Save it again to run it as you.')
   }
-  return run(() => {})
+  return directory ? runAsAutomation(undefined, () => run(() => {})) : run(() => {})
 }

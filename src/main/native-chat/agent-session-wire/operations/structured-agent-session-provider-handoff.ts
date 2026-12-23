@@ -41,6 +41,7 @@ import {
   readMissingContinuedExcerpts,
   withContinuedTranscriptHead
 } from '../../conversation-context/agent-session-continued-transcript'
+import { withEarlierWriters } from '../../../team/attribution/prompt-writers'
 import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 
@@ -269,7 +270,7 @@ export async function buildStructuredAgentSessionProviderHandoffText(
     return null
   }
   const currentItemId = agentJournalSubmissionKey(currentClientMessageId)
-  const items = [...context.items]
+  const items = [...(await withEarlierWriters(context.items))]
   for (const [partIndex, excerpt] of await readMissingContinuedExcerpts(context, journal.reads)) {
     const { index } = context.continued[partIndex]
     items[index] = withContinuedTranscriptHead(items[index], () => excerpt)

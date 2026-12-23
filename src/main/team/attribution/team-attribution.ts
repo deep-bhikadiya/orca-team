@@ -6,7 +6,10 @@ import {
   getActiveRpcCaller,
   getActiveRpcTerminalHandle
 } from '../../runtime/rpc/callers/active-call'
-import type { RpcCallerIdentity } from '../../runtime/rpc/callers/rpc-caller-identity'
+import {
+  isAgentRpcCaller,
+  type RpcCallerIdentity
+} from '../../runtime/rpc/callers/rpc-caller-identity'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { openChatFolder } from '../accounts/chat-folder'
 import {
@@ -46,18 +49,27 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
   }
 }
 
-const acting = new AsyncLocalStorage<string>()
+const acting = new AsyncLocalStorage<{ userId?: string; automation?: true }>()
 
 /** Runs work nobody is calling for right now, such as a scheduled run, as the person it belongs to. */
 export function runAsTeamPerson<T>(userId: string, run: () => T): T {
-  return acting.run(userId, run)
+  return acting.run({ userId }, run)
 }
+
+/** The same for an automation. One without a person still counts as whoever pressed Run, except for
+ *  what it writes. */
+export function runAsAutomation<T>(userId: string | undefined, run: () => T): T {
+  return acting.run({ ...(userId ? { userId } : {}), automation: true }, run)
+}
+
+/** Whether an automation is doing this work, with or without a person. */
+export const isAutomationActing = (): boolean => acting.getStore()?.automation === true
 
 /** The person this code runs for. With people's own accounts on, work with no caller has nobody. */
 export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser | undefined {
-  const userId = acting.getStore()
-  if (userId !== undefined) {
-    return activeUser(directory, userId)
+  const actor = acting.getStore()?.userId
+  if (actor !== undefined) {
+    return activeUser(directory, actor)
   }
   const caller = getActiveRpcCaller()
   // An `orca` command counts as the person whose terminal or chat it ran in.
@@ -70,11 +82,23 @@ export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser |
 }
 
 /** Whose words the running call carries. A chat takes messages from several people, so what its agent
- *  writes is nobody's. */
+ *  writes is nobody's. An `orca` command is its terminal's person's: any agent can run one that doesn't
+ *  say where it runs, so that is never taken for the owner. */
 export function teamPersonWriting(directory: TeamDirectory): TeamDirectoryUser | undefined {
-  const isChatsAgent = acting.getStore() === undefined && getActiveRpcAgentSessionId() !== undefined
-  return isChatsAgent ? undefined : currentTeamPerson(directory)
+  if (!hasPersonActing() && getActiveRpcAgentSessionId() !== undefined) {
+    return undefined
+  }
+  if (hasPersonActing() || getActiveRpcCaller()?.kind !== 'local-cli') {
+    return currentTeamPerson(directory)
+  }
+  const terminal = getActiveRpcTerminalHandle()
+  const person = terminal ? directory.terminalOwner(terminal) : undefined
+  return person && activeUser(directory, person.id)
 }
+
+/** Whether a program sends this, such as `orca` in a terminal, and not a person or an automation. */
+export const isProgramWriting = (): boolean =>
+  acting.getStore() === undefined && isAgentRpcCaller(getActiveRpcCaller())
 
 function activeUser(directory: TeamDirectory, userId: string): TeamDirectoryUser | undefined {
   const user = directory.user(userId)
@@ -136,8 +160,11 @@ export function noteTeamChatStarter(sessionId: string): void {
   }
 }
 
-const isSomeoneActing = (): boolean =>
-  acting.getStore() !== undefined || getActiveRpcCaller() !== undefined
+/** Whether this work belongs to a person set for it, whoever is calling. */
+export const hasPersonActing = (): boolean => acting.getStore()?.userId !== undefined
+
+export const isSomeoneActing = (): boolean =>
+  hasPersonActing() || getActiveRpcCaller() !== undefined
 
 function refuseWithoutPerson(): void {
   if (areTeamAccountsEnabled()) {

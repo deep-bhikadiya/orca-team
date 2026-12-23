@@ -2,6 +2,7 @@ import type {
   NativeChatBlock,
   NativeChatMessage
 } from '../../../../shared/native-chat/native-chat-types'
+import { chatBlocksWithoutPromptWriter } from '../../../../shared/team/prompt-writer-line'
 import { asRecord } from '../../../ai-vault/parsing/session-record-fields'
 import { parseJsonObject } from '../../../ai-vault/parsing/session-json-object'
 import { readHermesConversation } from '../../../ai-vault/scanners/hermes/hermes-state-db-conversations'
@@ -96,7 +97,8 @@ function hermesChatMessages(row: MessageRow): NativeChatMessage[] {
     return []
   }
   const messages: NativeChatMessage[] = []
-  const text = textParts(content).map((part): NativeChatBlock => ({ type: 'text', text: part }))
+  const saved = textParts(content).map((part): NativeChatBlock => ({ type: 'text', text: part }))
+  const text = row.role === 'user' ? chatBlocksWithoutPromptWriter(saved) : saved
   const calls = row.role === 'assistant' ? toolCallBlocks(row.tool_calls) : []
   const parts = (row.reasoning?.trim() ? 1 : 0) + (text.length > 0 ? 1 : 0) + calls.length
   // Each part is its own item, as tool calls render as tool items only on their own.

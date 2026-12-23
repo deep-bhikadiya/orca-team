@@ -10,6 +10,7 @@ import type { JournalWriterOperation } from './journal-writer-command'
 import type { JournalDomainSubmissionTarget } from './journal-domain-submission-records'
 import { readJournalDomainSubmissionBody } from './journal-domain-submission-records'
 import { applyJournalDomainDispatch } from './journal-domain-dispatch'
+import { joinedCards } from '../../team/attribution/joined-queue-cards'
 import { journalDomainStoppedHistoryInputs } from './journal-domain-stopped-inputs'
 import { journalDomainSubmission } from './journal-domain-status-inputs'
 import { JournalSqlScope } from './journal-sql-scope'
@@ -60,5 +61,6 @@ export function applyJournalDomainDispatchCommand(
     },
     savedAt
   )
-  return { ...result, value: { carried, personal } }
+  const joined = joinedCards(db, target, input.clientMessageId, input.body)
+  return { ...result, value: { carried, personal, ...(joined ? { joined } : {}) } }
 }

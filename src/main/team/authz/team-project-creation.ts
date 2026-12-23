@@ -152,6 +152,10 @@ async function sharesFolder(
   )
 }
 
+/** The projects in the answer to a call that opens or makes some. */
+export const projectsAnswered = (method: string, result: unknown): string[] =>
+  texts(CREATIONS[method]?.answers?.(row(result)) ?? [])
+
 /** Whether a call opens or makes a project folder. */
 export const opensFolders = (method: string): boolean => method in CREATIONS
 
@@ -178,7 +182,7 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
       ...runtime.listFolderWorkspaces().map((workspace) => `folder:${workspace.id}`)
     ])
     const result = await method.handler(params, context)
-    const answered = texts(creation.answers?.(row(result)) ?? []).filter((id) => !has(id))
+    const answered = projectsAnswered(method.name, result).filter((id) => !has(id))
     if (answered.some((id) => before.has(id))) {
       throw new TeamAdminError('forbidden', REFUSAL)
     }

@@ -1,3 +1,4 @@
+import { messageWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import type {
   NativeChatBlock,
   NativeChatMessage
@@ -43,13 +44,13 @@ export function decodeCopilotTranscriptLine(
     if (!text) {
       return null
     }
-    return {
+    return messageWithoutPromptWriter({
       id,
       role: 'user',
       blocks: [{ type: 'text', text }],
       timestamp,
       source: 'transcript'
-    }
+    })
   }
 
   if (type === 'assistant.message') {

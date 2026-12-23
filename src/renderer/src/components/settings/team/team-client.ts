@@ -14,6 +14,7 @@ import type {
   TeamDevice,
   TeamInvite,
   TeamProjectAccess,
+  TeamProjectGithub,
   TeamProviderKeys,
   TeamRole,
   TeamSessionAccess,
@@ -28,6 +29,8 @@ export type TeamMe = {
   permissions: string[]
   /** Members only: the folders where their projects can be. */
   projectPlaces?: string[]
+  /** Projects on this server use people's GitHub accounts only for repositories linked to them. */
+  linksRepositories?: boolean
 }
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = { id: string; name: string; path: string }
@@ -190,6 +193,26 @@ export async function readTeamProjectPeople(
     )
   }
 }
+
+export const readTeamProjectGithub = (
+  target: RuntimeClientTarget,
+  projectId: string
+): Promise<TeamProjectGithub> =>
+  callRuntimeRpc(target, 'team.projects.github.list', { projectId }, TIMEOUT)
+
+export const linkTeamProjectRepository = (
+  target: RuntimeClientTarget,
+  projectId: string,
+  fullName: string
+): Promise<TeamProjectGithub> =>
+  callRuntimeRpc(target, 'team.projects.github.add', { projectId, fullName }, TIMEOUT)
+
+export const unlinkTeamProjectRepository = (
+  target: RuntimeClientTarget,
+  projectId: string,
+  repoId: number
+): Promise<TeamProjectGithub> =>
+  callRuntimeRpc(target, 'team.projects.github.remove', { projectId, repoId }, TIMEOUT)
 
 /** Who could be given a session of this project, and the access each terminal already has. */
 export async function readTeamSharing(

@@ -3,6 +3,7 @@
 import { flattenRetainedSlice } from '../../text/flatten-retained-slice'
 import { compactDispatchPromptForStatus } from '../../orchestration/workers/orca-dispatch-status-prompt'
 import { BOT_CREATED_STATUS_LABEL, isBotCreatedKickoff } from '../../bot-created-kickoff'
+import { withoutPromptWriter } from '../../team/prompt-writer-line'
 import { tookOverStatusLabel } from '../../native-chat/took-over-notice'
 
 /** Maximum character length for the prompt field. Truncated on parse. */
@@ -39,10 +40,11 @@ function normalizeField(value: unknown, maxLength: number = AGENT_STATUS_MAX_FIE
 }
 
 /** Normalize the agent prompt field, compacting Orca dispatch preambles. */
-export function normalizePromptField(value: unknown): string {
-  if (typeof value !== 'string') {
+export function normalizePromptField(prompt: unknown): string {
+  if (typeof prompt !== 'string') {
     return ''
   }
+  const value = withoutPromptWriter(prompt)
   if (isBotCreatedKickoff(value)) {
     return BOT_CREATED_STATUS_LABEL
   }

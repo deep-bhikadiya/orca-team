@@ -16,6 +16,7 @@ import {
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
+import { withClonedRepositoryLink } from './team-clone-link'
 import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { actsInAnothersChat } from './team-chat-scope'
 import { withTeamPathScope } from './team-path-scope'
@@ -224,7 +225,7 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
 ): TeamProjectAdmission<M> {
   const member = teamProjectMembership(scope)
   if (!member) {
-    return { method: called }
+    return { method: withClonedRepositoryLink(called, scope) }
   }
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
@@ -260,7 +261,8 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   const filter = LISTS[method.name]
   if (!filter) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary method stays a unary method of the same signature.
-    return { method: withTeamProjectCreation(method, member.userId, member.has) as M }
+    const created = withTeamProjectCreation(method, member.userId, member.has) as M
+    return { method: withClonedRepositoryLink(created, scope) }
   }
   const handler: RpcMethod['handler'] = async (handlerParams, context) =>
     filter(await method.handler(handlerParams, context), member)

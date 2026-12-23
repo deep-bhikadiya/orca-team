@@ -9,8 +9,13 @@ import type { TeamPermission } from './team-permissions'
 import * as auth from './team-store-auth'
 import { type TeamChatWriter, listChatWriters, recordChatWriter } from './team-store-chat-writers'
 import { TeamStoreError } from './team-store-error'
-import { ensureProjectAccount, ensureUserAccounts } from './team-store-accounts'
+import {
+  ensureProjectAccount,
+  ensureUserAccounts,
+  listProjectAccounts
+} from './team-store-accounts'
 import * as grants from './team-store-grants'
+import * as projectGithub from './team-store-project-github'
 import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
 import type {
   TeamProjectAccessLevel,
@@ -216,11 +221,23 @@ export class TeamStore {
   listChatWriters() {
     return listChatWriters(this.db)
   }
+  linkProjectRepository(link: Omit<projectGithub.LinkedRepository, 'addedAt'>) {
+    projectGithub.linkProjectRepository(this.db, link, this.clock())
+  }
+  unlinkProjectRepository(projectId: string, repoId: number) {
+    projectGithub.unlinkProjectRepository(this.db, projectId, repoId)
+  }
+  listProjectRepositories() {
+    return projectGithub.listProjectRepositories(this.db)
+  }
   ensureUserAccounts() {
     return ensureUserAccounts(this.db, this.clock())
   }
   ensureProjectAccount(projectId: string) {
     return ensureProjectAccount(this.db, projectId, this.clock())
+  }
+  listProjectAccounts() {
+    return listProjectAccounts(this.db)
   }
   setGithubConnection(input: Omit<grants.TeamGithubConnection, 'connectedAt'>) {
     return grants.setGithubConnection(this.db, input, this.clock())

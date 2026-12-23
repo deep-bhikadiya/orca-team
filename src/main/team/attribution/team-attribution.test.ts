@@ -79,13 +79,13 @@ describe('team attribution', () => {
     const as = (caller: Parameters<typeof runWithActiveRpcCaller>[0], args: string[]) =>
       runWithActiveRpcCaller(caller, () => withTeamGitEnv(args, options))
     const ana = { kind: 'paired-device', deviceId: 'ana-browser' } as const
-    expect(as(ana, ['commit', '-m', 'x']).env).toMatchObject({
+    expect(as(ana, ['commit', '-m', 'x']).options.env).toMatchObject({
       KEEP: '1',
       GIT_AUTHOR_NAME: 'Ana B',
       GIT_COMMITTER_NAME: 'Ana B'
     })
-    expect(as(ana, ['status'])).toBe(options)
-    expect(as({ kind: 'local-cli' }, ['commit', '-m', 'x'])).toBe(options)
-    expect(as(undefined, ['fetch'])).toBe(options)
+    expect(as(ana, ['status']).options).toBe(options)
+    expect(as({ kind: 'local-cli' }, ['commit', '-m', 'x']).options).toBe(options)
+    expect(as(undefined, ['fetch']).options).toBe(options)
   })
 })

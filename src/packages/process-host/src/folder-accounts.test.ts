@@ -111,7 +111,14 @@ describe('underFolderAccount', () => {
   })
 
   it("gives the program the account's home and none of the server's settings", () => {
-    const env = { HOME: '/s', CODEX_HOME: '/s/.codex', ORCA_TEAM_SECRET: 'x', LANG: 'C' }
+    const env = {
+      HOME: '/s',
+      CODEX_HOME: '/s/.codex',
+      ORCA_TEAM_SECRET: 'x',
+      GH_TOKEN: 'x',
+      GITHUB_TOKEN: 'x',
+      LANG: 'C'
+    }
     expect(underFolderAccount({ program: 'git', cwd: project, env }, accounts).env).toEqual({
       HOME: '/h',
       CODEX_HOME: '/h/.codex',

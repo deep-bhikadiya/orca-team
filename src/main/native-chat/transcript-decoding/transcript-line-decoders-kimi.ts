@@ -1,3 +1,4 @@
+import { chatBlocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
@@ -29,7 +30,7 @@ export function decodeKimiWireLine(
           asRecord(part)?.type === 'image_url' ? { type: 'text', text: '[image]' } : part
         )
       : message.content
-    const blocks = claudeContentBlocks(content)
+    const blocks = chatBlocksWithoutPromptWriter(claudeContentBlocks(content))
     return blocks.length > 0
       ? { recordId: id, message: { id, role: 'user', blocks, timestamp, source: 'transcript' } }
       : null

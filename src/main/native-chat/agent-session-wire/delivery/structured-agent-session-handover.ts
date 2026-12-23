@@ -26,15 +26,12 @@ import {
   handOverStructuredAgentSessionCommand,
   structuredAgentSessionHandoverOrigin
 } from '../operations/structured-agent-session-command-turn'
-import {
-  type StoppedHistoryDelivery,
-  isPromptCommand,
-  withStoppedHistory
-} from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
+import { isPromptCommand } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import {
   buildStructuredAgentSessionProviderHandoffText,
   hasProviderHandoffBeenConsumed
 } from '../operations/structured-agent-session-provider-handoff'
+import { namePromptWriters, promptForAgent } from '../../../team/attribution/prompt-writers'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -80,15 +77,12 @@ export async function beginSubmissionHandover(
   // Notify before registering handover abort/finalizer so a throwing listener cannot strand Close.
   tellPickedMessageAdmitted(ctx, submission, body, turnScope.kind !== 'thread')
   const executionOptions = effectiveHandoverExecutionOptions(ctx.record?.(), submission)
-  let carried: StoppedHistoryDelivery | null = null
+  let named: Awaited<ReturnType<typeof namePromptWriters>> = { own: body, carried: [] }
   let providerHandoffText: string | null = null
   let providerHandoffPending = false
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
   const outgoing = (): AgentJournalMessageItem =>
-    rideAlong.outgoing(
-      carried ? withStoppedHistory(body, carried.messages) : body,
-      providerHandoffText
-    )
+    promptForAgent(named, (sent) => rideAlong.outgoing(sent, providerHandoffText))
   const loadProviderHandoff = async (): Promise<void> => {
     const rec = ctx.record?.()
     let needsHandoff = rec?.providerHandoff?.contextRequired === true && !isPromptCommand(body)
@@ -138,7 +132,7 @@ export async function beginSubmissionHandover(
       turnScope: scope,
       body
     })
-    carried = prepared.carried
+    named = await namePromptWriters(body, prepared, ctx.record?.()?.provider)
     await loadProviderHandoff()
     await rideAlong.claim(fence, scope, prepared.personal)
   }
@@ -212,7 +206,7 @@ export async function beginSubmissionHandover(
                       ctx,
                       submission,
                       outgoing(),
-                      body,
+                      named.own,
                       requestedAt,
                       executionOptions,
                       queued,

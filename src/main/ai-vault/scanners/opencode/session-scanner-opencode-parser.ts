@@ -25,6 +25,7 @@ import {
 import { decodeSessionMessage } from '../../transcripts/session-decoded-message'
 import { shouldCaptureFullFirstUserPrompt } from '../../prompts/session-scanner-first-user-prompt'
 import { asRecord } from '../../parsing/session-record-fields'
+import { titleWithoutPromptWriter } from '../../../../shared/team/prompt-writer-line'
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { timeObjectValue, timestampMs } from '../../parsing/session-record-time'
 import { normalizeTitleText } from '../../parsing/session-scanner-text-normalization'
@@ -217,7 +218,9 @@ export async function consumeOpenCodeMessages(
       if (!hasPreview) {
         addPreviewMessage(accumulator, {
           role,
-          text: extractString(summary?.body) ?? extractString(summary?.title),
+          text: titleWithoutPromptWriter(
+            extractString(summary?.body) ?? extractString(summary?.title) ?? ''
+          ),
           timestamp
         })
       }

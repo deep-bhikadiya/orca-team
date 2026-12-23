@@ -221,15 +221,17 @@ export function admitJournalQueueBatch(
         }
         continue
       }
+      const id = `${clientMessageId}:split:${offset + 1}`
       for (const row of run.rows) {
         replaceJournalDomainQueueRow(db, target, row, {
           ...row.card,
           ...cleared,
-          state: 'withdrawn'
+          state: 'withdrawn',
+          // Still says who wrote which part of the joined card.
+          consumedAs: id
         })
         changedIds.push(row.card.messageId)
       }
-      const id = `${clientMessageId}:split:${offset + 1}`
       insertJournalDomainQueueRow(db, target, {
         messageId: id,
         body,

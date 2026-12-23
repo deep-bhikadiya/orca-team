@@ -116,6 +116,10 @@ export class TeamDirectory {
     return this.users.get(userId)
   }
 
+  everyone(): TeamDirectoryUser[] {
+    return [...this.users.values()]
+  }
+
   /** The projects (repo ids, or `folder:<id>`) a member was granted. */
   projectsOf(userId: string): ReadonlySet<string> {
     return this.projects.get(userId) ?? new Set()

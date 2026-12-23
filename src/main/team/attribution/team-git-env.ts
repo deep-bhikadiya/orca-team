@@ -1,22 +1,75 @@
 // Orca Team: Git that Orca itself runs for a signed-in person (new project, commit, clone, push) uses
 // their name, email and GitHub account, never the server account's.
+import { underFolderAccount } from '@orca/process-host/folder-accounts'
 import { getActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
-import { classifyGitCommand } from '../../../shared/git/commands/git-command-classification'
-import { teamPersonEnv, teamPersonForCaller } from './team-attribution'
+import {
+  classifyGitCommand,
+  findGitSubcommandIndex
+} from '../../../shared/git/commands/git-command-classification'
+import { teamAttributionEnv, teamPersonEnv, teamPersonForCaller } from './team-attribution'
+import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { activeTeamDirectory } from '../authz/team-directory'
+import { oneTimeGitEnv, projectOfAccount } from '../github/go-between-config'
 
-export function withTeamGitEnv<T extends { env?: NodeJS.ProcessEnv }>(
+type GitOptions = {
+  cwd?: string
+  env?: NodeJS.ProcessEnv
+  beforeStart?: () => Promise<boolean>
+}
+
+/** Call `endTeamGit` once the command's programs are gone. */
+export function withTeamGitEnv<T extends GitOptions>(
   args: string[],
   options: T
-): T {
+): { options: T; endTeamGit: () => void } {
+  const unchanged = { options, endTeamGit: () => {} }
   const directory = activeTeamDirectory()
   const caller = getActiveRpcCaller()
   // Background work and this host's CLI keep the server's own setup: they name no signed-in person.
   if (!directory || caller?.kind !== 'paired-device' || classifyGitCommand(args) === 'read') {
-    return options
+    return unchanged
   }
   const person = teamPersonForCaller(directory, caller)
-  return person
-    ? { ...options, env: { ...(options.env ?? process.env), ...teamPersonEnv(person) } }
-    : options
+  if (!person) {
+    return unchanged
+  }
+  const inherited = options.env ?? process.env
+  const account = projectAccountFor(args, options.cwd)
+  if (account === null) {
+    return {
+      ...unchanged,
+      options: { ...options, env: { ...inherited, ...teamPersonEnv(person) } }
+    }
+  }
+  // Everyone in the project can read what this Git gets, so it never gets the person's token.
+  const project = projectOfAccount(account)
+  if (!project && !Number.isNaN(account) && classifyGitCommand(args) === 'network') {
+    return { ...unchanged, options: { ...options, beforeStart: notReady } }
+  }
+  const mayPush = args[findGitSubcommandIndex(args)] === 'push'
+  const { env, end } = project
+    ? oneTimeGitEnv({ project, userId: person.id, mayPush }, inherited)
+    : { env: {}, end: () => {} }
+  return {
+    options: { ...options, env: { ...inherited, ...teamAttributionEnv(person), ...env } },
+    endTeamGit: end
+  }
+}
+
+/** Else Git would ask GitHub as nobody, and blame the person's sign-in for it. */
+async function notReady(): Promise<boolean> {
+  throw new Error('The server is still starting. Try again in a moment.')
+}
+
+/** The project's account that Git will run under, NaN for one that will not start, null for the server's. */
+function projectAccountFor(args: string[], cwd: string | undefined): number | null {
+  if (!areTeamAccountsEnabled()) {
+    return null
+  }
+  try {
+    const started = underFolderAccount({ program: 'git', args, cwd, env: {} })
+    return started.program === 'git' ? null : Number(started.args?.[0])
+  } catch {
+    return Number.NaN
+  }
 }

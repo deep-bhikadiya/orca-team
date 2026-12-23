@@ -22,7 +22,10 @@ const RETRY_MS = 15_000
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
   private readonly preparing = new Map<string, Promise<void>>()
+  /** Of the projects whose home is ready. */
   private readonly projectUids = new Map<string, number>()
+  /** Of every project that ever got one. */
+  private readonly savedProjectUids = new Map<string, number>()
   private readonly preparingProjects = new Map<string, Promise<number>>()
   private readonly folders: TeamProjectFolders
   private readonly kept: KeptFolders
@@ -33,7 +36,10 @@ export class TeamAccounts {
 
   constructor(
     private readonly deps: {
-      store: Pick<TeamStoreRemote, 'ensureUserAccounts' | 'ensureProjectAccount'>
+      store: Pick<
+        TeamStoreRemote,
+        'ensureUserAccounts' | 'ensureProjectAccount' | 'listProjectAccounts'
+      >
       directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'terminalOwner' | 'user'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
@@ -87,6 +93,22 @@ export class TeamAccounts {
     return this.isActive(userId) ? this.uids.get(userId) : undefined
   }
 
+  /** Git runs under a project's account from the start, long before every home is ready again. */
+  async loadProjectAccounts(): Promise<void> {
+    for (const { projectId, uid } of await this.deps.store.listProjectAccounts()) {
+      this.savedProjectUids.set(projectId, uid)
+    }
+  }
+
+  /** Its number, also while its home is not ready. */
+  accountOfProject(project: string): number | undefined {
+    return this.savedProjectUids.get(project)
+  }
+
+  projectOfAccount(account: number): string | undefined {
+    return [...this.savedProjectUids].find(([, uid]) => uid === account)?.[0]
+  }
+
   private isActive(userId: string): boolean {
     return this.deps.directory.user(userId)?.status === 'active'
   }
@@ -127,6 +149,7 @@ export class TeamAccounts {
 
   private async prepareProject(project: string): Promise<number> {
     const uid = await this.deps.store.ensureProjectAccount(project)
+    this.savedProjectUids.set(project, uid)
     await preparePersonHome(uid, this.added.codexIds())
     this.projectUids.set(project, uid)
     try {

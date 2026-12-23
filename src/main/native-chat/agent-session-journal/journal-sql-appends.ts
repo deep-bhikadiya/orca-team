@@ -36,6 +36,7 @@ import type { JournalSqlStoreOperation, JournalSqlStorePrepare } from './journal
 import type { JournalWriterCommit } from './journal-writer-changes'
 import type { JournalOperationReceipt } from './writing/journal-row-writer'
 import type { JournalWriterStep, JournalStepsResult } from './writing/journal-writer-step'
+import type { JoinedCard } from '../../../shared/team/joined-queue-cards'
 import type { StoppedHistoryDelivery } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import type { JournalWriterSettled } from './journal-sql-failure'
 import { restoreJournalSqlFailure } from './journal-sql-failure'
@@ -50,6 +51,12 @@ import type { AgentSessionRewindRecord } from '../../../shared/agent-session/lif
 import type { JournalRewindCut } from './journal-domain-rewind-cut'
 import type { AgentSessionQueueBatch } from '../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import type { JournalCurrentWorkAuthority } from './journal-observer-read'
+
+type JournalPreparedHandover = {
+  carried: StoppedHistoryDelivery | null
+  personal: boolean
+  joined?: JoinedCard[]
+}
 
 /**
  * The in-memory journal's append surface, each method one writer command with the same answer.
@@ -247,12 +254,10 @@ export abstract class SqlJournalAppends {
     await this.write({ kind: 'shutdown-cut', input })
   }
 
-  async prepareHandover(
-    input: JournalHandoverInput
-  ): Promise<{ carried: StoppedHistoryDelivery | null; personal: boolean }> {
+  async prepareHandover(input: JournalHandoverInput): Promise<JournalPreparedHandover> {
     const { value } = await this.write({ kind: 'handover', input })
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: handover returns the delivery and admission from the same dispatch read.
-    return value as { carried: StoppedHistoryDelivery | null; personal: boolean }
+    return value as JournalPreparedHandover
   }
 
   async openCommand(input: JournalCommandOpenInput): Promise<JournalCommandOpenResult> {

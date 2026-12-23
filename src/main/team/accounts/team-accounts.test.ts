@@ -68,7 +68,8 @@ function teamAccounts(): TeamAccounts {
   return new TeamAccounts({
     store: {
       ensureUserAccounts: async () => [{ userId: 'u1', uid: 20_001 }],
-      ensureProjectAccount: async () => 30_001
+      ensureProjectAccount: async () => 30_001,
+      listProjectAccounts: async () => [{ projectId: 'app', uid: 30_002 }]
     },
     directory: {
       activeUserIdsFor: () => ['u1'],
@@ -97,6 +98,14 @@ it("sets up each home once when updates overlap, a project's as completely as a 
     [20_001, ['one']],
     [30_001, ['one']]
   ])
+})
+
+it("knows whose account Git runs under before the project's home is ready", async () => {
+  const accounts = teamAccounts()
+  await accounts.loadProjectAccounts()
+  expect(accounts.projectOfAccount(30_002)).toBe('app')
+  expect(accounts.accountOfProject('app')).toBe(30_002)
+  expect(preparePersonHome).not.toHaveBeenCalled()
 })
 
 it("opens a project whose conversations can't be followed yet, and tries that again", async () => {

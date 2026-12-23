@@ -1,5 +1,6 @@
 // Replay grouping uses provider message/turn IDs and preserves source arrival order.
 
+import { chatBlocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { NativeChatBlock } from '../../../shared/native-chat/native-chat-types'
@@ -249,6 +250,13 @@ export function acpHistoryTurns(
   }
   if (turns.some((turn) => turn.turn === null)) {
     throw new Error('unattributed-history-turn')
+  }
+  for (const turn of turns) {
+    for (const message of [turn.user, ...turn.observations]) {
+      if ('blocks' in message) {
+        message.blocks = chatBlocksWithoutPromptWriter(message.blocks)
+      }
+    }
   }
   return turns
 }

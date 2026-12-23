@@ -3619,7 +3619,9 @@
         "adminOn": "{{actor}} turned on for admins: {{permission}}",
         "adminOff": "{{actor}} turned off for admins: {{permission}}",
         "memberOn": "{{actor}} turned on for members: {{permission}}",
-        "memberOff": "{{actor}} turned off for members: {{permission}}"
+        "memberOff": "{{actor}} turned off for members: {{permission}}",
+        "repositoryLinked": "{{actor}} linked {{repository}} to {{project}}",
+        "repositoryUnlinked": "{{actor}} unlinked {{repository}} from {{project}}"
       },
       "noInvites": "Nobody is waiting to join.",
       "roles": {
@@ -36438,6 +36440,21 @@
       "search": "Search people",
       "always": "{{role}} · always has access",
       "menu": "People"
+    },
+    "projectGithub": {
+      "title": "GitHub repositories of {{name}}",
+      "description": "Link the repositories this project works with. Git here then uses the GitHub account of the person who asks for something: whoever clicks Push, or wrote the last message in a chat. Nothing can be pushed to a repository that is not linked, and it can only be read if it is public.",
+      "empty": "This project has no GitHub repository yet. Add one as a Git remote, then link it here.",
+      "readOnly": "Read only",
+      "allowPush": "Allow pushing",
+      "linkedBy": "Linked by {{person}}",
+      "linked": "Linked",
+      "unlink": "Unlink",
+      "found": "Not linked · remote {{remote}}",
+      "foundSubmodule": "Not linked · submodule",
+      "link": "Link",
+      "askAdmin": "Ask a team admin to link more repositories or to unlink one.",
+      "menu": "GitHub repositories"
     }
   }
 }

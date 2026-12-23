@@ -6,6 +6,10 @@ const LazyTeamProjectPeopleDialog = lazyWithRetry(
   () => import('./TeamProjectPeopleDialog').then((m) => ({ default: m.TeamProjectPeopleDialog })),
   { reloadKey: 'team-project-people-dialog' }
 )
+const LazyTeamProjectGithubDialog = lazyWithRetry(
+  () => import('./TeamProjectGithubDialog').then((m) => ({ default: m.TeamProjectGithubDialog })),
+  { reloadKey: 'team-project-github-dialog' }
+)
 
 /** The dialog that a project's menu asked for. */
 export function TeamProjectPeople({ repoId }: { repoId: string }): React.JSX.Element | null {
@@ -21,13 +25,22 @@ export function TeamProjectPeople({ repoId }: { repoId: string }): React.JSX.Ele
       onContextMenu={(event) => event.stopPropagation()}
     >
       <React.Suspense fallback={null}>
-        <LazyTeamProjectPeopleDialog
-          target={request.host.target}
-          selfId={request.host.me.user.id}
-          projectId={request.projectId}
-          name={request.name}
-          onClose={() => requestProjectPeople(repoId, null)}
-        />
+        {request.dialog === 'people' ? (
+          <LazyTeamProjectPeopleDialog
+            target={request.host.target}
+            selfId={request.host.me.user.id}
+            projectId={request.projectId}
+            name={request.name}
+            onClose={() => requestProjectPeople(repoId, null)}
+          />
+        ) : (
+          <LazyTeamProjectGithubDialog
+            target={request.host.target}
+            projectId={request.projectId}
+            name={request.name}
+            onClose={() => requestProjectPeople(repoId, null)}
+          />
+        )}
       </React.Suspense>
     </span>
   ) : null

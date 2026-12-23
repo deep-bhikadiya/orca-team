@@ -104,3 +104,17 @@ export type TeamTerminal = {
 
 /** The name of the variable the server's settings file sets for each provider; never its value. */
 export type TeamProviderKeys = { claude: string | null; codex: string | null }
+
+/** The GitHub repositories of a project, as the person asking may see and change them. */
+export type TeamProjectGithub = {
+  linked: {
+    repoId: number
+    fullName: string
+    canPush: boolean
+    /** Null for someone who is gone. */
+    addedBy: string | null
+  }[]
+  /** What the project's remotes and submodules name and nobody linked yet. `remote` is null for a submodule. */
+  found: { remote: string | null; fullName: string; canLink: boolean }[]
+  canUnlink: boolean
+}
