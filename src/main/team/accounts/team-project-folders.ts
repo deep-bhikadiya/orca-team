@@ -4,11 +4,12 @@
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { INHERITED, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
-import { FolderLists, planFolderLists, type FolderListers } from './folder-lists'
+import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
 import { openToAccount } from './worktree-place'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
   SETFACL,
+  keepSticky,
   letPeopleThrough,
   runAccountCommand,
   type AccountCommand
@@ -121,8 +122,16 @@ export class TeamProjectFolders {
       await this.openShelves().catch((error: unknown) => failures.push(error))
     }
     const { all, people } = this.deps.listers()
-    const lists = planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
-    await this.lists.apply(lists, people).catch((error: unknown) => failures.push(error))
+    const lists = await planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
+    for (const path of lists.keys()) {
+      // What is in it was not shut yet, so nobody may pass through it either.
+      if (!this.passable.has(path)) {
+        lists.delete(path)
+      }
+    }
+    await this.lists
+      .apply(lists, people, new Set(gates.map((gate) => gate.path)))
+      .catch((error: unknown) => failures.push(error))
     this.started = true
     const ended = this.ended.splice(0)
     if (ended.length > 0) {
@@ -163,10 +172,16 @@ export class TeamProjectFolders {
     if (this.applied.get(path) === wanted) {
       return
     }
-    if (this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]) {
+    const isNew = this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]
+    if (isNew) {
+      this.applied.delete(path)
+    }
+    this.passable.delete(path)
+    // First the way in: the project's account must reach the folder to open one of its own.
+    await this.makeWay(path, passThrough, projectAccount)
+    if (isNew) {
       // New here, or replaced: shut the gate, then open what is behind it. Only the server's own files
       // need that; people's files are made with the inherited access.
-      this.applied.delete(path)
       await this.gate(path, [], owner)
       await this.run(FIND, [
         path,
@@ -201,13 +216,24 @@ export class TeamProjectFolders {
     this.applied.set(path, wanted)
     this.noteEnded(path, project, accounts)
     this.openTo.set(path, project)
+  }
+
+  private async makeWay(
+    path: string,
+    passThrough: readonly string[],
+    projectAccount: number
+  ): Promise<void> {
     for (const above of [this.deps.serverHome, ...passThrough]) {
       await this.letThrough(above, path)
     }
     // Git removes and moves worktrees under the project's account, in the folder that holds them.
-    const [root, parent] = passThrough
+    const [root, parent, ...higher] = passThrough
     if (parent && parent !== root) {
       await openToAccount(parent, projectAccount)
+    }
+    // They hold other folders of the server, which a project beside those must not move.
+    for (const folder of higher) {
+      await keepSticky(folder)
     }
   }
 
@@ -235,10 +261,18 @@ export class TeamProjectFolders {
     if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
       return
     }
+    // It may have been a project itself, or a folder more people could list: nobody keeps that access.
+    const { people } = this.deps.listers()
+    if (people.length > 0) {
+      await this.run(SETFACL, ['-x', entriesOf(people), '--', folder])
+    }
     await letPeopleThrough(
       folder,
       (child) => child === PEOPLE_ROOT || this.applied.has(child) || this.passable.has(child)
     )
+    if (this.deps.shelves.includes(folder)) {
+      await keepSticky(folder)
+    }
     this.passable.add(folder)
   }
 

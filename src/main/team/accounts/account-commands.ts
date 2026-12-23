@@ -1,5 +1,5 @@
 // Orca Team: the small file commands behind people's accounts.
-import { chmod, lstat, readdir } from 'node:fs/promises'
+import { chmod, lstat, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
 
@@ -48,4 +48,9 @@ export async function letPeopleThrough(
     }
   }
   await chmod(folder, 0o711)
+}
+
+/** Whoever may write in a folder can then move or remove only what is theirs. */
+export async function keepSticky(folder: string): Promise<void> {
+  await chmod(folder, ((await stat(folder)).mode & 0o777) | 0o1000)
 }
