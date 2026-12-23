@@ -43,6 +43,8 @@ export const TEAM_STORE_OPS = [
   'listSessionAccess',
   'recordTerminalOwner',
   'listTerminalOwners',
+  'recordChatWriter',
+  'listChatWriters',
   'ensureUserAccounts',
   'ensureProjectAccount',
   'setGithubConnection',

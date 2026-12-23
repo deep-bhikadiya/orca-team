@@ -21,8 +21,8 @@ export async function mirrorTranscripts(uid: number): Promise<void> {
     // The server may pass through the home to this folder; it sees nothing else there.
     const through = [personHome(uid), dirname(tree.from)]
     await asPerson(uid, [SETFACL, '-m', `u:${process.getuid?.()}:x`, '--', ...through])
-    await letServerRead(uid, tree.from, true)
-    await follow(tree, tree.from, false)
+    await letServerRead(uid, [tree.from], true)
+    await followOnce(tree, tree.from, (await lstat(tree.from)).ino, false)
   }
 }
 
@@ -48,28 +48,57 @@ export async function adoptServerTranscripts(uid: number): Promise<void> {
   }
 }
 
-// Runs as the person, so nothing they put in the way can lead the server elsewhere. A shorter copy they
-// have is older or cut off.
+// Runs as the person, so nothing they put in the way can lead the server elsewhere. A copy they have is kept
+// only if it is whole and theirs to write: a shorter one is older or cut off.
 const KEEP_TRANSCRIPT = `set -eu
 umask 077
 mkdir -p -- "$1"
-[ "$(stat -c %s -- "$2" 2>/dev/null || echo 0)" -lt "$3" ] || exit 0
+if [ -f "$2" ] && [ ! -L "$2" ] && [ -O "$2" ] && [ "$(wc -c < "$2")" -ge "$3" ]; then exit 0; fi
+rm -rf -- "$2.new"
 cat > "$2.new"
-[ ! -e "$2" ] || mv -- "$2" "$2.old"
+if [ -e "$2" ] || [ -L "$2" ]; then mv -- "$2" "$2.old"; fi
 mv -- "$2.new" "$2"`
 
-/** Gives the person their own copy of a conversation the server has, and follows that one from now on.
- *  `file` is relative to a home. Another person's conversation stays theirs. */
-export async function handOverTranscript(uid: number, file: string): Promise<void> {
+/** One copy of a conversation at a time, so no two write the same new file. */
+const copying = new Map<string, Promise<void>>()
+
+/** Gives an account its own copy of a conversation that is the server's or one of the accounts' in `from`,
+ *  and follows that one from now on. `file` is relative to a home. Anyone else's stays theirs. */
+export function handOverTranscript(
+  uid: number,
+  file: string,
+  from: readonly number[]
+): Promise<void> {
+  return runKeyedSerializedOperation(copying, file, async () => {
+    const copy = await copyTranscript(uid, file, from)
+    if (!copy) {
+      return
+    }
+    await take(copy.tree, copy.path, false, from)
+    if ((await lstat(join(SERVER_HOME, file))).uid !== uid) {
+      throw new Error(`the server does not follow the copy in the home of ${uid}`)
+    }
+    await setAside(file, copy.ino, from, uid)
+  })
+}
+
+/** The same copy, for reading along: the conversation itself stays its owner's. */
+export function lendTranscript(uid: number, file: string, owner: number): Promise<void> {
+  return runKeyedSerializedOperation(copying, file, async () => {
+    await copyTranscript(uid, file, [owner])
+  })
+}
+
+async function copyTranscript(
+  uid: number,
+  file: string,
+  from: readonly number[]
+): Promise<{ tree: Tree; path: string; ino: number } | null> {
   const folder = TRANSCRIPT_FOLDERS.find((name) => file.startsWith(`${name}/`))
   const [own, theirs] = [join(SERVER_HOME, file), join(personHome(uid), file)]
   const known = await lstat(own).catch(() => null)
-  if (!folder || !known?.isFile() || known.uid !== process.getuid?.()) {
-    return
-  }
-  const kept = await lstat(theirs).catch(() => null)
-  if (kept?.ino === known.ino) {
-    return
+  if (!folder || !known?.isFile() || known.uid === uid || !from.includes(known.uid)) {
+    return null
   }
   const copy = [dirname(theirs), theirs, String(known.size)]
   const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', ...copy]
@@ -81,18 +110,63 @@ export async function handOverTranscript(uid: number, file: string): Promise<voi
     await saved.close()
   }
   const tree = { uid, from: join(personHome(uid), folder), to: join(SERVER_HOME, folder) }
-  const [first] = relative(tree.from, theirs).split('/')
-  await letServerRead(uid, join(tree.from, first), true)
+  await letServerRead(uid, wayTo(tree.from, theirs), false)
   // The server's may be the only whole one.
   if (((await lstat(theirs).catch(() => null))?.size ?? 0) < known.size) {
     throw new Error(`the copy in the home of ${uid} is shorter`)
   }
-  await take(tree, theirs, true, true)
+  return { tree, path: theirs, ino: known.ino }
+}
+
+/** What is below `root` on the way to `path`, and `path` itself. */
+function wayTo(root: string, path: string): string[] {
+  const names = relative(root, path).split('/')
+  return names.map((_name, index) => join(root, ...names.slice(0, index + 1)))
+}
+
+/** A person's own `claude --resume` would go on with the copy they had, which nothing follows any more.
+ *  A Codex file stays: other conversations of theirs may have been forked from it, and read it. */
+async function setAside(
+  file: string,
+  ino: number,
+  from: readonly number[],
+  uid: number
+): Promise<void> {
+  if (!file.startsWith('.claude/')) {
+    return
+  }
+  for (const account of from) {
+    const old = join(personHome(account), file)
+    if (account === uid || account === process.getuid?.()) {
+      continue
+    }
+    if ((await lstat(old).catch(() => null))?.ino === ino) {
+      await asPerson(account, ['/bin/mv', '-f', '--', old, `${old}.moved`]).catch(report)
+    }
+  }
+}
+
+/** One that failed is not followed, so the next try starts over without leaving a second watcher. */
+async function followOnce(tree: Tree, folder: string, ino: number, isNew: boolean): Promise<void> {
+  const key = `${folder}:${ino}`
+  if (followed.has(key)) {
+    return
+  }
+  followed.add(key)
+  try {
+    if (isNew) {
+      await letServerRead(tree.uid, [folder], true)
+    }
+    await follow(tree, folder, isNew)
+  } catch (error) {
+    followed.delete(key)
+    throw error
+  }
 }
 
 async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void> {
   const waiting = new Map<string, NodeJS.Timeout>()
-  watch(folder, (_event, name) => {
+  const watcher = watch(folder, (_event, name) => {
     if (name && !waiting.has(name)) {
       const settle = (): void => {
         waiting.delete(name)
@@ -101,7 +175,11 @@ async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void>
       waiting.set(name, setTimeout(settle, SETTLE_MS))
     }
   }).on('error', () => undefined)
-  for (const name of await readdir(folder)) {
+  const names = await readdir(folder).catch((error: unknown) => {
+    watcher.close()
+    throw error
+  })
+  for (const name of names) {
     await take(tree, join(folder, name), isNew).catch(report)
   }
 }
@@ -116,22 +194,21 @@ export function transcriptOwner(path: string): number | undefined {
   return owners.get(path)
 }
 
-async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = false): Promise<void> {
-  const mayReplace = (uid: number): boolean =>
-    uid === tree.uid || (isHandedOver && uid === process.getuid?.())
+/** `from` are the accounts whose conversation of the same name this one takes over from. */
+async function take(
+  tree: Tree,
+  path: string,
+  isNew: boolean,
+  from: readonly number[] = []
+): Promise<void> {
+  const mayReplace = (uid: number): boolean => uid === tree.uid || from.includes(uid)
   const stat = await lstat(path).catch(() => null)
   if (stat?.isDirectory()) {
-    const key = `${path}:${stat.ino}`
-    if (!followed.has(key)) {
-      followed.add(key)
-      if (isNew) {
-        await letServerRead(tree.uid, path, true)
-      }
-      await follow(tree, path, isNew)
-    }
+    await followOnce(tree, path, stat.ino, isNew)
     return
   }
-  if (!stat?.isFile() || !path.endsWith('.jsonl')) {
+  // One that is handed over may also be compressed: Codex does that with older ones.
+  if (!stat?.isFile() || !(path.endsWith('.jsonl') || from.length > 0)) {
     return
   }
   const own = join(tree.to, relative(tree.from, path))
@@ -144,7 +221,7 @@ async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = fal
     return
   }
   if (isNew) {
-    await letServerRead(tree.uid, path, false)
+    await letServerRead(tree.uid, [path], false)
   }
   await mkdir(dirname(own), { recursive: true, mode: 0o700 })
   const fresh = `${own}.${randomUUID()}`
@@ -163,9 +240,9 @@ async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = fal
 }
 
 /** Agents save files for their own account only, whatever the folder says. */
-function letServerRead(uid: number, path: string, deep: boolean): Promise<string> {
+function letServerRead(uid: number, paths: readonly string[], deep: boolean): Promise<string> {
   const rule = `u:${process.getuid?.()}:rwX`
-  return asPerson(uid, [SETFACL, ...(deep ? ['-R', '-P'] : ['-P']), '-m', rule, '--', path])
+  return asPerson(uid, [SETFACL, ...(deep ? ['-R', '-P'] : ['-P']), '-m', rule, '--', ...paths])
 }
 
 function asPerson(uid: number, command: string[]): Promise<string> {

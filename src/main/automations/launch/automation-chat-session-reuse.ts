@@ -18,6 +18,7 @@ import {
   structuredAgentSessionSendBody
 } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { automationRunAcceptedTarget } from './automation-agent-run-result'
+import { withActingTypist } from '../../team/attribution/team-typist'
 import { publishChatTabInBackground } from '../../runtime/session-tabs/chat/background-chat-tab-publication'
 
 export async function reuseAutomationChat(
@@ -93,7 +94,7 @@ export async function reuseAutomationChat(
             clientOperationId: operationId,
             expectedRuntimeFence: current.currentFence,
             delivery: 'queue-if-active',
-            body: structuredAgentSessionSendBody(automation.prompt, [])
+            body: withActingTypist(structuredAgentSessionSendBody(automation.prompt, []))
           }),
           // Asked again once a mutation queued ahead of it lets the send run, and as it commits.
           beforeRun: gate.check,

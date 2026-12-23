@@ -69,6 +69,13 @@ export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser |
   return !caller && areTeamAccountsEnabled() ? undefined : teamPersonForCaller(directory, caller)
 }
 
+/** Whose words the running call carries. A chat takes messages from several people, so what its agent
+ *  writes is nobody's. */
+export function teamPersonWriting(directory: TeamDirectory): TeamDirectoryUser | undefined {
+  const isChatsAgent = acting.getStore() === undefined && getActiveRpcAgentSessionId() !== undefined
+  return isChatsAgent ? undefined : currentTeamPerson(directory)
+}
+
 function activeUser(directory: TeamDirectory, userId: string): TeamDirectoryUser | undefined {
   const user = directory.user(userId)
   return user?.status === 'active' ? user : undefined

@@ -34,6 +34,7 @@ import {
   readContextStructuredAgentSessionWork,
   readContextStructuredAgentSessionTurnScope
 } from '../observations/structured-agent-session-read-work'
+import { noteAnswerWords } from '../../../team/github/chat-writer'
 import type { AgentSessionTurnContext, TurnOutcome } from './structured-agent-session-turns'
 
 export type AgentSessionPromptRequest = {
@@ -183,6 +184,7 @@ export async function performPrompt(
     return invalid('requestMalformed', `Item id ${input.itemId} is not a well-formed item key.`)
   }
 
+  const settleWriter = await noteAnswerWords(ctx.sessionId, response)
   const resolution: AgentJournalResolution = {
     state: 'resolved',
     selectedOptionId: choice.selectedOptionId,
@@ -248,6 +250,9 @@ export async function performPrompt(
       },
       { fence: ctx.fence, turnScope: await readContextStructuredAgentSessionTurnScope(ctx) }
     )
+  } finally {
+    // An answer is committed before the agent is told, so one that isn't never reached it.
+    await settleWriter(committed.item !== undefined)
   }
   const appended = committed.item
   if (!appended) {

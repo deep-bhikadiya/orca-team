@@ -1,9 +1,9 @@
-import { execFile, type ChildProcess } from 'node:child_process'
+import { execFile, type ChildProcess, type ExecFileOptions } from 'node:child_process'
 import { recordSubprocessSpawn } from '../../../diagnostics/main-thread-churn-probe'
 import { endSubprocessStdin } from '../../../../shared/process-streams/subprocess-stdin-write'
 import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
 import { nativeExecutableResolver } from '@orca/process-host/native-executable-resolution'
-import { spawnNativeProcess } from '@orca/process-host/native-process-spawn'
+import { inFolderAccount, spawnNativeProcess } from '@orca/process-host/native-process-spawn'
 import { resolveSelectedLocalCommand } from '../../../ipc/command-path/command-path-resolver'
 import { createAbortError } from './abort-error'
 import { endAbandonedWorkerChild, killSpawnedCommandTree } from './spawned-command-tree-kill'
@@ -25,6 +25,16 @@ import {
 
 export type { ExecFileCaptureOptions }
 export { execFileCaptureToTermination } from './exec-file-capture-to-termination'
+
+function execFileInFolderAccount(
+  command: string,
+  args: string[],
+  options: ExecFileOptions,
+  complete: Parameters<typeof spawnedExecFile>[2]
+): ChildProcess {
+  const own = inFolderAccount(command, args, options)
+  return execFile(own.program, own.args, own.options, complete)
+}
 
 export function execFileCapture(
   command: string,
@@ -233,7 +243,7 @@ export function execFileCapture(
                     recordSubprocessSpawn
                   )
                 )
-              : execFile(command, args, captureOptions, complete)
+              : execFileInFolderAccount(command, args, captureOptions, complete)
           if (useWorker || !ownedPosixGroup) {
             recordSubprocessSpawn(command, args, performance.now() - spawnStartedAt)
           }

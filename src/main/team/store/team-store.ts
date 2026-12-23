@@ -7,6 +7,7 @@ import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import { migrateSqliteSchema, sqliteSchemaAccess } from '../../sqlite/sqlite-schema-write-floor'
 import type { TeamPermission } from './team-permissions'
 import * as auth from './team-store-auth'
+import { type TeamChatWriter, listChatWriters, recordChatWriter } from './team-store-chat-writers'
 import { TeamStoreError } from './team-store-error'
 import { ensureProjectAccount, ensureUserAccounts } from './team-store-accounts'
 import * as grants from './team-store-grants'
@@ -208,6 +209,12 @@ export class TeamStore {
   }
   listTerminalOwners() {
     return grants.listTerminalOwners(this.db)
+  }
+  recordChatWriter(input: TeamChatWriter) {
+    recordChatWriter(this.db, input, this.clock())
+  }
+  listChatWriters() {
+    return listChatWriters(this.db)
   }
   ensureUserAccounts() {
     return ensureUserAccounts(this.db, this.clock())

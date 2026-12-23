@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { spawnInShell } from '@orca/process-host/native-process-spawn'
 import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
 import { childProcessHasExited } from '@orca/process-host/process-tree-termination'
 import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
@@ -160,7 +161,7 @@ function spawnLocalPrecheck(
     let settled = false
     let timeout: ReturnType<typeof setTimeout> | null = null
 
-    const child = spawn(command, {
+    const child = spawnInShell(command, {
       cwd: target.cwd,
       detached: process.platform !== 'win32',
       env: process.env,

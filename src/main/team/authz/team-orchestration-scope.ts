@@ -29,10 +29,20 @@ const STOPS_HELPERS: ReadonlySet<string> = new Set([
   'orchestration.workerStop',
   'orchestration.workerDockStop'
 ])
-/** Stops a worker, or takes a Run from its coordinator, though neither is declared as a write. */
-const DRIVES_UNDECLARED: ReadonlySet<string> = new Set([
-  'orchestration.workerDockStop',
-  'orchestration.runUse'
+/** Orca declares these only as its own server's business, whether they read or change something. All others
+ *  so declared count as changing: they open or stop a worker, or add to a Run. */
+const LOCAL_READS: ReadonlySet<string> = new Set([
+  'orchestration.federationFleetSnapshot',
+  'orchestration.federationPull',
+  'orchestration.federationRead',
+  'orchestration.federationReadOutput',
+  'orchestration.federationShow',
+  'orchestration.partyLocation',
+  'orchestration.workerApprovalsSubscribe',
+  'orchestration.workerDockRead',
+  'orchestration.workerDockResult',
+  'orchestration.workerDockSubscribe',
+  'orchestration.workerTranscript'
 ])
 const OTHERS_WORK = "This belongs to another person's session. Ask a team admin for access."
 
@@ -177,8 +187,8 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
     if (method.orchestrationAccess?.collection && named.length === 0 && !lists) {
       throw new TeamAdminError('forbidden', 'Name one of your own runs or sessions.')
     }
-    const drives =
-      method.orchestrationAccess?.kind === 'writes' || DRIVES_UNDECLARED.has(method.name)
+    const kind = method.orchestrationAccess?.kind
+    const drives = kind === 'writes' || (kind === 'localOnly' && !LOCAL_READS.has(method.name))
     const reaches = workReach(runtime, member, drives)
     const db = STOPS_HELPERS.has(method.name) ? runtime.getExistingOrchestrationDb() : null
     const stopped = named.flatMap(([kind, id]) =>

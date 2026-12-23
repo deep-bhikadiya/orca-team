@@ -16,6 +16,7 @@ import {
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { messageWords } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { isBoundProviderChildExitedError } from '../startup/structured-agent-session-acquire-aborts'
+import { dispatchAsWriter } from '../../../team/github/chat-writer'
 import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import {
@@ -23,8 +24,11 @@ import {
   providerDiagnosticOf
 } from '../../../../shared/agent-session/failures/agent-session-failure'
 
+export const dispatchSafely: typeof dispatchOnce = (ctx, input, body, own, ...rest) =>
+  dispatchAsWriter(ctx.sessionId, own, () => dispatchOnce(ctx, input, body, own, ...rest))
+
 /** Adapter throws may be lost replies; never resend. Only explicit rejection proves non-delivery. */
-export async function dispatchSafely(
+async function dispatchOnce(
   ctx: AgentSessionHandoverContext,
   {
     clientMessageId,

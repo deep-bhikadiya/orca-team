@@ -20,7 +20,7 @@ import type { HookRuntimeTarget } from './hook-runtime-target'
 import type { OrcaHooks } from '../../shared/workspace-setup/orca-yaml-hook-types'
 import type { WorkspaceHookOwner } from '../../shared/workspace-setup/hooks/workspace-hook-owner'
 import type { ProjectExecutionRuntimeResolution } from '../../shared/execution-host/project-execution-runtime'
-import { spawn } from 'node:child_process'
+import { spawnInShell } from '@orca/process-host/native-process-spawn'
 import {
   forceTerminateProcessTree,
   signalProcessTree
@@ -257,9 +257,9 @@ export async function runHook(
           resolve(result)
         }
         // exec ignores detached; spawn creates the process group needed for tree termination.
-        let child: ReturnType<typeof spawn>
+        let child: ReturnType<typeof spawnInShell>
         try {
-          child = spawn(hookCommand.command, {
+          child = spawnInShell(hookCommand.command, {
             cwd,
             shell,
             // Unattended hooks must suppress interactive Git prompts while retaining cached auth (#7652).

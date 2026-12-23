@@ -36,6 +36,7 @@ import {
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
+import { withActingTypist } from '../../../../../team/attribution/team-typist'
 import { noteTeamChatStarter } from '../../../../../team/attribution/team-attribution'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
@@ -159,7 +160,10 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     ...(atRest
       ? {
           atRest: {
-            firstMessage: args.firstMessage,
+            firstMessage: args.firstMessage && {
+              ...args.firstMessage,
+              body: withActingTypist(args.firstMessage.body)
+            },
             userConversationName: args.userConversationName,
             beforeFirstMessage: args.beforeFirstMessage,
             beforeDelivery: args.beforeDelivery

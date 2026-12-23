@@ -5,6 +5,7 @@ import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
+import { ChatMoves, setChatMoves } from './chat-moves'
 import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
@@ -22,6 +23,7 @@ export class TeamAccounts {
   private readonly uids = new Map<string, number>()
   private readonly preparing = new Map<string, Promise<void>>()
   private readonly projectUids = new Map<string, number>()
+  private readonly preparingProjects = new Map<string, Promise<number>>()
   private readonly folders: TeamProjectFolders
   private readonly kept: KeptFolders
   private readonly endedAccess: EndedAccess
@@ -32,7 +34,7 @@ export class TeamAccounts {
   constructor(
     private readonly deps: {
       store: Pick<TeamStoreRemote, 'ensureUserAccounts' | 'ensureProjectAccount'>
-      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'user'>
+      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'terminalOwner' | 'user'>
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
       /** Work of a person's that was stopped because they lost its project. */
@@ -48,6 +50,13 @@ export class TeamAccounts {
     this.added = new AddedAccounts(deps.userDataPath, () => this.prepareCodex())
     this.kept = new KeptFolders(join(deps.userDataPath, 'orca-team', 'kept-folders.json'), () =>
       listedFolderAccounts(deps.userDataPath)
+    )
+    setChatMoves(
+      new ChatMoves(
+        join(deps.userDataPath, 'orca-team', 'chat-moves.json'),
+        (sessionId) => this.starterAccounts(sessionId),
+        () => this.kept.load()
+      )
     )
     this.folders = new TeamProjectFolders({
       folders: deps.projectFolders,
@@ -103,16 +112,42 @@ export class TeamAccounts {
     }
   }
 
-  /** The account Orca's own work in a project runs under, with its home ready. */
-  private async projectAccount(project: string): Promise<number> {
-    const known = this.projectUids.get(project)
-    if (known !== undefined) {
-      return known
-    }
+  /** The account Orca's own work in a project runs under, with its home ready. Whoever asks at the same
+   *  time waits for the same preparation: two of them would break each other's files. */
+  private projectAccount(project: string): Promise<number> {
+    const known =
+      this.preparingProjects.get(project) ??
+      this.prepareProject(project).catch((error: unknown) => {
+        this.preparingProjects.delete(project)
+        throw error
+      })
+    this.preparingProjects.set(project, known)
+    return known
+  }
+
+  private async prepareProject(project: string): Promise<number> {
     const uid = await this.deps.store.ensureProjectAccount(project)
-    await preparePersonHome(uid)
+    await preparePersonHome(uid, this.added.codexIds())
     this.projectUids.set(project, uid)
+    try {
+      await mirrorTranscripts(uid)
+    } catch (error) {
+      // The project's folder can open all the same.
+      this.preparingProjects.delete(project)
+      this.retryLater()
+      console.warn(`[team] could not follow the conversations of account ${uid}:`, error)
+    }
     return uid
+  }
+
+  /** Throws while the starter's home isn't ready: their conversations would count as someone else's. */
+  private starterAccounts(sessionId: string): number[] {
+    const starter = this.deps.directory.terminalOwner(sessionId)
+    const accounts = starter ? this.transcriptAccountsOf(starter.id) : []
+    if (starter && accounts.length === 0) {
+      throw new Error(`the home of ${starter.id}, who started this chat, is not ready`)
+    }
+    return accounts
   }
 
   /** The accounts whose files may be a person's conversations: the owner's include the server's old ones. */
@@ -132,11 +167,15 @@ export class TeamAccounts {
       await this.update()
     } catch (error) {
       console.warn('[team] could not update project folders, retrying:', error)
-      this.retry ??= setTimeout(() => {
-        this.retry = null
-        void this.sync()
-      }, RETRY_MS).unref()
+      this.retryLater()
     }
+  }
+
+  private retryLater(): void {
+    this.retry ??= setTimeout(() => {
+      this.retry = null
+      void this.sync()
+    }, RETRY_MS).unref()
   }
 
   private async update(): Promise<void> {
@@ -154,9 +193,10 @@ export class TeamAccounts {
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
         // One person's home must not keep others from working, or folders from closing.
-        await this.prepareOnce(userId, uid).catch((error: unknown) =>
-          console.warn(`[team] could not prepare account ${uid}:`, error)
-        )
+        await this.prepareOnce(userId, uid).catch((error: unknown) => {
+          console.warn(`[team] could not prepare account ${uid}, retrying:`, error)
+          this.retryLater()
+        })
       }
     }
     await this.endedAccess.stopInactive()
@@ -165,7 +205,7 @@ export class TeamAccounts {
   }
 
   private async prepareCodex(): Promise<void> {
-    for (const uid of this.uids.values()) {
+    for (const uid of [...this.uids.values(), ...this.projectUids.values()]) {
       await prepareCodexAccounts(uid, this.added.codexIds())
     }
   }

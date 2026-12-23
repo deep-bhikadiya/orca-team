@@ -98,6 +98,31 @@ describe("a member's reach into work agents hand to each other", () => {
     expect(await call('orchestration.send', to('writes'), { to: 'term_mine' })).toBe('ran')
   })
 
+  it('changes nothing through a session they only watch, also where Orca does not call it a change', async () => {
+    const reach = (name: string, field: string, handle: string, caller?: string) =>
+      call(
+        `orchestration.${name}`,
+        {
+          kind: 'localOnly',
+          ...(caller ? { caller, targets: {} } : { targets: { [field]: 'party' } })
+        },
+        { [field]: handle }
+      )
+    for (const [name, field, caller] of [
+      ['gateCreate', 'from', 'from'],
+      ['runCreate', 'from', 'from'],
+      ['partyOpen', 'address'],
+      ['peerMailDeliver', 'to'],
+      ['workerDockAcknowledge', 'party']
+    ] as const) {
+      await expect(reach(name, field, 'term_watched', caller)).rejects.toThrow('another person')
+      expect(await reach(name, field, 'term_mine', caller)).toBe('ran')
+    }
+    for (const name of ['partyLocation', 'workerDockSubscribe']) {
+      expect(await reach(name, 'party', 'term_watched')).toBe('ran')
+    }
+  })
+
   it("follows work handed to a colleague's terminal, but never answers or stops it there", async () => {
     const on = (kind: string) => ({ kind, targets: { dispatch: 'dispatch' } })
     const reach = (name: string, kind: string, dispatch: string) =>

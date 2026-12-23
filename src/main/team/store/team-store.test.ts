@@ -50,6 +50,18 @@ describe('TeamStore', () => {
     ])
   })
 
+  it("keeps each chat's last writer, also when that is nobody", () => {
+    const store = open()
+    const owner = store.createUser({ email: 'o@example.com', displayName: 'O', role: 'owner' })
+    store.recordChatWriter({ sessionId: 'a', userId: owner.id })
+    store.recordChatWriter({ sessionId: 'b', userId: owner.id })
+    store.recordChatWriter({ sessionId: 'b', userId: null })
+    expect(store.listChatWriters()).toEqual([
+      { sessionId: 'a', userId: owner.id },
+      { sessionId: 'b', userId: null }
+    ])
+  })
+
   it('opens beside an existing profile without touching its files, and reopens idempotently', () => {
     const userData = tempDir()
     writeFileSync(join(userData, 'orca-data.json'), '{"keep":true}')

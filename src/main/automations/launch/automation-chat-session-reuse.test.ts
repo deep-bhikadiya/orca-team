@@ -3,7 +3,12 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { AutomationChatLaunchRequest } from './automation-chat-agent-launch'
 import { reuseAutomationChat } from './automation-chat-session-reuse'
 
-const send = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
+const send = vi.hoisted(() =>
+  vi.fn(async (_caller: unknown, _message: { body: unknown }) => ({ ok: true as const }))
+)
+vi.mock('../../team/attribution/team-typist', () => ({
+  withActingTypist: (body: object) => ({ ...body, typedBy: 'the acting person' })
+}))
 vi.mock('../../native-chat/agent-session-wire/host/structured-agent-session-registry', () => ({
   getStructuredAgentSessionHost: () => ({ send })
 }))
@@ -50,12 +55,17 @@ function reuse(savedWorkspaceId: string, automationWorkspaceId: string) {
   return reuseAutomationChat(runtime, request)
 }
 
-describe('automation chat reuse across drive-separator spellings', () => {
+describe('automation chat reuse', () => {
   it('reuses a chat saved under the other spelling of the same worktree', async () => {
     const reused = await reuse('repo::C:\\app', 'repo::C:/app')
     expect(reused?.chatSessionId).toBe('s1')
     // The automation's own spelling, as a fresh launch reports, not the record's stored one.
     expect(reused?.workspaceId).toBe('repo::C:/app')
+  })
+
+  it('signs the prompt as the person the automation runs as', async () => {
+    await reuse('repo::/app', 'repo::/app')
+    expect(send.mock.lastCall?.[1].body).toMatchObject({ typedBy: 'the acting person' })
   })
 
   it('still never reuses a chat in another worktree', async () => {

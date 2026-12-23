@@ -17,6 +17,7 @@ import { setReadyFolder } from './accounts/ready-folder'
 import { TeamAccounts } from './accounts/team-accounts'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
+import { restoreChatWriters, setChatWriterServer } from './github/chat-writer'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
@@ -25,6 +26,7 @@ import { setTeamHttpHandler } from './http/team-http-registry'
 import { TEAM_TRUSTED_PROXIES_ENV, parseTrustedProxies } from './http/team-trusted-proxies'
 import { TeamStoreWorkerClient } from './store/team-store-client'
 import type { TeamStoreRemote } from './store/team-store-ops'
+import { projectOfChat } from './authz/team-named-projects'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { join } from 'node:path'
@@ -94,6 +96,10 @@ export function startOrcaTeamMode(
   const notices = new TeamAccessNotices()
   setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
+  setChatWriterServer({
+    save: (writer) => store.recordChatWriter(writer),
+    projectOf: projectOfChat
+  })
   const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({
         store,
@@ -233,18 +239,22 @@ export async function reloadTeamDirectory(
     | 'listProjectAccess'
     | 'listTerminalOwners'
     | 'listSessionAccess'
+    | 'listChatWriters'
     | 'permissionsForRole'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants, admin, member] = await Promise.all([
+  const [users, links, projects, owners, grants, writers, admin, member] = await Promise.all([
     store.listUsers(true),
     store.listDevices(),
     store.listProjectAccess(),
     store.listTerminalOwners(),
     store.listSessionAccess(),
+    store.listChatWriters(),
     store.permissionsForRole('admin'),
     store.permissionsForRole('member')
   ])
+  // First, so nobody asks who wrote in a chat before the saved answer is there.
+  restoreChatWriters(writers)
   return directory.replace(users, links, projects, { owners, grants }, { admin, member })
 }
 

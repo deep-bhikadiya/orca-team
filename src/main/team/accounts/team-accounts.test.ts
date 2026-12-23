@@ -1,15 +1,19 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { activeChatMoves } from './chat-moves'
 import { TeamAccounts } from './team-accounts'
-import { preparePersonHome } from './team-homes'
+import { prepareCodexAccounts, preparePersonHome } from './team-homes'
+import { mirrorTranscripts } from './transcript-mirror'
+
+const codex = vi.hoisted(() => ({ ids: ['one'], onAdded: async () => {} }))
 
 vi.mock('./team-homes', () => ({
   openWayToHomes: async () => {},
-  prepareCodexAccounts: async () => {},
+  prepareCodexAccounts: vi.fn(async () => {}),
   preparePersonHome: vi.fn(async () => ({ isNew: false }))
 }))
 vi.mock('./transcript-mirror', () => ({
   adoptServerTranscripts: async () => {},
-  mirrorTranscripts: async () => {}
+  mirrorTranscripts: vi.fn(async () => {})
 }))
 vi.mock('./shared-sign-ins', () => ({ shareSignIns: async () => {} }))
 vi.mock('./server-tools', () => ({ publishServerTools: async () => {} }))
@@ -25,13 +29,43 @@ vi.mock('./kept-folders', () => ({
 }))
 vi.mock('./added-accounts', () => ({
   AddedAccounts: class {
+    constructor(_userDataPath: string, onAdded: () => Promise<void>) {
+      codex.onAdded = onAdded
+    }
     share = async () => {}
-    codexIds = () => []
+    codexIds = () => codex.ids
   }
 }))
 
-it("sets up a new person's home once when updates overlap", async () => {
-  const accounts = new TeamAccounts({
+vi.mock('./team-project-folders', () => ({
+  TeamProjectFolders: class {
+    constructor(private readonly deps: { projectAccount: (project: string) => Promise<number> }) {}
+    sync = async () => {
+      await Promise.all([this.deps.projectAccount('p1'), this.deps.projectAccount('p1')])
+    }
+  }
+}))
+
+const mia = {
+  id: 'u1',
+  role: 'owner' as const,
+  status: 'active' as const,
+  displayName: 'Mia',
+  email: 'mia@example.com',
+  gitName: null,
+  gitEmail: null
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+function teamAccounts(): TeamAccounts {
+  return new TeamAccounts({
     store: {
       ensureUserAccounts: async () => [{ userId: 'u1', uid: 20_001 }],
       ensureProjectAccount: async () => 30_001
@@ -39,21 +73,52 @@ it("sets up a new person's home once when updates overlap", async () => {
     directory: {
       activeUserIdsFor: () => ['u1'],
       owner: () => undefined,
-      user: () => ({
-        id: 'u1',
-        role: 'owner',
-        status: 'active',
-        displayName: 'Mia',
-        email: 'mia@example.com',
-        gitName: null,
-        gitEmail: null
-      })
+      terminalOwner: (handle) => (handle === 'chat' ? mia : undefined),
+      user: () => mia
     },
     projectFolders: async () => [],
     userDataPath: '/nowhere',
     onStopped: () => {}
   })
+}
+
+it("sets up each home once when updates overlap, a project's as completely as a person's", async () => {
+  const accounts = teamAccounts()
   await Promise.all([accounts.sync(), accounts.sync()])
-  expect(preparePersonHome).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(preparePersonHome).mock.calls).toEqual([
+    [20_001, ['one']],
+    [30_001, ['one']]
+  ])
+  expect(vi.mocked(mirrorTranscripts).mock.calls).toEqual([[20_001], [30_001]])
   expect(accounts.accountOf('u1')).toBe(20_001)
+
+  await codex.onAdded()
+  expect(vi.mocked(prepareCodexAccounts).mock.calls).toEqual([
+    [20_001, ['one']],
+    [30_001, ['one']]
+  ])
+})
+
+it("opens a project whose conversations can't be followed yet, and tries that again", async () => {
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {})
+  const accounts = teamAccounts()
+  vi.mocked(mirrorTranscripts).mockImplementation(async (uid) => {
+    if (uid === 30_001 && vi.mocked(mirrorTranscripts).mock.calls.length < 3) {
+      throw new Error('too many files are watched')
+    }
+  })
+  await accounts.sync()
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(vi.mocked(mirrorTranscripts).mock.calls).toEqual([[20_001], [30_001], [30_001]])
+})
+
+it("does not take a chat's conversation for someone else's while its starter's home is not ready", async () => {
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {})
+  vi.mocked(preparePersonHome).mockRejectedValueOnce(new Error('setfacl failed'))
+  await teamAccounts().sync()
+  const moves = activeChatMoves()
+  await expect(moves?.allowedOwners('chat', 30_001)).rejects.toThrow('not ready')
+  await expect(moves?.allowedOwners('nobody', 30_001)).resolves.toMatchObject({ earlier: [] })
+  await vi.advanceTimersByTimeAsync(15_000)
+  await expect(moves?.allowedOwners('chat', 30_001)).resolves.toMatchObject({ earlier: [20_001] })
 })

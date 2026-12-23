@@ -15,6 +15,7 @@ import {
   isBareStructuredAgentSessionCompactCommand
 } from '../../../shared/agent-session/view/structured-agent-session-composer'
 import { structuredAgentSessionCompactBody } from '../../native-chat/agent-session-wire/operations/structured-agent-session-command-turn'
+import { withActingTypist } from '../../team/attribution/team-typist'
 import type { RpcContext } from '../rpc/core'
 import {
   requireInstalledStructuredHost,
@@ -70,7 +71,7 @@ export async function sendToAgentConversation(
     callerKey: agentSendCallerKey(mutation.callerFingerprint),
     admissionOnly: true,
     turn: {
-      body,
+      body: withActingTypist(body),
       operationId: target.chat.operationId,
       expectedRuntimeFence: target.chat.fence,
       expectedEpoch: target.chat.epoch,
