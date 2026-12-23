@@ -21,25 +21,33 @@ export function useTeamAccessEndedNotice(enabled: boolean): void {
     if (!enabled || isWebClientLocation()) {
       return
     }
-    const ended = new Map(
-      environments.flatMap(({ id, name }) => {
-        const reason = endedReason(id, statuses.get(id))
-        return reason ? [[id, { name, reason }] as const] : []
-      })
-    )
-    for (const id of shown.current.keys()) {
-      if (!ended.has(id)) {
-        shown.current.delete(id)
-        toast.dismiss(toastId(id))
-      }
-    }
-    for (const [id, { name, reason }] of ended) {
-      if (shown.current.get(id) !== reason) {
-        shown.current.set(id, reason)
-        showEnded(id, name, reason)
-      }
-    }
+    syncNotices(shown.current, environments, statuses)
   }, [enabled, environments, statuses])
+}
+
+function syncNotices(
+  shown: Map<string, TeamAccessEnded>,
+  environments: readonly { id: string; name: string }[],
+  statuses: ReadonlyMap<string, RuntimeEnvironmentStatus>
+): void {
+  const ended = new Map(
+    environments.flatMap(({ id, name }) => {
+      const reason = endedReason(id, statuses.get(id))
+      return reason ? [[id, { name, reason }] as const] : []
+    })
+  )
+  for (const id of shown.keys()) {
+    if (!ended.has(id)) {
+      shown.delete(id)
+      toast.dismiss(toastId(id))
+    }
+  }
+  for (const [id, { name, reason }] of ended) {
+    if (shown.get(id) !== reason) {
+      shown.set(id, reason)
+      showEnded(id, name, reason)
+    }
+  }
 }
 
 const toastId = (environmentId: string): string => `team-access-ended-${environmentId}`

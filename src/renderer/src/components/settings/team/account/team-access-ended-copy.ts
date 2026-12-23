@@ -21,7 +21,8 @@ export function teamAccessEndedDescription(
         'Your account on {{server}} was removed. Ask a team admin for a new invite.',
         { server }
       )
-    default:
+    case 'signed-out':
+    case undefined:
       return null
   }
 }
