@@ -1,7 +1,8 @@
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
-import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
+import { TeamChatDock } from '@/components/team-sessions/TeamChatDock'
+import { useTeamChatReader } from '@/components/team-sessions/team-terminals'
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
@@ -151,8 +152,10 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const pageBot = useBotForWorkspace(ownerWorktreeId ?? null)
   const botServerDown = pageBot !== null && hostOutage !== null && hostOutage.kind !== 'stopped'
   const subagents = useStructuredNativeChatSubagents({ ...activeProps, paneKey, controller })
+  const team = useTeamChatReader(props.target, props.sessionId)
+  const noComposer = botServerDown || !team.canWrite
   const composerShown =
-    (prompt === null || promptsUnanswerable) && readFailure?.final !== true && !botServerDown
+    (prompt === null || promptsUnanswerable) && readFailure?.final !== true && !noComposer
   // An owned prompt keeps its card; otherwise a missing program leaves the composer disabled.
   const sessionActive = hostExecution.phase === 'ready' || controller.turnId !== null
   const installLayout = viewState.kind === 'empty' ? 'hero' : 'strip'
@@ -313,7 +316,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                   expandSignal={false}
                                   workingStartedAt={controller.workingStartedAt}
                                   settledTurns={controller.settledTurns}
-                                  awaitingInput={prompt === null ? null : 'shown'}
+                                  awaitingInput={prompt === null ? null : team.prompts}
                                   turnActivity={controller.turnActivity}
                                   stopping={bot.stopControls.stopping}
                                   structuredAttachments
@@ -332,7 +335,10 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 </NativeChatContextClearFade>
               </NativeChatWorkerChipHost>
             </NativeChatDockTranscript>
-            <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
+            <TeamChatDock
+              {...{ ...usageProviderProps, team, notices }}
+              worktreeId={ownerWorktreeId}
+            >
               {subagents.dock}
               <NativeChatPairedServerAskStack {...pairedAsks} />
               {composerShown ? null : <NativeChatPromptSlotNotices notices={notices} />}
@@ -392,7 +398,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 notices={notices}
                 messages={session.messages}
               />
-            </NativeChatUsageLimitActionsProvider>
+            </TeamChatDock>
           </NativeChatSubagentSheetLayer>
           {handOff.dialog}
           <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />

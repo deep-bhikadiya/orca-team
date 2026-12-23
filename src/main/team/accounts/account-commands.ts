@@ -5,18 +5,27 @@ import { spawnProcess } from '@orca/process-host'
 
 export const SETFACL = '/usr/bin/setfacl'
 
-export type AccountCommand = (file: string, args: string[], input?: string) => Promise<string>
+export type AccountCommand = (
+  file: string,
+  args: string[],
+  input?: string | number
+) => Promise<string>
 
-/** What the command printed. */
+/** What the command printed. Its input is a text, or the number of an open file it reads by itself. */
 export const runAccountCommand: AccountCommand = (file, args, input) =>
   new Promise((resolve, reject) => {
-    const child = spawnProcess({ program: file, args, cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawnProcess({
+      program: file,
+      args,
+      cwd: '/',
+      stdio: [typeof input === 'number' ? input : 'pipe', 'pipe', 'pipe']
+    })
     const printed: Buffer[] = []
     let said = ''
     child.stdout?.on('data', (chunk: Buffer) => printed.push(chunk))
     // A command that never reads its input may be gone before it is written.
     child.stdin?.on('error', () => undefined)
-    child.stdin?.end(input ?? '')
+    child.stdin?.end(typeof input === 'string' ? input : '')
     child.stderr?.on('data', (chunk: Buffer) => {
       said = (said + chunk.toString()).slice(0, 2_000)
     })

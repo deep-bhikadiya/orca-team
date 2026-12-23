@@ -117,6 +117,21 @@ export function withTeamAttribution<
   }
 }
 
+/** Notes who started a chat as it is made, so nobody sees it as nobody's until its first message. */
+export function noteTeamChatStarter(sessionId: string): void {
+  const directory = activeTeamDirectory()
+  const person =
+    directory && !directory.terminalOwner(sessionId) && isSomeoneActing()
+      ? currentTeamPerson(directory)
+      : undefined
+  if (person) {
+    recordStart?.(person, sessionId)
+  }
+}
+
+const isSomeoneActing = (): boolean =>
+  acting.getStore() !== undefined || getActiveRpcCaller() !== undefined
+
 function refuseWithoutPerson(): void {
   if (areTeamAccountsEnabled()) {
     throw new Error('Only a signed-in person can start this here.')
@@ -132,8 +147,7 @@ export async function teamChatEnv(sessionId: string): Promise<Record<string, str
   const starter = directory.terminalOwner(sessionId)
   const known = starter ? activeUser(directory, starter.id) : undefined
   // A new chat belongs to whoever is starting it. One whose starter lost access starts for nobody.
-  const starting = acting.getStore() !== undefined || getActiveRpcCaller() !== undefined
-  const person = known ?? (!starter && starting ? currentTeamPerson(directory) : undefined)
+  const person = known ?? (!starter && isSomeoneActing() ? currentTeamPerson(directory) : undefined)
   if (!person) {
     refuseWithoutPerson()
     return {}

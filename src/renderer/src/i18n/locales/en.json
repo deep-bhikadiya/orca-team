@@ -36415,13 +36415,20 @@
       "sharedControl": "{{name}}’s session · You can type",
       "share": "Share with a Teammate…"
     },
+    "chat": {
+      "readOnly": "This is {{name}}’s chat. You can read it.",
+      "askToShare": "To write here, ask a team admin to share this chat with you.",
+      "startOwn": "Start your own chat"
+    },
     "share": {
       "title": "Share “{{session}}”",
       "description": "Only the person who started it, the owner and admins can use a session until you share it.",
+      "chatDescription": "Everyone with this project can read this chat. Its agent works with the projects and accounts of the person who started it, so let only people you trust type in it.",
       "empty": "There is nobody else to share it with.",
       "needsProject": "Give them this project first",
       "accessFor": "Access for {{name}}",
       "none": "No access",
+      "read": "Can read",
       "view": "Can view",
       "control": "Can type"
     },

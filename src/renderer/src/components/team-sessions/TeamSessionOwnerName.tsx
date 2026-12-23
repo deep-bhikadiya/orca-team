@@ -1,20 +1,28 @@
 import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useTeamTabSessions } from './team-terminals'
+import { useTeamTabSessions, type TeamSession } from './team-terminals'
+
+type OwnerNameProps = { tabId: string; className?: string }
 
 /** The person behind a tab someone else started; nothing on your own, or without a team server. */
 export function TeamSessionOwnerName({
   tabId,
   className
+}: OwnerNameProps): React.JSX.Element | null {
+  return <TeamStartedBy sessions={useTeamTabSessions(tabId)} className={className} />
+}
+
+export function TeamStartedBy({
+  sessions,
+  className
 }: {
-  tabId: string
+  sessions: readonly TeamSession[]
   className?: string
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const name = useTeamTabSessions(tabId).find(
-    (session) => session.owner && session.access !== 'own'
-  )?.owner?.displayName
+  const name = sessions.find((session) => session.owner && session.access !== 'own')?.owner
+    ?.displayName
   if (!name) {
     return null
   }

@@ -1,5 +1,6 @@
 // Orca Team: each person's own account in the server container (ORCA_TEAM_ACCOUNTS=1), and the project
 // folders open to it. Off everywhere else, where all programs run as the server's one account.
+import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
@@ -77,6 +78,16 @@ export class TeamAccounts {
   async openFolders(project: string): Promise<readonly string[]> {
     await this.folders.settled()
     return this.folders.openFor(project)
+  }
+
+  /** Resolves once a project's folder is open to its people, also one that was only just made. */
+  async readyFolder(folder: string): Promise<void> {
+    if (
+      PROJECT_ROOTS.some((root) => isPathInsideOrEqual(root, folder)) &&
+      !(await this.folders.isOpen(folder))
+    ) {
+      await this.sync()
+    }
   }
 
   /** The account Orca's own work in a project runs under, with its home ready. */

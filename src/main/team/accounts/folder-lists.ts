@@ -4,6 +4,7 @@ import type { Stats } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { SETFACL, type AccountCommand } from './account-commands'
+import { folderIdentity } from './folder-gate'
 import type { TeamFolderPlan } from './team-folder-plan'
 
 export type FolderListers = {
@@ -82,7 +83,7 @@ export class FolderLists {
       return
     }
     const others = people.filter((account) => !listers.includes(account))
-    const wanted = `${found.ino} ${listers.join(',')} ${others.join(',')}`
+    const wanted = `${folderIdentity(found)} ${listers.join(',')} ${others.join(',')}`
     if (this.applied.get(path) === wanted) {
       return
     }

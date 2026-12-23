@@ -36,6 +36,7 @@ import {
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
+import { noteTeamChatStarter } from '../../../../../team/attribution/team-attribution'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
 
@@ -208,6 +209,7 @@ export async function commitStructuredAgentSessionCreate(args: {
             // A chat closed while it was being made gets no tab to show before main closes it.
             publishTab: () => {
               const sessionId = prepared.attachParams.envelope.sessionId
+              noteTeamChatStarter(sessionId)
               const tableId =
                 prepared.attachParams.surfaceTabId ?? structuredAgentSessionTabId(sessionId)
               args.capture?.({ tableId, presentation: { raw: null, saved: [] } })

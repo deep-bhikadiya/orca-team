@@ -1,5 +1,18 @@
 # Orca Team changelog
 
+## v0.1.10
+
+- New: the owner and admins can share an agent chat with a member, from its tab's menu. The agent keeps
+  working with the access of the person who started the chat.
+- In someone else's chat, members now see whose it is and that they can only read it, with a button that
+  starts their own. A message they wrote there used to look sent, though the server had refused it.
+- Fixed, with separate accounts on: chats from before accounts were turned on could not go on for anyone but
+  the owner ("couldn't find this chat's saved conversation"). Each now goes on for the person who started it.
+- Fixed, with separate accounts on: a worktree deleted and made again under the same name could stay closed to
+  everyone's agents and terminals.
+- Fixed, with separate accounts on: an agent started together with a new worktree could stop at once,
+  because the folder wasn't open to it yet.
+
 ## v0.1.9
 
 - New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
@@ -14,6 +27,8 @@
   to a member's projects yet.
 - Fixed, with separate accounts on: on a new server, or right after someone joined, their first terminal
   could fail to start.
+- Fixed, with separate accounts on: after a restart, worktrees could stay closed when several projects had
+  some.
 - New: every new prompt in an agent chat shows who wrote it. Older prompts, and terminals, stay without
   names.
 
