@@ -48,7 +48,7 @@ OPENAI_API_KEY=sk-...
 ```
 
 Then add this to the `EnvironmentVariables` of the LaunchDaemon
-(`/Library/LaunchDaemons/com.sedani.orca-team.serve.plist`) and restart it:
+(`/Library/LaunchDaemons/com.example.orca-team.serve.plist`) and restart it:
 
 ```xml
 <key>ORCA_TEAM_PROVIDER_ENV_FILE</key>

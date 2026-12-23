@@ -268,11 +268,11 @@ change, because the container takes over the same port.
 1. **Stop the Mac server and keep it from starting at the next boot.** If it runs as the service user:
 
    ```bash
-   sudo launchctl bootout system/com.sedani.orca-team.serve
+   sudo launchctl bootout system/com.example.orca-team.serve
    ```
 
    ```bash
-   sudo launchctl disable system/com.sedani.orca-team.serve
+   sudo launchctl disable system/com.example.orca-team.serve
    ```
 
    If it still runs as the owner's LaunchAgent:
@@ -337,7 +337,7 @@ docker compose stop
 For the service user:
 
 ```bash
-sudo launchctl enable system/com.sedani.orca-team.serve && sudo launchctl bootstrap system /Library/LaunchDaemons/com.sedani.orca-team.serve.plist
+sudo launchctl enable system/com.example.orca-team.serve && sudo launchctl bootstrap system /Library/LaunchDaemons/com.example.orca-team.serve.plist
 ```
 
 For the owner's LaunchAgent:

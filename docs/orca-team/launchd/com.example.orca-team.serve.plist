@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.sedani.orca-team.serve</string>
+  <string>com.example.orca-team.serve</string>
   <key>UserName</key>
   <string>orca-agent</string>
   <key>GroupName</key>
@@ -32,7 +32,7 @@
     <key>ORCA_TEAM_SERVICE_USER</key>
     <string>orca-agent</string>
     <key>ORCA_TEAM_PROTECTED_PATHS</key>
-    <string>/Users/sedanidigitalmacserver:/Users/sedanidigitalmacserver/.cloudflared</string>
+    <string>/Users/your-account:/Users/your-account/.cloudflared</string>
   </dict>
   <key>WorkingDirectory</key>
   <string>/Users/orca-agent</string>

@@ -6,13 +6,13 @@ linked to that person, and what the device may do follows the person's role and 
 ## Turning it on
 
 Add these to the `EnvironmentVariables` of the server's LaunchDaemon
-(`/Library/LaunchDaemons/com.sedani.orca-team.serve.plist`) and restart the service:
+(`/Library/LaunchDaemons/com.example.orca-team.serve.plist`) and restart the service:
 
 ```xml
 <key>ORCA_TEAM_MODE</key>
 <string>1</string>
 <key>ORCA_TEAM_PUBLIC_ADDRESS</key>
-<string>https://code.sedani.digital</string>
+<string>https://team.example.com</string>
 ```
 
 `ORCA_TEAM_PUBLIC_ADDRESS` is the address put in sign-in links. Without `ORCA_TEAM_MODE=1` the
@@ -21,11 +21,11 @@ server behaves exactly as stock Orca.
 ## Creating the owner (once)
 
 Until there is an owner, every page of a new server leads to its setup page,
-`https://code.sedani.digital/team/setup`. It asks for a one-time setup code that only the server shows,
+`https://team.example.com/team/setup`. It asks for a one-time setup code that only the server shows,
 so someone who finds the address first can't become the owner. The code is in the server's log:
 
 ```
-[team] This server has no owner yet. Open https://code.sedani.digital/team/setup and enter setup code …
+[team] This server has no owner yet. Open https://team.example.com/team/setup and enter setup code …
 ```
 
 Or ask for it on the server with `orca-team setup-code`
@@ -38,7 +38,7 @@ To do it without a browser, run `orca-team setup-owner` or, from a shell **on th
 the code, the request is refused if it comes through the tunnel):
 
 ```bash
-curl -s -X POST http://127.0.0.1:6768/team/api/setup-owner -H 'content-type: application/json' -d '{"email":"owner@sedani.digital","displayName":"Owner","password":"choose-a-long-password"}'
+curl -s -X POST http://127.0.0.1:6768/team/api/setup-owner -H 'content-type: application/json' -d '{"email":"owner@example.com","displayName":"Owner","password":"choose-a-long-password"}'
 ```
 
 A second call answers `409`: there is only ever one owner.
@@ -70,12 +70,12 @@ GitHub at `/team/github`, and devices in Orca under **Settings › Team** (the o
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
-- Desktop app and CLI: open `https://code.sedani.digital/team/sign-in?for=app` in a browser (the
+- Desktop app and CLI: open `https://team.example.com/team/sign-in?for=app` in a browser (the
   sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
   Settings → Remote hosts → Add server → Paste access link and paste it. For a server on the same
   computer, also tick **I reach this address through an SSH tunnel** there. In a terminal run
   `orca environment add --name team --pairing-code '<code>'`.
-- Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
+- Browser: open `https://team.example.com/` (it redirects to `/team/sign-in`), sign in, and Orca Web
   opens already connected as you.
 
 New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
