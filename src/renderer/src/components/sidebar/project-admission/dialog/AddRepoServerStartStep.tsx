@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
-import { TeamProjectPlacesNote } from '../TeamProjectPlacesNote'
+import { TeamCreateProjectInstead, TeamProjectPlacesNote } from '../TeamProjectPlacesNote'
 import { isTeamProjectPlace, useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -80,6 +80,11 @@ export function AddRepoServerPathStartStep({
             setPathEntryOpen(true)
           }}
           onCancel={() => setBrowsing(false)}
+        />
+        <TeamCreateProjectInstead
+          environmentId={runtimeEnvironmentId}
+          disabled={isAddingServerPath}
+          onCreate={onOpenCreateStep}
         />
       </>
     )
@@ -268,6 +273,11 @@ export function AddRepoServerPathStartStep({
             <span>{addProjectBusyLabel}</span>
           </div>
         ) : null}
+        <TeamCreateProjectInstead
+          environmentId={runtimeEnvironmentId}
+          disabled={isAddingServerPath}
+          onCreate={onOpenCreateStep}
+        />
         {!directEntry ? (
           <button
             type="button"

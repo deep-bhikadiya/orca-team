@@ -27299,8 +27299,11 @@
         "wslOfflineLine": "{{name}} has files in {{distro}}, which Orca no longer opens from Windows. Orca stops its terminals and forgets it, leaving every file where it is."
       },
       "teamProjectPlaces": {
-        "open": "You can add a folder that is inside one of these:",
-        "makeIn": "Your projects can go in these folders:"
+        "open": "You can add a folder that is inside:",
+        "makeIn": "Your projects go in:",
+        "openOne": "Open a folder inside to choose it.",
+        "noFolder": "No folder for it yet?",
+        "create": "Create new project"
       }
     },
     "notes": {

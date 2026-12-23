@@ -32,14 +32,8 @@ export function TeamProjectPlacesNote({
     >
       <p className={isWrong ? 'text-destructive' : undefined}>
         {use === 'open'
-          ? t(
-              'components.sidebar.teamProjectPlaces.open',
-              'You can add a folder that is inside one of these:'
-            )
-          : t(
-              'components.sidebar.teamProjectPlaces.makeIn',
-              'Your projects can go in these folders:'
-            )}
+          ? t('components.sidebar.teamProjectPlaces.open', 'You can add a folder that is inside:')
+          : t('components.sidebar.teamProjectPlaces.makeIn', 'Your projects go in:')}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {places.map((place) =>
@@ -62,6 +56,30 @@ export function TeamProjectPlacesNote({
           )
         )}
       </div>
+    </div>
+  )
+}
+
+/** The way out of "add a folder that exists" for a member who came to make a new project. */
+export function TeamCreateProjectInstead({
+  environmentId,
+  disabled,
+  onCreate
+}: {
+  environmentId: string | null | undefined
+  disabled?: boolean
+  onCreate: () => void
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (!useTeamProjectPlaces(environmentId)) {
+    return null
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+      <span>{t('components.sidebar.teamProjectPlaces.noFolder', 'No folder for it yet?')}</span>
+      <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onCreate}>
+        {t('components.sidebar.teamProjectPlaces.create', 'Create new project')}
+      </Button>
     </div>
   )
 }

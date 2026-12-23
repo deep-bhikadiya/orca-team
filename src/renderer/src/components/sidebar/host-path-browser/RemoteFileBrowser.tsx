@@ -291,10 +291,8 @@ export function RemoteFileBrowser({
   const showPreviewLoading = isPreviewActive && preview!.loading
 
   // Disable Select while previewing another path so visible and selected directories cannot disagree.
-  const selectDisabled =
-    loading ||
-    (isPreviewActive && filter !== '') ||
-    !isTeamProjectPlace(teamPlaces, resolvedPath, use)
+  const isPlace = isTeamProjectPlace(teamPlaces, resolvedPath, use)
+  const selectDisabled = loading || (isPreviewActive && filter !== '') || !isPlace
 
   return (
     <div ref={setBrowserRootRef} className="flex flex-col gap-2 min-w-0 w-full">
@@ -374,11 +372,16 @@ export function RemoteFileBrowser({
               'auto.components.sidebar.RemoteFileBrowser.fileHint',
               "Files can't be opened as a project"
             )
-          : t(
-              'auto.components.sidebar.RemoteFileBrowser.971d85cc84',
-              'Opens as a project on this host · {{value0}}',
-              { value0: resolvedPath }
-            )}
+          : !isPlace
+            ? t(
+                'components.sidebar.teamProjectPlaces.openOne',
+                'Open a folder inside to choose it.'
+              )
+            : t(
+                'auto.components.sidebar.RemoteFileBrowser.971d85cc84',
+                'Opens as a project on this host · {{value0}}',
+                { value0: resolvedPath }
+              )}
       </p>
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onCancel}>

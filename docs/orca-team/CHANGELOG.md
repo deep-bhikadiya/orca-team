@@ -1,10 +1,18 @@
 # Orca Team changelog
 
-## v0.1.7
+## v0.1.8
 
+- Members now see where their projects go when they create, clone or add one. The folder picker opens
+  there and shows only their own projects and folders no project uses.
+- Fixed: a member could browse the whole server from the folder picker and add folders that are not for
+  projects. The server now refuses both.
 - The desktop app now says when you are suspended, signed out or disconnected from a team server, and how
   to get back in. It used to show an empty Orca or an old account page.
 - Fixed: the sign-in page's steps for connecting the desktop app.
+
+## v0.1.7
+
+Not published on its own: its changes are in v0.1.8.
 
 ## v0.1.6
 
