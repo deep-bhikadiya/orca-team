@@ -43,7 +43,7 @@ settings and paired devices. The owner's copy is left in place for rollback.
    folders are group-readable by default:
 
    ```bash
-   chmod 700 /Users/sedanidigitalmacserver /Users/sedanidigitalmacserver/.cloudflared
+   chmod 700 /Users/your-account /Users/your-account/.cloudflared
    ```
 
 3. **Stop the current service and copy the profile.** The label is the existing LaunchAgent:
@@ -67,15 +67,15 @@ settings and paired devices. The owner's copy is left in place for rollback.
    re-add them in Orca. Give `orca-agent` its own git identity and GitHub credentials
    (`sudo -u orca-agent -H gh auth login`); never copy the owner's.
 
-5. **Install the LaunchDaemon.** Create its log folder with `sudo -u orca-agent mkdir -p /Users/orca-agent/Library/Logs/Orca`. Copy [launchd/com.sedani.orca-team.serve.plist](launchd/com.sedani.orca-team.serve.plist),
+5. **Install the LaunchDaemon.** In the plist, replace `your-account` in `ORCA_TEAM_PROTECTED_PATHS` first: with a wrong path, nothing is protected. If you installed the daemon earlier under another label, keep using that label in the commands below. Create its log folder with `sudo -u orca-agent mkdir -p /Users/orca-agent/Library/Logs/Orca`. Copy [launchd/com.example.orca-team.serve.plist](launchd/com.example.orca-team.serve.plist),
    check the `orca` path in `ProgramArguments` matches the installed app, then:
 
    ```bash
-   sudo cp com.sedani.orca-team.serve.plist /Library/LaunchDaemons/ && sudo chown root:wheel /Library/LaunchDaemons/com.sedani.orca-team.serve.plist && sudo chmod 644 /Library/LaunchDaemons/com.sedani.orca-team.serve.plist
+   sudo cp com.example.orca-team.serve.plist /Library/LaunchDaemons/ && sudo chown root:wheel /Library/LaunchDaemons/com.example.orca-team.serve.plist && sudo chmod 644 /Library/LaunchDaemons/com.example.orca-team.serve.plist
    ```
 
    ```bash
-   sudo launchctl bootstrap system /Library/LaunchDaemons/com.sedani.orca-team.serve.plist
+   sudo launchctl bootstrap system /Library/LaunchDaemons/com.example.orca-team.serve.plist
    ```
 
    A LaunchDaemon with `UserName` runs as `orca-agent` without anyone logging in as that user. Three
@@ -100,8 +100,8 @@ settings and paired devices. The owner's copy is left in place for rollback.
 - `sudo tail -f /Users/orca-agent/Library/Logs/Orca/orca-team-serve.log` shows the server starting,
   no "must run as the service account" refusal, and no line saying it uses the desktop app's server.
 - `sudo lsof -nP -iTCP:6768 -sTCP:LISTEN` shows only `127.0.0.1:6768`.
-- `https://code.sedani.digital/web-index.html` loads and paired devices reconnect.
-- In an Orca terminal, `whoami` prints `orca-agent` and `ls /Users/sedanidigitalmacserver` fails
+- `https://team.example.com/web-index.html` loads and paired devices reconnect.
+- In an Orca terminal, `whoami` prints `orca-agent` and `ls /Users/your-account` fails
   with "Permission denied".
 
 ## Deploying new releases
@@ -109,13 +109,13 @@ settings and paired devices. The owner's copy is left in place for rollback.
 The service is now a system daemon, so run the deploy script with the new target:
 
 ```bash
-ORCA_SERVICE_TARGET=system/com.sedani.orca-team.serve sudo -E bash ~/orca-team-deploy.sh
+ORCA_SERVICE_TARGET=system/com.example.orca-team.serve sudo -E bash ~/orca-team-deploy.sh
 ```
 
 ## Rolling back to the owner account
 
 ```bash
-sudo launchctl bootout system/com.sedani.orca-team.serve
+sudo launchctl bootout system/com.example.orca-team.serve
 ```
 
 ```bash

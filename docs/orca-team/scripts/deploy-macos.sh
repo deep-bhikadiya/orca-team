@@ -10,9 +10,9 @@ RELEASE="${ORCA_TEAM_RELEASE:-latest}"
 APP_PATH="${ORCA_APP_PATH:-/Applications/Orca.app}"
 PREVIOUS_PATH="${APP_PATH%.app}.previous.app"
 SERVICE_LABEL="${ORCA_SERVICE_LABEL:-com.stablyai.orca.serve}"
-# Full launchd target; set to system/com.sedani.orca-team.serve (with sudo) once the service-user daemon is installed.
+# Full launchd target; set to system/com.example.orca-team.serve (with sudo) once the service-user daemon is installed.
 SERVICE_TARGET="${ORCA_SERVICE_TARGET:-}"
-HEALTH_URL="${ORCA_HEALTH_URL:-https://code.sedani.digital/web-index.html}"
+HEALTH_URL="${ORCA_HEALTH_URL:-http://127.0.0.1:6768/web-index.html}"
 HEALTH_TIMEOUT_SECONDS=90
 
 log() { printf '[orca-team deploy] %s\n' "$*"; }

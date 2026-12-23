@@ -15,12 +15,12 @@ next, and each has its own rollback in the linked guide.
 5. **Invite admins and members** in Orca under **Settings › Team**, choose each member's projects there,
    and have each member connect their GitHub account under **Settings › Your account**
    ([steps](team-sign-in.md#each-persons-own-github-account)).
-6. **Put Cloudflare Access in front** of code.sedani.digital and hand the desktop service token to
+6. **Put Cloudflare Access in front** of team.example.com and hand the desktop service token to
    people who use the desktop app or CLI: [cloudflare-access.md](cloudflare-access.md).
 
 ## Checks after going live
 
-- `https://code.sedani.digital/` redirects to the sign-in page, which asks for the Cloudflare email
+- `https://team.example.com/` redirects to the sign-in page, which asks for the Cloudflare email
   code first.
 - A member signs in from the browser and sees only their granted projects.
 - A member doesn't see **Settings › Team**.
