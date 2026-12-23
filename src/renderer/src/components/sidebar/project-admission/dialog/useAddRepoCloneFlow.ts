@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { AddRepoExistingWorkspaceSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
+import { useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { getCloneDestinationAutoFill } from '../create/clone-defaults'
 import type { AddRepoDialogStep } from './add-repo-dialog-types'
 import { translate } from '@/i18n/i18n'
@@ -83,12 +84,14 @@ export function useAddRepoCloneFlow({
     return window.api.repos.onCloneProgress(setCloneProgress)
   }, [isCloning])
 
+  const teamPlaces = useTeamProjectPlaces(activeRuntimeEnvironmentId)
   const cloneDestinationAutoFill = getCloneDestinationAutoFill({
     step,
     cloneDestination,
     activeRuntimeEnvironmentId,
     workspaceDir,
-    cloneStepAutoFilled
+    cloneStepAutoFilled,
+    teamPlaces
   })
   if (step !== 'clone') {
     if (cloneStepAutoFilled) {

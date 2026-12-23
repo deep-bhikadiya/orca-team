@@ -55,6 +55,7 @@ describe('projects a member creates', () => {
       listRepos: () => repos,
       listFolderWorkspaces: () => [],
       listProjectGroups: () => [],
+      getDefaultCreateProjectParent: () => root,
       listManagedWorktrees: async () => ({
         worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
       })
@@ -73,7 +74,7 @@ describe('projects a member creates', () => {
     expect(granted).toEqual(['new:free', 'new:fresh'])
   })
 
-  it.each(['secret', 'secret/sub', 'secret-worktree', 'alias', 'alias/sub', '.'])(
+  it.each(['secret', 'secret/sub', 'secret-worktree', 'alias', 'alias/sub'])(
     "refuses to add %s, which reaches a project they don't have",
     async (folder) => {
       await expect(call('repo.add', { path: join(root, folder) })).rejects.toThrow(
@@ -87,6 +88,11 @@ describe('projects a member creates', () => {
   it('lets them add a folder inside their own project', async () => {
     await call('repo.add', { path: join(root, 'mine/sub') })
     expect(granted).toEqual(['new:sub'])
+  })
+
+  it('refuses a folder where projects are not kept', async () => {
+    await expect(call('repo.add', { path: tmpdir() })).rejects.toThrow('Choose a folder there')
+    await expect(call('repo.add', { path: root })).rejects.toThrow('Choose a folder there')
   })
 
   it('never hands over a project that was already there', async () => {

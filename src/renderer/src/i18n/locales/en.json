@@ -27297,6 +27297,10 @@
         "filesStayLine": "Its files stay on {{host}}.",
         "removing": "Removing…",
         "wslOfflineLine": "{{name}} has files in {{distro}}, which Orca no longer opens from Windows. Orca stops its terminals and forgets it, leaving every file where it is."
+      },
+      "teamProjectPlaces": {
+        "open": "You can add a folder that is inside one of these:",
+        "makeIn": "Your projects can go in these folders:"
       }
     },
     "notes": {

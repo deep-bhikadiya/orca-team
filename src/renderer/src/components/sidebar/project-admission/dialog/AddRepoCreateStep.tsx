@@ -11,6 +11,8 @@ import {
   CreateProjectLocationField,
   CreateProjectParentBrowser
 } from '../create/CreateProjectLocationField'
+import { TeamProjectPlacesNote } from '../TeamProjectPlacesNote'
+import { isTeamProjectPlace, useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   formatCreateProjectParentSummary,
@@ -118,11 +120,13 @@ export function CreateStep({
   const showRuntimeMissingParent =
     runtimeEnvironmentId && !createParent.trim() && runtimeParentStatus !== 'checking'
 
+  const teamPlaces = useTeamProjectPlaces(runtimeEnvironmentId)
+  const isPlace = isTeamProjectPlace(teamPlaces, createParent, 'makeIn')
   const submit = (): void => {
     setAttempted(true)
     if (!createParent.trim()) {
       setAdvancedOpen(true)
-    } else if (createName.trim() && canSubmit) {
+    } else if (createName.trim() && canSubmit && isPlace) {
       onCreate()
     }
   }
@@ -279,6 +283,13 @@ export function CreateStep({
           </Collapse>
         </div>
 
+        <TeamProjectPlacesNote
+          environmentId={runtimeEnvironmentId}
+          use="makeIn"
+          path={createParent}
+          disabled={isCreating}
+          onPick={onParentChange}
+        />
         {notice}
         {createError && (
           <p className="text-[11px] text-destructive [overflow-wrap:anywhere]" role="alert">
@@ -286,7 +297,7 @@ export function CreateStep({
           </p>
         )}
 
-        <Button onClick={submit} disabled={!canSubmit} size="lg" className="w-full">
+        <Button onClick={submit} disabled={!canSubmit || !isPlace} size="lg" className="w-full">
           {isCreating
             ? t('auto.components.sidebar.AddRepoCreateStep.85085d74d2', 'Creating…')
             : t('auto.components.sidebar.AddRepoCreateStep.45b7c26034', 'Create project')}

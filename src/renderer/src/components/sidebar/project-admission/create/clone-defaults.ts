@@ -31,16 +31,21 @@ export function getCloneDestinationAutoFill({
   cloneDestination,
   activeRuntimeEnvironmentId,
   workspaceDir,
-  cloneStepAutoFilled
+  cloneStepAutoFilled,
+  teamPlaces
 }: {
   step: string
   cloneDestination: string
   activeRuntimeEnvironmentId: string | null | undefined
   workspaceDir: string | null | undefined
   cloneStepAutoFilled: boolean
+  teamPlaces?: readonly string[] | null
 }): { destination: string } | null {
   if (step !== 'clone' || cloneStepAutoFilled || cloneDestination) {
     return null
+  }
+  if (teamPlaces) {
+    return { destination: teamPlaces[0] }
   }
   if (activeRuntimeEnvironmentId?.trim() || !workspaceDir) {
     return null

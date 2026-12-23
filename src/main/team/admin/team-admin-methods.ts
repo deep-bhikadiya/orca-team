@@ -27,6 +27,7 @@ import { TEAM_GITHUB_METHODS } from './team-github-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
 import { describeTeamTerminals } from './team-terminal-people'
 import { teamProviderKeys } from './team-provider-keys'
+import { memberProjectPlaces } from '../authz/team-project-places'
 import {
   callerTeamDeviceId,
   requireServerCall,
@@ -44,7 +45,13 @@ export const TEAM_ADMIN_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: null,
-    handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.admin.me(actor))
+    handler: async (_params, ctx) => {
+      const me = await withActor(ctx, (team, actor) => team.admin.me(actor))
+      // Said up front, so nobody has to find out by being refused.
+      return me.user.role === 'member'
+        ? { ...me, projectPlaces: memberProjectPlaces(ctx.runtime) }
+        : me
+    }
   }),
   defineMethod({
     name: 'team.members.list',

@@ -7,7 +7,7 @@ import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { PEOPLE_CHATS, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-launch'
-import { isInOtherProject, opensFolders } from './team-project-creation'
+import { opensFolders } from './team-project-creation'
 import { WORKSPACE_FIELDS } from './team-named-projects'
 
 type Row = Record<string, unknown>
@@ -23,8 +23,9 @@ export function setTeamOpenFolders(value: OpenFolders | null): void {
 type Member = { projects: () => ReadonlySet<string>; has: (project: string | undefined) => boolean }
 
 const PATH_FIELD = /(?:path|cwd|file|folder|dir)s?$|paths?(?:text|restore|base)$/i
-/** What a window shows, and history whose files the server looks up itself. */
-const NOT_FILES = /^(?:session|layout|ui|nativeChat|aiVault)\./
+/** What a window shows, and history whose files the server looks up itself. The folder
+ *  picker has limits of its own. */
+const NOT_FILES = /^(?:(?:session|layout|ui|nativeChat|aiVault)\.|files\.browseServerDir$)/
 /** These act on a link itself, never on what it points to. */
 const LINK_ITSELF = /^(?:git\.(?!\w*diff)|files\.(?:delete|rename)$)/i
 const MAX_DEPTH = 6
@@ -98,21 +99,6 @@ async function check(
   const open = (await Promise.all([...member.projects()].map(folders))).flat()
   const isOpen = (path: string): boolean =>
     [...open, PEOPLE_CHATS].some((folder) => isPathInsideOrEqual(folder, real(path)))
-  if (method === 'files.browseServerDir') {
-    for (const path of asked) {
-      const at = real(path)
-      const above = PROJECT_ROOTS.some((root) => isPathInsideOrEqual(at, root))
-      const within = PROJECT_ROOTS.some((root) => isPathInsideOrEqual(root, at))
-      if (
-        !isOpen(path) &&
-        !above &&
-        (!within || (await isInOtherProject(at, runtime, member.has)))
-      ) {
-        throw new TeamAdminError('forbidden', REFUSAL)
-      }
-    }
-    return
-  }
   if (![...asked, ...roots].every(isOpen)) {
     throw new TeamAdminError('forbidden', REFUSAL)
   }

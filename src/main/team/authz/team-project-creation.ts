@@ -1,19 +1,15 @@
 // Orca Team: a member who creates a project gets access to it. Adding a folder an admin's choice keeps
 // from them (a project itself, a folder in or around it, or one of its worktrees) is refused instead.
-import { realpath } from 'node:fs/promises'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
-import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
+import type { RpcMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { requireTeamRuntime } from '../admin/team-runtime'
+import { projectFolders, spellings, type Has, type Runtime } from './team-project-folders'
 import { projectOfWorktree } from './team-project-ids'
+import { requireProjectPlace } from './team-project-places'
 
 type Row = Record<string, unknown>
-type Runtime = Pick<
-  RpcContext['runtime'],
-  'listRepos' | 'listFolderWorkspaces' | 'listProjectGroups' | 'listManagedWorktrees'
->
-type Has = (project: string | undefined) => boolean
 
 const row = (value: unknown): Row =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: any object reads as a row of unknown fields.
@@ -26,6 +22,8 @@ const texts = (values: readonly unknown[]): string[] =>
 type Creation = {
   /** Existing folders the call opens as a project. A new, empty folder exposes nothing. */
   opens?: (params: Row, runtime: Runtime) => string[]
+  /** The folders the call makes a new project in. */
+  makesIn?: (params: Row) => string[]
   /** The projects in the call's answer. */
   answers?: (result: Row) => (string | undefined)[]
 }
@@ -38,11 +36,15 @@ function folderWorkspaceFolders(params: Row, runtime: Runtime): string[] {
   return texts([text(params.folderPath) ?? group?.parentPath])
 }
 
+const destination = (params: Row): string[] => texts([params.destination])
+
 const CREATIONS: Readonly<Record<string, Creation>> = {
   'repo.add': { opens: (params) => texts([params.path]), answers: repoAnswer },
-  'repo.create': { answers: repoAnswer },
-  'repo.clone': { answers: repoAnswer },
-  'repo.cloneCancellable': { answers: repoAnswer },
+  'repo.create': { makesIn: (params) => texts([params.parentPath]), answers: repoAnswer },
+  'repo.clone': { makesIn: destination, answers: repoAnswer },
+  'repo.cloneCancellable': { makesIn: destination, answers: repoAnswer },
+  // Its answer names what is in the folder.
+  'projectGroup.scanNested': { opens: (params) => texts([params.path]) },
   'projectGroup.importNested': {
     opens: (params) => (Array.isArray(params.projectPaths) ? texts(params.projectPaths) : []),
     answers: ({ projects }) =>
@@ -52,7 +54,7 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
     opens: (params) => texts([params.path]),
     answers: setupAnswer
   },
-  'projectHostSetup.clone': { answers: setupAnswer },
+  'projectHostSetup.clone': { makesIn: destination, answers: setupAnswer },
   'projectHostSetup.update': { opens: (params) => texts([row(params.updates).path]) },
   'folderWorkspace.create': {
     opens: folderWorkspaceFolders,
@@ -76,31 +78,6 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
 const REFUSAL =
   'That folder belongs to a project you do not have access to. Ask a team admin to add you.'
 
-async function spellings(path: string): Promise<string[]> {
-  const real = await realpath(path).catch(() => path)
-  return real === path ? [path] : [path, real]
-}
-
-/** Every folder a project already uses, by project. */
-export async function projectFolders(
-  runtime: Runtime
-): Promise<{ project: string; path: string }[]> {
-  const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
-  const known = [
-    ...runtime.listRepos().map((repo) => ({ project: repo.id, path: repo.path })),
-    ...runtime
-      .listFolderWorkspaces()
-      .map((workspace) => ({ project: `folder:${workspace.id}`, path: workspace.folderPath })),
-    ...worktrees.map((worktree) => ({ project: worktree.repoId, path: worktree.path }))
-  ]
-  const spelled = await Promise.all(
-    known.map(async ({ project, path }) =>
-      (await spellings(path)).map((spelling) => ({ project, path: spelling }))
-    )
-  )
-  return spelled.flat()
-}
-
 /** True when a folder is in, around or the same as another project's, and in none of the member's. */
 async function reachesOtherProject(folders: string[], runtime: Runtime, has: Has) {
   if (folders.length === 0) {
@@ -122,13 +99,6 @@ async function reachesOtherProject(folders: string[], runtime: Runtime, has: Has
 /** Whether a call opens or makes a project folder. */
 export const opensFolders = (method: string): boolean => method in CREATIONS
 
-export async function isInOtherProject(path: string, runtime: Runtime, has: Has): Promise<boolean> {
-  const around = (await projectFolders(runtime)).filter((entry) =>
-    isPathInsideOrEqual(entry.path, path)
-  )
-  return around.length > 0 && !around.some((entry) => has(entry.project))
-}
-
 /** The call as a member runs it: what it creates becomes theirs; any other call is unchanged. */
 export function withTeamProjectCreation(method: RpcMethod, userId: string, has: Has): RpcMethod {
   const creation = CREATIONS[method.name]
@@ -137,7 +107,10 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
   }
   const handler: RpcMethod['handler'] = async (params, context) => {
     const { runtime } = context
-    if (await reachesOtherProject(creation.opens?.(row(params), runtime) ?? [], runtime, has)) {
+    const opened = creation.opens?.(row(params), runtime) ?? []
+    const madeIn = creation.makesIn?.(row(params)) ?? []
+    await requireProjectPlace({ opened, madeIn }, runtime, has)
+    if (await reachesOtherProject(opened, runtime, has)) {
       throw new TeamAdminError('forbidden', REFUSAL)
     }
     const before = new Set([

@@ -23,7 +23,12 @@ import type {
 
 const TIMEOUT = { timeoutMs: 20_000 }
 
-export type TeamMe = { user: TeamUser; permissions: string[] }
+export type TeamMe = {
+  user: TeamUser
+  permissions: string[]
+  /** Members only: the folders where their projects can be. */
+  projectPlaces?: string[]
+}
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = { id: string; name: string; path: string }
 export type AssignableTeamRole = Exclude<TeamRole, 'owner'>

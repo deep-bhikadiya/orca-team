@@ -6,7 +6,7 @@ import {
   getRepoExecutionHostId
 } from '../../shared/execution-host/execution-host'
 import { activeTeamDirectory } from './authz/team-directory'
-import { projectFolders } from './authz/team-project-creation'
+import { projectFolders } from './authz/team-project-folders'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { isExpiredPairingOffer } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
