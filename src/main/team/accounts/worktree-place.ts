@@ -1,7 +1,7 @@
 // Orca Team: with people's own accounts on, Git works in a project under the project's account, which can
 // write only there. A new worktree goes beside the project, so the server readies the place for it.
 import { chmod, lstat, mkdir, readdir, stat } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import {
   folderAccountOf,
   readFolderAccounts,
@@ -78,8 +78,7 @@ async function isShared(
   accounts: FolderAccounts
 ): Promise<boolean> {
   return (await readdir(parent)).some((name) => {
-    const path = join(parent, name)
-    const owner = folderAccountOf(path, accounts)
-    return owner !== undefined && owner.account !== account && basename(owner.path) === name
+    const owner = folderAccountOf(join(parent, name), accounts)
+    return owner?.account !== account
   })
 }

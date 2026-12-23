@@ -22,7 +22,8 @@ hook or a filter in one project can't reach another.
 
 The folders around projects, such as `/home/orca/orca/projects`, can be passed through but not changed.
 Only the owner and admins can list them, because the names in them show everyone's projects. Members can
-list the folder that holds the worktrees of a project they have. In the others, `ls` says "Permission
+list the folder that holds the worktrees of a project they have, as long as nothing else is in it. A
+folder with more folders of projects inside it can't be listed by anyone. In the others, `ls` says "Permission
 denied".
 
 When someone loses a project, its folder closes to them and the server stops whatever they still have

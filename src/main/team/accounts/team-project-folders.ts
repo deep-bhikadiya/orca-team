@@ -9,6 +9,7 @@ import { openToAccount } from './worktree-place'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
   SETFACL,
+  keepSticky,
   letPeopleThrough,
   runAccountCommand,
   type AccountCommand
@@ -121,8 +122,16 @@ export class TeamProjectFolders {
       await this.openShelves().catch((error: unknown) => failures.push(error))
     }
     const { all, people } = this.deps.listers()
-    const lists = planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
-    await this.lists.apply(lists, people).catch((error: unknown) => failures.push(error))
+    const lists = await planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
+    for (const path of lists.keys()) {
+      // What is in it was not shut yet, so nobody may pass through it either.
+      if (!this.passable.has(path)) {
+        lists.delete(path)
+      }
+    }
+    await this.lists
+      .apply(lists, people, new Set(gates.map((gate) => gate.path)))
+      .catch((error: unknown) => failures.push(error))
     this.started = true
     const ended = this.ended.splice(0)
     if (ended.length > 0) {
@@ -205,9 +214,13 @@ export class TeamProjectFolders {
       await this.letThrough(above, path)
     }
     // Git removes and moves worktrees under the project's account, in the folder that holds them.
-    const [root, parent] = passThrough
+    const [root, parent, ...higher] = passThrough
     if (parent && parent !== root) {
       await openToAccount(parent, projectAccount)
+    }
+    // They hold other folders of the server, which a project beside those must not move.
+    for (const folder of higher) {
+      await keepSticky(folder)
     }
   }
 
@@ -239,6 +252,9 @@ export class TeamProjectFolders {
       folder,
       (child) => child === PEOPLE_ROOT || this.applied.has(child) || this.passable.has(child)
     )
+    if (this.deps.shelves.includes(folder)) {
+      await keepSticky(folder)
+    }
     this.passable.add(folder)
   }
 

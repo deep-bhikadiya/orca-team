@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { planFolderLists } from './folder-lists'
+import { FolderLists, planFolderLists } from './folder-lists'
 import { planTeamFolders } from './team-folder-plan'
 import { TeamProjectFolders } from './team-project-folders'
 
@@ -53,28 +53,57 @@ describe('planTeamFolders', () => {
 })
 
 describe('planFolderLists', () => {
-  it("shows a project's worktrees to its people, and everyone's projects only to those who have all", () => {
-    const shelves = ['/orca/projects', '/orca/workspaces']
-    const plan = planTeamFolders(
-      [
-        { project: 'a', path: '/orca/projects/a' },
-        { project: 'a', path: '/orca/workspaces/a/x' },
-        { project: 'b', path: '/orca/workspaces/b/x' },
-        { project: 'a', path: '/orca/workspaces/both/a' },
-        { project: 'b', path: '/orca/workspaces/both/b' }
-      ],
-      ['/orca'],
-      shelves
+  it("shows a project's worktrees to its people, and everyone's projects only to those who have all", async () => {
+    const orca = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-lists-')))
+    const shelves = [join(orca, 'projects'), join(orca, 'workspaces')]
+    const folders = [
+      { project: 'a', path: 'projects/a' },
+      { project: 'a', path: 'workspaces/a/x' },
+      { project: 'b', path: 'workspaces/b/x' },
+      { project: 'a', path: 'workspaces/both/a' },
+      { project: 'b', path: 'workspaces/both/b' },
+      { project: 'a', path: 'workspaces/old/a' },
+      { project: 'a', path: 'workspaces/deep/er/a' }
+    ].map(({ project, path }) => ({ project, path: join(orca, path) }))
+    for (const { path } of folders) {
+      mkdirSync(path, { recursive: true })
+    }
+    // Left by a project that is no longer on the server.
+    mkdirSync(join(orca, 'workspaces/old/secret-plan'))
+    const lists = await planFolderLists(
+      planTeamFolders(folders, [orca], shelves),
+      shelves,
+      [1],
+      (project) => (project === 'a' ? [1, 2] : [1])
     )
-    const lists = planFolderLists(plan, shelves, [1], (project) => (project === 'a' ? [1, 2] : [1]))
-    expect(Object.fromEntries(lists)).toEqual({
-      '/orca': [1],
-      '/orca/projects': [1],
-      '/orca/workspaces': [1],
-      '/orca/workspaces/a': [1, 2],
-      '/orca/workspaces/b': [1],
-      '/orca/workspaces/both': [1]
+    rmSync(orca, { recursive: true })
+    expect(
+      Object.fromEntries([...lists].map(([path, who]) => [path.slice(orca.length), who]))
+    ).toEqual({
+      '': [1],
+      '/projects': [1],
+      '/workspaces': [1],
+      '/workspaces/a': [1, 2],
+      '/workspaces/b': [1],
+      '/workspaces/both': [1],
+      '/workspaces/old': [1]
     })
+  })
+
+  it('leaves a folder alone once it is a project itself', async () => {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-lists-')))
+    const commands: string[] = []
+    const lists = new FolderLists(async (_file, args) => {
+      commands.push(args.slice(0, -2).join(' '))
+      return ''
+    })
+    await lists.apply(new Map([[folder, [1]]]), [1, 2], new Set())
+    await lists.apply(new Map(), [1, 2], new Set([folder]))
+    expect(commands.splice(0)).toEqual(['-x u:2 -m u:1:r-x,g::---,m::rwx,o::--x'])
+    await lists.apply(new Map([[folder, [1]]]), [1, 2], new Set())
+    await lists.apply(new Map(), [1, 2], new Set())
+    rmSync(folder, { recursive: true })
+    expect(commands.at(-1)).toBe('-x u:1,u:2')
   })
 })
 
