@@ -4,13 +4,18 @@ import type { ConnectorCloud } from '../../../connector-cloud/connector-cloud'
 import type { DeviceSelfRpcContext, RpcContext } from '../core'
 import { isAgentRpcCaller, type RpcCallerIdentity } from './rpc-caller-identity'
 import type { RpcCallerScope } from './rpc-caller-scope'
+import { withTeamTypist } from '../../../team/attribution/team-typist'
 import { isOwnersView } from '../../../bots/team-share/teammate-view-caller'
 
 /** Where a message was typed, from the transport alone; unknown callers stamp nothing. A paired
  *  device keeps the account it claims as of now (a desktop's from its own connection; a phone's from
  *  the desktop behind it), so a later sign-in never renames a message already sent. `own` is decided
  *  here, against the host's account at send, and only when both sides have one. */
-export function typedByOf(context: {
+export function typedByOf(context: TypedByContext): AgentJournalTypedBy | undefined {
+  return withTeamTypist(transportTypedBy(context), context.caller)
+}
+
+type TypedByContext = {
   caller?: RpcCallerIdentity | undefined
   callerScope?: RpcCallerScope | undefined
   clientKind?: RpcContext['clientKind']
@@ -18,7 +23,9 @@ export function typedByOf(context: {
   runtime: Partial<Pick<OrcaRuntimeService, 'pairedDeviceAccount'>> & {
     getConnectorCloud?: () => Pick<ConnectorCloud, 'signedInAccount'> | null
   }
-}): AgentJournalTypedBy | undefined {
+}
+
+function transportTypedBy(context: TypedByContext): AgentJournalTypedBy | undefined {
   const { caller } = context
   // The owner typing in a teammate's workspace from his own window types as himself.
   if (caller?.kind === 'desktop' || isOwnersView(context.callerScope)) {

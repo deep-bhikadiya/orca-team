@@ -18,6 +18,10 @@ export type AgentJournalTypedBy =
     }
   | { by: 'agent'; deviceId?: string; own?: boolean }
 
+/** Before a person's id in `accountId` when an Orca Team server named them itself. Kept in the same
+ *  fields, so a build from before it still opens the chat. */
+export const TEAM_TYPIST = 'team:'
+
 /** A person's message typed on a paired computer, as its sender line draws it: `accountId` is whose,
  *  `own` the host's comparison of it with the host's account (see `AgentJournalTypedBy`). */
 export type PersonTypist = {
@@ -26,6 +30,8 @@ export type PersonTypist = {
   own?: boolean
   computer?: string
   phone?: string
+  /** On a team server every prompt shows who wrote it, the viewer's own too. */
+  team?: true
 }
 
 const nonEmpty = (value: unknown): string | undefined =>
@@ -41,6 +47,9 @@ export function personTypistOf(typedBy: AgentJournalTypedBy | undefined): Person
   const name = nonEmpty(typedBy.account)
   if (!accountId || !name) {
     return undefined
+  }
+  if (accountId.startsWith(TEAM_TYPIST)) {
+    return { name, accountId, team: true }
   }
   const computer = nonEmpty(typedBy.computer)
   const phone = nonEmpty(typedBy.phone)
@@ -60,8 +69,8 @@ export function typistOtherThanViewer(
   typist: PersonTypist | undefined,
   viewerAccountId: string | null | undefined
 ): PersonTypist | undefined {
-  if (!typist) {
-    return undefined
+  if (!typist || typist.team) {
+    return typist
   }
   const other = viewerAccountId ? typist.accountId !== viewerAccountId : typist.own === false
   return other ? typist : undefined
@@ -73,7 +82,15 @@ type Translate = (key: string, fallback: string, values?: Record<string, unknown
 export function otherPersonTypistWords(
   typist: PersonTypist,
   t: Translate
-): { name: string; computer: string; label: string } {
+): { name: string; computer?: string; label: string } {
+  if (typist.team) {
+    return {
+      name: typist.name,
+      label: t('components.native-chat.typedBy.teamUser', 'Written by {{name}}', {
+        name: typist.name
+      })
+    }
+  }
   const computer =
     typist.computer ?? t('components.native-chat.typedBy.anotherComputer', 'another computer')
   const label = typist.phone

@@ -112,10 +112,11 @@ function MobileNativeChatTypedByTag({ typist }: { typist: PersonTypist }): React
       <Text numberOfLines={1} style={[styles.tagText, styles.name]}>
         {name}
       </Text>
-      <Text style={styles.tagText}>·</Text>
-      <Text numberOfLines={1} style={[styles.tagText, styles.shrink]}>
-        {computer}
-      </Text>
+      {computer ? (
+        <Text numberOfLines={1} style={[styles.tagText, styles.shrink]}>
+          {`· ${computer}`}
+        </Text>
+      ) : null}
     </View>
   )
 }
@@ -184,10 +185,14 @@ export function MobileQueuedTypedByLine({
       <Text numberOfLines={1} style={[textStyle, styles.queuedTypistName]}>
         {name}
       </Text>
-      <Text style={[textStyle, styles.fixed]}>·</Text>
-      <Text numberOfLines={1} style={[textStyle, styles.queuedTypistComputer]}>
-        {computer}
-      </Text>
+      {computer ? (
+        <>
+          <Text style={[textStyle, styles.fixed]}>·</Text>
+          <Text numberOfLines={1} style={[textStyle, styles.queuedTypistComputer]}>
+            {computer}
+          </Text>
+        </>
+      ) : null}
     </View>
   )
 }
