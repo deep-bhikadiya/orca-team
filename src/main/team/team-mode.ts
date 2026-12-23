@@ -30,7 +30,7 @@ import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { join } from 'node:path'
 
 export const TEAM_MODE_ENV = 'ORCA_TEAM_MODE'
-/** The address members reach this server at, e.g. https://code.sedani.digital. */
+/** The address members reach this server at, e.g. https://team.example.com. */
 export const TEAM_PUBLIC_ADDRESS_ENV = 'ORCA_TEAM_PUBLIC_ADDRESS'
 
 export function isTeamModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

@@ -1,4 +1,4 @@
-# Cloudflare Access in front of code.sedani.digital
+# Cloudflare Access in front of team.example.com
 
 Cloudflare Access asks every browser visitor for an email one-time code and only lets approved
 addresses through. The Orca desktop app and the `orca` CLI cannot answer that prompt, so they
@@ -21,7 +21,7 @@ own in the app. On the client computer, put the service token in `~/.config/orca
 {
   "entries": [
     {
-      "host": "code.sedani.digital",
+      "host": "team.example.com",
       "clientId": "<Client ID>.access",
       "clientSecret": "<Client Secret>"
     }
@@ -43,7 +43,7 @@ host or over plain `ws://`. Changes to the file are picked up within a few secon
    duration (one year is a sensible default), and copy the Client ID and Client Secret; the secret is
    shown once. One shared token for the team's desktop apps is fine because Orca still requires each
    person's own pairing or sign-in; create one token per person if you want to revoke them one by one.
-3. **Application:** Access → Applications → Add → Self-hosted. Domain `code.sedani.digital`, path empty
+3. **Application:** Access → Applications → Add → Self-hosted. Domain `team.example.com`, path empty
    (the whole host). Session duration 24 hours.
 4. **Policies on that application,** in this order:
    - `Desktop and CLI` — Action **Service Auth**, Include → Service Token → `orca-desktop`.
@@ -53,19 +53,19 @@ host or over plain `ws://`. Changes to the file are picked up within a few secon
 
 ### Callback paths
 
-Orca's remote server does not currently receive OAuth callbacks on `code.sedani.digital`: provider
+Orca's remote server does not currently receive OAuth callbacks on `team.example.com`: provider
 sign-ins happen on the server itself, and Orca Cloud connectors call back to Orca Cloud. If a future
 feature adds a callback path (for example `/oauth/callback`), add an application for exactly that path
 with a **Bypass** policy, and make sure the path checks its own state or signature.
 
 ## Checking it
 
-- In a private browser window, `https://code.sedani.digital/web-index.html` asks for an email code,
+- In a private browser window, `https://team.example.com/web-index.html` asks for an email code,
   and an address that is not on the list is refused.
 - Without the token, a WebSocket attempt is refused by Cloudflare:
-  `curl -i https://code.sedani.digital/` returns a redirect to the Access login.
-- With the token, `curl -i -H "CF-Access-Client-Id: <id>" -H "CF-Access-Client-Secret: <secret>" https://code.sedani.digital/web-index.html`
-  returns 200, and the desktop app connects and pairs with `orca pair --address https://code.sedani.digital`.
+  `curl -i https://team.example.com/` returns a redirect to the Access login.
+- With the token, `curl -i -H "CF-Access-Client-Id: <id>" -H "CF-Access-Client-Secret: <secret>" https://team.example.com/web-index.html`
+  returns 200, and the desktop app connects and pairs with `orca pair --address https://team.example.com`.
 
 ## Rolling back
 

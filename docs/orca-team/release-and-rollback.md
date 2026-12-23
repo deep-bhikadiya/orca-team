@@ -28,7 +28,7 @@ Each release carries:
 This is for the server that runs directly on macOS. For the Docker setup, see
 [Upgrading](docker.md#upgrading) in docker.md.
 
-Run on the Mac mini as `sedanidigitalmacserver`, from a Terminal on that machine:
+Run on the Mac mini as the account that owns the server, from a Terminal on that machine:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deep-bhikadiya/orca-team/main/docs/orca-team/scripts/deploy-macos.sh -o ~/orca-team-deploy.sh
@@ -48,18 +48,18 @@ The script:
 4. Moves the current `/Applications/Orca.app` to `/Applications/Orca.previous.app` (replacing any
    older fallback) and moves the new build into place.
 5. Starts the service again and waits up to 90 seconds for
-   `https://code.sedani.digital/web-index.html` to answer with HTTP 200.
+   `http://127.0.0.1:6768/web-index.html` to answer with HTTP 200.
 6. If the check fails, it puts the previous app back, restarts the service and exits non-zero.
 
 Options (environment variables):
 
-| Variable              | Default                                      | Meaning                                                                                                     |
-| --------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ORCA_TEAM_RELEASE`   | `latest`                                     | A tag such as `orca-team-v0.1.2` to install a specific release                                              |
-| `ORCA_APP_PATH`       | `/Applications/Orca.app`                     | Where the app lives                                                                                         |
-| `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`                    | The launchd label of the Orca server (in the owner's GUI domain)                                            |
-| `ORCA_SERVICE_TARGET` | unset                                        | A full launchd target such as `system/com.sedani.orca-team.serve`; overrides the label (run with `sudo -E`) |
-| `ORCA_HEALTH_URL`     | `https://code.sedani.digital/web-index.html` | The page that must answer 200                                                                               |
+| Variable              | Default                                | Meaning                                                                                                      |
+| --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `ORCA_TEAM_RELEASE`   | `latest`                               | A tag such as `orca-team-v0.1.2` to install a specific release                                               |
+| `ORCA_APP_PATH`       | `/Applications/Orca.app`               | Where the app lives                                                                                          |
+| `ORCA_SERVICE_LABEL`  | `com.stablyai.orca.serve`              | The launchd label of the Orca server (in the owner's GUI domain)                                             |
+| `ORCA_SERVICE_TARGET` | unset                                  | A full launchd target such as `system/com.example.orca-team.serve`; overrides the label (run with `sudo -E`) |
+| `ORCA_HEALTH_URL`     | `http://127.0.0.1:6768/web-index.html` | The page that must answer 200. Set your public address to check that too                                     |
 
 **First deploy over stock Orca:** stay at the Mac's screen. The fork is signed differently from stock
 Orca, so macOS may ask for permission to use the saved Keychain item, and the server waits for the
@@ -89,7 +89,7 @@ the service; the data folder is shared, so pairings carry over.
 
 ## Checking a release by hand
 
-- `https://code.sedani.digital/web-index.html` loads.
-- A paired desktop client reconnects with `orca pair --address https://code.sedani.digital`.
+- `https://team.example.com/web-index.html` loads.
+- A paired desktop client reconnects with `orca pair --address https://team.example.com`.
 - The app's About window shows the fork version, and Check for Updates reports no update
   available, because fork builds never pull stock Orca.
