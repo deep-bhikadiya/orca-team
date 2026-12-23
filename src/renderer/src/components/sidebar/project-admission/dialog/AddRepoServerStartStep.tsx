@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
+import { TeamCreateProjectInstead, TeamProjectPlacesNote } from '../TeamProjectPlacesNote'
+import { isTeamProjectPlace, useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useTranslate } from '@/i18n/use-translate'
 
 type AddRepoServerPathStartStepProps = {
@@ -44,6 +46,8 @@ export function AddRepoServerPathStartStep({
 
   const [attempted, setAttempted] = useSubmitAttempt(pathEntryOpen)
   const pathError = useFieldError(attempted && !serverPath.trim())
+  const teamPlaces = useTeamProjectPlaces(runtimeEnvironmentId)
+  const isPlace = isTeamProjectPlace(teamPlaces, serverPath, 'open')
   const add = (kind: 'git' | 'folder'): void => {
     setAttempted(true)
     if (serverPath.trim() && !isAddingServerPath) {
@@ -76,6 +80,11 @@ export function AddRepoServerPathStartStep({
             setPathEntryOpen(true)
           }}
           onCancel={() => setBrowsing(false)}
+        />
+        <TeamCreateProjectInstead
+          environmentId={runtimeEnvironmentId}
+          disabled={isAddingServerPath}
+          onCreate={onOpenCreateStep}
         />
       </>
     )
@@ -140,17 +149,21 @@ export function AddRepoServerPathStartStep({
             />
           </div>
 
-          <div className="flex items-center gap-3 rounded-md border border-border bg-muted px-3 py-2.5 text-xs text-muted-foreground">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-foreground">
-              <Lightbulb className="size-3.5" />
-            </span>
-            <span className="min-w-0">
-              {t(
-                'auto.components.sidebar.AddRepoServerStartStep.6b9958492a',
-                'Want to import many repos at once? Browse to the parent folder.'
-              )}
-            </span>
-          </div>
+          {teamPlaces ? (
+            <TeamProjectPlacesNote environmentId={runtimeEnvironmentId} use="makeIn" />
+          ) : (
+            <div className="flex items-center gap-3 rounded-md border border-border bg-muted px-3 py-2.5 text-xs text-muted-foreground">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-foreground">
+                <Lightbulb className="size-3.5" />
+              </span>
+              <span className="min-w-0">
+                {t(
+                  'auto.components.sidebar.AddRepoServerStartStep.6b9958492a',
+                  'Want to import many repos at once? Browse to the parent folder.'
+                )}
+              </span>
+            </div>
+          )}
 
           <button
             type="button"
@@ -231,13 +244,23 @@ export function AddRepoServerPathStartStep({
           </div>
           {pathError.hint}
         </div>
+        <TeamProjectPlacesNote
+          environmentId={runtimeEnvironmentId}
+          use="open"
+          path={serverPath}
+          disabled={isAddingServerPath}
+        />
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={() => add('git')} disabled={isAddingServerPath} className="h-10">
+          <Button
+            onClick={() => add('git')}
+            disabled={isAddingServerPath || !isPlace}
+            className="h-10"
+          >
             {t('auto.components.sidebar.AddRepoServerStartStep.8da4d1a5be', 'Add Git Project')}
           </Button>
           <Button
             onClick={() => add('folder')}
-            disabled={isAddingServerPath}
+            disabled={isAddingServerPath || !isPlace}
             variant="outline"
             className="h-10"
           >
@@ -250,6 +273,11 @@ export function AddRepoServerPathStartStep({
             <span>{addProjectBusyLabel}</span>
           </div>
         ) : null}
+        <TeamCreateProjectInstead
+          environmentId={runtimeEnvironmentId}
+          disabled={isAddingServerPath}
+          onCreate={onOpenCreateStep}
+        />
         {!directEntry ? (
           <button
             type="button"

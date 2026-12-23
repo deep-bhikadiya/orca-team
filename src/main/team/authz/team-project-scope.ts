@@ -19,6 +19,7 @@ import { withTeamProjectCreation } from './team-project-creation'
 import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { actsInAnothersChat } from './team-chat-scope'
 import { withTeamPathScope } from './team-path-scope'
+import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
@@ -249,6 +250,10 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (isStreamingMethod(method)) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a streaming method stays a streaming method of the same signature.
     return { method: withTeamTerminalStreams(withTeamStreamScope(method, member.has), member) as M }
+  }
+  if (method.name === 'files.browseServerDir') {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only a unary method's handler is replaced, with one of the same signature.
+    return { method: withProjectFolderPicker(method, member.has) as M }
   }
   const filter = LISTS[method.name]
   if (!filter) {

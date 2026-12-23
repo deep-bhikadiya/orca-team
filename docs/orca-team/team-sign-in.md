@@ -166,7 +166,10 @@ created; the owner and admins see every project. A project is a repo id (or `fol
 member's projects in Orca under **Settings › Team** (**Projects**). A change reaches the member's open
 windows at once.
 
-Members can also create, clone or add a project. They get access to it at once, admins see it too, and
+Members can also create, clone or add a project. The screens for it name the folders where projects are
+kept: the server's usual one (`~/orca/projects` unless the owner set another) and, in Docker,
+`/workspaces`. A member's folder picker shows only those, without other people's projects, and any other
+folder is refused. They get access to it at once, admins see it too, and
 an admin can give other people access to it. Adding a folder that belongs to a project they don't have
 (the project itself, a folder in or around it, or one of its worktrees) is refused. A project added on
 an SSH host isn't given to the member automatically; an admin grants it.

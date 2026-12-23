@@ -4,6 +4,8 @@ import { Folder } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { TeamProjectPlacesNote } from '../TeamProjectPlacesNote'
+import { isTeamProjectPlace, useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useTranslate } from '@/i18n/use-translate'
 import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
 import type { CloneFolderOverride } from '../clone-folder/use-clone-folder-override'
@@ -53,11 +55,14 @@ export function CloneStep({
   const [attempted, setAttempted] = useSubmitAttempt()
   const urlError = useFieldError(attempted && !cloneUrl.trim())
   const destError = useFieldError(attempted && !cloneDestination.trim())
+  const teamPlaces = useTeamProjectPlaces(runtimeEnvironmentId)
+  const isPlace = isTeamProjectPlace(teamPlaces, cloneDestination, 'makeIn')
   const canClone =
     !!cloneUrl.trim() &&
     !!cloneDestination.trim() &&
     (!cloneFolder || !!cloneFolder.name.trim()) &&
-    !isCloning
+    !isCloning &&
+    isPlace
   const submit = (): void => {
     setAttempted(true)
     if (canClone && !submitDisabled) {
@@ -88,6 +93,7 @@ export function CloneStep({
         <RemoteFileBrowser
           runtimeEnvironmentId={runtimeEnvironmentId}
           initialPath={cloneDestination || '~'}
+          use="makeIn"
           onSelect={(path) => {
             onDestChange(path)
             setBrowsingDestination(false)
@@ -193,6 +199,13 @@ export function CloneStep({
           </div>
           {destError.hint}
         </div>
+        <TeamProjectPlacesNote
+          environmentId={runtimeEnvironmentId}
+          use="makeIn"
+          path={cloneDestination}
+          disabled={isCloning}
+          onPick={onDestChange}
+        />
 
         {cloneFolder && onFolderNameChange && (
           <CloneFolderNameField
@@ -208,7 +221,11 @@ export function CloneStep({
           <p className="text-[11px] text-destructive [overflow-wrap:anywhere]">{cloneError}</p>
         )}
 
-        <Button onClick={submit} disabled={isCloning || submitDisabled} className="w-full">
+        <Button
+          onClick={submit}
+          disabled={isCloning || submitDisabled || !isPlace}
+          className="w-full"
+        >
           {isCloning
             ? t('auto.components.sidebar.AddRepoSteps.69f5b5380d', 'Cloning...')
             : t('auto.components.sidebar.AddRepoSteps.32a7256d85', 'Clone')}

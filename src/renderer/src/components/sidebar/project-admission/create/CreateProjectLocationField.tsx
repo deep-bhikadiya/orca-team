@@ -12,6 +12,7 @@ type CreateProjectParentBrowserProps = {
   runtimeEnvironmentId?: string | null
   sshTargetId?: string | null
   createParent: string
+  use?: 'open' | 'makeIn'
   onParentChange: (value: string) => void
   onClose: () => void
 }
@@ -20,6 +21,7 @@ export function CreateProjectParentBrowser({
   runtimeEnvironmentId,
   sshTargetId,
   createParent,
+  use = 'makeIn',
   onParentChange,
   onClose
 }: CreateProjectParentBrowserProps): React.JSX.Element {
@@ -44,6 +46,7 @@ export function CreateProjectParentBrowser({
         <RemoteFileBrowser
           targetId={sshTargetId}
           initialPath={createParent || '~'}
+          use={use}
           onSelect={(path) => {
             onParentChange(path)
             onClose()
@@ -54,6 +57,7 @@ export function CreateProjectParentBrowser({
         <RemoteFileBrowser
           runtimeEnvironmentId={runtimeEnvironmentId as string}
           initialPath={createParent || '~'}
+          use={use}
           onSelect={(path) => {
             onParentChange(path)
             onClose()

@@ -40,7 +40,6 @@ it('follows links, and refuses what leaves the open folders', async () => {
     ['git.diff', { filePath: 'link.txt' }],
     ['git.discard', { filePath: 'folder/notes.txt' }],
     ['files.readTerminalArtifact', { absolutePath: join(beta, 'notes.txt') }],
-    ['files.browseServerDir', { path: beta }],
     ['agentSession.send', { attachments: [{ path: `file://${beta}/notes.txt` }] }],
     ['repo.add', { path: '/etc' }]
   ] as const) {

@@ -18,6 +18,8 @@ import { useRemoteFileBrowserListing } from './use-remote-file-browser-listing'
 import { useRemoteFileBrowserPathPreview } from './use-remote-file-browser-path-preview'
 import { useTranslate } from '@/i18n/use-translate'
 import type { FilesystemPathFlavor } from '../../../../../shared/file-access/filesystem-path-flavor'
+import { isTeamProjectPlace, useTeamProjectPlaces } from '@/runtime/team/team-project-places'
+import { TeamProjectPlacesNote } from '../project-admission/TeamProjectPlacesNote'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
@@ -27,6 +29,8 @@ type RemoteFileBrowserProps = (
   | { runtimeEnvironmentId: string; targetId?: never }
 ) & {
   initialPath?: string
+  /** Whether the folder becomes a project, or a new project goes in it. */
+  use?: 'open' | 'makeIn'
   onSelect: (path: string) => void
   onCancel: () => void
 }
@@ -38,10 +42,14 @@ export function RemoteFileBrowser({
   targetId,
   runtimeEnvironmentId,
   initialPath = '~',
+  use = 'open',
   onSelect,
   onCancel
 }: RemoteFileBrowserProps): React.JSX.Element {
   const t = useTranslate()
+  // An SSH host behind the server has no team places.
+  const teamEnvironmentId = targetId ? null : runtimeEnvironmentId
+  const teamPlaces = useTeamProjectPlaces(teamEnvironmentId)
   const [resolvedPath, setResolvedPath] = useState('')
   const [entries, setEntries] = useState<DirEntry[]>([])
   const [pathFlavor, setPathFlavor] = useState<FilesystemPathFlavor>('posix')
@@ -247,9 +255,14 @@ export function RemoteFileBrowser({
         clearTimeout(clickTimerRef.current)
         clickTimerRef.current = null
       }
-      onSelect(joinHostBrowsePath(listParentPath, entry.name, pathFlavor))
+      const path = joinHostBrowsePath(listParentPath, entry.name, pathFlavor)
+      if (isTeamProjectPlace(teamPlaces, path, use)) {
+        onSelect(path)
+      } else {
+        navigate(path)
+      }
     },
-    [listParentPath, onSelect, preview?.loading, pathFlavor]
+    [listParentPath, onSelect, navigate, preview?.loading, pathFlavor, teamPlaces, use]
   )
 
   const handleFilterKeyDown = useRemoteFileBrowserFilterKeyCommands({
@@ -278,10 +291,12 @@ export function RemoteFileBrowser({
   const showPreviewLoading = isPreviewActive && preview!.loading
 
   // Disable Select while previewing another path so visible and selected directories cannot disagree.
-  const selectDisabled = loading || (isPreviewActive && filter !== '')
+  const isPlace = isTeamProjectPlace(teamPlaces, resolvedPath, use)
+  const selectDisabled = loading || (isPreviewActive && filter !== '') || !isPlace
 
   return (
     <div ref={setBrowserRootRef} className="flex flex-col gap-2 min-w-0 w-full">
+      <TeamProjectPlacesNote environmentId={teamEnvironmentId} use={use} onPick={navigate} />
       <RemoteFileBrowserBreadcrumbs
         resolvedPath={resolvedPath}
         pathFlavor={pathFlavor}
@@ -357,11 +372,16 @@ export function RemoteFileBrowser({
               'auto.components.sidebar.RemoteFileBrowser.fileHint',
               "Files can't be opened as a project"
             )
-          : t(
-              'auto.components.sidebar.RemoteFileBrowser.971d85cc84',
-              'Opens as a project on this host · {{value0}}',
-              { value0: resolvedPath }
-            )}
+          : !isPlace
+            ? t(
+                'components.sidebar.teamProjectPlaces.openOne',
+                'Open a folder inside to choose it.'
+              )
+            : t(
+                'auto.components.sidebar.RemoteFileBrowser.971d85cc84',
+                'Opens as a project on this host · {{value0}}',
+                { value0: resolvedPath }
+              )}
       </p>
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onCancel}>
