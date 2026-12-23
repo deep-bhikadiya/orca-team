@@ -5,7 +5,7 @@ import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { INHERITED, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
 import { openToAccount } from './worktree-place'
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
   SETFACL,
   letPeopleThrough,
@@ -36,6 +36,8 @@ export type TeamProjectFoldersDeps = {
   /** Told once the folders are closed, so nothing can enter them while programs are being stopped. */
   ended: (folders: readonly EndedFolder[]) => Promise<void>
   roots: readonly string[]
+  /** Folders in a root that hold everyone's projects or worktrees. */
+  shelves: readonly string[]
   /** The home folder people's projects may be under; the rest of it stays private. */
   serverHome: string
   run?: AccountCommand
@@ -92,7 +94,7 @@ export class TeamProjectFolders {
       }))
     )
     const folders = found.filter((entry): entry is TeamProjectFolder => entry.path !== null)
-    const { gates, closed } = planTeamFolders(folders, this.deps.roots)
+    const { gates, closed } = planTeamFolders(folders, this.deps.roots, this.deps.shelves)
     const failures: unknown[] = []
     // Closing first: a folder that became mixed up with another project must not stay open.
     for (const { path } of closed) {
@@ -109,6 +111,9 @@ export class TeamProjectFolders {
     await this.deps.list(listed.map(({ path, account }) => ({ path, account })))
     for (const { gate, account } of listed) {
       await this.open(gate, account).catch((error: unknown) => failures.push(error))
+    }
+    if (listed.length > 0) {
+      await this.openShelves().catch((error: unknown) => failures.push(error))
     }
     this.started = true
     const ended = this.ended.splice(0)
@@ -195,6 +200,16 @@ export class TeamProjectFolders {
     const [root, parent] = passThrough
     if (parent && parent !== root) {
       await openToAccount(parent, projectAccount)
+    }
+  }
+
+  /** A project's first worktree goes on a shelf, which its account must be able to reach by then. */
+  private async openShelves(): Promise<void> {
+    for (const shelf of this.deps.shelves) {
+      await mkdir(shelf, { recursive: true, mode: 0o711 })
+      for (const above of [this.deps.serverHome, ...this.deps.roots, shelf]) {
+        await this.letThrough(above, shelf)
+      }
     }
   }
 

@@ -56,8 +56,9 @@ container and your computer or network doesn't change.
 ## Turning it on
 
 Each project needs a folder of its own under `/workspaces` or `/home/orca/orca`. A project somewhere
-else, such as `/home/orca` itself, stays closed to everyone's terminals and agents until you move it. The
-server's log names those.
+else, such as `/home/orca` itself, stays closed to everyone's terminals and agents until you move it. So
+does a folder that holds everyone's projects, such as `/home/orca/orca/projects`, when it was added as a
+project too; the projects in it open as usual. The server's log names those.
 
 1. Ask people to finish what they are doing. Their terminals and agents stop during the restart.
 2. [Back up](docker.md#backup) the three volumes.

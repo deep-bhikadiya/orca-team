@@ -9,7 +9,7 @@ import {
   type FolderAccounts
 } from '@orca/process-host/folder-accounts'
 import { SETFACL, runAccountCommand } from './account-commands'
-import { ORCA_AS, PROJECT_ROOTS, areTeamAccountsEnabled } from './account-launch'
+import { ORCA_AS, PROJECT_ROOTS, PROJECT_SHELVES, areTeamAccountsEnabled } from './account-launch'
 import { gateEntries } from './folder-gate'
 
 /** What to wait for before Git runs: nothing for any command but one that makes or moves a worktree. */
@@ -66,7 +66,8 @@ export async function openToAccount(parent: string, account: number): Promise<bo
   ) {
     return false
   }
-  await chmod(real, (await isShared(real, account, accounts)) ? 0o1711 : 0o711)
+  const shared = PROJECT_SHELVES.includes(real) || (await isShared(real, account, accounts))
+  await chmod(real, shared ? 0o1711 : 0o711)
   await runAccountCommand(SETFACL, ['-m', `u:${account}:rwx,g::---,m::rwx,o::--x`, '--', real])
   return true
 }

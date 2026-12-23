@@ -20,12 +20,17 @@ export type TeamFolderPlan = {
 const inside = (outer: string, path: string): boolean =>
   outer !== path && isPathInsideOrEqual(outer, path)
 
-/** `folders` and `roots` are real paths. One gate per outermost folder: whatever is in it follows it. */
+/** `folders`, `roots` and `shelves` are real paths. One gate per outermost folder: whatever is in it
+ *  follows it. A folder around a root or a shelf never opens, so adding it as a project closes nothing. */
 export function planTeamFolders(
-  folders: readonly TeamProjectFolder[],
-  roots: readonly string[]
+  added: readonly TeamProjectFolder[],
+  roots: readonly string[],
+  shelves: readonly string[]
 ): TeamFolderPlan {
-  const plan: TeamFolderPlan = { gates: [], closed: [] }
+  const holdsProjects = ({ path }: TeamProjectFolder): boolean =>
+    [...roots, ...shelves].some((place) => isPathInsideOrEqual(path, place))
+  const plan: TeamFolderPlan = { gates: [], closed: added.filter(holdsProjects) }
+  const folders = added.filter((folder) => !holdsProjects(folder))
   const planned = new Set<string>()
   for (const folder of folders) {
     const { project, path } = folder
