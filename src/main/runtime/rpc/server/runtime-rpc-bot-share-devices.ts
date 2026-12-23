@@ -1,3 +1,6 @@
+import type { RpcRequest } from '../core'
+import type { DeviceEntry } from './pairing/device-entry'
+import { denyTeamPhone } from '../../../team/authz/team-phone-gate'
 import type { BotShareDevice, BotShareDeviceStore } from './pairing/bot-share-device-store'
 import { botShareCallerScopeOf, callerScopeOf } from './pairing/device-principal'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
@@ -5,6 +8,23 @@ import { RuntimeRpcMobileDevices } from './runtime-rpc-mobile-devices'
 
 // A shared agent's teammate devices: their own store, ended with the phones provisioned under them.
 export class RuntimeRpcBotShareDevices extends RuntimeRpcMobileDevices {
+  /** Answers a phone that may not call here: one whose pass ended, or a team member's. */
+  protected refusesPhone(
+    device: DeviceEntry,
+    { id, method }: RpcRequest,
+    reply: (response: string) => void
+  ): boolean {
+    if (this.accountPhones.refuses(device.accountPhone, method)) {
+      reply(JSON.stringify(this.buildError(id, 'phone_pass_required', 'No pass')))
+      return true
+    }
+    const refusal = device.scope === 'mobile' ? denyTeamPhone(device) : null
+    if (refusal) {
+      reply(JSON.stringify(this.buildError(id, 'forbidden', refusal)))
+    }
+    return refusal !== null
+  }
+
   /** Ends a shared bot's teammate devices (one teammate's with `accountId`), each with the phones
    *  provisioned under it: Relay credential queued for revoke, row removed, sockets closed now. */
   async revokeBotShareDevices(botId: string, accountId?: string): Promise<boolean> {

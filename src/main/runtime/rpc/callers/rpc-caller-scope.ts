@@ -3,12 +3,12 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from '../server/runtime-rpc-mobile-method
 import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/bot-share-rpc-methods'
-import { denyTeamPhoneCall, denyTeamRpcCall } from '../../../team/authz/team-rpc-gate'
+import { denyTeamRpcCall } from '../../../team/authz/team-rpc-gate'
 
 export type RpcCallerScope =
   | { kind: 'owner' }
   /** Delegated phones inherit at most their paired desktop's scope, which never includes pairing-admin. */
-  | { kind: 'mobile'; delegated?: boolean; teamDeviceIds?: readonly string[] }
+  | { kind: 'mobile'; delegated?: boolean }
   | {
       kind: 'runtime-paired'
       grants: readonly RuntimeDeviceGrant[]
@@ -68,7 +68,7 @@ export function denyRpcMethodForCaller(
     }
     return scope.delegated && permission === 'pairing-admin'
       ? `Method '${methodName}' is not available to a phone connected through a paired desktop`
-      : denyTeamPhoneCall(scope.teamDeviceIds)
+      : null
   }
   if (scope.kind === 'bot-share') {
     // The workspace tier admits by its one table; a chats-only teammate by each method's share rule.
@@ -94,12 +94,4 @@ export function denyRpcMethodForCaller(
     !scope.grants.some((grant) => grant === permission)
     ? `Method '${methodName}' needs the '${permission}' permission, which this paired client was not granted when it paired.`
     : null
-}
-
-/** Whether a phone's call may go on to another host, where the check above is not made. */
-export function mayRelayForPhone(scope: RpcCallerScope, methodName: string): boolean {
-  return (
-    scope.kind === 'mobile' &&
-    denyRpcMethodForCaller(scope, methodName, undefined, undefined) === null
-  )
 }

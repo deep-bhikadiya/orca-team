@@ -12,7 +12,7 @@ import type { WebSocketTransport } from '../transports/websocket/ws-transport'
 import { RuntimeRpcDeviceDispatch } from './runtime-rpc-device-dispatch'
 import type { RpcBinarySender } from '../transports/rpc-binary-sender'
 import { readTerminalStreamFrameId } from '../../../../shared/terminal/stream/terminal-stream-protocol'
-import { mayRelayForPhone } from '../callers/rpc-caller-scope'
+import { MOBILE_RPC_METHOD_ALLOWLIST } from './runtime-rpc-mobile-method-allowlist'
 import { MOBILE_RPC_METHOD_ROUTES } from './runtime-rpc-mobile-method-routing'
 import { isUntaggedTrackerCall, withDefaultScopeServer } from './runtime-rpc-mobile-tracker-methods'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -201,8 +201,8 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
       reply(JSON.stringify(this.buildError(request.id, 'unauthorized', 'Invalid device token')))
       return
     }
-    if (this.accountPhones.refuses(device.accountPhone, request.method)) {
-      return reply(JSON.stringify(this.buildError(request.id, 'phone_pass_required', 'No pass')))
+    if (this.refusesPhone(device, request, reply)) {
+      return
     }
     const principal = devicePrincipalOf(device, token ?? authenticatedSocket?.device.deviceToken)
     // The owner's own device naming a teammate's workspace acts there as his window's view does.
@@ -250,8 +250,8 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
       transport?.transport === 'direct' && transport.hasUpgradeOrigin === true
     )
 
-    // Relay bypasses local dispatcher checks; a refused call goes on to those, which answer it.
-    if (mayRelayForPhone(callerScope, request.method)) {
+    // Relay bypasses local dispatcher checks; admit only mobile-allowlisted methods.
+    if (device.scope === 'mobile' && MOBILE_RPC_METHOD_ALLOWLIST.has(request.method)) {
       // Forward desktop-negotiated capabilities to phone server sockets.
       if (authenticatedSocket && request.method === 'runtime.clientCapabilities.update') {
         this.mobileDesktopRelay?.forwardClientCapabilities(authenticatedSocket.connectionId, raw)

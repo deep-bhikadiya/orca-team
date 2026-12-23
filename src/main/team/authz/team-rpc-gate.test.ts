@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { teamAccessEndedIn } from '../../../shared/team/team-access'
 import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
-import { setTeamDeviceLookup, teamDeviceIdsOf } from './team-device-ids'
-import { denyTeamPhoneCall, denyTeamRpcCall } from './team-rpc-gate'
+import { setTeamDeviceLookup } from './team-device-ids'
+import { denyTeamPhone } from './team-phone-gate'
+import { denyTeamRpcCall } from './team-rpc-gate'
 
 const user = (
   id: string,
@@ -80,16 +81,14 @@ describe('team RPC gate', () => {
       { deviceId: 'adm-phone', parentDeviceId: 'adm-computer' }
     ]
     setTeamDeviceLookup((id) => devices.find(({ deviceId }) => deviceId === id))
-    const refusal = (device: Parameters<typeof teamDeviceIdsOf>[0]) =>
-      denyTeamPhoneCall(teamDeviceIdsOf(device).teamDeviceIds)
-    expect(refusal(devices[0])).toContain('Phones')
+    expect(denyTeamPhone(devices[0])).toContain('Phones')
     // Paired from that phone, not from the computer.
-    expect(refusal({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toContain('Phones')
+    expect(denyTeamPhone({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toContain('Phones')
     expect(directory.principalForDevice('next')).toMatchObject({ userId: 'mem' })
-    expect(refusal(devices[1])).toBeNull()
-    expect(refusal({ deviceId: 'paired-by-owner' })).toBeNull()
+    expect(denyTeamPhone(devices[1])).toBeNull()
+    expect(denyTeamPhone({ deviceId: 'paired-by-owner' })).toBeNull()
     directory.replace([user('adm', 'admin', 'suspended')], [link('adm-computer', 'adm')])
-    expect(teamAccessEndedIn(refusal(devices[1]) ?? '')).toBe('suspended')
+    expect(teamAccessEndedIn(denyTeamPhone(devices[1]) ?? '')).toBe('suspended')
     setTeamDeviceLookup(() => undefined)
   })
 

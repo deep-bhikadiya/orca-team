@@ -1,5 +1,6 @@
 // Orca Team: the running team layer that RPC handlers reach. Null whenever team mode is off.
 import { teamAccessEndedMessage } from '../../../shared/team/team-access'
+import { ownTeamDeviceIds } from '../authz/team-device-ids'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamUser } from '../store/team-store-types'
@@ -89,9 +90,8 @@ export function callerTeamDeviceId(
   runtime: TeamRuntime,
   scope: RpcCallerScope | undefined
 ): string | null {
-  return scope?.kind === 'runtime-paired'
-    ? runtime.directory.linkedDeviceId(scope.teamDeviceIds ?? [])
-    : null
+  const deviceId = scope?.kind === 'runtime-paired' ? scope.teamDeviceIds?.[0] : undefined
+  return deviceId ? runtime.directory.linkedDeviceId(ownTeamDeviceIds(deviceId)) : null
 }
 
 /** Runs a call as the signed-in person who made it. */
