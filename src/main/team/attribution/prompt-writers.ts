@@ -257,7 +257,7 @@ function cleanName(text: string): string {
       .normalize('NFKC')
       // Such as fillers and variation selectors, which make two names look the same.
       .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
-      .replace(/[^\p{L}\p{M}\p{N}.'’_+-]+/gu, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}.'\u2019_+-]+/gu, ' ')
       .trim(),
     NAME_CHARS
   ).trim()
