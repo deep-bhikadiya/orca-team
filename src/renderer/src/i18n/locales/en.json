@@ -36419,6 +36419,13 @@
       "none": "No access",
       "view": "Can view",
       "control": "Can type"
+    },
+    "projectPeople": {
+      "title": "People in {{name}}",
+      "description": "Members see this project only when they are turned on here.",
+      "search": "Search people",
+      "always": "{{role}} · always has access",
+      "menu": "People"
     }
   }
 }

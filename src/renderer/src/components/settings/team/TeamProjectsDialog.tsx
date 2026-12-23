@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,11 +11,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { Switch } from '@/components/ui/switch'
-import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamUser } from '../../../../../shared/team/team-records'
 import { readTeamProjects, setTeamProjectAccess, type TeamProject } from './team-client'
+import { useAccessSwitches } from './use-access-switches'
 
 const SEARCH_FROM = 8
 
@@ -31,12 +30,14 @@ export function TeamProjectsDialog({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const mounted = useMountedRef()
   const [projects, setProjects] = useState<TeamProject[] | null>(null)
-  const [granted, setGranted] = useState<ReadonlySet<string>>(new Set())
-  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
   const [failure, setFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const save = useCallback(
+    (projectId: string, on: boolean) => setTeamProjectAccess(target, member.id, projectId, on),
+    [target, member.id]
+  )
+  const { granted, saving, setGranted, change } = useAccessSwitches(save)
 
   useEffect(() => {
     let live = true
@@ -52,26 +53,7 @@ export function TeamProjectsDialog({
     return () => {
       live = false
     }
-  }, [target, member.id])
-
-  const change = (project: TeamProject, on: boolean): void => {
-    const mark = (set: ReadonlySet<string>, present: boolean): ReadonlySet<string> => {
-      const next = new Set(set)
-      if (present) {
-        next.add(project.id)
-      } else {
-        next.delete(project.id)
-      }
-      return next
-    }
-    setSaving((current) => mark(current, true))
-    setTeamProjectAccess(target, member.id, project.id, on)
-      .then(
-        () => mounted.current && setGranted((current) => mark(current, on)),
-        (error: unknown) => toast.error(error instanceof Error ? error.message : String(error))
-      )
-      .finally(() => mounted.current && setSaving((current) => mark(current, false)))
-  }
+  }, [target, member.id, setGranted])
 
   const wanted = query.trim().toLowerCase()
   const shown = projects?.filter((project) =>
@@ -125,7 +107,7 @@ export function TeamProjectsDialog({
                   <Switch
                     checked={granted.has(project.id)}
                     disabled={saving.has(project.id)}
-                    onCheckedChange={(on) => change(project, on)}
+                    onCheckedChange={(on) => change(project.id, on)}
                     aria-label={project.name}
                   />
                 </li>

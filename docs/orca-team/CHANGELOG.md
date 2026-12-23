@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## v0.1.9
+
+- New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
+  switch for each member.
+
 ## v0.1.8
 
 - Members now see where their projects go when they create, clone or add one. The folder picker opens

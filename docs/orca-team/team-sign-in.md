@@ -163,7 +163,8 @@ they did and what was done to them.
 
 Members see and work only in the projects an admin granted them or they
 created; the owner and admins see every project. A project is a repo id (or `folder:<id>` for a folder workspace). Admins choose a
-member's projects in Orca under **Settings › Team** (**Projects**). A change reaches the member's open
+member's projects in Orca under **Settings › Team** (**Projects**), or everyone's access to one project
+under **People** in that project's menu. A change reaches the member's open
 windows at once.
 
 Members can also create, clone or add a project. The screens for it name the folders where projects are

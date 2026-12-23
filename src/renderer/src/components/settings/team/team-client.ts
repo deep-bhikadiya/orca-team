@@ -174,6 +174,23 @@ export const setTeamProjectAccess = (
     ? callRuntimeRpc(target, 'team.projects.grant', { userId, projectId }, TIMEOUT)
     : callRuntimeRpc(target, 'team.projects.revoke', { userId, projectId }, TIMEOUT)
 
+/** Everyone on the server, and the ids of those who were granted this project. */
+export async function readTeamProjectPeople(
+  target: RuntimeClientTarget,
+  projectId: string
+): Promise<{ people: TeamUser[]; granted: ReadonlySet<string> }> {
+  const [{ members }, { grants }] = await Promise.all([
+    callRuntimeRpc<{ members: TeamUser[] }>(target, 'team.members.list', undefined, TIMEOUT),
+    callRuntimeRpc<{ grants: TeamProjectAccess[] }>(target, 'team.projects.list', {}, TIMEOUT)
+  ])
+  return {
+    people: members.filter((member) => member.status !== 'removed'),
+    granted: new Set(
+      grants.filter((grant) => grant.projectId === projectId).map((grant) => grant.userId)
+    )
+  }
+}
+
 /** Who could be given a session of this project, and the access each terminal already has. */
 export async function readTeamSharing(
   target: RuntimeClientTarget,
