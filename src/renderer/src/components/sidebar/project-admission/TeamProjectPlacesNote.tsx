@@ -42,12 +42,12 @@ export function TeamProjectPlacesNote({
               key={place}
               type="button"
               variant="outline"
-              size="sm"
-              className="h-6 max-w-full px-2 font-mono text-[11px]"
+              size="xs"
+              className="max-w-full"
               disabled={disabled}
               onClick={() => onPick(place)}
             >
-              <span className="truncate">{place}</span>
+              <span className="truncate font-mono">{place}</span>
             </Button>
           ) : (
             <span key={place} className="font-mono text-[11px] text-foreground break-all">

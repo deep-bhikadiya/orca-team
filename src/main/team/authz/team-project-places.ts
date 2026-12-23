@@ -1,6 +1,6 @@
 // Orca Team: where a member may look for, open and make projects. The folder picker shows them the
 // project folders only, without other people's projects; any other folder on the server is refused.
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { realPath } from '@orca/process-host/folder-accounts'
@@ -19,13 +19,17 @@ type Places = Pick<Runtime, 'getDefaultCreateProjectParent'>
 type Listing = { resolvedPath: string; entries: DirEntry[]; pathFlavor: string }
 
 /** Where a member keeps projects, the usual place first. People's own accounts can open only the fixed ones. */
-export function memberProjectPlaces(runtime: Places): string[] {
+export async function memberProjectPlaces(runtime: Places): Promise<string[]> {
   const usual = runtime.getDefaultCreateProjectParent()
   const first =
     areTeamAccountsEnabled() && !isInAny(PROJECT_ROOTS, usual)
       ? defaultProjectsDirectory(homedir())
       : usual
-  return [first, ...(existsSync(WORKSPACES) && first !== WORKSPACES ? [WORKSPACES] : [])]
+  const hasVolume = await access(WORKSPACES).then(
+    () => true,
+    () => false
+  )
+  return [first, ...(hasVolume && first !== WORKSPACES ? [WORKSPACES] : [])]
 }
 
 const isInAny = (folders: readonly string[], path: string): boolean =>
@@ -49,7 +53,7 @@ export async function requireProjectPlace(
   runtime: Runtime,
   has: Has
 ): Promise<void> {
-  const roots = memberProjectPlaces(runtime)
+  const roots = await memberProjectPlaces(runtime)
   const real = (folder: string): string => realPath(spelledOut(folder))
   const isPlace = (folder: string): boolean => roots.some((root) => realPath(root) === folder)
   const outside = [
@@ -74,7 +78,7 @@ export function withProjectFolderPicker(method: RpcMethod, has: Has): RpcMethod 
     const list = async (path: string): Promise<Listing> =>
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this method's own answer.
       (await method.handler({ ...call, path }, context)) as Listing
-    const roots = memberProjectPlaces(runtime)
+    const roots = await memberProjectPlaces(runtime)
     const known = await projectFolders(runtime)
     const repos = new Set(runtime.listRepos().map((repo) => repo.path))
     const mine = known.filter((entry) => has(entry.project)).map((entry) => entry.path)

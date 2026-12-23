@@ -49,7 +49,7 @@ export const TEAM_ADMIN_METHODS = [
       const me = await withActor(ctx, (team, actor) => team.admin.me(actor))
       // Said up front, so nobody has to find out by being refused.
       return me.user.role === 'member'
-        ? { ...me, projectPlaces: memberProjectPlaces(ctx.runtime) }
+        ? { ...me, projectPlaces: await memberProjectPlaces(ctx.runtime) }
         : me
     }
   }),

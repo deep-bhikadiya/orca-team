@@ -6,6 +6,8 @@
   there and shows only their own projects and folders no project uses.
 - Fixed: a member could browse the whole server from the folder picker and add folders that are not for
   projects. The server now refuses both.
+- Fixed, with separate accounts on: projects in the usual folder stayed closed to everyone's terminals when
+  that folder was added as a project too, and a project's first worktree could not be made.
 - The desktop app now says when you are suspended, signed out or disconnected from a team server, and how
   to get back in. It used to show an empty Orca or an old account page.
 - Fixed: the sign-in page's steps for connecting the desktop app.
