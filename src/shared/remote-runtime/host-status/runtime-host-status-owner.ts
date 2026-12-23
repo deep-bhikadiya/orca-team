@@ -1,7 +1,8 @@
 import {
-  runtimeHostStatusBlockedReason,
+  isRuntimeHostRefusalFinal,
   runtimeHostStatusError,
   runtimeHostStatusFailure,
+  runtimeHostStatusVerdict,
   type RuntimeHostStatusResponse,
   type RuntimeHostStatusSnapshot
 } from './runtime-host-status'
@@ -179,7 +180,7 @@ export class RuntimeHostStatusOwner {
         this.update({ verification: 'unavailable' })
       }
     }
-    if (transport === 'ready' && this.snapshot.verification !== 'blocked') {
+    if (transport === 'ready' && !isRuntimeHostRefusalFinal(this.snapshot)) {
       // A pre-reconnect answer cannot verify the new socket's runtime; check now without resetting the backoff.
       this.retireRequest()
       if (this.active || this.waiters.size > 0) {
@@ -214,14 +215,15 @@ export class RuntimeHostStatusOwner {
   }
 
   private startRequest(wslReconnect = false): void {
-    if (this.disposed || this.request || this.snapshot.verification === 'blocked') {
+    if (this.disposed || this.request || isRuntimeHostRefusalFinal(this.snapshot)) {
       return
     }
     this.clearRetry()
     const controller = new AbortController()
     this.request = controller
     this.requestKind = wslReconnect ? 'reconnect' : 'ordinary'
-    if (this.snapshot.verification !== 'verified' && !wslReconnect) {
+    // A suspended person keeps seeing why until the server answers otherwise.
+    if (!['verified', 'blocked'].includes(this.snapshot.verification) && !wslReconnect) {
       this.update({ verification: 'checking' })
     }
     void this.verify(controller)
@@ -262,19 +264,14 @@ export class RuntimeHostStatusOwner {
       this.update({ status: response.result, checkedAt: Date.now(), verification: 'verified' })
       this.persistent = this.options.verified(response, this.active)
     } else {
-      const blockedReason = runtimeHostStatusBlockedReason(response)
-      this.update({
-        checkedAt: Date.now(),
-        verification: blockedReason ? 'blocked' : 'unavailable',
-        ...(blockedReason ? { blockedReason, status: null } : {})
-      })
+      this.update({ checkedAt: Date.now(), ...runtimeHostStatusVerdict(response) })
       this.scheduleRetry()
     }
     this.settleWaiters()
   }
 
   private scheduleRetry(): void {
-    if (this.disposed || this.snapshot.verification === 'blocked') {
+    if (this.disposed || isRuntimeHostRefusalFinal(this.snapshot)) {
       return
     }
     // Why: passive failures count too, so callers polling faster than the owner's retry still back off.
@@ -319,12 +316,13 @@ export class RuntimeHostStatusOwner {
   }
 
   private update(patch: Partial<RuntimeHostStatusSnapshot>): void {
-    const { blockedReason, ...next } = { ...this.snapshot, ...patch }
+    const { blockedReason, teamAccessEnded, ...next } = { ...this.snapshot, ...patch }
     // Why: a retired owner is a disconnect, not a refusal, so it never carries a reason.
     const keepReason = blockedReason && next.verification === 'blocked' && !next.retired
     this.snapshot = {
       ...next,
       ...(keepReason ? { blockedReason } : {}),
+      ...(keepReason && teamAccessEnded ? { teamAccessEnded } : {}),
       sequence: ++publicationSequence
     }
     this.options.publish(this.snapshot)

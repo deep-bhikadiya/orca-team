@@ -9,6 +9,7 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import { useAppStore } from '@/store/index'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { rememberTeamPerson } from '@/web/team/team-access-ended'
+import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
@@ -25,6 +26,12 @@ const GOOD_NEWS_MS = 10_000
 
 const cursorKey = (target: RuntimeClientTarget, userId: string): string =>
   `orca.team.accessSeen.${getRuntimeTargetHostId(target)}.${userId}`
+
+/** Whether someone signed in to this server as a team member or admin here before. */
+export function wasTeamServer(environmentId: string): boolean {
+  const prefix = `orca.team.accessSeen.${toRuntimeExecutionHostId(environmentId)}.`
+  return Object.keys(localStorage).some((key) => key.startsWith(prefix))
+}
 
 export function useTeamAccessNotices(enabled: boolean): void {
   const hosts = useTeamHosts(enabled)

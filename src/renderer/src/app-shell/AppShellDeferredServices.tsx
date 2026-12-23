@@ -11,6 +11,7 @@ import { useClaudeThemeSyncOffer } from '../components/terminal-pane/provider-no
 import { usePerfNotices } from '../components/perf-notices/use-perf-notices'
 import { useVisibleHostedReviewRefresh } from '../store/slices/hosted-review/refresh/use-visible-hosted-review-refresh'
 import { useTeamGithubNotice } from '../components/settings/team/account/team-github-notice'
+import { useTeamAccessEndedNotice } from '../components/settings/team/account/team-access-ended-notice'
 import { useTeamAccessNotices } from '../components/settings/team/account/team-access-notices'
 import { useProfileStateSaveDelayNotice } from './storage/use-profile-state-save-delay-notice'
 
@@ -33,5 +34,6 @@ export default function AppShellDeferredServices(): null {
   usePerfNotices()
   useTeamGithubNotice(workspaceSessionReady)
   useTeamAccessNotices(workspaceSessionReady)
+  useTeamAccessEndedNotice(workspaceSessionReady)
   return null
 }

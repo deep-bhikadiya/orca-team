@@ -72,7 +72,8 @@ person:
 
 - Desktop app and CLI: open `https://code.sedani.digital/team/sign-in?for=app` in a browser (the
   sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
-  Settings → Remote Orca Servers → Add server and paste it; in a terminal run
+  Settings → Remote hosts → Add server → Paste access link and paste it. For a server on the same
+  computer, also tick **I reach this address through an SSH tunnel** there. In a terminal run
   `orca environment add --name team --pairing-code '<code>'`.
 - Browser: open `https://code.sedani.digital/` (it redirects to `/team/sign-in`), sign in, and Orca Web
   opens already connected as you.
@@ -104,8 +105,10 @@ disconnect them too, except the owner's: only the owner can end those, and devic
 Changes reach open windows at once, and Orca says what happened:
 
 - **Suspended, removed or signed out** (a new password, a reset or a disconnected device): the browser
-  shows a page with the reason and who to ask, in place of Orca. The desktop app and the CLI get the
-  same reason as the refusal of every call. Once access is given back, signing in works as before.
+  shows a page with the reason and who to ask, in place of Orca. The desktop app shows a notice, and
+  the reason in Settings → Remote hosts. The CLI gets it as the refusal of every call. A
+  suspension ends their sign-ins too, so once it is lifted they sign in again; the desktop app says so
+  within about a minute.
 - **A project given or taken, or a new role**: a notice names it. Someone who was away sees it when they
   open Orca again, for up to a day and until the server restarts.
 

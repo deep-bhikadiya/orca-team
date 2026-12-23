@@ -7,7 +7,7 @@ behind Access: Access decides who may reach the server, Orca decides what they m
 
 ## How the desktop app and CLI send the token
 
-**In the desktop app:** open Settings › Remote Orca Servers, then the server's ⋯ menu › **Cloudflare
+**In the desktop app:** open Settings › Remote hosts, then the server's ⋯ menu › **Cloudflare
 Access token…**, and enter the Client ID and Client Secret. The same place replaces or removes it.
 When Cloudflare refuses a connection, also while you add the server, Orca says that the token is
 missing or was refused and offers to enter it there. The secret is stored encrypted with the

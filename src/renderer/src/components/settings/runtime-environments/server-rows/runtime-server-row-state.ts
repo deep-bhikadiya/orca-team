@@ -8,7 +8,9 @@ import {
   lastVerifiedRuntimeStatus,
   type RuntimeEnvironmentStatus
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
+import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
 import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { teamAccessEndedDescription } from '@/components/settings/team/account/team-access-ended-copy'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
@@ -29,6 +31,8 @@ export type RuntimeServerRowState = {
   connectionState: RuntimeServerConnectionState
   isReachable: boolean
   accessRevoked: boolean
+  /** Orca Team: why this person's team server refused them. */
+  teamAccessEnded: TeamAccessEnded | null
   repairRoute: RuntimePairingRepairRoute
   /** What went wrong, in full; the row truncates it to one line. */
   problem: string | null
@@ -100,9 +104,11 @@ export function useRuntimeServerRowState(
     connectionState,
     isReachable,
     accessRevoked,
+    teamAccessEnded: accessRevoked ? (snapshot.teamAccessEnded ?? null) : null,
     repairRoute,
     problem: accessRevoked
-      ? getRevokedDescription(environment.name, repairRoute, t)
+      ? (teamAccessEndedDescription(environment.name, snapshot.teamAccessEnded, t) ??
+        getRevokedDescription(environment.name, repairRoute, t))
       : serverReplaced
         ? t(
             'auto.components.settings.RuntimeEnvironmentsPane.serverReplaced',

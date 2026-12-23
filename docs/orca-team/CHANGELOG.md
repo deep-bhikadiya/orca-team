@@ -1,5 +1,11 @@
 # Orca Team changelog
 
+## Next
+
+- The desktop app now says when you are suspended, signed out or disconnected from a team server, and how
+  to get back in. It used to show an empty Orca or an old account page.
+- Fixed: the sign-in page's steps for connecting the desktop app.
+
 ## v0.1.6
 
 - **Please update:** a member could open and type in other people's terminals in a project they share.
