@@ -4,6 +4,8 @@
 
 - New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
   switch for each member.
+- New: every new prompt in an agent chat shows who wrote it. Older prompts, and terminals, stay without
+  names.
 
 ## v0.1.8
 
