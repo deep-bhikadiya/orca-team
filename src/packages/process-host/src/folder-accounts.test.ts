@@ -44,6 +44,36 @@ describe('underFolderAccount', () => {
     expect(started({ program: 'git', cwd: `${project}-other` })).toEqual(['git'])
   })
 
+  it('goes by the innermost folder, and by the project a link is in when it leads out of all of them', () => {
+    const [outer] = accounts.folders
+    const inner = { ...outer!, path: join(project, 'src'), account: 30_002 }
+    symlinkSync('/', join(project, 'out'))
+    for (const folders of [
+      [outer!, inner],
+      [inner, outer!]
+    ]) {
+      const account = (cwd: string) =>
+        underFolderAccount({ program: 'git', cwd }, { helper, folders }).args?.[0]
+      expect(account(join(project, 'src', 'deep'))).toBe('30002')
+      expect(account(project)).toBe('30001')
+      expect(account(join(project, 'out'))).toBe('30001')
+    }
+  })
+
+  it('never gives a link in one project the account of the project it leads to', () => {
+    const other = join(base, 'beta')
+    mkdirSync(other)
+    symlinkSync(other, join(project, 'to-beta'))
+    const [alpha] = accounts.folders
+    const folders = [{ ...alpha!, path: other, account: 30_002 }, alpha!]
+    for (const spec of [
+      { program: 'git', args: ['status'], cwd: join(project, 'to-beta') },
+      { program: 'git', args: ['-C', join(project, 'to-beta'), 'status'], cwd: '/' }
+    ]) {
+      expect(underFolderAccount(spec, { helper, folders }).args?.[0]).toBe('30001')
+    }
+  })
+
   it('leaves alone only what already starts under an account', () => {
     const owner = ['30', 'session', '--']
     expect(started({ program: helper, args: ['20001', '--', 'sh'], cwd: project })?.[0]).toBe(

@@ -35,7 +35,7 @@ export async function memberProjectPlaces(runtime: Places): Promise<string[]> {
 const isInAny = (folders: readonly string[], path: string): boolean =>
   folders.some((folder) => isPathInsideOrEqual(realPath(folder), path))
 
-function spelledOut(path: string): string {
+export function spelledOut(path: string): string {
   const plain = path.trim()
   return resolve(homedir(), plain === '~' || plain.startsWith('~/') ? `.${plain.slice(1)}` : plain)
 }

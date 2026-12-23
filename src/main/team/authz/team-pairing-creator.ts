@@ -16,12 +16,16 @@ export function teamPairingCreator(
   if (!directory) {
     return creator
   }
+  // A chat takes messages from several people, so its agent pairs a device for none of them.
+  if (getActiveRpcAgentSessionId()) {
+    throw new Error("A chat can't pair a device. Open a terminal in Orca and pair from there.")
+  }
   if (creator) {
     const device = teamDevice(creator)
     // A browser's session-only key is forgotten after a while; the sign-in it came from stays.
     return device?.ephemeral ? (device.forkedFrom ?? creator) : creator
   }
-  const from = getActiveRpcAgentSessionId() ?? getActiveRpcTerminalHandle() ?? terminalHandle
+  const from = getActiveRpcTerminalHandle() ?? terminalHandle
   const starter = from ? directory.terminalOwner(from) : undefined
   if (starter && starter.role !== 'owner') {
     throw new Error(

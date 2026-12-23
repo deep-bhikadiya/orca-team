@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { FolderLists, planFolderLists } from './folder-lists'
+import type { KeptFolder } from './kept-folders'
 import { planTeamFolders } from './team-folder-plan'
 import { TeamProjectFolders, type TeamProjectFoldersDeps } from './team-project-folders'
 
 describe('planTeamFolders', () => {
   const plan = (...folders: [string, string][]) =>
     planTeamFolders(
-      folders.map(([project, path]) => ({ project, path })),
+      folders.map(([project, path]) => ({ project, path, own: true })),
       ['/workspaces', '/home/orca/orca'],
       ['/home/orca/orca/projects', '/home/orca/orca/workspaces']
     )
@@ -64,7 +65,7 @@ describe('planFolderLists', () => {
       { project: 'b', path: 'workspaces/both/b' },
       { project: 'a', path: 'workspaces/old/a' },
       { project: 'a', path: 'workspaces/deep/er/a' }
-    ].map(({ project, path }) => ({ project, path: join(orca, path) }))
+    ].map(({ project, path }) => ({ project, path: join(orca, path), own: true }))
     for (const { path } of folders) {
       mkdirSync(path, { recursive: true })
     }
@@ -125,12 +126,15 @@ describe('TeamProjectFolders', () => {
     let people = [20_001, 20_002]
     let admins = [20_001]
     let breaks = ''
-    const projects = [{ project: 'a', path }]
+    const projects = [{ project: 'a', path, own: true }]
+    let kept: KeptFolder[] = []
     const commands: string[] = []
     const unreachable: string[] = []
     const deps: TeamProjectFoldersDeps = {
       folders: async () => projects,
       accountsFor: () => people,
+      peopleFor: () => [],
+      kept: { load: async () => kept, keep: async (folders) => void (kept = folders) },
       listers: () => ({ all: admins, people: [20_001, 20_002] }),
       projectAccount: async () => 30_001,
       list: async (listed) => void commands.push(`list ${listed.map((one) => one.account).join()}`),
@@ -195,7 +199,7 @@ describe('TeamProjectFolders', () => {
     // The way to a new folder could not be made: the next run makes it.
     const side = join(root, 'side')
     mkdirSync(join(side, 'b'), { recursive: true })
-    projects.push({ project: 'a', path: join(side, 'b') })
+    projects.push({ project: 'a', path: join(side, 'b'), own: true })
     breaks = side
     await expect(folders.sync()).rejects.toThrow('1 project folders')
     expect(statSync(side).mode & 0o777).not.toBe(0o711)
@@ -204,7 +208,7 @@ describe('TeamProjectFolders', () => {
 
     // After a restart: a project's account must reach its worktree to open it.
     mkdirSync(join(root, 'side2', 'c'), { recursive: true })
-    projects.push({ project: 'a', path: join(root, 'side2', 'c') })
+    projects.push({ project: 'a', path: join(root, 'side2', 'c'), own: true })
     await new TeamProjectFolders(deps).sync()
     expect(unreachable).toEqual([])
   })

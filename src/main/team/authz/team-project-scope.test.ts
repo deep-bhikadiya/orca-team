@@ -129,6 +129,37 @@ describe('team project scope', () => {
     expect(await reaches('name:gone')).toBe(false)
   })
 
+  it('looks up a chat the server has not loaded yet in its saved record', async () => {
+    const workspaces: Record<string, string> = {
+      'chat-a': 'repo-a::/w/a',
+      'chat-b': 'repo-b::/w/b',
+      'chat-loose': 'global-floating-terminal',
+      'chat-loose-mine': 'global-floating-terminal'
+    }
+    const runtime = {
+      openAgentSessionRecordStore: async () => ({
+        getConversation: (id: string) =>
+          workspaces[id] ? { location: { workspaceId: workspaces[id] } } : null
+      })
+    }
+    const reaches = (sessionId: string): Promise<boolean> =>
+      namesOtherProject(
+        namedInCall('agentSession.history', { sessionId }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the saved record is read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        {
+          has: (project) => project === 'repo-a',
+          terminal: (chat) => (chat === 'chat-loose-mine' ? 'owner' : null),
+          isAnothers: () => false
+        }
+      )
+    expect(await reaches('chat-a')).toBe(false)
+    expect(await reaches('chat-b')).toBe(true)
+    expect(await reaches('chat-loose')).toBe(true)
+    expect(await reaches('chat-loose-mine')).toBe(false)
+    expect(await reaches('chat-unknown')).toBe(false)
+  })
+
   it('refuses a member any call that names a project they were not granted', () => {
     setUp()
     const create = method('terminal.create', {})

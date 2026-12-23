@@ -19,6 +19,7 @@ import { withTeamProjectCreation } from './team-project-creation'
 import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { actsInAnothersChat } from './team-chat-scope'
 import { withTeamPathScope } from './team-path-scope'
+import { withTeamRestartOffers } from './team-restart-offers'
 import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
 import { withTeamStreamScope } from './team-stream-scope'
@@ -235,7 +236,8 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (namesNoPage(called.name, named)) {
     return { refusal: 'Name the page or the workspace it is in.' }
   }
-  const scoped = withTeamPathScope(withSessionContent(called, member), member)
+  const content = withSessionContent(withTeamRestartOffers(called, member), member)
+  const scoped = withTeamPathScope(content, member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {

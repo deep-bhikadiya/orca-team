@@ -13,7 +13,16 @@ vi.mock('./transcript-mirror', () => ({
 }))
 vi.mock('./shared-sign-ins', () => ({ shareSignIns: async () => {} }))
 vi.mock('./server-tools', () => ({ publishServerTools: async () => {} }))
-vi.mock('./folder-account-list', () => ({ writeFolderAccounts: async () => {} }))
+vi.mock('./folder-account-list', () => ({
+  listedFolderAccounts: async () => [],
+  writeFolderAccounts: async () => {}
+}))
+vi.mock('./kept-folders', () => ({
+  KeptFolders: class {
+    load = async () => []
+    keep = async () => {}
+  }
+}))
 vi.mock('./added-accounts', () => ({
   AddedAccounts: class {
     share = async () => {}

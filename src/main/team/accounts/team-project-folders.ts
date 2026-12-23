@@ -4,7 +4,10 @@
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { INHERITED, folderIdentity, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
+import { assignFolders, type FolderToClose } from './folder-assignment'
 import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
+import type { KeptFolders } from './kept-folders'
+import { foundFolders, leftFolders, realFolder, withoutDeleted } from './project-folders-on-disk'
 import { openToAccount } from './worktree-place'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
@@ -14,7 +17,7 @@ import {
   runAccountCommand,
   type AccountCommand
 } from './account-commands'
-import { planTeamFolders, type TeamFolderGate, type TeamProjectFolder } from './team-folder-plan'
+import type { TeamFolderGate, TeamProjectFolder } from './team-folder-plan'
 
 const FIND = '/usr/bin/find'
 
@@ -31,10 +34,13 @@ export type TeamProjectFoldersDeps = {
   folders: () => Promise<TeamProjectFolder[]>
   /** The account numbers of everyone who may work in a project. */
   accountsFor: (project: string) => readonly number[]
+  peopleFor: (project: string) => string[]
   /** Who may list the folders around projects. */
   listers: () => FolderListers
   /** The account of Orca's own programs in a project. */
   projectAccount: (project: string) => Promise<number>
+  /** The folders that ever had an account, so that one that drops off the list keeps it. */
+  kept: Pick<KeptFolders, 'load' | 'keep'>
   /** Tells everything that starts programs which folders have an account. */
   list: (folders: readonly FolderAccount[]) => Promise<void>
   /** Told once the folders are closed, so nothing can enter them while programs are being stopped. */
@@ -50,6 +56,8 @@ export type TeamProjectFoldersDeps = {
 export class TeamProjectFolders {
   private readonly applied = new Map<string, string>()
   private readonly openTo = new Map<string, string>()
+  /** The folders shut again, each as it was then. */
+  private readonly shut = new Map<string, string>()
   /** The accounts each folder was last open to. */
   private readonly entered = new Map<string, readonly number[]>()
   private ended: EndedFolder[] = []
@@ -103,46 +111,64 @@ export class TeamProjectFolders {
   }
 
   private async apply(): Promise<void> {
-    const found = await Promise.all(
-      (await this.deps.folders()).map(async ({ project, path }) => ({
-        project,
-        path: await realpath(path).catch(() => null)
-      }))
-    )
-    const folders = found.filter((entry): entry is TeamProjectFolder => entry.path !== null)
-    const plan = planTeamFolders(folders, this.deps.roots, this.deps.shelves)
-    const { gates, closed } = plan
     const failures: unknown[] = []
+    const { roots, shelves, accountsFor, peopleFor } = this.deps
+    const accounts = new Map<string, number | undefined>()
+    const added = await this.deps.folders()
+    for (const project of new Set(added.map((folder) => folder.project))) {
+      const account = await this.deps.projectAccount(project).catch((error: unknown) => {
+        failures.push(error)
+        return undefined
+      })
+      accounts.set(project, account)
+    }
+    const found = await foundFolders(added, accounts)
+    const keptBefore = await withoutDeleted(
+      await this.deps.kept.load(),
+      accounts,
+      roots,
+      shelves,
+      process.getuid?.()
+    )
+    const { plan, gates, toClose, listed, kept } = assignFolders({
+      folders: [...found, ...(await leftFolders(keptBefore, found, accounts, roots))],
+      accounts,
+      kept: keptBefore,
+      roots,
+      shelves,
+      server: process.getuid?.(),
+      peopleFor
+    })
     // Closing first: a folder that became mixed up with another project must not stay open.
-    for (const { path } of closed) {
-      await this.close(path).catch((error: unknown) => failures.push(error))
+    for (const folder of toClose) {
+      await this.close(folder).catch((error: unknown) => failures.push(error))
     }
-    const listed: (FolderAccount & { gate: TeamFolderGate })[] = []
-    for (const gate of gates) {
-      await this.deps.projectAccount(gate.project).then(
-        (account) => listed.push({ path: gate.path, account, gate }),
-        (error: unknown) => failures.push(error)
-      )
+    // Such as a worktree that is a link now: its path must not count as an open folder.
+    const gatePaths = new Set(plan.gates.map((gate) => gate.path))
+    for (const path of this.openTo.keys()) {
+      if (!gatePaths.has(path)) {
+        this.openTo.delete(path)
+        this.applied.delete(path)
+      }
     }
+    await this.deps.kept.keep(kept)
     // Before any folder opens: from then on its people can change what a program there does.
     await this.deps.list(listed.map(({ path, account }) => ({ path, account })))
-    for (const { gate, account } of listed) {
+    for (const { gate, account } of gates) {
       await this.open(gate, account).catch((error: unknown) => failures.push(error))
     }
-    if (listed.length > 0) {
+    if (gates.length > 0) {
       await this.openShelves().catch((error: unknown) => failures.push(error))
     }
     const { all, people } = this.deps.listers()
-    const lists = await planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
+    const lists = await planFolderLists(plan, shelves, all, accountsFor)
     for (const path of lists.keys()) {
       // What is in it was not shut yet, so nobody may pass through it either.
       if (!this.passable.has(path)) {
         lists.delete(path)
       }
     }
-    await this.lists
-      .apply(lists, people, new Set(gates.map((gate) => gate.path)))
-      .catch((error: unknown) => failures.push(error))
+    await this.lists.apply(lists, people, gatePaths).catch((error: unknown) => failures.push(error))
     this.started = true
     const ended = this.ended.splice(0)
     if (ended.length > 0) {
@@ -153,17 +179,25 @@ export class TeamProjectFolders {
     }
   }
 
-  private async close(path: string): Promise<void> {
-    this.openTo.delete(path)
-    if (this.applied.has(path)) {
-      await this.gate(path, [], (await lstat(path)).uid)
+  private async close({ path, reason, wasOpen }: FolderToClose): Promise<void> {
+    if (reason !== 'stray' || wasOpen) {
+      this.openTo.delete(path)
+      // Also after a restart: what was opened before it is open on disk still.
+      const found = wasOpen ? await realFolder(path) : null
+      if (found && this.shut.get(path) !== folderIdentity(found)) {
+        await this.gate(path, [], found.uid)
+        this.shut.set(path, folderIdentity(found))
+        this.passable.delete(path)
+      }
       this.applied.delete(path)
+      this.noteEnded(path, null, [])
     }
-    this.noteEnded(path, null, [])
     if (!this.reported.has(path)) {
       this.reported.add(path)
       console.warn(
-        `[team] ${path} is not opened to people's own accounts: keep each project in its own folder under ${this.deps.roots.join(' or ')}`
+        reason === 'removed'
+          ? `[team] ${path} is closed: its project is no longer on this server`
+          : `[team] ${path} is not opened to people's own accounts: keep each project in its own folder under ${this.deps.roots.join(' or ')}`
       )
     }
   }
@@ -189,6 +223,7 @@ export class TeamProjectFolders {
       this.applied.delete(path)
     }
     this.passable.delete(path)
+    this.shut.delete(path)
     // First the way in: the project's account must reach the folder to open one of its own.
     await this.makeWay(path, passThrough, projectAccount)
     if (isNew) {

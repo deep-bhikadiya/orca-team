@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { runWithActiveRpcCaller } from '../runtime/rpc/callers/active-call'
 import { STATUS_METHODS } from '../runtime/rpc/methods/host-management/status'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { teamPairingCreator } from './authz/team-pairing-creator'
@@ -69,6 +70,22 @@ it("makes no pairing in a member's terminal when the server lost track of its de
   directory.noteTerminalOwner('term_1', 'mem')
   expect(() => teamPairingCreator(undefined, 'term_1')).toThrow('Open a new terminal')
   expect(teamPairingCreator(undefined, 'term_of_nobody')).toBeUndefined()
+})
+
+it("makes no pairing from inside a chat, the owner's included", () => {
+  const { directory } = teamServer([person('own', 'owner')])
+  const chat = 'claude_0b7c1a52-6f0e-4c7e-9d5b-2f1f4f0c9a11'
+  directory.noteTerminalOwner(chat, 'own')
+  directory.noteTerminalOwner('term_1', 'own')
+  const pairFrom = (chatId: string | undefined, creator?: string) =>
+    runWithActiveRpcCaller(
+      { kind: 'local-cli' },
+      () => teamPairingCreator(creator, 'term_1'),
+      chatId
+    )
+  expect(() => pairFrom(chat)).toThrow('Open a terminal')
+  expect(() => pairFrom(chat, 'own-device')).toThrow('Open a terminal')
+  expect(pairFrom(undefined)).toBeUndefined()
 })
 
 it("refuses the phone of a member's computer, also for calls to another host, and lets an admin's in", async () => {

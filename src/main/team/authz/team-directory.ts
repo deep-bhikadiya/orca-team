@@ -25,6 +25,9 @@ export type TeamDirectoryUser = Pick<
 
 export class TeamDirectory {
   private loaded = false
+  private readonly firstLoad = Promise.withResolvers<void>()
+  /** Settles once the first load lands; before that, a missing person or owner means nothing. */
+  readonly ready = this.firstLoad.promise
   private readonly users = new Map<string, TeamDirectoryUser>()
   private readonly links = new Map<string, Pick<TeamDeviceLink, 'userId' | 'revokedAt'>>()
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
@@ -72,6 +75,7 @@ export class TeamDirectory {
       this.links.set(link.deviceId, { userId: link.userId, revokedAt: link.revokedAt })
     }
     this.loaded = true
+    this.firstLoad.resolve()
     return [...before].filter(([id, access]) => this.accessOf(id) !== access).map(([id]) => id)
   }
 

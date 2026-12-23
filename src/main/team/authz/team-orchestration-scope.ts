@@ -4,7 +4,9 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import type { OrchestrationSubjectKind } from '../../runtime/rpc/methods/orchestration/access/orchestration-method-access'
 import { subjectsOf } from '../../runtime/rpc/methods/orchestration/access/peer-run-access'
+import { WORKER_SETTLED_STATES } from '../../runtime/orchestration/terminal-authority/release/worker-terminal-ownership'
 import { parseOrcaSessionAddress } from '../../../shared/agent-session/identity/orca-session-address'
+import { isStructuredWorkerHandle } from '../../../shared/orchestration/workers/structured-worker-handle'
 import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { agentReach } from './team-named-projects'
@@ -21,6 +23,16 @@ const WHOLE_SERVER: ReadonlySet<string> = new Set([
   'orchestration.reset',
   'orchestration.run',
   'orchestration.runStop'
+])
+/** These also stop every helper under the worker they name. */
+const STOPS_HELPERS: ReadonlySet<string> = new Set([
+  'orchestration.workerStop',
+  'orchestration.workerDockStop'
+])
+/** Stops a worker, or takes a Run from its coordinator, though neither is declared as a write. */
+const DRIVES_UNDECLARED: ReadonlySet<string> = new Set([
+  'orchestration.workerDockStop',
+  'orchestration.runUse'
 ])
 const OTHERS_WORK = "This belongs to another person's session. Ask a team admin for access."
 
@@ -41,6 +53,18 @@ function subjectsNamed(method: RpcMethod | RpcStreamingMethod, params: unknown):
   return Object.entries(fields).flatMap(([field, kind]) =>
     kind ? subjectsOf(params[field]).map((id): Subject => [kind, id]) : []
   )
+}
+
+/** The helpers under a worker, at any depth, that a stop would still reach. */
+function runningHelpers(
+  db: ReturnType<OrcaRuntimeService['getExistingOrchestrationDb']>,
+  dispatchId: string
+): Subject[] {
+  return (db?.listHelperDispatchIds(dispatchId) ?? []).flatMap((id): Subject[] => {
+    const state = db?.getWorkerDispatch(id)?.state
+    const settled = state !== undefined && WORKER_SETTLED_STATES.includes(state)
+    return [...(settled ? [] : [['dispatch', id] as const]), ...runningHelpers(db, id)]
+  })
 }
 
 /** Whether a member may see, or drive, what an id names. One that names nothing here is left to the call. */
@@ -76,11 +100,19 @@ export function workReach(runtime: OrcaRuntimeService, member: WorkReach, drives
     if (!row) {
       return inTheirProject(db?.getRemoteDispatchAttachment(id)?.worktree_id)
     }
+    const { assignee_handle: assignee } = row
+    // Its terminal is a person's own: who started the work may follow it, not type into or stop it.
+    const terminalDecides =
+      drives &&
+      assignee !== null &&
+      isTerminalHandle(assignee) &&
+      !isStructuredWorkerHandle(assignee)
     return (
       inTheirProject(db?.getWorkerDispatch(id)?.worktree_id) &&
-      ((await agent(row.assignee_handle, row.assignee_pane_key, row.assignee_orca_session_id)) ||
-        (await agent(row.creator_handle, row.creator_pane_key, row.creator_orca_session_id)) ||
-        (await run(row.run_id)))
+      ((await agent(assignee, row.assignee_pane_key, row.assignee_orca_session_id)) ||
+        (!terminalDecides &&
+          ((await agent(row.creator_handle, row.creator_pane_key, row.creator_orca_session_id)) ||
+            (await run(row.run_id)))))
     )
   }
   const party = async (address: string): Promise<boolean> => {
@@ -145,8 +177,14 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
     if (method.orchestrationAccess?.collection && named.length === 0 && !lists) {
       throw new TeamAdminError('forbidden', 'Name one of your own runs or sessions.')
     }
-    const reaches = workReach(runtime, member, method.orchestrationAccess?.kind === 'writes')
-    for (const subject of named) {
+    const drives =
+      method.orchestrationAccess?.kind === 'writes' || DRIVES_UNDECLARED.has(method.name)
+    const reaches = workReach(runtime, member, drives)
+    const db = STOPS_HELPERS.has(method.name) ? runtime.getExistingOrchestrationDb() : null
+    const stopped = named.flatMap(([kind, id]) =>
+      kind === 'dispatch' ? runningHelpers(db, id) : []
+    )
+    for (const subject of [...named, ...stopped]) {
       if (!(await reaches(subject))) {
         throw new TeamAdminError('forbidden', OTHERS_WORK)
       }

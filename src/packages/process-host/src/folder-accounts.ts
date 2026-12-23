@@ -80,12 +80,23 @@ function startsUnderAccount({ program, args = [] }: ProcessSpec, helper: string)
   )
 }
 
-export function folderAccountOf(
-  path: string,
-  accounts: FolderAccounts
-): FolderAccounts['folders'][number] | undefined {
-  const real = realPath(path)
-  return accounts.folders.find((entry) => real === entry.path || real.startsWith(`${entry.path}/`))
+type FolderEntry = FolderAccounts['folders'][number]
+
+/** By how the path is written, else by where it leads: a link that someone made in one project must never
+ *  give Git the account of the project it points to. */
+export function folderAccountOf(path: string, accounts: FolderAccounts): FolderEntry | undefined {
+  return innermost(resolve(path), accounts) ?? innermost(realPath(path), accounts)
+}
+
+function innermost(path: string, { folders }: FolderAccounts): FolderEntry | undefined {
+  let found: FolderEntry | undefined
+  for (const entry of folders) {
+    const holds = path === entry.path || path.startsWith(`${entry.path}/`)
+    if (holds && entry.path.length > (found?.path.length ?? 0)) {
+      found = entry
+    }
+  }
+  return found
 }
 
 /** Where the program works: its folder, and those git is pointed at. */

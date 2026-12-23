@@ -1,5 +1,6 @@
 // Orca Team: each person's own account in the server container (ORCA_TEAM_ACCOUNTS=1), and the project
 // folders open to it. Off everywhere else, where all programs run as the server's one account.
+import { join } from 'node:path'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
@@ -7,7 +8,8 @@ import type { TeamProjectFolder } from './team-folder-plan'
 import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
-import { writeFolderAccounts } from './folder-account-list'
+import { listedFolderAccounts, writeFolderAccounts } from './folder-account-list'
+import { KeptFolders, type KeptFolder } from './kept-folders'
 import { AddedAccounts } from './added-accounts'
 import { publishServerTools } from './server-tools'
 import { shareSignIns } from './shared-sign-ins'
@@ -21,6 +23,7 @@ export class TeamAccounts {
   private readonly preparing = new Map<string, Promise<void>>()
   private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
+  private readonly kept: KeptFolders
   private readonly endedAccess: EndedAccess
   private readonly added: AddedAccounts
   private shared: Promise<void> | null = null
@@ -43,6 +46,9 @@ export class TeamAccounts {
       onStopped: deps.onStopped
     })
     this.added = new AddedAccounts(deps.userDataPath, () => this.prepareCodex())
+    this.kept = new KeptFolders(join(deps.userDataPath, 'orca-team', 'kept-folders.json'), () =>
+      listedFolderAccounts(deps.userDataPath)
+    )
     this.folders = new TeamProjectFolders({
       folders: deps.projectFolders,
       accountsFor: (project) =>
@@ -50,6 +56,8 @@ export class TeamAccounts {
           .activeUserIdsFor(project)
           .map((id) => this.uids.get(id))
           .filter((uid) => uid !== undefined),
+      peopleFor: (project) => deps.directory.activeUserIdsFor(project),
+      kept: this.kept,
       listers: () => ({
         all: [...this.uids]
           .filter(([id]) => this.isActive(id) && deps.directory.user(id)?.role !== 'member')
@@ -78,6 +86,11 @@ export class TeamAccounts {
   async openFolders(project: string): Promise<readonly string[]> {
     await this.folders.settled()
     return this.folders.openFor(project)
+  }
+
+  /** Every folder that has or had a project's account, removed projects' included. */
+  keptFolders(): Promise<KeptFolder[]> {
+    return this.kept.load()
   }
 
   /** Resolves once a project's folder is open to its people, also one that was only just made. */

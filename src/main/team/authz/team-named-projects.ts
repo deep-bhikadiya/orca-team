@@ -158,6 +158,23 @@ type Reach = {
   isAnothers: (handle: string) => boolean
 }
 
+/** Whether a chat is on record and not the member's to use. The chat host starts late and may not know it
+ *  yet, so its saved record decides. */
+async function isOutsideReach(
+  sessionId: string,
+  runtime: OrcaRuntimeService,
+  member: Reach
+): Promise<boolean> {
+  const store = await runtime.openAgentSessionRecordStore()
+  const workspace = store.getConversation(sessionId)?.location.workspaceId
+  if (workspace === undefined) {
+    return false
+  }
+  const project = projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
+  // A chat in no project is only its starter's.
+  return project === undefined ? member.terminal(sessionId) !== 'owner' : !member.has(project)
+}
+
 /** Whether a workspace, chat or agent the call names belongs to a project the member doesn't have. One that
  *  resolves to nothing is left to the call, which reports it as missing. */
 export async function namesOtherProject(
@@ -166,8 +183,10 @@ export async function namesOtherProject(
   member: Reach
 ): Promise<boolean> {
   const { has } = member
-  if (chats.some((chat) => projectOfChat(chat) !== undefined && !has(projectOfChat(chat)))) {
-    return true
+  for (const chat of new Set(chats)) {
+    if (!has(projectOfChat(chat)) && (await isOutsideReach(chat, runtime, member))) {
+      return true
+    }
   }
   if (
     pages.some((page) => {
