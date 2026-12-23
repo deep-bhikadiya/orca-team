@@ -45,6 +45,9 @@ function getGitCloneFailureLine(
   scrubbedStderr: string,
   options: { clonePath?: string | null }
 ): string {
+  if (/operation too slow/i.test(scrubbedStderr)) {
+    return 'No data arrived for several minutes, so the clone was stopped. Check the connection of the machine that will hold the repository and try again.'
+  }
   let fallbackLine: string | null = null
 
   for (const rawLine of iterateLinesFromEnd(scrubbedStderr)) {

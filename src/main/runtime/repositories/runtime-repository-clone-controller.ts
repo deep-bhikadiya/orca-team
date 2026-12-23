@@ -8,6 +8,7 @@ import {
 import type { Repo } from '../../../shared/repository/repo-types'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { getGitCloneFailureMessage } from '../../../shared/git/remotes/git-clone-failure-message'
+import type { CloneProgress } from '../../../shared/git/clone/clone-progress'
 import type {
   CloneTargetArgs,
   CloneTargetCheck
@@ -21,6 +22,7 @@ import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-wor
 import { withoutWin32Namespace } from './win32-namespaced-project-path'
 
 import {
+  CLONE_STALL_ENV,
   RepositoryCloneOperations,
   waitForCloneChildTermination,
   type CloneCancelOutcome,
@@ -73,6 +75,10 @@ export class RuntimeRepositoryCloneController {
 
   cancelForDeviceWithOutcome(deviceId: string, operationId: string): Promise<CloneCancelOutcome> {
     return this.cloneOperations.cancelWithOutcome(deviceId, operationId)
+  }
+
+  async progressForDevice(deviceId: string, operationId: string): Promise<CloneProgress | null> {
+    return this.cloneOperations.progressOf(deviceId, operationId)
   }
 
   constructor(private readonly deps: RuntimeRepositoryCloneDependencies) {}
@@ -205,15 +211,16 @@ export class RuntimeRepositoryCloneController {
     }
     try {
       cancellation?.signal.throwIfAborted()
-      await gitExecFileAsync(['clone', '--', trimmedUrl, gitTargetPath], {
+      await gitExecFileAsync(['clone', '--progress', '--', trimmedUrl, gitTargetPath], {
         cwd: trimmedDestination,
         // This checkout has no project owner and must use the host's Git.
         hostGit: true,
         admissionTier: 'interactive',
-        env: promptGuardGitEnv(),
+        env: { ...CLONE_STALL_ENV, ...promptGuardGitEnv() },
         allowTruncatedOutput: true,
         maxBuffer: RUNTIME_CLONE_MAX_ERROR_TAIL_BYTES,
         ...(cancellation ? { signal: cancellation.signal } : {}),
+        onStderr: cancellation?.observeGit,
         observeTreeTermination: (verified) => {
           treeTermination.promise = verified
           treeTermination.settled = false

@@ -4,6 +4,9 @@
 
 - New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
   switch for each member.
+- Cloning on the server now shows its progress, size and speed, and can be cancelled. The window no longer
+  gives up after 10 minutes, so large repositories finish on a slow connection. When nothing arrives for 5
+  minutes, the clone stops and says so.
 
 ## v0.1.8
 

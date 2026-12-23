@@ -9,3 +9,7 @@ export type CloneTargetCheck =
     }
 
 export type CloneTargetArgs = { url: string; destination: string; folderName?: string }
+
+/** A clone that can be cancelled needs a folder of its own making. */
+export const CLONE_TARGET_ALREADY_EXISTS_ERROR =
+  'The clone folder already exists. Choose a different folder name.'

@@ -132,6 +132,26 @@ it('stops the owning device’s stalled Git clone before releasing its destinati
   }
 })
 
+it('shows only the owning device how far Git is, until the clone is over', async () => {
+  const operations = new RepositoryCloneOperations()
+  const print =
+    "process.stderr.write('Receiving objects:  12% (12/99), 1.20 MiB | 140.00 KiB/s\\r')"
+  await operations.run('phone-a', 'clone-a', async ({ observeGit }) => {
+    expect(operations.progressOf('phone-a', 'clone-a')).toBeNull()
+    await execFileCaptureToTermination(process.execPath, ['-e', print], {
+      encoding: 'utf-8',
+      onStderr: observeGit
+    })
+    expect(operations.progressOf('phone-a', 'clone-a')).toEqual({
+      phase: 'Receiving objects',
+      percent: 12,
+      transfer: '1.20 MiB | 140.00 KiB/s'
+    })
+    expect(operations.progressOf('phone-b', 'clone-a')).toBeNull()
+  })
+  expect(operations.progressOf('phone-a', 'clone-a')).toBeNull()
+})
+
 it('keeps a path reserved after cancelling a waiter behind the active clone', async () => {
   const operations = new RepositoryCloneOperations()
   const started = Promise.withResolvers<void>()

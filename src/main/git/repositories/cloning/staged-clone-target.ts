@@ -7,9 +7,9 @@ import {
   cleanupClaimedCloneTarget,
   type ClaimedCloneTarget
 } from './repo-clone-path'
+import { CLONE_TARGET_ALREADY_EXISTS_ERROR } from '../../../../shared/git/clone/clone-target-check'
 
-export const CLONE_TARGET_ALREADY_EXISTS_ERROR =
-  'The clone folder already exists. Choose a different folder name.'
+export { CLONE_TARGET_ALREADY_EXISTS_ERROR }
 
 export class CloneTargetAlreadyExistsError extends Error {
   constructor() {

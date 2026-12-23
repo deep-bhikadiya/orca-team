@@ -1,3 +1,4 @@
+import type { CloneProgress } from '../../../../../../shared/git/clone/clone-progress'
 import { useSubmitAttempt, useFieldError } from '@/components/ui/field-error'
 import React, { useId, useState } from 'react'
 import { Folder } from 'lucide-react'
@@ -10,13 +11,15 @@ import { useTranslate } from '@/i18n/use-translate'
 import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
 import type { CloneFolderOverride } from '../clone-folder/use-clone-folder-override'
 import { CloneFolderNameField } from '../clone-folder/CloneFolderNameField'
+import { CancelCloneButton } from './CancelCloneButton'
 
 type CloneStepProps = {
   cloneUrl: string
   cloneDestination: string
   cloneError: string | null
   cloneFolder?: CloneFolderOverride | null
-  cloneProgress: { phase: string; percent: number } | null
+  cloneProgress: CloneProgress | null
+  onCancelClone?: (() => Promise<void>) | null
   isCloning: boolean
   disableDestinationPicker?: boolean
   runtimeEnvironmentId?: string | null
@@ -36,6 +39,7 @@ export function CloneStep({
   cloneError,
   cloneFolder,
   cloneProgress,
+  onCancelClone,
   isCloning,
   disableDestinationPicker = false,
   runtimeEnvironmentId,
@@ -236,7 +240,10 @@ export function CloneStep({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] text-muted-foreground">
               <span>{cloneProgress.phase}</span>
-              <span>{cloneProgress.percent}%</span>
+              <span className="tabular-nums">
+                {cloneProgress.transfer ? `${cloneProgress.transfer.replace(' | ', ' · ')} · ` : ''}
+                {cloneProgress.percent}%
+              </span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
               <div
@@ -246,6 +253,8 @@ export function CloneStep({
             </div>
           </div>
         )}
+
+        {isCloning && onCancelClone && <CancelCloneButton onCancel={onCancelClone} />}
       </div>
     </>
   )

@@ -60,6 +60,7 @@ export type RuntimeRepositoryCommandSurface = {
   cloneRepoForDevice: RuntimeRepositoryCloneController['cloneForDevice']
   cancelRepoCloneForDevice: RuntimeRepositoryCloneController['cancelForDevice']
   cancelRepoCloneForDeviceWithOutcome: RuntimeRepositoryCloneController['cancelForDeviceWithOutcome']
+  repoCloneProgressForDevice: RuntimeRepositoryCloneController['progressForDevice']
   checkCloneTarget: RuntimeRepositoryCloneController['checkTarget']
   showRepo: RuntimeRepositorySettingsController['show']
   setRepoBaseRef: RuntimeRepositorySettingsController['setBaseRef']
@@ -202,6 +203,7 @@ export function installRuntimeRepositoryCommandSurface(
     },
     cancelRepoCloneForDevice: clones.cancelForDevice.bind(clones),
     cancelRepoCloneForDeviceWithOutcome: clones.cancelForDeviceWithOutcome.bind(clones),
+    repoCloneProgressForDevice: clones.progressForDevice.bind(clones),
     checkCloneTarget: clones.checkTarget.bind(clones),
     showRepo: settings.show.bind(settings),
     setRepoBaseRef: settings.setBaseRef.bind(settings),
