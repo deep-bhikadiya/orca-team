@@ -13,6 +13,8 @@ export type StructuredAgentSessionTurnCompletionListener = (edge: AgentSessionAt
 export type StructuredAgentSessionTurnCompletionFeedOwner = {
   activate: () => () => void
   subscribe: (listener: StructuredAgentSessionTurnCompletionListener) => () => void
+  /** Orca Team: for a tab that came only after its question. */
+  tellAgain: (edge: AgentSessionAttentionEdge) => void
 }
 
 const RECONNECT_MAX_DELAY_MS = 5_000
@@ -221,6 +223,7 @@ function createOwner(target: RuntimeClientTarget, key: string): OwnedTurnComplet
         flush()
       }
     },
+    tellAgain: deliver,
     stop: () => {
       stop()
       listeners.clear()
@@ -245,7 +248,8 @@ export function getStructuredAgentSessionTurnCompletionFeed(
   }
   return {
     activate: () => acquire().activate(),
-    subscribe: (listener) => acquire().subscribe(listener)
+    subscribe: (listener) => acquire().subscribe(listener),
+    tellAgain: (edge) => acquire().tellAgain(edge)
   }
 }
 

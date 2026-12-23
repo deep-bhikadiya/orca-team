@@ -1,6 +1,5 @@
 // Orca Team: turns on the team layer for `orca serve` when ORCA_TEAM_MODE=1. Off, nothing changes.
 import { setHookPaneAccounts } from './accounts/hook-transcripts'
-import { setTeamAutomationRecorder } from './attribution/team-automations'
 import type { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
@@ -9,14 +8,20 @@ import { TeamRoleService } from './admin/team-role-service'
 import { TeamPersonViews, setTeamPersonViews } from './views/team-person-views'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
-import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attribution'
+import { setTeamSessionEnv } from './attribution/team-attribution'
+import { recordTeamStarts } from './attribution/team-start-records'
 import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
+import { setProjectChats } from './accounts/project-chats'
 import { setProviderLaunchAccount } from './accounts/provider-account'
 import { providerLaunchForPerson } from './accounts/provider-launch'
 import { setReadyFolder } from './accounts/ready-folder'
 import { TeamAccounts } from './accounts/team-accounts'
+import { setConversationAccounts } from './authz/team-adoption'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
+import { restoreChatWriters, setChatWriterServer } from './github/chat-writer'
+import { chatGithubEnv, writeChatGitFile } from './github/go-between-config'
+import { startProjectGithub } from './github/start-project-github'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
@@ -25,6 +30,7 @@ import { setTeamHttpHandler } from './http/team-http-registry'
 import { TEAM_TRUSTED_PROXIES_ENV, parseTrustedProxies } from './http/team-trusted-proxies'
 import { TeamStoreWorkerClient } from './store/team-store-client'
 import type { TeamStoreRemote } from './store/team-store-ops'
+import { projectOfChat } from './authz/team-named-projects'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { join } from 'node:path'
@@ -53,7 +59,9 @@ export function startOrcaTeamMode(
     | 'reconnectTeamMembers'
     | 'teamProjectName'
     | 'terminalOfPane'
+    | 'projectOfTerminal'
     | 'listTeamProjectFolders'
+    | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
     | 'pairedDevice'
   >,
@@ -90,10 +98,17 @@ export function startOrcaTeamMode(
     }
   }
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
-  const directory = new TeamDirectory()
+  const directory = new TeamDirectory((handle) => rpc.projectOfTerminal(handle))
   const notices = new TeamAccessNotices()
   setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
+  setChatWriterServer({
+    save: async (writer) => {
+      await store.recordChatWriter(writer)
+      await writeChatGitFile(writer.sessionId, writer.userId)
+    },
+    projectOf: projectOfChat
+  })
   const serverAccounts = areTeamAccountsEnabled(env)
     ? new TeamAccounts({
         store,
@@ -101,7 +116,8 @@ export function startOrcaTeamMode(
         projectFolders: () => rpc.listTeamProjectFolders(),
         userDataPath,
         onStopped: (userId, work) =>
-          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project))
+          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project)),
+        onFolderOpened: (project) => rpc.rescanTeamProject(project)
       })
     : undefined
   const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
@@ -114,7 +130,13 @@ export function startOrcaTeamMode(
     setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
-    setReadyFolder((folder) => serverAccounts.readyFolder(folder))
+    setReadyFolder((folder, account) => serverAccounts.readyFolder(folder, account))
+    setProjectChats({
+      projectOf: projectOfChat,
+      accountFor: (project) => serverAccounts.chatAccount(project),
+      githubEnv: chatGithubEnv
+    })
+    setConversationAccounts((userId) => serverAccounts.transcriptAccountsOf(userId))
     setHookPaneAccounts((paneKey) => {
       const handle = rpc.terminalOfPane(paneKey)
       const person = handle ? directory.terminalOwner(handle) : undefined
@@ -178,31 +200,19 @@ export function startOrcaTeamMode(
     roles,
     github,
     serverAccounts,
+    repositories:
+      serverAccounts &&
+      startProjectGithub({
+        store,
+        directory,
+        github,
+        accounts: serverAccounts,
+        projectFolders: () => rpc.listTeamProjectFolders()
+      }),
     ownerSetupCode: () => service.ownerSetupCode()
   })
   logOwnerSetupCode(service, address ?? null)
-  setTeamAutomationRecorder((handle, userId) => {
-    directory.noteTerminalOwner(handle, userId, true)
-    store
-      .recordTerminalOwner({ handle, userId, replace: true })
-      .catch((error: unknown) => console.warn('[team] could not record an automation:', error))
-  })
-  setTeamStartRecorder((person, handle) => {
-    if (handle) {
-      directory.noteTerminalOwner(handle, person.id)
-      store
-        .recordTerminalOwner({ handle, userId: person.id })
-        .catch((error: unknown) => console.warn('[team] could not record a terminal owner:', error))
-    }
-    store
-      .appendAudit({
-        actorUserId: person.id,
-        action: 'terminal.started',
-        targetType: 'user',
-        targetId: person.id
-      })
-      .catch((error: unknown) => console.warn('[team] could not record a terminal start:', error))
-  })
+  recordTeamStarts(directory, store)
   return true
 }
 
@@ -233,18 +243,22 @@ export async function reloadTeamDirectory(
     | 'listProjectAccess'
     | 'listTerminalOwners'
     | 'listSessionAccess'
+    | 'listChatWriters'
     | 'permissionsForRole'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants, admin, member] = await Promise.all([
+  const [users, links, projects, owners, grants, writers, admin, member] = await Promise.all([
     store.listUsers(true),
     store.listDevices(),
     store.listProjectAccess(),
     store.listTerminalOwners(),
     store.listSessionAccess(),
+    store.listChatWriters(),
     store.permissionsForRole('admin'),
     store.permissionsForRole('member')
   ])
+  // First, so nobody asks who wrote in a chat before the saved answer is there.
+  restoreChatWriters(writers)
   return directory.replace(users, links, projects, { owners, grants }, { admin, member })
 }
 

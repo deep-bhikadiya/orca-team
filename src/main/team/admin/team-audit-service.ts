@@ -61,7 +61,16 @@ export async function listTeamActivity(
 }
 
 // Only what the sentences need: entries also hold terminal handles, and may hold more later.
-const SHOWN_DETAIL = new Set(['role', 'to', 'level', 'projectId', 'login', 'permission', 'allowed'])
+const SHOWN_DETAIL = new Set([
+  'role',
+  'to',
+  'level',
+  'projectId',
+  'login',
+  'repository',
+  'permission',
+  'allowed'
+])
 
 function detailOf(detail: unknown): Record<string, unknown> {
   return typeof detail === 'object' && detail !== null

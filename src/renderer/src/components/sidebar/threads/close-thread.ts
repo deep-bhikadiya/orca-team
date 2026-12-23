@@ -33,6 +33,7 @@ import {
   resolveThreadTerminal,
   verifyThreadTerminal
 } from './thread-terminal-target'
+import { findTeamChat } from '../../team-sessions/team-terminals'
 import type { PendingClose, SavedThread, SidebarThread } from './thread-record'
 
 function waitForClose(open: () => boolean) {
@@ -173,7 +174,9 @@ export async function prepareThreadClose(
         }
         if (tabId || retired) {
           const originalTab = tabId ?? resolveStructuredSessionHostTabId(chat)
-          const closeTab = () =>
+          // A team server leaves the agent of a closed tab running; its retired close stops it.
+          const team = !retired && (await findTeamChat(target, chat))
+          const closeTab = (stopsAgent = retired) =>
             callRuntimeRpc<RuntimeMobileSessionTabCloseResult>(
               target,
               'session.tabs.close',
@@ -181,20 +184,21 @@ export async function prepareThreadClose(
                 worktree: toRuntimeWorktreeSelector(workspace),
                 tabId: originalTab,
                 reason: 'user',
-                ...(retired ? { retiredChatSessionId: chat } : {})
+                ...(stopsAgent ? { retiredChatSessionId: chat } : {})
               },
-              { ...options, beforeSend: retired ? beforeSend : send }
+              // The second close of a team chat follows the first, which already changed the tab.
+              { ...options, ...(retired ? { beforeSend } : stopsAgent ? {} : { beforeSend: send }) }
             )
+          // A delegated or refused close can also return closed: true.
+          const confirmed = (result: RuntimeMobileSessionTabCloseResult | null, stops = retired) =>
+            result?.closed === true &&
+            result.retirementConfirmed === true &&
+            !result.refused &&
+            (!stops || result.agentStopped === true)
           const result = remote
             ? await closeTab()
-            : await withLocalSessionTabCloseOwner(workspace, originalTab, closeTab)
-          // A delegated or refused close can also return closed: true.
-          if (
-            result?.closed !== true ||
-            result.retirementConfirmed !== true ||
-            result.refused ||
-            (retired && result.agentStopped !== true)
-          ) {
+            : await withLocalSessionTabCloseOwner(workspace, originalTab, () => closeTab())
+          if (!confirmed(result) || (team && !confirmed(await closeTab(true), true))) {
             return false
           }
         } else {

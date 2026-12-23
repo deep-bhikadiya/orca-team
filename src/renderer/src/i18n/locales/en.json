@@ -3619,7 +3619,13 @@
         "adminOn": "{{actor}} turned on for admins: {{permission}}",
         "adminOff": "{{actor}} turned off for admins: {{permission}}",
         "memberOn": "{{actor}} turned on for members: {{permission}}",
-        "memberOff": "{{actor}} turned off for members: {{permission}}"
+        "memberOff": "{{actor}} turned off for members: {{permission}}",
+        "repositoryLinked": "{{actor}} linked {{repository}} to {{project}}",
+        "repositoryUnlinked": "{{actor}} unlinked {{repository}} from {{project}}",
+        "repositoryPushed": "{{actor}} pushed to {{repository}} from {{project}}",
+        "repositoryChanged": "{{actor}} changed {{repository}} on GitHub from {{project}}: {{what}}",
+        "chatApproved": "{{actor}} approved what an agent asked for in a chat of {{project}}",
+        "chatDeleted": "{{actor}} deleted a chat of {{project}}"
       },
       "noInvites": "Nobody is waiting to join.",
       "roles": {
@@ -36415,20 +36421,18 @@
       "sharedControl": "{{name}}’s session · You can type",
       "share": "Share with a Teammate…"
     },
-    "chat": {
-      "readOnly": "This is {{name}}’s chat. You can read it.",
-      "askToShare": "To write here, ask a team admin to share this chat with you.",
-      "startOwn": "Start your own chat"
+    "chatClosed": {
+      "title": "Chat closed for everyone in this project",
+      "description": "If its agent is working, it keeps going, and the tab comes back when it needs an answer. You can also open the chat again from Agent Session History.",
+      "reopen": "Open Again"
     },
     "share": {
       "title": "Share “{{session}}”",
       "description": "Only the person who started it, the owner and admins can use a session until you share it.",
-      "chatDescription": "Everyone with this project can read this chat. Its agent works with the projects and accounts of the person who started it, so let only people you trust type in it.",
       "empty": "There is nobody else to share it with.",
       "needsProject": "Give them this project first",
       "accessFor": "Access for {{name}}",
       "none": "No access",
-      "read": "Can read",
       "view": "Can view",
       "control": "Can type"
     },
@@ -36438,6 +36442,21 @@
       "search": "Search people",
       "always": "{{role}} · always has access",
       "menu": "People"
+    },
+    "projectGithub": {
+      "title": "GitHub repositories of {{name}}",
+      "description": "Link the repositories this project works with. Git here then uses the GitHub account of the person who asks for something: whoever clicks Push, or wrote the last message in a chat. Nothing can be pushed to a repository that is not linked, and it can only be read if it is public.",
+      "empty": "This project has no GitHub repository yet. Add one as a Git remote, then link it here.",
+      "readOnly": "Read only",
+      "allowPush": "Allow pushing",
+      "linkedBy": "Linked by {{person}}",
+      "linked": "Linked",
+      "unlink": "Unlink",
+      "found": "Not linked · remote {{remote}}",
+      "foundSubmodule": "Not linked · submodule",
+      "link": "Link",
+      "askAdmin": "Ask a team admin to link more repositories or to unlink one.",
+      "menu": "GitHub repositories"
     }
   }
 }

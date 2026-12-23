@@ -1,3 +1,4 @@
+import { chatBlocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
@@ -29,10 +30,11 @@ export function decodeDroidTranscriptLine(
   const content = Array.isArray(message.content)
     ? message.content.filter((part) => asRecord(part)?.type !== 'thinking')
     : message.content
-  const blocks = claudeContentBlocks(content).map((block) => {
+  const saved = claudeContentBlocks(content).map((block) => {
     const shell = block.type === 'tool-result' ? droidShellResult(block.output) : null
     return shell ? { ...block, output: shell.stdout } : block
   })
+  const blocks = role === 'user' ? chatBlocksWithoutPromptWriter(saved) : saved
   if (blocks.length === 0) {
     return null
   }

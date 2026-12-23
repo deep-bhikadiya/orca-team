@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { setStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { createQueuedMessageTestRig } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from '../../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
+import { TeamDirectory, setActiveTeamDirectory } from '../../../../team/authz/team-directory'
 import { OrcaRuntimeService } from '../../../orca-runtime'
 import { finishRetiredChatClose } from './finish-retired-chat-close'
 
@@ -45,10 +46,17 @@ it('only confirms a retired chat once its provider exits and preserves a reopene
     })
     expect(rig.store.getConversation(id)?.ownerObservation.claimStatus).toBe('released')
     await expect(retry()).resolves.toMatchObject({ agentStopped: true })
+    // On a team server the chat runs on without its tab, until this ends it.
+    await rig.host.setSessionTabVisibility(id, false, undefined, { background: true })
+    await expect(retry()).resolves.toMatchObject({ refused: true })
+    setActiveTeamDirectory(new TeamDirectory())
+    await expect(retry()).resolves.toMatchObject({ agentStopped: true })
+    expect(rig.store.isSessionExplicitlyClosed(id)).toBe(true)
     await rig.host.setSessionTabVisibility(id, true, 'agent-chat-tab-v1-new')
     await expect(retry()).resolves.toMatchObject({ refused: true })
     expect(rig.host.getSessionTabId(id)).toBe('agent-chat-tab-v1-new')
   } finally {
+    setActiveTeamDirectory(null)
     setStructuredAgentSessionHost(null)
     await rig.dispose()
   }

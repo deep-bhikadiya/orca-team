@@ -60,3 +60,10 @@ export function ensureProjectAccount(db: SyncDatabase, projectId: string, now: n
     return uid
   })
 }
+
+export function listProjectAccounts(db: SyncDatabase): { projectId: string; uid: number }[] {
+  return db
+    .prepare('SELECT project_id, uid FROM project_accounts ORDER BY uid')
+    .all()
+    .map((row) => ({ projectId: String(row.project_id), uid: Number(row.uid) }))
+}

@@ -1,6 +1,7 @@
 import { ownRetainedString } from '../../../shared/text/own-retained-string'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { withoutNativeChatVisualDirectiveLines } from '../../../shared/native-chat/visuals/native-chat-visual-directive'
+import { titleWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 
 const SESSION_TITLE_TEXT_LIMIT = 96
@@ -37,7 +38,8 @@ export function extractContentText(value: unknown): string | null {
 }
 
 export function normalizeTitleText(value: string): string | null {
-  return finalizeNormalizedText(normalizeStringText(value, SESSION_TITLE_TEXT_LIMIT))
+  const title = titleWithoutPromptWriter(value)
+  return finalizeNormalizedText(normalizeStringText(title, SESSION_TITLE_TEXT_LIMIT))
 }
 
 /** A name the user typed (a rename), so harness markup in it is their text rather than a hidden block. */
@@ -45,28 +47,30 @@ export function normalizeExplicitTitleText(value: string): string | null {
   return finalizeNormalizedText(normalizeStringText(value, SESSION_TITLE_TEXT_LIMIT, false), false)
 }
 
-/** Remove assistant visual directives from each part before folding preview lines. */
+/** Remove assistant visual directives from each part before folding preview lines. With no role, `value` is
+ *  as the agent saved it, so Orca's line about its writer goes too. */
 export function extractPreviewContentText(value: unknown, role?: string): string | null {
-  return normalizeContentText(value, SESSION_PREVIEW_TEXT_LIMIT, role === 'assistant')
+  const source = role ? (text: string) => previewSource(text, role) : titleWithoutPromptWriter
+  return normalizeContentText(value, SESSION_PREVIEW_TEXT_LIMIT, source)
 }
 
 export function normalizePreviewText(value: string, role?: string): string | null {
   return finalizeNormalizedText(
-    normalizeStringText(previewSource(value, role === 'assistant'), SESSION_PREVIEW_TEXT_LIMIT)
+    normalizeStringText(previewSource(value, role), SESSION_PREVIEW_TEXT_LIMIT)
   )
 }
 
-function previewSource(text: string, dropVisualLines: boolean): string {
-  return dropVisualLines ? withoutNativeChatVisualDirectiveLines(text) : text
+function previewSource(text: string, role?: string): string {
+  return role === 'assistant' ? withoutNativeChatVisualDirectiveLines(text) : text
 }
 
 function normalizeContentText(
   value: unknown,
   limit: number,
-  dropVisualLines = false
+  source: (text: string) => string = titleWithoutPromptWriter
 ): string | null {
   if (typeof value === 'string') {
-    return finalizeNormalizedText(normalizeStringText(previewSource(value, dropVisualLines), limit))
+    return finalizeNormalizedText(normalizeStringText(source(value), limit))
   }
   if (!Array.isArray(value)) {
     return null
@@ -79,7 +83,7 @@ function normalizeContentText(
       continue
     }
     appendInterPartSpace(builder)
-    appendNormalizedString(builder, previewSource(text, dropVisualLines))
+    appendNormalizedString(builder, source(text))
     if (builder.truncated) {
       break
     }

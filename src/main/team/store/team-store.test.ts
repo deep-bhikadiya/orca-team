@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { migrateSqliteSchema } from '../../sqlite/sqlite-schema-write-floor'
 import SyncDatabase from '../../sqlite/sync-database'
+import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
 import { TEAM_STORE_SCHEMA_VERSION, TeamStore, teamStoreFile } from './team-store'
 import { closeTeamStores, handleTeamStoreRequest } from './team-store-worker-entry'
 
@@ -48,6 +50,22 @@ describe('TeamStore', () => {
     expect(['a', 'b', 'a'].map((id) => store.ensureProjectAccount(id))).toEqual([
       30_001, 30_002, 30_001
     ])
+    expect(store.listProjectAccounts()).toEqual([
+      { projectId: 'a', uid: 30_001 },
+      { projectId: 'b', uid: 30_002 }
+    ])
+  })
+
+  it("keeps each chat's last writer, also when that is nobody", () => {
+    const store = open()
+    const owner = store.createUser({ email: 'o@example.com', displayName: 'O', role: 'owner' })
+    store.recordChatWriter({ sessionId: 'a', userId: owner.id })
+    store.recordChatWriter({ sessionId: 'b', userId: owner.id })
+    store.recordChatWriter({ sessionId: 'b', userId: null })
+    expect(store.listChatWriters()).toEqual([
+      { sessionId: 'a', userId: owner.id },
+      { sessionId: 'b', userId: null }
+    ])
   })
 
   it('opens beside an existing profile without touching its files, and reopens idempotently', () => {
@@ -73,6 +91,48 @@ describe('TeamStore', () => {
     expect(readFileSync(join(userData, 'orca-data.json'), 'utf8')).toBe('{"keep":true}')
     expect(readFileSync(join(userData, 'pairing', 'devices.json'), 'utf8')).toBe('[1]')
     expect(readdirSync(userData).sort()).toEqual(['orca-data.json', 'orca-team', 'pairing'])
+  })
+
+  it('keeps linked repositories in a file that v0.1.10 made and still writes after going back', () => {
+    const path = join(tempDir(), 'team.db')
+    const v0110 = <T>(work: (db: SyncDatabase, access: string) => T): T => {
+      const db = new SyncDatabase(path)
+      try {
+        return work(db, migrateSqliteSchema(db, TEAM_STORE_MIGRATIONS.slice(0, 5)))
+      } finally {
+        db.close()
+      }
+    }
+    const addUser = (id: string) => (db: SyncDatabase, access: string) => {
+      db.prepare(
+        `INSERT INTO users (id, email, display_name, role, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'member', 'active', 1, 1)`
+      ).run(id, `${id}@x.io`, id)
+      return access
+    }
+    expect(v0110(addUser('mia'))).toBe('current')
+
+    const link = {
+      projectId: 'app',
+      repoId: 7,
+      linkedAs: 'example/old',
+      canPush: false,
+      addressStart: null,
+      addedBy: 'mia'
+    }
+    const store = TeamStore.open(path, () => now)
+    store.linkProjectRepository({ ...link, fullName: 'example/old' })
+    store.linkProjectRepository({ ...link, fullName: 'example/app', canPush: true })
+    store.linkProjectRepository({ ...link, repoId: 8, fullName: 'example/docs' })
+    store.dispose()
+    expect(v0110(addUser('tom'))).toBe('newer')
+
+    const again = open(path)
+    again.unlinkProjectRepository('app', 8)
+    expect(again.listProjectRepositories()).toEqual([
+      { ...link, fullName: 'example/app', canPush: true, addedAt: now }
+    ])
+    expect(again.listUsers().map(({ id }) => id)).toEqual(['mia', 'tom'])
   })
 
   it('refuses a file a newer build wrote with a raised write floor', () => {

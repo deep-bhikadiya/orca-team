@@ -272,7 +272,7 @@ async function gitExecFileAsyncUnlocked(
 }
 
 export function gitExecFileAsync(args: string[], callerOptions: GitExecOptions) {
-  const options = withTeamGitEnv(args, routeLocalGitOptions(callerOptions))
+  const { options, endTeamGit } = withTeamGitEnv(args, routeLocalGitOptions(callerOptions))
   try {
     // Before the fetch-head lock reads the git dir over 9P, which could boot the distro (E9).
     assertWslBridgePathOnline(options.cwd)
@@ -302,9 +302,11 @@ export function gitExecFileAsync(args: string[], callerOptions: GitExecOptions) 
     if (terminationState.current) {
       void terminationState.current.then(releaseMutation)
       void terminationState.current.then(releaseRefMutation)
+      void terminationState.current.then(endTeamGit)
     } else {
       releaseMutation()
       releaseRefMutation()
+      endTeamGit()
     }
   })
 }

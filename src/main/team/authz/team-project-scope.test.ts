@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { nativeChatScratchFolderFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
+import { initOrcaProfilePaths } from '../../orca-profiles/profile-storage-paths'
 import type { RpcMethod } from '../../runtime/rpc/core'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import type { TeamUser } from '../store/team-store-types'
@@ -121,12 +124,72 @@ describe('team project scope', () => {
         { projects: [], selectors: [selector], chats: [], pages: [], agents: [] },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
         runtime as unknown as Parameters<typeof namesOtherProject>[1],
-        { has: (project) => project === 'repo-a', terminal: () => null, isAnothers: () => false }
+        { has: (project) => project === 'repo-a', terminal: () => null }
       )
     expect(await reaches('path:/w/a')).toBe(false)
     expect(await reaches('path:/w/b')).toBe(true)
     expect(await reaches('branch:main')).toBe(true)
     expect(await reaches('name:gone')).toBe(false)
+  })
+
+  it("counts a chat's scratch folder as the chat's project", async () => {
+    installFakeAppEnvironment({ getPath: () => '/data' })
+    initOrcaProfilePaths()
+    const chats = [
+      { sessionId: 'chat-a', location: { workspaceId: 'repo-a::/w/a' } },
+      { sessionId: 'chat-b', location: { workspaceId: 'repo-b::/w/b' } }
+    ]
+    const runtime = {
+      showManagedWorktree: async () => {
+        throw new Error('selector_not_found')
+      },
+      openAgentSessionRecordStore: async () => ({
+        listConversations: () => chats,
+        getConversation: (id: string) => chats.find(({ sessionId }) => sessionId === id) ?? null
+      })
+    }
+    const reaches = (chat: string): Promise<boolean> =>
+      namesOtherProject(
+        namedInCall('files.read', {
+          worktree: `path:${nativeChatScratchFolderFor('/data', chat)}`
+        }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace and the chat records are read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        { has: (project) => project === 'repo-a', terminal: () => null }
+      )
+    expect(await reaches('chat-a')).toBe(false)
+    expect(await reaches('chat-b')).toBe(true)
+    expect(await reaches('deleted-chat')).toBe(true)
+  })
+
+  it('looks up a chat the server has not loaded yet in its saved record', async () => {
+    const workspaces: Record<string, string> = {
+      'chat-a': 'repo-a::/w/a',
+      'chat-b': 'repo-b::/w/b',
+      'chat-loose': 'global-floating-terminal',
+      'chat-loose-mine': 'global-floating-terminal'
+    }
+    const runtime = {
+      openAgentSessionRecordStore: async () => ({
+        getConversation: (id: string) =>
+          workspaces[id] ? { location: { workspaceId: workspaces[id] } } : null
+      })
+    }
+    const reaches = (sessionId: string): Promise<boolean> =>
+      namesOtherProject(
+        namedInCall('agentSession.history', { sessionId }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the saved record is read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        {
+          has: (project) => project === 'repo-a',
+          terminal: (chat) => (chat === 'chat-loose-mine' ? 'owner' : null)
+        }
+      )
+    expect(await reaches('chat-a')).toBe(false)
+    expect(await reaches('chat-b')).toBe(true)
+    expect(await reaches('chat-loose')).toBe(true)
+    expect(await reaches('chat-loose-mine')).toBe(false)
+    expect(await reaches('chat-unknown')).toBe(false)
   })
 
   it('refuses a member any call that names a project they were not granted', () => {
@@ -153,8 +216,7 @@ describe('team project scope', () => {
       (pages[id] ? { workspaceId: pages[id] } : null) as never
     const member = {
       has: (project?: string) => project === 'repo-a',
-      terminal: () => null,
-      isAnothers: () => false
+      terminal: () => null
     }
     const reaches = (page: string) =>
       namesOtherProject(namedInCall('browser.screenshot', { page }), runtime, member)

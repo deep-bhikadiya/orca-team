@@ -8,6 +8,7 @@ import {
   hasEditorFrameFlush,
   runAfterEditorFramesFlush
 } from '../../editor/save/flush/editor-pending-flush'
+import { teamChatClosedNotice } from '../../team-sessions/team-chat-closed-notice'
 import { closeTerminalTab } from './terminal-tab-actions'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { closeWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-close'
@@ -69,7 +70,9 @@ export function useTerminalBulkCloseActions(
           continue
         }
         if (unifiedTab?.contentType === 'agent-session') {
+          const tellClosed = teamChatClosedNotice(unifiedTab)
           state.closeUnifiedTab(unifiedTab.id)
+          tellClosed()
           continue
         }
         if ((state.tabsByWorktree[activeWorktreeId] ?? []).some((tab) => tab.id === id)) {

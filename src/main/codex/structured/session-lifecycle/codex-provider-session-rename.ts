@@ -22,6 +22,7 @@ import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { CODEX_SHORT_LIVED_PROBE_APP_SERVER_ARGS } from '../../../codex-cli/codex-read-only-app-server-args'
+import { readyChatConversation } from '../../../team/accounts/chat-conversation'
 import type { CodexSession } from './codex-structured-session-state'
 
 export type CodexProviderInvocationDeps = CodexStructuredInvocationDeps & {
@@ -151,7 +152,7 @@ export async function runCodexProviderAppServer<T>(
       args: [...prefixArgs, ...args, ...CODEX_SHORT_LIVED_PROBE_APP_SERVER_ARGS],
       cwd,
       cliPath: command,
-      env: { ...env, CODEX_HOME: codexHome },
+      env: { ...env, CODEX_HOME: codexHome, ...(await readyChatConversation(record, cwd)) },
       envToDelete: [NATIVE_CHAT_SCRATCH_DIR_ENV, LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV],
       ...session
     },

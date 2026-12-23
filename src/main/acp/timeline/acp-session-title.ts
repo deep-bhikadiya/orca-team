@@ -1,4 +1,5 @@
 import { normalizeAgentSessionConversationName } from '../../../shared/agent-session/conversation-naming/agent-session-conversation-name'
+import { titleWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import type { AgentSessionUserNameExpectation } from '../../runtime/agent-session/records/agent-session-record-conversation-name'
 import type { ContentBlock, SessionUpdate } from '../generated/acp-protocol.generated'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
@@ -95,7 +96,9 @@ export class AcpSessionTitleTracker {
       }
       return
     }
-    const normalized = normalizeAgentSessionConversationName(update.title)
+    const normalized = normalizeAgentSessionConversationName(
+      titleWithoutPromptWriter(update.title ?? '')
+    )
     if (normalized === null) {
       return
     }

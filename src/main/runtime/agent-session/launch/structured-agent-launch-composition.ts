@@ -26,6 +26,7 @@ import {
   sealStructuredLaunchChildAsync,
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../environment/structured-session-child-env'
+import { withPromptWriterInstructions } from '../../../team/attribution/prompt-writers'
 import { handOverChatConversation } from '../../../team/accounts/chat-conversation'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -189,6 +190,7 @@ async function composedPart<L>(
   const refresh = sources.refreshAfterMissingProgram
   const readOnly = sources.readOnlySession?.(record.sessionId) ?? null
   const toolFree = toolFreeSession(readOnly)
+  const eachStart = definition.instructionsEachStart
   const basis: StructuredAgentLaunchBasis = {
     record,
     start,
@@ -203,19 +205,14 @@ async function composedPart<L>(
       readOnly ? null : ((await sources.prepareVisuals?.(record.sessionId)) ?? null)
     ),
     // A launch asks once; the section is the first call's.
-    instructions: (() => {
-      let read: Promise<string | null> | null = null
-      return (linkedSkills: string | null = null) =>
-        (read ??= (async () =>
-          sources.resolveInstructions
-            ? sources.resolveInstructions(
-                record,
-                await launchDirectory(),
-                linkedSkills,
-                definition.instructionsEachStart
-              )
-            : linkedSkills)())
-    })(),
+    instructions: once(async (linked: string | null = null) =>
+      withPromptWriterInstructions(
+        definition.agent,
+        sources.resolveInstructions
+          ? await sources.resolveInstructions(record, await launchDirectory(), linked, eachStart)
+          : linked
+      )
+    ),
     // A read-only session gets none: Look around keeps every tool off.
     toolServers: once(async (relays: boolean = false) => {
       const cwd = await launchDirectory()

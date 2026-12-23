@@ -19,16 +19,8 @@ def inside(path):
 def account(pid):
     with open(f'/proc/{pid}/status') as status:
         fields = dict(line.split(':', 1) for line in status)
-    return int(fields['Uid'].split()[0]), int(fields['PPid']), fields['State'].strip()[0]
-def left_behind(pid):
-    while True:
-        uid, parent, _ = account(pid)
-        if uid != me:
-            return pid == 1
-        pid = parent
+    return int(fields['Uid'].split()[0]), fields['State'].strip()[0]
 def uses(pid):
-    if not folders:
-        return '/' if left_behind(pid) else None
     for task in os.listdir(f'/proc/{pid}/task'):
         at = f'/proc/{pid}/task/{task}'
         found = inside(os.readlink(at + '/cwd')) or inside(os.readlink(at + '/root'))
@@ -64,7 +56,7 @@ for _ in range(200):
         if int(pid) == os.getpid():
             continue
         try:
-            uid, _, state = account(pid)
+            uid, state = account(pid)
             if uid != me or state in 'ZX':
                 continue
             try:
@@ -104,14 +96,6 @@ export async function stopInFolders(
   }
 }
 
-/** Ends what outlived the work it was started for, such as a program that a Git hook left running. */
-export async function stopLeftBehind(
-  account: number,
-  run: AccountCommand = runAccountCommand
-): Promise<void> {
-  await runStop(account, [], run)
-}
-
 export async function stopAccount(
   account: number,
   run: AccountCommand = runAccountCommand
@@ -137,14 +121,12 @@ export type StoppedTeamWork = { key: string; project: string }
 /** Remembers what is left to stop, so a failure is tried again rather than forgotten. */
 export class EndedAccess {
   private readonly folders = new Map<string, Map<string, string | null>>()
-  private readonly leftBehind = new Set<string>()
   private readonly stopped = new Set<string>()
 
   constructor(
     private readonly deps: {
       people: ReadonlyMap<string, number>
       isActive: (userId: string) => boolean
-      projectAccounts: ReadonlyMap<string, number>
       onStopped: (userId: string, work: readonly StoppedTeamWork[]) => void
       run?: AccountCommand
     }
@@ -157,9 +139,6 @@ export class EndedAccess {
           const own = this.folders.get(userId) ?? new Map<string, string | null>()
           this.folders.set(userId, own.set(path, project))
         }
-      }
-      if (project !== null && lost) {
-        this.leftBehind.add(project)
       }
     }
     await this.finish()
@@ -198,13 +177,6 @@ export class EndedAccess {
         }
       }
       this.folders.delete(userId)
-    }
-    for (const project of this.leftBehind) {
-      const account = this.deps.projectAccounts.get(project)
-      if (account !== undefined) {
-        await stopLeftBehind(account, this.deps.run)
-      }
-      this.leftBehind.delete(project)
     }
   }
 }

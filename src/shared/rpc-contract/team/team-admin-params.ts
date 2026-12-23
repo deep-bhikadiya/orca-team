@@ -56,6 +56,16 @@ export const TeamProjectListParams = lazyZodSchema(() =>
   z.object({ userId: z.string().min(1).max(64).optional() })
 )
 
+export const TeamProjectGithubListParams = lazyZodSchema(() =>
+  z.object({ projectId: z.string().min(1).max(256) })
+)
+export const TeamProjectGithubAddParams = lazyZodSchema(() =>
+  z.object({ projectId: z.string().min(1).max(256), fullName: z.string().min(3).max(201) })
+)
+export const TeamProjectGithubRemoveParams = lazyZodSchema(() =>
+  z.object({ projectId: z.string().min(1).max(256), repoId: z.number().int().positive() })
+)
+
 export const TeamSessionGrantParams = lazyZodSchema(() =>
   z.object({
     userId: z.string().min(1).max(64),

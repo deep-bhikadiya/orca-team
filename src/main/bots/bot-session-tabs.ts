@@ -5,6 +5,7 @@ import { areHostBotsEnabled } from './bot-team-policy'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { teamChatOutlivesTab } from '../team/authz/team-chat-tabs'
 import type { BotController } from './bot-controller'
 
 // Partial test hosts may omit deps; tab close already tolerates them.
@@ -22,13 +23,15 @@ export function botOfSession(
   return botOfHomeWorkspace(bots.list(), workspaceId)
 }
 
-/** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity. */
+/** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity.
+ *  On a team server a chat whose agent is at work goes on without its tab. */
 export function runsForBot(
   bots: Pick<BotController, 'list'>,
   sessionId: string,
   host: SessionLookup | null = getStructuredAgentSessionHost()
 ): boolean {
-  return botOfSession(bots, sessionId, host) !== null
+  const onRecord = Boolean(host?.deps?.store.getConversation(sessionId))
+  return teamChatOutlivesTab(sessionId, onRecord) || botOfSession(bots, sessionId, host) !== null
 }
 
 /** The bot whose home `workspaceId` is names every chat there; with bots off a home is a plain folder. */

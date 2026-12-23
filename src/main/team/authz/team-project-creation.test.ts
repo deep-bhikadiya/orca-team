@@ -11,6 +11,7 @@ describe('projects a member creates', () => {
   let repos: { id: string; path: string }[]
   let mine: Set<string>
   let granted: string[]
+  let kept: { path: string; hadAccess: string[] }[] | undefined
 
   beforeEach(async () => {
     root = await realpath(await mkdtemp(join(tmpdir(), 'team-create-')))
@@ -24,12 +25,16 @@ describe('projects a member creates', () => {
     ]
     mine = new Set(['mine'])
     granted = []
+    kept = undefined
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the grant is reached.
     setTeamRuntime({
       access: {
         grantCreatedProjects: async (_user: string, ids: readonly string[]) => {
           granted.push(...ids)
         }
+      },
+      get serverAccounts() {
+        return kept && { keptFolders: async () => kept, sync: async () => {} }
       }
     } as unknown as TeamRuntime)
   })
@@ -39,7 +44,10 @@ describe('projects a member creates', () => {
   })
 
   /** Runs a call the way Orca would: a path already registered answers with that project. */
-  function call(name: string, params: { path: string }): Promise<unknown> {
+  function call(
+    name: string,
+    params: { path: string; parentPath?: string; folderPath?: string }
+  ): Promise<unknown> {
     const method = {
       name,
       handler: async ({ path }: { path: string }) => {
@@ -101,5 +109,38 @@ describe('projects a member creates', () => {
     )
     await call('repo.add', { path: join(root, 'mine') })
     expect(granted).toEqual([])
+  })
+
+  it("with people's own accounts, keeps a second project out of any project's folder", async () => {
+    kept = []
+    await mkdir(join(root, 'group/theirs'), { recursive: true })
+    repos.push({ id: 'theirs', path: join(root, 'group/theirs') })
+    mine.add('theirs')
+    for (const [name, params] of [
+      ['repo.add', { path: join(root, 'mine/sub') }],
+      ['repo.add', { path: join(root, 'group') }],
+      ['folderWorkspace.create', { path: '', folderPath: join(root, 'mine') }],
+      ['repo.create', { path: '', parentPath: join(root, 'mine/sub') }],
+      ['repo.create', { path: '', parentPath: ` ${join(root, 'mine')}` }]
+    ] as const) {
+      await expect(call(name, params)).rejects.toThrow('inside another project')
+    }
+    expect(repos).toHaveLength(3)
+    await call('repo.add', { path: join(root, 'mine') })
+    await call('repo.create', { path: join(root, 'fresh'), parentPath: root })
+    expect(granted).toEqual(['new:fresh'])
+  })
+
+  it("gives a removed project's folder only to people who had it", async () => {
+    kept = [
+      { path: join(root, 'free'), hadAccess: ['someone'] },
+      { path: join(root, 'secret-worktree'), hadAccess: [] }
+    ]
+    await expect(call('repo.add', { path: join(root, 'free') })).rejects.toThrow(
+      'inside another project'
+    )
+    kept[0]!.hadAccess.push('user')
+    await call('repo.add', { path: join(root, 'free') })
+    expect(granted).toEqual(['new:free'])
   })
 })

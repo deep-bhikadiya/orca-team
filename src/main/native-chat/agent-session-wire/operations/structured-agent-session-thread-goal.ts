@@ -24,6 +24,7 @@ import {
 } from './structured-agent-session-turns'
 import { isAgentSessionAttachmentExpiredError } from '../../agent-session-attachments/agent-session-attachment-claims'
 import { captureStructuredExecutionOptions } from '../options/structured-agent-session-execution-options'
+import { noteCallerWrote } from '../../../team/github/chat-writer'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
 import { readContextStructuredAgentSessionTurnScope } from '../observations/structured-agent-session-read-work'
 
@@ -119,8 +120,10 @@ export async function performThreadGoalChange(
         await ctx.journal.withdrawGoalObjective(identity, { fence: ctx.fence })
       }
     }
+    let settleWriter: Awaited<ReturnType<typeof noteCallerWrote>> | undefined
     try {
       throwIfSignalAborted(input.signal)
+      settleWriter = change.kind === 'set' ? await noteCallerWrote(ctx.sessionId) : undefined
     } catch (error) {
       await withdrawObjective()
       throw error
@@ -134,6 +137,7 @@ export async function performThreadGoalChange(
       executionOptions: captured.options,
       signal: input.signal
     })
+    await settleWriter?.(result.ok)
     if (!result.ok) {
       await withdrawObjective()
       return refused(result.goalsDisabled ? 'goalsDisabled' : 'providerRejected', result.rejected)

@@ -1,3 +1,4 @@
+import { messageWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import type {
   NativeChatBlock,
   NativeChatMessage
@@ -58,7 +59,13 @@ export function decodeGrokTranscriptLine(
         source: 'transcript'
       }
     }
-    return { id, role: 'user', blocks, timestamp, source: 'transcript' }
+    return messageWithoutPromptWriter({
+      id,
+      role: 'user',
+      blocks,
+      timestamp,
+      source: 'transcript'
+    })
   }
 
   if (type === 'reasoning') {

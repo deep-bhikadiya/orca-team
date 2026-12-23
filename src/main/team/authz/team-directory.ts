@@ -25,6 +25,9 @@ export type TeamDirectoryUser = Pick<
 
 export class TeamDirectory {
   private loaded = false
+  private readonly firstLoad = Promise.withResolvers<void>()
+  /** Settles once the first load lands; before that, a missing person or owner means nothing. */
+  readonly ready = this.firstLoad.promise
   private readonly users = new Map<string, TeamDirectoryUser>()
   private readonly links = new Map<string, Pick<TeamDeviceLink, 'userId' | 'revokedAt'>>()
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
@@ -35,6 +38,11 @@ export class TeamDirectory {
   private readonly terminalGrants = new Map<string, 'view' | 'control'>()
 
   private rolePermissions: RolePermissions = {}
+
+  /** `projectOfTerminal`: undefined for a terminal outside any project, and for one that is gone. */
+  constructor(
+    private readonly projectOfTerminal: (handle: string) => string | undefined = () => undefined
+  ) {}
 
   /** Takes the store's current state and names the known people whose access it changed. */
   replace(
@@ -72,6 +80,7 @@ export class TeamDirectory {
       this.links.set(link.deviceId, { userId: link.userId, revokedAt: link.revokedAt })
     }
     this.loaded = true
+    this.firstLoad.resolve()
     return [...before].filter(([id, access]) => this.accessOf(id) !== access).map(([id]) => id)
   }
 
@@ -112,6 +121,10 @@ export class TeamDirectory {
     return this.users.get(userId)
   }
 
+  everyone(): TeamDirectoryUser[] {
+    return [...this.users.values()]
+  }
+
   /** The projects (repo ids, or `folder:<id>`) a member was granted. */
   projectsOf(userId: string): ReadonlySet<string> {
     return this.projects.get(userId) ?? new Set()
@@ -144,12 +157,22 @@ export class TeamDirectory {
     return userId === undefined ? undefined : this.users.get(userId)
   }
 
-  /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included). */
+  /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included).
+   *  A member's grant counts only while they have the terminal's project. */
   terminalAccess(userId: string, handle: string): 'owner' | 'view' | 'control' | null {
     if (this.terminalOwners.get(handle) === userId) {
       return 'owner'
     }
-    return this.terminalGrants.get(`${userId}\n${handle}`) ?? null
+    const granted = this.terminalGrants.get(`${userId}\n${handle}`)
+    if (!granted) {
+      return null
+    }
+    const project = this.projectOfTerminal(handle)
+    const lost =
+      project !== undefined &&
+      this.users.get(userId)?.role === 'member' &&
+      !this.projectsOf(userId).has(project)
+    return lost ? null : granted
   }
 
   owner(): TeamDirectoryUser | undefined {

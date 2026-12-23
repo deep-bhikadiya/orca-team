@@ -1,3 +1,4 @@
+import { areTeamAccountsEnabled } from '../../team/accounts/account-launch'
 import { typedOnAnotherDevice } from '../../bots/bot-typed-in-orca'
 import {
   personTypistOf,
@@ -92,6 +93,11 @@ export function combinedQueueBody(
   })
   if (!parsed.success) {
     refuseBatch('limits')
+  }
+  // GitHub acts as whoever wrote last, so a team server keeps that stamp whole, a missing one too.
+  const last = areTeamAccountsEnabled() ? cards.at(-1) : undefined
+  if (last) {
+    return { ...parsed.data, ...(last.body.typedBy ? { typedBy: last.body.typedBy } : {}) }
   }
   const typedBy =
     cards.find(typedOnAnotherDevice)?.body.typedBy ??

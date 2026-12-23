@@ -172,10 +172,36 @@ const TEAM_STORE_V5 = `
   );
 `
 
+/** Who wrote the last message each chat's agent got; no person when it was an agent's or Orca's own. */
+const TEAM_STORE_V6 = `
+  CREATE TABLE chat_writers (
+    session_id TEXT PRIMARY KEY,
+    user_id TEXT REFERENCES users(id),
+    written_at INTEGER NOT NULL
+  );
+`
+
+/** The GitHub repositories people linked to each project. */
+const TEAM_STORE_V7 = `
+  CREATE TABLE project_github (
+    project_id TEXT NOT NULL,
+    repo_id INTEGER NOT NULL,
+    full_name TEXT NOT NULL,
+    linked_as TEXT NOT NULL,
+    can_push INTEGER NOT NULL,
+    address_start TEXT,
+    added_by TEXT NOT NULL REFERENCES users(id),
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (project_id, repo_id)
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V3, apply: (db) => db.exec(TEAM_STORE_V3) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V4, apply: (db) => db.exec(TEAM_STORE_V4) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V5, apply: (db) => db.exec(TEAM_STORE_V5) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V5, apply: (db) => db.exec(TEAM_STORE_V5) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V6, apply: (db) => db.exec(TEAM_STORE_V6) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) }
 ]

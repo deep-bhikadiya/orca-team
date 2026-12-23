@@ -14,6 +14,7 @@ import {
 } from '../../../native-chat/agent-session-journal/history-import/journal-transcript-import-limits'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
+import { checksTeamAdoption, isTeamAdoptionRefusal } from '../../../team/authz/team-adoption'
 import { StructuredSessionWorkspaceScope } from './structured-session-workspace-scope'
 
 export abstract class OrcaRuntimeWithStructuredResumeFolderCheck extends StructuredSessionWorkspaceScope {
@@ -57,14 +58,19 @@ export abstract class OrcaRuntimeWithStructuredResumeFolderCheck extends Structu
     agent: StructuredAgentId,
     providerSessionId: string
   ): Promise<void> {
-    if (!adoptionChecksFolder(agent)) {
+    if (!adoptionChecksFolder(agent) && !checksTeamAdoption()) {
       return
     }
     const found = await this.findStructuredResumeTranscript(
       worktreeSelector,
       agent,
       providerSessionId
-    ).catch(() => null)
+    ).catch((error: unknown) => {
+      if (isTeamAdoptionRefusal(error)) {
+        throw error
+      }
+      return null
+    })
     if (found) {
       await resolveAdoptedTranscriptFolder({
         agent,

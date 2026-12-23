@@ -1,6 +1,7 @@
 import { stripAnsiEscapeSequences } from '../../terminal/protocol/escape/ansi-escape-sequences'
 import { isPushHookFailure } from '../../source-control/recovery/source-control-push-failure'
 import { findRemoteRejection } from './git-push-remote-rejection'
+import { githubRefusalIn } from '../../team/github-refusal'
 import {
   sliceAtCodeUnitLimit,
   sliceTailAtCodeUnitLimit
@@ -265,6 +266,11 @@ export function normalizeGitErrorMessage(error: unknown, operation?: GitRemoteOp
 
   // Why: scrub credentials up-front so every downstream branch operates on already-redacted text.
   const raw = stripCredentialsFromMessage(stripAnsiEscapeSequences(error.message))
+
+  const refusal = githubRefusalIn(raw)
+  if (refusal) {
+    return refusal
+  }
 
   const submodulePushFailureDetail = formatSubmodulePushFailureDetail(raw)
   if ((operation === 'push' || operation === undefined) && submodulePushFailureDetail) {

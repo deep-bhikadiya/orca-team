@@ -6,9 +6,13 @@ import {
   getActiveRpcCaller,
   getActiveRpcTerminalHandle
 } from '../../runtime/rpc/callers/active-call'
-import type { RpcCallerIdentity } from '../../runtime/rpc/callers/rpc-caller-identity'
+import {
+  isAgentRpcCaller,
+  type RpcCallerIdentity
+} from '../../runtime/rpc/callers/rpc-caller-identity'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
-import { openChatFolder } from '../accounts/chat-folder'
+import { folderPackageStore } from '../accounts/package-stores'
+import { projectChatEnv } from '../accounts/project-chats'
 import {
   activeTeamDirectory,
   type TeamDirectory,
@@ -46,28 +50,60 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
   }
 }
 
-const acting = new AsyncLocalStorage<string>()
+const acting = new AsyncLocalStorage<{ userId?: string; automation?: true }>()
 
 /** Runs work nobody is calling for right now, such as a scheduled run, as the person it belongs to. */
 export function runAsTeamPerson<T>(userId: string, run: () => T): T {
-  return acting.run(userId, run)
+  return acting.run({ userId }, run)
 }
+
+/** The same for an automation. One without a person still counts as whoever pressed Run, except for
+ *  what it writes. */
+export function runAsAutomation<T>(userId: string | undefined, run: () => T): T {
+  return acting.run({ ...(userId ? { userId } : {}), automation: true }, run)
+}
+
+/** Whether an automation is doing this work, with or without a person. */
+export const isAutomationActing = (): boolean => acting.getStore()?.automation === true
 
 /** The person this code runs for. With people's own accounts on, work with no caller has nobody. */
 export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser | undefined {
-  const userId = acting.getStore()
-  if (userId !== undefined) {
-    return activeUser(directory, userId)
+  const actor = acting.getStore()?.userId
+  if (actor !== undefined) {
+    return activeUser(directory, actor)
   }
   const caller = getActiveRpcCaller()
-  // An `orca` command counts as the person whose terminal or chat it ran in.
+  // An `orca` command counts as the person whose terminal or chat it ran in. That is its own word, so
+  // where people have accounts, and with them their own GitHub, such a command stands for nobody.
   const from = getActiveRpcAgentSessionId() ?? getActiveRpcTerminalHandle()
-  const starter = from ? directory.terminalOwner(from) : undefined
-  if (starter) {
-    return activeUser(directory, starter.id)
+  if (areTeamAccountsEnabled()) {
+    return caller && !from ? teamPersonForCaller(directory, caller) : undefined
   }
-  return !caller && areTeamAccountsEnabled() ? undefined : teamPersonForCaller(directory, caller)
+  const starter = from ? directory.terminalOwner(from) : undefined
+  return starter ? activeUser(directory, starter.id) : teamPersonForCaller(directory, caller)
 }
+
+/** Whose words the running call carries, and so whose GitHub a chat uses. A chat takes messages from several
+ *  people, so what its agent writes is nobody's. An `orca` command only says which terminal it ran in, and
+ *  the server's socket can't prove it: with accounts on it is nobody's, else its terminal's person's. */
+export function teamPersonWriting(directory: TeamDirectory): TeamDirectoryUser | undefined {
+  if (!hasPersonActing() && getActiveRpcAgentSessionId() !== undefined) {
+    return undefined
+  }
+  if (hasPersonActing() || getActiveRpcCaller()?.kind !== 'local-cli') {
+    return currentTeamPerson(directory)
+  }
+  if (areTeamAccountsEnabled()) {
+    return undefined
+  }
+  const terminal = getActiveRpcTerminalHandle()
+  const person = terminal ? directory.terminalOwner(terminal) : undefined
+  return person && activeUser(directory, person.id)
+}
+
+/** Whether a program sends this, such as `orca` in a terminal, and not a person or an automation. */
+export const isProgramWriting = (): boolean =>
+  acting.getStore() === undefined && isAgentRpcCaller(getActiveRpcCaller())
 
 function activeUser(directory: TeamDirectory, userId: string): TeamDirectoryUser | undefined {
   const user = directory.user(userId)
@@ -99,7 +135,12 @@ export function setTeamStartRecorder(
 
 /** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. */
 export function withTeamAttribution<
-  T extends { env?: Record<string, string>; preAllocatedHandle?: string }
+  T extends {
+    env?: Record<string, string>
+    preAllocatedHandle?: string
+    cwd?: string
+    connectionId?: string | null
+  }
 >(args: T): T {
   const directory = activeTeamDirectory()
   if (!directory) {
@@ -113,24 +154,34 @@ export function withTeamAttribution<
   recordStart?.(person, args.preAllocatedHandle)
   return {
     ...args,
-    env: { ...args.env, ...teamPersonEnv(person) }
+    env: {
+      ...(args.connectionId ? {} : folderPackageStore(args.cwd)),
+      ...args.env,
+      ...teamPersonEnv(person)
+    }
   }
 }
 
 /** Notes who started a chat as it is made, so nobody sees it as nobody's until its first message. */
 export function noteTeamChatStarter(sessionId: string): void {
   const directory = activeTeamDirectory()
+  // One that another chat's agent makes shows that chat's starter. It only shows them: their GitHub is not
+  // used for it, see `recordTeamStarts`.
+  const parent = getActiveRpcAgentSessionId()
   const person =
     directory && !directory.terminalOwner(sessionId) && isSomeoneActing()
-      ? currentTeamPerson(directory)
+      ? (currentTeamPerson(directory) ?? (parent ? directory.terminalOwner(parent) : undefined))
       : undefined
   if (person) {
     recordStart?.(person, sessionId)
   }
 }
 
-const isSomeoneActing = (): boolean =>
-  acting.getStore() !== undefined || getActiveRpcCaller() !== undefined
+/** Whether this work belongs to a person set for it, whoever is calling. */
+export const hasPersonActing = (): boolean => acting.getStore()?.userId !== undefined
+
+export const isSomeoneActing = (): boolean =>
+  hasPersonActing() || getActiveRpcCaller() !== undefined
 
 function refuseWithoutPerson(): void {
   if (areTeamAccountsEnabled()) {
@@ -138,24 +189,27 @@ function refuseWithoutPerson(): void {
   }
 }
 
-/** What a chat's agent needs to act as the person who started the chat, whoever wakes it later. */
+/** What a chat's agent runs with: with accounts on its project's account, else the identity of the person
+ *  who started the chat, whoever wakes it later. */
 export async function teamChatEnv(sessionId: string): Promise<Record<string, string>> {
   const directory = activeTeamDirectory()
   if (!directory) {
     return {}
+  }
+  if (areTeamAccountsEnabled()) {
+    await directory.ready
+    noteTeamChatStarter(sessionId)
+    return projectChatEnv(sessionId)
   }
   const starter = directory.terminalOwner(sessionId)
   const known = starter ? activeUser(directory, starter.id) : undefined
   // A new chat belongs to whoever is starting it. One whose starter lost access starts for nobody.
   const person = known ?? (!starter && isSomeoneActing() ? currentTeamPerson(directory) : undefined)
   if (!person) {
-    refuseWithoutPerson()
     return {}
   }
   if (!starter) {
     recordStart?.(person, sessionId)
   }
-  const env = teamPersonEnv(person)
-  await openChatFolder(sessionId, env)
-  return env
+  return teamPersonEnv(person)
 }

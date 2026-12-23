@@ -3,18 +3,20 @@
 By default every terminal and agent on the team server runs as the same Linux account. Orca hides the
 projects a member doesn't have, but a program that member starts can still open them on disk.
 
-With separate accounts on, each person's terminals and agents run under an account of their own, and a
-project's folder opens only for the people who have that project. The system refuses everyone else, so
-it doesn't matter what somebody asks their agent to do.
+With separate accounts on, each person's terminals, and the agents in them, run under an account of their
+own. Each project has an account too, and its agent chats run under that one. A project's folder opens only
+for its own account and for the people who have the project. The system refuses everyone else, so it doesn't
+matter what somebody asks an agent to do.
 
 This needs the [Docker setup](docker.md). It is off until you turn it on.
 
 ## What each person can open
 
-|                  | Their own work | Projects they have | Other projects | Other people's home folders | The server's own data |
-| ---------------- | -------------- | ------------------ | -------------- | --------------------------- | --------------------- |
-| Member           | yes            | read and change    | no             | no                          | no                    |
-| Owner and admins | yes            | every project      | –              | no                          | no                    |
+|                               | Their own work | Projects they have | Other projects | Other people's home folders | The server's own data |
+| ----------------------------- | -------------- | ------------------ | -------------- | --------------------------- | --------------------- |
+| Member, in a terminal         | yes            | read and change    | no             | no                          | no                    |
+| Owner or admin, in a terminal | yes            | every project      | –              | no                          | no                    |
+| Agent chat, whoever writes    | –              | only the chat's    | no             | no                          | no                    |
 
 This covers terminals, Claude, Codex and other agents, everything those start, and worktrees. Orca's own
 file and Git actions in a project run under an account that belongs to that project, so a link, a Git
@@ -26,10 +28,120 @@ list the folder that holds the worktrees of a project they have, as long as noth
 folder with more folders of projects inside it can't be listed by anyone. In the others, `ls` says "Permission
 denied".
 
-When someone loses a project, its folder closes to them and the server stops whatever they still have
-running in it, usually within a few seconds. Their work in other projects goes on. If a program of
-theirs keeps the server from finishing that, everything they have running is stopped. When someone is
-suspended or removed, everything they have running is stopped.
+### Who can see what
+
+- **A project's chats:** everyone who has the project, which the owner and admins always do, and nobody else.
+  All of them can read, write, answer, approve, change the model or permission mode, rewind, stop, rename and
+  delete.
+- **A terminal, and the agent in it:** the person who started it, the owner and admins, and members an admin
+  shared it with.
+- **The files that chats leave in their home folder:** every chat of the same project.
+- **What was said in a terminal's agent:** the same people as the terminal. Once its person opens it as a chat,
+  everyone who has the project.
+- **Someone's GitHub sign-in:** programs in that person's own terminals. No chat, and nobody else.
+- **The team's Claude and Codex sign-ins:** every agent and terminal. See [What stays shared](#what-stays-shared).
+
+### When someone loses a project
+
+- Its folder closes to them, and the server stops whatever they still have running in it, usually within a
+  few seconds. Their work in other projects goes on. If a program of theirs keeps the server from finishing
+  that, everything they have running is stopped.
+- Their open chats of that project close, and they can't read or write in them any more.
+- Everything the project's chats have running is stopped too, whoever asked for it: all of it runs under one
+  account, so nobody can tell whose it was. A reply that was being written breaks off. The chats go on with
+  the next message, and new ones wait until this is done.
+- The chats' home folder is cleared, except for the conversations. So no setting, hook or tool that someone
+  left there stays behind.
+- Files in the project that are also reachable from outside it, by a second name on the disk, become files of
+  their own.
+
+The same happens in all of their projects when someone is suspended or removed, and everything they have
+running is stopped. Taking a project off the server stops what its chats have running as well.
+
+## Agent chats
+
+A chat belongs to its project, and its agent can reach that project and nothing else. That is the same
+whoever started it and whoever writes in it, the owner included. For work across several projects, use an
+agent in a terminal.
+
+- **GitHub.** Git and GitHub act as the person who wrote the last message, and commits carry their name.
+  Words typed with an answer or a decline count as a message; just approving something doesn't. After a
+  message that no person wrote, such as one from another agent, it acts as nobody. Which repositories this
+  goes for is [your choice](#linking-a-projects-github-repository).
+- **One home folder for each project.** Its chats share it, so one chat can read what another left there.
+  Orca puts a short note for the agents in it, about what they can reach here.
+
+### Linking a project's GitHub repository
+
+In a project, people's GitHub accounts are used only for the repositories linked to it. Everything else on
+GitHub can only be read there if it is public, and nothing can be pushed to it.
+
+1. Connect your GitHub account under **Settings › Your account**, if you haven't
+   ([steps](team-sign-in.md#each-persons-own-github-account)).
+2. Open the project's menu in the sidebar and choose **GitHub repositories**. It lists the ones that the
+   project's Git remotes and submodules name.
+3. Choose **Link** next to the right one.
+
+A project cloned in Orca is linked by itself, if the person who cloned it had connected an account that can
+open the repository. One cloned in a terminal is not.
+
+- **Who may link:** everyone who has the project can link its `origin` while nothing is linked yet. After
+  that, linking another one or unlinking takes the owner, or an admin who may choose projects, because an
+  agent could change what `origin` is.
+- **Pushing:** if your account can't push to the repository, it is linked as **Read only**. Someone whose
+  account can push chooses **Allow pushing** there.
+- **Each person still needs their own access.** A link never lets anyone do more on GitHub than their own
+  account can.
+- **What `gh` can do in a chat:** issues, pull requests, reviews, releases, checks and workflow runs of linked
+  repositories. Not settings, secrets, people's access, or other repositories.
+- **Orca's own Git buttons** follow the links too, with the account of whoever clicked. Git in a terminal
+  doesn't: it uses that person's account for everything it can open.
+
+The activity log under **Settings › Team** shows who linked or unlinked a repository, what was pushed from the
+project, what its chats changed on GitHub, and as whom.
+
+If somebody else writes in a chat, or its last writer loses the project, while a push or upload is still
+being sent, it stops. The agent can run it again, as whoever wrote last.
+
+### What chats can't use
+
+Use an agent in a terminal for work that needs one of these. It keeps all of yours.
+
+- Other projects, and people's home folders.
+- Your own Claude and Codex settings, memory, skills and MCP servers. What is in the project's folder counts,
+  such as its `CLAUDE.md`, `AGENTS.md` and `.claude` folder.
+- Your SSH keys, and logins such as `~/.npmrc`. A GitHub remote with an SSH address works all the same.
+- `$GH_TOKEN`: the agent never sees anyone's sign-in. Scripts that need it fail. Cargo's own Git and tools
+  like pre-commit only reach public repositories.
+- Private repositories outside github.com.
+- A dev server that runs in a terminal: a chat can open it, but not stop it. The other way round is the same.
+- `orca` commands that need a person: those an agent in a chat runs stand for nobody.
+
+A chat outside a project, or in a folder that spans several, can't run at all: "This chat has no project
+folder of its own". Start it in a project, or use a terminal.
+
+### pnpm
+
+Each project has a pnpm store of its own, in `.git/orca-pnpm-store`. Its chats, worktrees and terminals share
+it, because pnpm refuses a `node_modules` folder that was made with another store.
+
+Run pnpm for a project in a terminal that you opened in that project. A terminal keeps the store of the
+project it started in, also after you go to another folder. If pnpm says that it wants to use another store,
+or stops with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`, reinstall there with `CI=true pnpm install`.
+
+### Forking, and moving between chats and terminals
+
+**Forking** a chat works for everyone who has the project. The copy stays in the same project.
+
+**Continuing a chat in a terminal** gives you a copy of the conversation in your own home folder. The chat
+keeps its own, so neither sees what the other does next. The agent in the terminal runs as you, with your
+own settings and projects. If you have an earlier copy and went on with it, that one stays too, with a name
+that ends in `.jsonl.old`, or `.jsonl.old.2` and so on. To go on with it, give it back its old name.
+
+**Opening a conversation from a terminal as a chat** moves it to the project, where everyone who has the
+project can read it. You can do that with your own conversations only, and with a Codex conversation only in
+the project it was held in. Your old copy of a Claude conversation gets another name, ending in
+`.jsonl.moved`, so that `claude --resume` doesn't go on with it by mistake.
 
 ## What stays shared
 
@@ -87,16 +199,118 @@ project too; the projects in it open as usual. The server's log names those.
    ```
 
 6. Open a terminal in a project and run `id -un`. It answers with an account such as `p20002`, not `orca`.
+7. [Link each project's GitHub repository](#linking-a-projects-github-repository). Until then its chats and
+   Orca's own Git buttons can only read public ones.
 
 People keep their Orca accounts, projects, roles and passwords. Their terminals start with a new, empty
 home folder, so tools and shell settings someone installed in the old shared home aren't there. Earlier
-Claude and Codex chats go on for the person who started them. Of agents that ran in a terminal, only the
+Claude and Codex chats go on with what they know: the next message moves the chat's conversation to its
+project. Of agents that ran in a terminal, only the
 owner's conversations move along. The shared AI sign-ins stay signed in.
 
 Files people attached to a chat before this can't be opened by their agents afterwards. Attach them again.
 
-Orca pushes and fetches as the person who asked, with the GitHub account they connected. An SSH key in
-the server's home folder no longer works for that.
+Orca pushes and fetches as the person who asked, with the GitHub account they connected, in the repositories
+linked to the project. An SSH key in the server's home folder no longer works for that.
+
+## Updating from v0.1.10
+
+**Once after the update,** [link each project's GitHub repository](#linking-a-projects-github-repository).
+Until then its chats, and Orca's own Git buttons, can only read public repositories.
+
+Chats ran under the account of whoever started them until v0.1.10. Now each runs under its project's. Nothing
+has to be done for that. With the first message after the update, Orca moves the chat's conversation to the
+project, and the agent goes on with everything it knew. If the server is restarted in the middle of a move,
+the next message finishes it. If a move fails, the chat says so and nothing is lost; try again, or look in the
+log.
+
+The old copies stay in the home folder of the person who started the chat. Claude's end in `.jsonl.moved`
+there. Orca doesn't use them again.
+
+Very long outputs that Claude saved in files of their own before the update stay there too, and the chat can't
+open them any more. Ask the agent to run the command again.
+
+**In projects that use pnpm,** each folder and worktree with a `node_modules` from before the update needs one
+reinstall, because [the project has its own pnpm store](#pnpm) now. Until then pnpm 10 and older stop with an
+error in a chat, and ask first in a terminal. Run this in each, or ask a chat there to do it:
+
+```bash
+CI=true pnpm install
+```
+
+### Going back to v0.1.10
+
+v0.1.10 looks for conversations in people's own home folders. Without the command in step 3 it goes on from
+an old copy, or doesn't find newer chats at all.
+
+1. Ask people to finish what they are doing, and stop the server:
+
+   ```bash
+   cd ~/orca-team-server/orca-team-docker && docker compose stop
+   ```
+
+2. Put the folder of the version before back, but don't start it yet:
+
+   ```bash
+   cd ~/orca-team-server && rm -rf orca-team-docker.newer && mv orca-team-docker orca-team-docker.newer && mv orca-team-docker.previous orca-team-docker && cd orca-team-docker
+   ```
+
+3. Give the conversations back, and remove the list of moved chats. Paste all of it at once:
+
+   ```bash
+   docker compose run --rm -T --no-deps --user 0 --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint sh orca <<'EOF'
+   moved=/home/orca/.orca/moved-chats
+   # Runs as the person, so that nothing in their home can lead it elsewhere.
+   export SAVE='umask 077
+     mkdir -p -- "${1%/*}"
+     rm -rf -- "$1.new"
+     cat >"$1.new"
+     [ ! -e "$1" ] || cmp -s -- "$1.new" "$1" || mv -- "$1" "$1.$(date +%s).old"
+     mv -f -- "$1.new" "$1"'
+   [ ! -d "$moved" ] || find "$moved" -type f -exec sh -c '
+     for note do
+       file=${note#"$0"/}
+       person=${file%%/*}
+       file=${file#*/}
+       now=/home/orca/$file
+       [ -f "$now" ] || continue
+       if setpriv --reuid "$person" --regid "$person" --clear-groups \
+         sh -euc "$SAVE" sh "/home/orca/people/$person/home/$file" <"$now"; then
+         chown "$person:$person" "$now" && rm -- "$note"
+       else
+         echo "This one stays with the server: $now" >&2
+       fi
+     done' "$moved" {} +
+   find /home/orca/.claude/projects /home/orca/.codex/sessions -xdev -type f -uid +29999 -exec chown orca:orca {} +
+   find /home/orca/people -xdev -type f -uid -30000 \
+     '(' -path '/home/orca/people/3*/home/.claude/projects/*' -o -path '/home/orca/people/3*/home/.codex/sessions/*' ')' -delete
+   rm -f /data/profile/orca-team/chat-moves.json
+   EOF
+   ```
+
+   Whoever had a conversation before the update gets all of it back, also what others wrote in the chat since,
+   and also when they no longer have the project. The server keeps the newer ones and hands each to the person
+   who started the chat, when the chat goes on.
+
+4. Start it:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+Each chat then goes on for the person who started it, with everything that was said, also one that was made
+after the update or opened from a terminal conversation. There are two exceptions, both with Codex:
+
+- A chat that was rewound after the update may go on from before the rewind.
+- A chat that was forked after the update goes on only once its person has sent a message in the chat it was
+  forked from. If somebody else started that one, it can't go on in v0.1.10. After updating again, send a
+  message in that one first.
+
+Projects that use pnpm need `CI=true pnpm install` once more in each folder and worktree, because v0.1.10 uses
+the store in each person's home folder again.
+
+You can update again later with the usual steps. The first message then moves each chat to its project once
+more, with what was said in between.
 
 ## Turning it off
 
@@ -137,6 +351,16 @@ on again as above, so that the server sets the access lists anew.
 | What you see                                                         | What to do                                                                                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | "the server does not know whose account to use"                      | The person is suspended, or their account isn't ready yet. Try again after a few seconds, then look at the log.               |
+| "This project's folder is not open yet"                              | The server is still starting, or the folder stays closed. Try again after a moment, then look for the folder in the log.      |
+| "This chat has no project folder of its own"                         | The chat is outside a project, in a folder that spans several, or in one that stays closed. The log names closed folders.     |
+| "This chat's saved conversation could not be moved to its project"   | The log says which file. The conversation is still where it was, so try again once that is fixed.                             |
+| "Part of this chat's saved conversation is missing in its project"   | A program in the project removed or replaced it. The chat may still go on in Orca, but not in a terminal.                     |
+| "This chat's folder leads out of its project"                        | Someone put a link in place of the chat's folder. Remove the link, or start the chat in another workspace.                    |
+| "This conversation belongs to someone else"                          | Only the person who had it in a terminal can open it as a chat.                                                               |
+| "… is not linked to this project"                                    | [Link the repository](#linking-a-projects-github-repository) in the project's menu.                                           |
+| "… has not connected a GitHub account"                               | That person connects one under **Settings › Your account**, or someone who has one writes the next message.                   |
+| "This used …'s GitHub account, which can't push to …"                | Give that account access on GitHub, or let someone whose account can push write the next message.                             |
+| "Someone else wrote in this chat in the meantime"                    | Another person's message came while something was being sent to GitHub. Ask the agent to run it again.                        |
 | "this account can't use the folder it was to start in"               | The person doesn't have that project, or its folder stays closed. Look for the folder in the log.                             |
 | "people's own accounts don't work in this container"                 | `compose.accounts.yaml` must be the last file in `COMPOSE_FILE`.                                                              |
 | A log line says a folder "is not opened to people's own accounts"    | Move the project to a folder of its own under `/workspaces`.                                                                  |

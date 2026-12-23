@@ -80,7 +80,7 @@ export function nativeChatVisualImageSpellings(src: string): string[] {
 }
 
 /** Paths the page's text may mean, most literal first: literal, `&amp;`, percent-decoded, then query/fragment stripped. */
-function candidatePaths(folder: string, src: string): string[] {
+export function candidatePaths(folder: string, src: string): string[] {
   const paths = nativeChatVisualImageSpellings(src).map((spelling) => pathFor(folder, spelling))
   return [...new Set(paths)].filter((path): path is string => path !== null && !path.includes('\0'))
 }

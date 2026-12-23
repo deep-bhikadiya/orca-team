@@ -30,6 +30,7 @@ export type StoppedHistoryJournal = {
 export type OwedStoppedMessage = {
   clientMessageId: string
   words: string
+  typedBy?: AgentJournalMessageItem['typedBy']
 }
 
 /** A command or goal, or words starting with a slash command, which only work at the prompt start:
@@ -135,12 +136,17 @@ export function agentSessionStoppedHistoryOwed(
       const { clientMessageId, acceptedSequence } = submission
       const body = journal.body(clientMessageId)
       const words = isOrdinaryPersonMessage(body) ? messageWords(body) : ''
+      const typedBy = body?.kind === 'message' ? body.typedBy : undefined
       return words.length > 0 && deliveryBytes(words) + wordsBytes('x') <= MAX_PROMPT_BYTES
-        ? [{ clientMessageId, words, acceptedSequence }]
+        ? [{ clientMessageId, words, typedBy, acceptedSequence }]
         : []
     })
     .sort((left, right) => left.acceptedSequence - right.acceptedSequence)
-    .map(({ clientMessageId, words }) => ({ clientMessageId, words }))
+    .map(({ clientMessageId, words, typedBy }) => ({
+      clientMessageId,
+      words,
+      ...(typedBy ? { typedBy } : {})
+    }))
 }
 
 /** A message's words as an agent joins its text blocks. */

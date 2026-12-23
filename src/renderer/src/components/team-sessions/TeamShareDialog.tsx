@@ -42,14 +42,11 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 /** Each choice saves on its own, and the person's open Orca follows it. */
 export function TeamShareDialog({
   sessions,
-  isChat,
   projectId,
   title,
   onClose
 }: {
   sessions: readonly TeamSession[]
-  /** Everyone with the project reads a chat, so only writing in it is shared. */
-  isChat: boolean
   projectId: string | null
   title: string
   onClose: () => void
@@ -108,15 +105,10 @@ export function TeamShareDialog({
             </span>
           </DialogTitle>
           <DialogDescription>
-            {isChat
-              ? t(
-                  'team.share.chatDescription',
-                  'Everyone with this project can read this chat. Its agent works with the projects and accounts of the person who started it, so let only people you trust type in it.'
-                )
-              : t(
-                  'team.share.description',
-                  'Only the person who started it, the owner and admins can use a session until you share it.'
-                )}
+            {t(
+              'team.share.description',
+              'Only the person who started it, the owner and admins can use a session until you share it.'
+            )}
           </DialogDescription>
         </DialogHeader>
         {failure ? (
@@ -135,8 +127,7 @@ export function TeamShareDialog({
               const terminals = sessions.flatMap(({ owner, terminal }) =>
                 owner?.id === member.id ? [] : [terminal]
               )
-              const given = levelOf(sharing, member.id, terminals)
-              const level = isChat && given === 'view' ? 'none' : given
+              const level = levelOf(sharing, member.id, terminals)
               const reaches = sharing.inProject.has(member.id)
               return (
                 <li key={member.id} className="flex items-center gap-3 px-3 py-2">
@@ -166,14 +157,8 @@ export function TeamShareDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">
-                        {isChat
-                          ? t('team.share.read', 'Can read')
-                          : t('team.share.none', 'No access')}
-                      </SelectItem>
-                      {isChat ? null : (
-                        <SelectItem value="view">{t('team.share.view', 'Can view')}</SelectItem>
-                      )}
+                      <SelectItem value="none">{t('team.share.none', 'No access')}</SelectItem>
+                      <SelectItem value="view">{t('team.share.view', 'Can view')}</SelectItem>
                       <SelectItem value="control">{t('team.share.control', 'Can type')}</SelectItem>
                     </SelectContent>
                   </Select>

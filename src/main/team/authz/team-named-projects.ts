@@ -5,6 +5,7 @@ import { agentConversationPlaces } from '../../runtime/agent-conversations/agent
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import { runtimeBrowserEngineWorktreeIdForTab } from '../../runtime/browser/installation/runtime-browser-commands-factory'
+import { chatOfScratchFolder, scratchFolderNamed } from './team-chat-scratch'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 
 type Row = Record<string, unknown>
@@ -33,7 +34,9 @@ export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   'workspace',
   'workspaceId',
   'workspaceIds',
-  'workspaceKey'
+  'workspaceKey',
+  // A chat's own folder, which stands in for a workspace.
+  'scratchFolder'
 ])
 const REPO_FIELDS: ReadonlySet<string> = new Set(['repo', 'repoId', 'repoIds'])
 const PAGE_FIELDS: ReadonlySet<string> = new Set(['page', 'browserPageId'])
@@ -127,8 +130,7 @@ export async function agentReach(
   }
   if (agent.kind === 'chat') {
     const workspace = agent.record.location.workspaceId
-    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) &&
-      !(drives && member.isAnothers(agent.record.sessionId))
+    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace))
       ? 'theirs'
       : 'others'
   }
@@ -152,10 +154,36 @@ export function projectOfPage(pageId: string, runtime: OrcaRuntimeService): stri
   return projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
 }
 
-type Reach = {
+export type Reach = {
   has: (project: string | undefined) => boolean
   terminal: (handle: string | undefined) => unknown
-  isAnothers: (handle: string) => boolean
+}
+
+/** Whether a chat is on record and not the member's to use. The chat host starts late and may not know it
+ *  yet, so its saved record decides. */
+async function isOutsideReach(
+  sessionId: string,
+  runtime: OrcaRuntimeService,
+  member: Reach
+): Promise<boolean> {
+  const store = await runtime.openAgentSessionRecordStore()
+  const workspace = store.getConversation(sessionId)?.location.workspaceId
+  if (workspace === undefined) {
+    return false
+  }
+  const project = projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
+  // A chat in no project is only its starter's.
+  return project === undefined ? member.terminal(sessionId) !== 'owner' : !member.has(project)
+}
+
+/** Whether a chat's scratch folder is the member's to open. One whose chat is gone is nobody's. */
+export async function reachesScratchFolder(
+  folder: string,
+  runtime: OrcaRuntimeService,
+  member: Reach
+): Promise<boolean> {
+  const chat = chatOfScratchFolder(folder, await runtime.openAgentSessionRecordStore())
+  return chat !== undefined && !(await isOutsideReach(chat, runtime, member))
 }
 
 /** Whether a workspace, chat or agent the call names belongs to a project the member doesn't have. One that
@@ -166,8 +194,10 @@ export async function namesOtherProject(
   member: Reach
 ): Promise<boolean> {
   const { has } = member
-  if (chats.some((chat) => projectOfChat(chat) !== undefined && !has(projectOfChat(chat)))) {
-    return true
+  for (const chat of new Set(chats)) {
+    if (!has(projectOfChat(chat)) && (await isOutsideReach(chat, runtime, member))) {
+      return true
+    }
   }
   if (
     pages.some((page) => {
@@ -184,6 +214,13 @@ export async function namesOtherProject(
     }
   }
   for (const selector of new Set(selectors)) {
+    const scratch = scratchFolderNamed(selector)
+    if (scratch) {
+      if (!(await reachesScratchFolder(scratch, runtime, member))) {
+        return true
+      }
+      continue
+    }
     const found = await runtime
       .showManagedWorktree(selector, undefined, { matchFolders: true })
       .then(({ id }) => ({ project: projectOfWorktree(id) }))

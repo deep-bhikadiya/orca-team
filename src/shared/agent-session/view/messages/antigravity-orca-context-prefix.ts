@@ -2,6 +2,7 @@
 // Antigravity prompts. Unbounded multi-line updates (SOUL.md, rules update, first-run rules,
 // non-empty linked skills, took-over notices) stay fail-closed.
 
+import { looksLikePromptWriter } from '../../../team/prompt-writer-line'
 import { parseAgentJournalItemKey } from '../../journal/agent-session-journal-item-key'
 import { isRootAgentJournalItem } from '../../journal/agent-session-journal-producer'
 import type { AgentJournalRenderItem } from '../../journal/agent-session-journal-types'
@@ -61,6 +62,8 @@ const isFencedOrcaLabel = (text: string, start: number, end: number): boolean =>
 function consumeOrcaBracketBlock(text: string, pos: number, end: number): number {
   if (
     !startsWithWithin(text, ORCA_NOTE_OPEN, pos, end) ||
+    // Orca's own line is off already, so this one was typed and stays to be seen.
+    looksLikePromptWriter(text, pos) ||
     startsWithWithin(text, FIRST_RUN_PREFIX, pos, end) ||
     startsWithWithin(text, TOOK_OVER_PREFIX, pos, end)
   ) {

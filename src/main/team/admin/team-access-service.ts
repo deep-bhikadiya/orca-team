@@ -8,6 +8,7 @@ import type {
   TeamUser
 } from '../store/team-store-types'
 import type { TeamPermission } from '../store/team-permissions'
+import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
 import { TeamAdminError } from './team-admin-service'
 
 export class TeamAccessService {
@@ -76,6 +77,12 @@ export class TeamAccessService {
     input: { userId: string; terminal: string; level: TeamSessionAccessLevel }
   ): Promise<TeamSessionAccess> {
     await this.require(actor, 'access.sessions.manage')
+    if (!isTerminalHandle(input.terminal)) {
+      throw new TeamAdminError(
+        'invalid_argument',
+        'Only terminals are shared. Everyone with the project can already use its chats.'
+      )
+    }
     const grant = await this.deps.store.grantSessionAccess({
       userId: input.userId,
       agentSessionId: input.terminal,

@@ -21,6 +21,7 @@ import {
 import { normalizeTitleText } from '../../../parsing/session-scanner-text-normalization'
 import { zcodeVisibleMessageFilter } from '../../zcode/session-scanner-zcode-visibility'
 import { zcodeTranscriptOrder } from '../../zcode/session-scanner-zcode-order'
+import { withoutPromptWriter } from '../../../../../shared/team/prompt-writer-line'
 import type SyncDatabase from '../../../../sqlite/sync-database'
 import { columnExists, tableExists } from '../../../../opencode-usage/schema-helpers'
 import { sessionTokenTotal } from '../../../../opencode-usage/opencode-usage-row-queries'
@@ -304,7 +305,7 @@ export function readOpenCodeSqliteSession(args: {
       }
       addPreviewMessage(accumulator, {
         role: mapPreviewRole(previewRow.role),
-        text,
+        text: withoutPromptWriter(text),
         timestamp: previewRow.time_created
       })
       if (previewRow.role === 'user' && !accumulator.title) {

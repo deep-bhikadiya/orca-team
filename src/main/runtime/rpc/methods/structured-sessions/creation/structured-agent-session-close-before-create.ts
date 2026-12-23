@@ -8,12 +8,12 @@ import {
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { RpcContext } from '../../../core'
+import { createsUnderWay } from './structured-agent-session-creates-under-way'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 
 // Per-launch ids prevent cross-create matches; cap entries whose create never arrives.
 const MAX_CLOSED_BEFORE_CREATE = 256
 const closedBeforeCreate = new Set<string>()
-const createsUnderWay = new Map<string, number>()
 
 /** `hasRecord`: a create already committed, so this is an ordinary close unless one is under way. */
 export function noteStructuredAgentSessionClose(sessionId: string, hasRecord: boolean): void {
@@ -72,12 +72,6 @@ export function refusingStructuredAgentSessionCreatesClosedFirst<
       closedFirst = closedBeforeCreate.has(sessionId)
       throw error
     } finally {
-      const remaining = (createsUnderWay.get(sessionId) ?? 1) - 1
-      if (remaining > 0) {
-        createsUnderWay.set(sessionId, remaining)
-      } else {
-        createsUnderWay.delete(sessionId)
-      }
       // Any answer, a refusal or a throw past commit included, may have left the chat made.
       if (closedFirst) {
         // Logged, not thrown: the client must still hear that the chat was closed first.
@@ -87,6 +81,13 @@ export function refusingStructuredAgentSessionCreatesClosedFirst<
             error
           )
         )
+      }
+      // Last: until then the close above is of a chat still being created.
+      const remaining = (createsUnderWay.get(sessionId) ?? 1) - 1
+      if (remaining > 0) {
+        createsUnderWay.set(sessionId, remaining)
+      } else {
+        createsUnderWay.delete(sessionId)
       }
     }
   }

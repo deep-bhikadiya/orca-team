@@ -16,9 +16,11 @@ import {
 import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
-import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
-import { actsInAnothersChat } from './team-chat-scope'
+import { withClonedRepositoryLink } from './team-clone-link'
+import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
+import { withTeamRestartOffers } from './team-restart-offers'
 import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
 import { withTeamStreamScope } from './team-stream-scope'
@@ -223,19 +225,18 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
 ): TeamProjectAdmission<M> {
   const member = teamProjectMembership(scope)
   if (!member) {
-    return { method: called }
+    return { method: withClonedRepositoryLink(withChatRecords(called, scope), scope) }
   }
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
     return { refusal: REFUSAL }
   }
-  if (actsInAnothersChat(called.name, named.chats, member)) {
-    return { refusal: TEAM_OTHERS_CHAT }
-  }
   if (namesNoPage(called.name, named)) {
     return { refusal: 'Name the page or the workspace it is in.' }
   }
-  const scoped = withTeamPathScope(withSessionContent(called, member), member)
+  const answered = withChatRecords(withTeamRestartOffers(called, member), scope)
+  const content = withSessionContent(answered, member)
+  const scoped = withTeamPathScope(content, member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {
@@ -258,7 +259,8 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   const filter = LISTS[method.name]
   if (!filter) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary method stays a unary method of the same signature.
-    return { method: withTeamProjectCreation(method, member.userId, member.has) as M }
+    const created = withTeamProjectCreation(method, member.userId, member.has) as M
+    return { method: withClonedRepositoryLink(created, scope) }
   }
   const handler: RpcMethod['handler'] = async (handlerParams, context) =>
     filter(await method.handler(handlerParams, context), member)

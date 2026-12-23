@@ -6,6 +6,7 @@ import type {
   AutomationRun,
   AutomationPrecheckResult
 } from '../../../shared/automations/history/automation-run'
+import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Store } from '../../persistence/loading-store/store'
 import type { CancellableRunWriter } from '../run-history/run-writer'
@@ -76,9 +77,20 @@ function destination(target: RunTarget) {
 
 /** Claim durably, then recheck everything that an acknowledgement wait can invalidate. */
 export async function requestAutomationDispatch(
-  ...args: Parameters<typeof dispatchAutomation>
+  ...[ctx, automation, ...rest]: Parameters<typeof dispatchAutomation>
 ): Promise<AutomationRun> {
-  return runAsAutomationPerson(args[1].id, () => dispatchAutomation(...args))
+  return runAsAutomationPerson(
+    automation.id,
+    (assertAccess) => {
+      // Every recheck resolves the target, the last one just before launch.
+      const resolveTarget: DispatchContext['resolveTarget'] = (current) => {
+        assertAccess()
+        return ctx.resolveTarget(current)
+      }
+      return dispatchAutomation({ ...ctx, resolveTarget }, automation, ...rest)
+    },
+    getAutomationRunRepoId(automation)
+  )
 }
 
 async function dispatchAutomation(

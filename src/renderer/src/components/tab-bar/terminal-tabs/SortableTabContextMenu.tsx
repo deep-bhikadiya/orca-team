@@ -151,7 +151,7 @@ export function SortableTabContextMenu({
           {t('components.tab.bar.SortableTabContextMenu.allowAutoClose', 'Allow Auto-Close')}
         </ContextMenuItem>
       ) : null}
-      <TeamShareMenuItem tabId={tab.id} worktreeId={tab.worktreeId} />
+      <TeamShareMenuItem tabId={tab.id} />
       <CopyTabIdMenuItem
         menuKind="context"
         reference={{

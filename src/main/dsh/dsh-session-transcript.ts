@@ -1,5 +1,6 @@
 import type { NativeChatBlock, NativeChatMessage } from '../../shared/native-chat/native-chat-types'
 import { DSH_MAX_SUPPORTED_SESSION_FORMAT_VERSION } from '../../shared/dsh-session-log'
+import { messageWithoutPromptWriter } from '../../shared/team/prompt-writer-line'
 import { extractString } from '../../shared/text/trimmed-string'
 import { parseJsonObject } from '../ai-vault/parsing/session-json-object'
 import { asRecord } from '../ai-vault/parsing/session-record-fields'
@@ -300,13 +301,9 @@ export function decodeDshTranscriptLine(
   fallbackId = 'dsh-line'
 ): { recordId: string; message: NativeChatMessage } | null {
   const event = decodeDshTranscriptEvent(line, fallbackId)
-  if (
-    !event ||
-    event.kind === 'header' ||
-    event.kind === 'title' ||
-    event.message.blocks.length === 0
-  ) {
+  if (!event || event.kind === 'header' || event.kind === 'title') {
     return null
   }
-  return { recordId: event.recordId, message: event.message }
+  const message = messageWithoutPromptWriter(event.message)
+  return message.blocks.length > 0 ? { recordId: event.recordId, message } : null
 }

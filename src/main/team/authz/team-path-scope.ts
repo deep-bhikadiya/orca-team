@@ -6,9 +6,10 @@ import { realPath } from '@orca/process-host/folder-accounts'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
-import { PEOPLE_CHATS, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-launch'
+import { GIVEN_FILES, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-launch'
 import { opensFolders } from './team-project-creation'
-import { WORKSPACE_FIELDS } from './team-named-projects'
+import { scratchFolderAround, scratchFolderNamed, visualImagePaths } from './team-chat-scratch'
+import { WORKSPACE_FIELDS, reachesScratchFolder, type Reach } from './team-named-projects'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -20,7 +21,7 @@ export function setTeamOpenFolders(value: OpenFolders | null): void {
   openFolders = value
 }
 
-type Member = { projects: () => ReadonlySet<string>; has: (project: string | undefined) => boolean }
+type Member = Reach & { projects: () => ReadonlySet<string> }
 
 const PATH_FIELD = /(?:path|cwd|file|folder|dir)s?$|paths?(?:text|restore|base)$/i
 /** What a window shows, and history whose files the server looks up itself. The folder
@@ -28,6 +29,10 @@ const PATH_FIELD = /(?:path|cwd|file|folder|dir)s?$|paths?(?:text|restore|base)$
 const NOT_FILES = /^(?:(?:session|layout|ui|nativeChat|aiVault)\.|files\.browseServerDir$)/
 /** These act on a link itself, never on what it points to. */
 const LINK_ITSELF = /^(?:git\.(?!\w*diff)|files\.(?:delete|rename)$)/i
+/** These work in the workspace they name. The rest name whole paths, or start in a terminal's own folder. */
+const IN_WORKSPACE = /^(?:files|git)\.(?!\w*Terminal|hostPathsExist$)/
+/** Names its file in a field of its own, and in more than one spelling. */
+const VISUAL_IMAGE = 'agentSession.readVisualImage'
 const MAX_DEPTH = 6
 
 const REFUSAL = 'That file is not in a project folder that is open to you on this server.'
@@ -59,6 +64,26 @@ function spelledOut(path: string): string {
   return plain === '~' || plain.startsWith('~/') ? join(SERVER_HOME, plain.slice(1)) : plain
 }
 
+/** The folder relative paths start in. Null when the call needs none and names a workspace that can't be found. */
+async function rootOf(
+  workspace: string,
+  runtime: RpcContext['runtime'],
+  required: boolean
+): Promise<string | null> {
+  const scratch = scratchFolderNamed(workspace)
+  if (scratch) {
+    return scratch
+  }
+  const found = await runtime
+    .showManagedWorktree(workspace, undefined, { matchFolders: true })
+    .catch(() => null)
+  if (found || !required) {
+    return found?.path ?? null
+  }
+  // As the call itself will look it up, or fail to: files that can't be checked must not be opened.
+  return (await runtime.resolveRuntimeFileTarget(workspace)).worktree.path
+}
+
 async function check(
   method: string,
   params: unknown,
@@ -67,18 +92,20 @@ async function check(
   folders: OpenFolders
 ): Promise<void> {
   const { paths, workspaces } = named(params)
+  const spelled = paths.map(spelledOut)
   const roots: string[] = []
   for (const workspace of workspaces) {
-    const found = await runtime
-      .showManagedWorktree(workspace, undefined, { matchFolders: true })
-      .catch(() => null)
-    if (found) {
-      roots.push(found.path)
+    const root = await rootOf(workspace, runtime, IN_WORKSPACE.test(method))
+    if (root) {
+      roots.push(root)
     }
   }
-  const asked = paths
-    .map(spelledOut)
-    .flatMap((path) => (isAbsolute(path) ? [path] : roots.map((root) => resolve(root, path))))
+  const asked = spelled.flatMap((path) =>
+    isAbsolute(path) ? [path] : roots.map((root) => resolve(root, path))
+  )
+  if (method === VISUAL_IMAGE && isRow(params)) {
+    asked.push(...visualImagePaths(params, await runtime.openAgentSessionRecordStore()))
+  }
   if (asked.length + roots.length === 0) {
     return
   }
@@ -96,11 +123,33 @@ async function check(
     }
     return
   }
-  const open = (await Promise.all([...member.projects()].map(folders))).flat()
-  const isOpen = (path: string): boolean =>
-    [...open, PEOPLE_CHATS].some((folder) => isPathInsideOrEqual(folder, real(path)))
-  if (![...asked, ...roots].every(isOpen)) {
-    throw new TeamAdminError('forbidden', REFUSAL)
+  const open = [
+    ...(await Promise.all([...member.projects()].map(folders))).flat(),
+    ...Object.values(GIVEN_FILES)
+  ]
+  for (const path of new Set([...asked, ...roots].map(real))) {
+    if (open.some((folder) => isPathInsideOrEqual(folder, path))) {
+      continue
+    }
+    const scratch = scratchFolderAround(path)
+    if (!scratch || !(await reachesScratchFolder(scratch, runtime, member))) {
+      throw new TeamAdminError('forbidden', REFUSAL)
+    }
+  }
+}
+
+/** A page shows an image it may not have as unavailable. An error would read as a lost connection. */
+function withDeniedImage(read: RpcStreamingMethod['handler']): RpcStreamingMethod['handler'] {
+  return async (params, context, emit) => {
+    try {
+      return await read(params, context, emit)
+    } catch (error) {
+      if (error instanceof TeamAdminError) {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own refusal, which a stream's type leaves out.
+        return { ok: false, error: 'denied' } as unknown as undefined
+      }
+      throw error
+    }
   }
 }
 
@@ -113,7 +162,7 @@ export function withTeamPathScope<M extends RpcMethod | RpcStreamingMethod>(
   if (!folders || NOT_FILES.test(method.name)) {
     return method
   }
-  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
+  const checked: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     await check(method.name, params, context.runtime, member, folders)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     const result = await (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
@@ -123,8 +172,9 @@ export function withTeamPathScope<M extends RpcMethod | RpcStreamingMethod>(
     }
     return result
   }
+  const handler = method.name === VISUAL_IMAGE ? withDeniedImage(checked) : checked
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
   return { ...method, handler } as M
 }
 
-const READS = /^files\.(?:read|stat|browse|list|search)|diff$/i
+const READS = /^files\.(?:read|stat|browse|list|search)|diff$|^agentSession\.readVisualImage$/i

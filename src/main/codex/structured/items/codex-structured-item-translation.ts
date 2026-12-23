@@ -1,3 +1,4 @@
+import { chatBlocksWithoutPromptWriter } from '../../../../shared/team/prompt-writer-line'
 import {
   codexCommandOutput,
   codexDynamicToolOutput,
@@ -29,6 +30,11 @@ import type { CodexThreadItem } from './codex-thread-item-identity'
 import { journalReasoningBody } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-reasoning-row'
 
 export function codexMessageBlocks(item: CodexThreadItem): NativeChatBlock[] {
+  const blocks = codexContentBlocks(item)
+  return item.type === 'userMessage' ? chatBlocksWithoutPromptWriter(blocks) : blocks
+}
+
+function codexContentBlocks(item: CodexThreadItem): NativeChatBlock[] {
   const text =
     item.type === 'agentMessage'
       ? (readString(item, 'text') ?? readTextContent(item, 'content'))

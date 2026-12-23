@@ -21,6 +21,8 @@ export function teamActivityText(
     project:
       projects.get(String(detail.projectId)) ?? t('settings.team.activity.aProject', 'a project'),
     login: String(detail.login ?? ''),
+    repository: String(detail.repository ?? ''),
+    what: String(detail.what ?? ''),
     action: entry.action
   }
   switch (entry.action) {
@@ -118,6 +120,42 @@ export function teamActivityText(
       )
     case 'access.project.created':
       return t('settings.team.activity.projectAdded', '{{actor}} added {{project}}', names)
+    case 'project.github.linked':
+      return t(
+        'settings.team.activity.repositoryLinked',
+        '{{actor}} linked {{repository}} to {{project}}',
+        names
+      )
+    case 'project.github.unlinked':
+      return t(
+        'settings.team.activity.repositoryUnlinked',
+        '{{actor}} unlinked {{repository}} from {{project}}',
+        names
+      )
+    case 'project.github.pushed':
+      return t(
+        'settings.team.activity.repositoryPushed',
+        '{{actor}} pushed to {{repository}} from {{project}}',
+        names
+      )
+    case 'project.github.changed':
+      return t(
+        'settings.team.activity.repositoryChanged',
+        '{{actor}} changed {{repository}} on GitHub from {{project}}: {{what}}',
+        names
+      )
+    case 'chat.approved':
+      return t(
+        'settings.team.activity.chatApproved',
+        '{{actor}} approved what an agent asked for in a chat of {{project}}',
+        names
+      )
+    case 'chat.deleted':
+      return t(
+        'settings.team.activity.chatDeleted',
+        '{{actor}} deleted a chat of {{project}}',
+        names
+      )
     case 'access.session.granted':
       return detail.level === 'control'
         ? t(

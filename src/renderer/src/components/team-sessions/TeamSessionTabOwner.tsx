@@ -24,12 +24,11 @@ export function TeamSessionTabOwner({
 }): React.JSX.Element {
   const terminals = useTeamTabSessions(tabId)
   const chat = useTeamTabChat(tabId, worktreeId)
-  const sessions = chat ? [chat] : terminals
   const sharing = useShareDialogRequested(tabId)
   return (
     <>
-      <TeamStartedBy sessions={sessions} className="mr-1 min-w-0 shrink-[99]" />
-      {sharing && sessions.length > 0 ? (
+      <TeamStartedBy sessions={chat ? [chat] : terminals} className="mr-1 min-w-0 shrink-[99]" />
+      {sharing && terminals.length > 0 ? (
         // The tab around it takes clicks and keys that React passes on from the dialog.
         <span
           className="contents"
@@ -41,8 +40,7 @@ export function TeamSessionTabOwner({
         >
           <React.Suspense fallback={null}>
             <LazyTeamShareDialog
-              sessions={sessions}
-              isChat={chat !== undefined}
+              sessions={terminals}
               projectId={
                 worktreeId.startsWith('folder:')
                   ? worktreeId

@@ -9,6 +9,8 @@ import {
   type ExecFileSyncOptions
 } from 'node:child_process'
 import { constants, getPriority, setPriority } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { readFolderAccounts, underFolderAccount } from './folder-accounts'
 import {
   nativeExecutableResolver,
   type NativeExecutableSelection
@@ -66,13 +68,54 @@ export function dropInheritedNiceBoost(pid: number | undefined): void {
   }
 }
 
-export function spawnNativeProcess(
+type Launch<T> = { program: string; args: readonly string[]; options: T }
+
+/** The launch under the account of the folder it works in. Every way to start a program goes through here,
+ *  because Git is also started without the worker thread. */
+export function inFolderAccount<T extends Pick<SpawnOptions, 'cwd' | 'env'>>(
   program: string,
   args: readonly string[],
-  options: SpawnOptions,
+  options: T
+): Launch<T> {
+  if (process.platform !== 'linux') {
+    return { program, args, options }
+  }
+  const { cwd, env } = options
+  const spec = underFolderAccount({
+    program,
+    args,
+    cwd: cwd === undefined || typeof cwd === 'string' ? cwd : fileURLToPath(cwd),
+    env
+  })
+  return {
+    program: spec.program,
+    args: spec.args ?? [],
+    options: spec.env === env ? options : { ...options, env: spec.env }
+  }
+}
+
+/** A command line for a shell. People and projects write these, so with a list of accounts they never run
+ *  with the server's rights, such as in a bot's home or a folder that several projects share. */
+export function spawnInShell(command: string, options: SpawnOptions): ChildProcess {
+  const shell = typeof options.shell === 'string' ? options.shell : '/bin/sh'
+  const own = inFolderAccount(shell, ['-c', command], options)
+  if (own.program !== shell) {
+    return spawn(own.program, [...own.args], { ...own.options, shell: false })
+  }
+  if (readFolderAccounts()) {
+    throw new Error("This command can't run here: the folder belongs to no project.")
+  }
+  return spawn(command, own.options)
+}
+
+export function spawnNativeProcess(
+  askedProgram: string,
+  askedArgs: readonly string[],
+  askedOptions: SpawnOptions,
   selection?: NativeExecutableSelection,
   observe?: AttemptObserver
 ): ChildProcess {
+  const { program, args, options } = inFolderAccount(askedProgram, askedArgs, askedOptions)
   let startedAt = performance.now()
   // A shell owns lookup of its command line; qualifying it would corrupt the command.
   const safeProgram = options.shell ? program : resolveWindowsPathExecutable(program, options.env)
@@ -158,10 +201,8 @@ function logicalError(error: unknown, file: string, program: string): void {
 
 function runNativeSync<T>(
   source: string,
-  program: string,
-  args: readonly string[],
-  options: SpawnSyncOptions,
-  run: (file: string, options: SpawnSyncOptions) => T,
+  { program, args, options }: Launch<SpawnSyncOptions>,
+  run: (file: string, args: string[], options: SpawnSyncOptions) => T,
   started: (result: T) => boolean,
   observe?: AttemptObserver
 ): T {
@@ -177,7 +218,7 @@ function runNativeSync<T>(
     const boundary = syncSpawnBoundary
     const start = boundary?.enter(source, options.shell ? '<shell>' : binary)
     try {
-      return run(binary, {
+      return run(binary, [...args], {
         ...options,
         ...(binary !== safeProgram ? { argv0: options.argv0 || safeProgram } : {}),
         ...(deadline ? { timeout: Math.max(1, Math.ceil(deadline - performance.now())) } : {})
@@ -247,10 +288,8 @@ export function spawnNativeProcessSync(
 ): SpawnSyncReturns<Buffer> {
   return runNativeSync(
     'child_process.spawnSync',
-    program,
-    args,
-    options,
-    (file, opts) => spawnSync(file, [...args], { ...opts, encoding: null }),
+    inFolderAccount(program, args, options),
+    (file, own, opts) => spawnSync(file, own, { ...opts, encoding: null }),
     (result) => result.pid > 0,
     observe
   )
@@ -264,10 +303,8 @@ export function execNativeFileSync(
 ): string | Buffer {
   return runNativeSync(
     'child_process.execFileSync',
-    program,
-    args,
-    options,
-    (file, opts) => execFileSync(file, [...args], opts),
+    inFolderAccount(program, args, options),
+    (file, own, opts) => execFileSync(file, own, opts),
     () => true,
     observe
   )

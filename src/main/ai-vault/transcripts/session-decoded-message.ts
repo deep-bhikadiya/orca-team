@@ -1,4 +1,5 @@
 import type { AiVaultSessionPreviewMessage } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import { blocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
 import { asRecord } from '../parsing/session-record-fields'
 import {
   isClaudeToolUseContent,
@@ -115,5 +116,14 @@ export function decodeSessionMessage(
       blocks.push({ kind: reasoning ? 'reasoning' : 'text', text })
     }
   }
-  return { role, blocks, timestamp }
+  return {
+    role,
+    blocks:
+      role === 'user'
+        ? blocksWithoutPromptWriter(blocks, (block) =>
+            block.kind === 'text' ? block.text : undefined
+          )
+        : blocks,
+    timestamp
+  }
 }

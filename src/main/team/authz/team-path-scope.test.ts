@@ -2,6 +2,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { nativeChatScratchFolderFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
+import { initOrcaProfilePaths } from '../../orca-profiles/profile-storage-paths'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { setTeamOpenFolders, withTeamPathScope } from './team-path-scope'
 
@@ -12,13 +15,51 @@ mkdirSync(beta)
 writeFileSync(join(beta, 'notes.txt'), 'secret')
 symlinkSync(join(beta, 'notes.txt'), join(alpha, 'link.txt'))
 symlinkSync(beta, join(alpha, 'folder'))
+
+installFakeAppEnvironment({ getPath: () => base })
+initOrcaProfilePaths()
+const [own, others] = ['chat-a', 'chat-b'].map((chat) => nativeChatScratchFolderFor(base, chat))
+for (const folder of [own, others]) {
+  mkdirSync(folder, { recursive: true })
+}
+symlinkSync(beta, join(own, 'beta'))
+symlinkSync(alpha, join(own, 'alpha'))
+symlinkSync(others, join(own, 'chat'))
+const chats = [
+  { sessionId: 'chat-a', location: { workspaceId: 'a::/x' } },
+  { sessionId: 'chat-b', location: { workspaceId: 'b::/x' } },
+  { sessionId: 'fork', location: { workspaceId: 'a::/x' }, forkedFrom: { sessionId: 'chat-a' } }
+]
+const store = {
+  listConversations: () => chats,
+  getConversation: (id: string) => chats.find(({ sessionId }) => sessionId === id) ?? null
+}
+
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 afterEach(() => setTeamOpenFolders(null))
 
-const member = { projects: () => new Set(['a']), has: (project?: string) => project === 'a' }
+const member = {
+  projects: () => new Set(['a']),
+  has: (project?: string) => project === 'a',
+  terminal: () => null
+}
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the scope reads only these fields.
 const context = {
-  runtime: { showManagedWorktree: async () => ({ path: alpha }) }
+  runtime: {
+    showManagedWorktree: async (selector: string) => {
+      if (selector !== 'id:a::/x') {
+        throw new Error('selector_not_found')
+      }
+      return { path: alpha }
+    },
+    resolveRuntimeFileTarget: async (selector: string) => {
+      if (selector !== 'id:global-floating-terminal') {
+        throw new Error('selector_not_found')
+      }
+      return { worktree: { path: base } }
+    },
+    openAgentSessionRecordStore: async () => store
+  }
 } as unknown as RpcContext
 
 function call(name: string, params: Record<string, unknown>): Promise<unknown> {
@@ -53,4 +94,49 @@ it('follows links, and refuses what leaves the open folders', async () => {
 it('refuses a workspace whose folder is not open', async () => {
   setTeamOpenFolders(async () => [])
   await expect(call('files.list', {})).rejects.toMatchObject({ code: 'forbidden' })
+})
+
+it("opens a chat's scratch folder only for the chat's project, and follows links out of it", async () => {
+  setTeamOpenFolders(async (project) => (project === 'a' ? [alpha] : []))
+  const worktree = `path:${own}`
+  expect(await call('files.read', { worktree, relativePath: 'page.html' })).toBe('done')
+  expect(await call('files.read', { worktree, relativePath: 'alpha/new.txt' })).toBe('done')
+  for (const [name, params] of [
+    ['files.read', { worktree, relativePath: 'beta/notes.txt' }],
+    ['files.write', { worktree, relativePath: 'beta/notes.txt' }],
+    ['files.readDir', { worktree, relativePath: 'chat' }],
+    ['files.readDir', { worktree: `path:${others}`, relativePath: '' }],
+    ['files.readChatImage', { path: join(others, 'x.png') }],
+    ['files.readChatImage', { path: join(own, '..') }]
+  ] as const) {
+    await expect(call(name, params), name).rejects.toMatchObject({ code: 'forbidden' })
+  }
+})
+
+it('never opens files in a workspace it could not check', async () => {
+  setTeamOpenFolders(async () => [alpha])
+  await expect(
+    call('files.readDir', { worktree: 'id:global-floating-terminal', relativePath: '' })
+  ).rejects.toMatchObject({ code: 'forbidden' })
+  await expect(call('files.read', { worktree: 'name:gone', relativePath: 'x' })).rejects.toThrow(
+    'selector_not_found'
+  )
+  // A terminal outside any project still finds a project's file.
+  const terminal = { worktree: 'id:global-floating-terminal', cwd: alpha, pathText: 'x.txt' }
+  expect(await call('files.resolveTerminalPath', terminal)).toBe('done')
+})
+
+it("shows a chat's page only images the member may open, however they are spelled", async () => {
+  setTeamOpenFolders(async (project) => (project === 'a' ? [alpha] : []))
+  const image = (src: string, chat: Record<string, string> = { sessionId: 'chat-a' }) =>
+    call('agentSession.readVisualImage', { worktree: undefined, ...chat, src })
+  expect(await image('chart.png')).toBe('done')
+  expect(await image(join(alpha, 'design.png'))).toBe('done')
+  const denied = { ok: false, error: 'denied' }
+  expect(await image(join(beta, 'design.png'))).toEqual(denied)
+  expect(await image(`file://${beta}/design.png`)).toEqual(denied)
+  expect(await image(encodeURIComponent(join(beta, 'design.png')))).toEqual(denied)
+  expect(await image('beta/design.png')).toEqual(denied)
+  expect(await image('beta/design.png', { sessionId: 'fork' })).toEqual(denied)
+  expect(await image('chart.png', { scratchFolder: `path:${others}` })).toEqual(denied)
 })

@@ -12,6 +12,7 @@ import {
   searchSessionService,
   sessionSearchServiceStatus
 } from '../../../../ai-vault-search/session-search-service-registry'
+import { lendConversationFile } from '../../../../team/accounts/conversation-lending'
 import { defineMethod } from '../../core'
 import { AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-capabilities'
 import { conditionalAiVaultListResult } from '../../../../ai-vault/listing/session-list-fingerprint'
@@ -193,6 +194,7 @@ export const AI_VAULT_METHODS = [
         return copied
       }
       await prepareAntigravitySlotTerminalResume(args)
+      await lendConversationFile(args.agent, args.filePath)
       return runtime.prepareAiVaultSessionResume(args)
     }
   }),

@@ -262,6 +262,19 @@ describe('normalizeGitErrorMessage', () => {
     )
   })
 
+  it("shows why a team server kept a project's Git from GitHub", () => {
+    const sentence = "This used Mia's GitHub account, which can't push to example/app."
+    const error = new Error(
+      [
+        'Command failed: git push origin main',
+        `remote: ${sentence}`,
+        "fatal: unable to access 'http://github.com/example/app.git/': The requested URL returned error: 403"
+      ].join('\n')
+    )
+
+    expect(normalizeGitErrorMessage(error, 'push')).toBe(sentence)
+  })
+
   it("keeps Git Credential Manager's missing-store line when Git adds no error", () => {
     const error = new Error(
       [

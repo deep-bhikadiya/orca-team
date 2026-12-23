@@ -22,6 +22,7 @@ import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/inst
 import { readPiSessionHeader } from '../../pi/rpc/launch/rpc-launch-resolution'
 import { copyStructuredChatRecordConversation } from './structured-chat-conversation-copy'
 import { isAiVaultAgent } from '../listing/session-list-result-validation'
+import { lendChatConversation } from '../../team/accounts/conversation-lending'
 import type { JournalSavedContent } from '../../native-chat/agent-session-journal/journal-domain-fork-reads'
 
 function assertNativeConversationContent(content: JournalSavedContent): void {
@@ -181,6 +182,7 @@ export async function prepareStructuredChatCliFork(
       throw new Error('The prepared conversation is unavailable in the selected account.')
     }
   }
+  await lendChatConversation(record, cwd)
   return {
     ...result,
     cliForkSource: {

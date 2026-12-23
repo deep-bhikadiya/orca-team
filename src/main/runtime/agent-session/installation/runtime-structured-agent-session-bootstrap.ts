@@ -110,6 +110,10 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   closeFinishedBotChatsOnStart?: () => void
   /** Piggybacked on the existing idle-sweep tick; runs at most once per day. */
   onIdleSweepTick?: (now: number) => Promise<void> | void
+  /** Team server: brings back the tab of a chat that needs an answer. */
+  showTeamChatThatWaits?: (
+    summary: Parameters<NonNullable<StructuredHostDeps['onSessionStatusChanged']>>[0]
+  ) => void
   /** Mail restored before chats could be resolved; run once per install. */
   redriveRestoredStructuredMail: () => void
 }
@@ -209,6 +213,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           options,
           firstWorkRenameDeps(context.requireStore(), context.firstWorkRenameRuntime)
         )
+        context.showTeamChatThatWaits?.(summary)
       },
       statusSink: workerDockFailureSink(context.structuredAgentStatusSinkFn, {
         withOrchestrationDb: context.withOrchestrationDb

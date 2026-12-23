@@ -19,7 +19,7 @@ import {
   timestampIso,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
-import { addSessionText } from '../../parsing/session-scanner-messages'
+import { addDecodedSessionMessage, addSessionText } from '../../parsing/session-scanner-messages'
 import { isRegularAntigravityChunkFile, listAntigravityChunkPaths } from './antigravity-chunk-fs'
 import {
   antigravityConversationIdFromTranscriptPath,
@@ -35,6 +35,7 @@ import type { TranscriptMessageSink } from '../../transcripts/session-transcript
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { stripAntigravityOrcaContextPrefix } from '../../../../shared/agent-session/view/messages/antigravity-orca-context-prefix'
 import { unwrapAntigravityAssistantEchoText } from '../../../../shared/agent-session/view/messages/antigravity-task-notice-echo-display-text'
+import { withoutPromptWriter } from '../../../../shared/team/prompt-writer-line'
 import { parseJsonObject } from '../../parsing/session-json-object'
 import { normalizeTitleText } from '../../parsing/session-scanner-text-normalization'
 
@@ -153,13 +154,17 @@ function consumeAntigravityRecordLine(accumulator: SessionAccumulator, line: str
         ? { hash, timestamp: timestampIso(record.created_at) }
         : null
     }
-    const text = stripAntigravityOrcaContextPrefix(request)
+    const text = stripAntigravityOrcaContextPrefix(withoutPromptWriter(request))
     if (!text) {
       return
     }
     accumulator.messageCount++
     accumulator.title ??= normalizeTitleText(text)
-    addSessionText(accumulator, { role: 'user', text, timestamp: record.created_at })
+    addDecodedSessionMessage(accumulator, {
+      role: 'user',
+      blocks: [{ kind: 'text', text }],
+      timestamp: timestampIso(record.created_at)
+    })
     return
   }
 

@@ -4,7 +4,8 @@ import type {
   RuntimeMobileSessionTabCloseResult,
   RuntimeMobileSessionTabsResult
 } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { runsForBot } from '../../../../bots/bot-session-tabs'
+import { botOfSession } from '../../../../bots/bot-session-tabs'
+import { teamChatCanOutliveTab } from '../../../../team/authz/team-chat-tabs'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredSessionCloseSettled } from '../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { refusedMobileSessionTabClose } from '../../../session-lifecycle/close/mobile-session-tab-close-outcome'
@@ -19,13 +20,17 @@ export async function finishRetiredChatClose(
 ): Promise<RuntimeMobileSessionTabCloseResult> {
   const host = requireStructuredSessionHost(context, sessionId)
   const { runtime } = context
+  const { store } = host.deps
+  // On a team server a closed tab can leave the chat running, so this is what ends it.
+  const outlivesTab = () =>
+    teamChatCanOutliveTab(sessionId) && store.isSessionInBackground(sessionId)
   const retired = () =>
     getStructuredAgentSessionHost() === host &&
-    host.deps.store.getConversation(sessionId)?.location.workspaceId === snapshot.worktree &&
-    host.deps.store.isSessionExplicitlyClosed(sessionId) &&
+    store.getConversation(sessionId)?.location.workspaceId === snapshot.worktree &&
+    (store.isSessionExplicitlyClosed(sessionId) || outlivesTab()) &&
     runtime.currentLocalStructuredSessionPresentation(sessionId) === null &&
     runtime.chatTabPeople(sessionId).every((person) => person === 'owner') &&
-    !runsForBot(runtime.bots, sessionId)
+    botOfSession(runtime.bots, sessionId) === null
   if (
     agentSessionRowId(sessionId, tabId) !== tabId ||
     !hostSnapshotAffirmsAgentSessions(snapshot) ||
@@ -35,6 +40,15 @@ export async function finishRetiredChatClose(
     !retired()
   ) {
     return refusedMobileSessionTabClose('retirement-owner')
+  }
+  if (outlivesTab()) {
+    await host.setSessionTabVisibility(sessionId, false, undefined, {
+      check: () => {
+        if (!retired()) {
+          throw new Error('Chat tab was replaced')
+        }
+      }
+    })
   }
   const stopped = () =>
     !host.reads.agentStarting(sessionId) &&
