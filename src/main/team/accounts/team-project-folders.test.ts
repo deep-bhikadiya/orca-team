@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { FolderLists, planFolderLists } from './folder-lists'
 import { planTeamFolders } from './team-folder-plan'
-import { TeamProjectFolders } from './team-project-folders'
+import { TeamProjectFolders, type TeamProjectFoldersDeps } from './team-project-folders'
 
 describe('planTeamFolders', () => {
   const plan = (...folders: [string, string][]) =>
@@ -127,7 +127,8 @@ describe('TeamProjectFolders', () => {
     let breaks = ''
     const projects = [{ project: 'a', path }]
     const commands: string[] = []
-    const folders = new TeamProjectFolders({
+    const unreachable: string[] = []
+    const deps: TeamProjectFoldersDeps = {
       folders: async () => projects,
       accountsFor: () => people,
       listers: () => ({ all: admins, people: [20_001, 20_002] }),
@@ -146,20 +147,24 @@ describe('TeamProjectFolders', () => {
           }
           return ''
         }
+        if (args[0] === '--set' && (statSync(dirname(args.at(-1)!)).mode & 1) === 0) {
+          unreachable.push(args.at(-1)!)
+        }
         const gate = args[0] === '--set' ? (args[1]?.match(/u:\d+:rwx/g) ?? []).join(' ') : ''
         commands.push(`${file.split('/').pop()} ${gate}`.trim())
         return ''
       }
-    })
+    }
+    const folders = new TeamProjectFolders(deps)
     await folders.sync()
     expect(folders.openFor('a')).toEqual([path])
     expect(commands.splice(0)).toEqual([
       'list 30001',
+      ' -x u:20001,u:20002',
+      '/orca -x u:20001,u:20002',
       'setfacl',
       'find',
       'setfacl u:20001:rwx u:20002:rwx u:30001:rwx',
-      ' -x u:20001,u:20002',
-      '/orca -x u:20001,u:20002',
       '/orca/worktrees -x u:20001,u:20002',
       '/orca/worktrees -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x',
       '/orca -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x'
@@ -177,7 +182,7 @@ describe('TeamProjectFolders', () => {
     expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
     expect(commands).toContain('/orca -x u:20001,u:20002 -m g::---,m::rwx,o::--x')
 
-    // The way to a new folder could not be made: the next run makes it, though the folder is open.
+    // The way to a new folder could not be made: the next run makes it.
     const side = join(root, 'side')
     mkdirSync(join(side, 'b'), { recursive: true })
     projects.push({ project: 'a', path: join(side, 'b') })
@@ -186,5 +191,11 @@ describe('TeamProjectFolders', () => {
     expect(statSync(side).mode & 0o777).not.toBe(0o711)
     await folders.sync()
     expect(statSync(side).mode & 0o777).toBe(0o711)
+
+    // After a restart: a project's account must reach its worktree to open it.
+    mkdirSync(join(root, 'side2', 'c'), { recursive: true })
+    projects.push({ project: 'a', path: join(root, 'side2', 'c') })
+    await new TeamProjectFolders(deps).sync()
+    expect(unreachable).toEqual([])
   })
 })

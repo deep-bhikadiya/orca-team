@@ -49,8 +49,6 @@ export type TeamProjectFoldersDeps = {
 
 export class TeamProjectFolders {
   private readonly applied = new Map<string, string>()
-  /** The open folders whose way in is ready too; the others are tried again. */
-  private readonly reached = new Set<string>()
   private readonly openTo = new Map<string, string>()
   /** The accounts each folder was last open to. */
   private readonly entered = new Map<string, readonly number[]>()
@@ -171,15 +169,19 @@ export class TeamProjectFolders {
       throw new Error(`${path} is owned by account ${owner}, so it stays closed to everyone else`)
     }
     const wanted = `${ino} ${accounts.join(',')}`
-    if (this.applied.get(path) === wanted && this.reached.has(path)) {
+    if (this.applied.get(path) === wanted) {
       return
     }
-    this.reached.delete(path)
+    const isNew = this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]
+    if (isNew) {
+      this.applied.delete(path)
+    }
     this.passable.delete(path)
-    if (this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]) {
+    // First the way in: the project's account must reach the folder to open one of its own.
+    await this.makeWay(path, passThrough, projectAccount)
+    if (isNew) {
       // New here, or replaced: shut the gate, then open what is behind it. Only the server's own files
       // need that; people's files are made with the inherited access.
-      this.applied.delete(path)
       await this.gate(path, [], owner)
       await this.run(FIND, [
         path,
@@ -214,6 +216,13 @@ export class TeamProjectFolders {
     this.applied.set(path, wanted)
     this.noteEnded(path, project, accounts)
     this.openTo.set(path, project)
+  }
+
+  private async makeWay(
+    path: string,
+    passThrough: readonly string[],
+    projectAccount: number
+  ): Promise<void> {
     for (const above of [this.deps.serverHome, ...passThrough]) {
       await this.letThrough(above, path)
     }
@@ -226,7 +235,6 @@ export class TeamProjectFolders {
     for (const folder of higher) {
       await keepSticky(folder)
     }
-    this.reached.add(path)
   }
 
   /** A project's first worktree goes on a shelf, which its account must be able to reach by then. */
