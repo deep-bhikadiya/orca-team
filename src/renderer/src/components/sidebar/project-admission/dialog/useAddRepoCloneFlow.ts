@@ -67,7 +67,7 @@ export function useAddRepoCloneFlow({
   const { cloneFolder, cloneArgs, setCloneFolderName, resetCloneFolder, checkCloneFolderTaken } =
     useCloneFolderOverride(cloneUrl, cloneDestination)
   const [cloneProgress, setCloneProgress] = useState<CloneProgress | null>(null)
-  const { cloneOnServer, cancelClone } = useServerClone(setCloneProgress)
+  const { cloneOnServer, cancelClone, forgetClone } = useServerClone(setCloneProgress)
   const hostToken = activeRuntimeEnvironmentId?.trim() ?? ''
   const hostTokenRef = useRef(hostToken)
   hostTokenRef.current = hostToken
@@ -110,7 +110,8 @@ export function useAddRepoCloneFlow({
     setCloneError(null)
     resetCloneFolder()
     setCloneProgress(null)
-  }, [resetCloneFolder])
+    forgetClone()
+  }, [resetCloneFolder, forgetClone])
 
   // Each edit clears the last clone failure, which no longer describes these inputs.
   const changeCloneUrl = useCallback((url: string): void => {

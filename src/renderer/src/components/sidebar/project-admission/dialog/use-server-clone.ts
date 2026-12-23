@@ -41,7 +41,7 @@ async function runClone(
     // An older server, or an empty folder that is already there: neither can be cancelled.
     const isPlain =
       hasRuntimeRpcErrorCode(error, 'method_not_found') ||
-      String(error).includes(CLONE_TARGET_ALREADY_EXISTS_ERROR)
+      (error instanceof Error && error.message === CLONE_TARGET_ALREADY_EXISTS_ERROR)
     if (!isPlain) {
       throw error
     }
@@ -57,6 +57,8 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
   cloneOnServer: (target: RuntimeClientTarget, args: CloneTargetArgs) => Promise<Repo | null>
   /** Null while no clone that can be cancelled is running. */
   cancelClone: (() => Promise<void>) | null
+  /** Stops following a clone the dialog has left; it goes on on its server. */
+  forgetClone: () => void
 } {
   const [running, setRunning] = useState<RunningClone | null>(null)
 
@@ -116,5 +118,7 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
     }
   }, [running])
 
-  return { cloneOnServer, cancelClone: running ? cancelClone : null }
+  const forgetClone = useCallback(() => setRunning(null), [])
+
+  return { cloneOnServer, cancelClone: running ? cancelClone : null, forgetClone }
 }
