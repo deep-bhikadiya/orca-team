@@ -1,9 +1,9 @@
 import React from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
-import { TeamSessionOwnerName } from './TeamSessionOwnerName'
+import { TeamStartedBy } from './TeamSessionOwnerName'
 import { requestShareDialog, useShareDialogRequested } from './share-dialog-request'
-import { useTeamTabSessions } from './team-terminals'
+import { useTeamTabChat, useTeamTabSessions } from './team-terminals'
 
 const LazyTeamShareDialog = lazyWithRetry(
   () => import('./TeamShareDialog').then((m) => ({ default: m.TeamShareDialog })),
@@ -22,11 +22,13 @@ export function TeamSessionTabOwner({
   worktreeId: string
   title: string
 }): React.JSX.Element {
-  const sessions = useTeamTabSessions(tabId)
+  const terminals = useTeamTabSessions(tabId)
+  const chat = useTeamTabChat(tabId, worktreeId)
+  const sessions = chat ? [chat] : terminals
   const sharing = useShareDialogRequested(tabId)
   return (
     <>
-      <TeamSessionOwnerName tabId={tabId} className="mr-1 min-w-0 shrink-[99]" />
+      <TeamStartedBy sessions={sessions} className="mr-1 min-w-0 shrink-[99]" />
       {sharing && sessions.length > 0 ? (
         // The tab around it takes clicks and keys that React passes on from the dialog.
         <span
@@ -40,6 +42,7 @@ export function TeamSessionTabOwner({
           <React.Suspense fallback={null}>
             <LazyTeamShareDialog
               sessions={sessions}
+              isChat={chat !== undefined}
               projectId={
                 worktreeId.startsWith('folder:')
                   ? worktreeId

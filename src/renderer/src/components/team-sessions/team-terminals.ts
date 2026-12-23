@@ -1,10 +1,19 @@
-// Orca Team: who started each terminal, asked once per terminal and kept here for tabs and panes. Any other
+// Orca Team: who started each terminal and chat, asked once and kept here for tabs and panes. Any other
 // Orca server refuses the question, so nothing changes there.
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useAppStore } from '@/store'
 import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import {
+  structuredAgentSessionOwnerForTab,
+  structuredAgentSessionTargetForHost
+} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { parseRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import {
+  parseRemoteRuntimePtyId,
+  toRemoteRuntimePtyId
+} from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import type { TeamTerminal } from '../../../../shared/team/team-records'
 
 /** `canShare`: the person using Orca may give others access to it. */
@@ -12,9 +21,12 @@ export type TeamSession = TeamTerminal & { environmentId: string; canShare: bool
 
 const BATCH_MS = 50
 const MAX_PER_CALL = 500
+/** A tab can show before the server has noted who started it. */
+const ASK_AGAIN_MS = 3000
 
 let known: ReadonlyMap<string, TeamSession> = new Map()
 const asked = new Set<string>()
+const askedAgain = new Set<string>()
 const waiting = new Map<string, Set<string>>()
 const watched = new Set<string>()
 const listeners = new Set<() => void>()
@@ -43,6 +55,13 @@ async function ask(environmentId: string, ptyIds: readonly string[]): Promise<vo
   }
   known = next
   listeners.forEach((listener) => listener())
+  const unnamed = ptyIds.filter(
+    (ptyId) => next.get(ptyId)?.owner === null && !askedAgain.has(ptyId)
+  )
+  if (unnamed.length > 0) {
+    unnamed.forEach((ptyId) => askedAgain.add(ptyId))
+    setTimeout(() => void ask(environmentId, unnamed), ASK_AGAIN_MS)
+  }
 }
 
 function request(ptyId: string): void {
@@ -86,6 +105,35 @@ export function useTeamSession(ptyId: string | null | undefined): TeamSession | 
       [ptyId]
     ),
     () => (ptyId ? known.get(ptyId) : undefined)
+  )
+}
+
+/** A chat goes by its own id where a terminal goes by its handle. */
+function chatKey(target: RuntimeClientTarget | null, sessionId: string): string | null {
+  return target?.kind === 'environment'
+    ? toRemoteRuntimePtyId(sessionId, target.environmentId)
+    : null
+}
+
+export function useTeamChat(
+  target: RuntimeClientTarget,
+  sessionId: string
+): TeamSession | undefined {
+  return useTeamSession(chatKey(target, sessionId))
+}
+
+/** The chat a tab shows, on whichever server has it; undefined for a terminal's tab. */
+export function useTeamTabChat(tabId: string, worktreeId: string): TeamSession | undefined {
+  return useTeamSession(
+    useAppStore((state) => {
+      const tab = state.unifiedTabsByWorktree[worktreeId]?.find(({ id }) => id === tabId)
+      return tab?.contentType === 'agent-session'
+        ? chatKey(
+            structuredAgentSessionTargetForHost(structuredAgentSessionOwnerForTab(state, tab)),
+            tab.entityId
+          )
+        : null
+    })
   )
 }
 

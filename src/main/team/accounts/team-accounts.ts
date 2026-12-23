@@ -79,6 +79,13 @@ export class TeamAccounts {
     return this.folders.openFor(project)
   }
 
+  /** Resolves once a project's folder is open to its people, also one that was only just made. */
+  async readyFolder(folder: string): Promise<void> {
+    if (!(await this.folders.isOpen(folder))) {
+      await this.sync()
+    }
+  }
+
   /** The account Orca's own work in a project runs under, with its home ready. */
   private async projectAccount(project: string): Promise<number> {
     const known = this.projectUids.get(project)

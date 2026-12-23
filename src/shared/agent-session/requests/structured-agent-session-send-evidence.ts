@@ -26,7 +26,8 @@ const TURNED_AWAY_RPC_CODES: ReadonlySet<string> = new Set([
   'method_not_found',
   'method_not_supported',
   'invalid_argument',
-  'unauthorized'
+  'unauthorized',
+  'forbidden'
 ])
 
 /** Judge this ID’s only send request; no earlier attempt exists to confuse its outcome. */

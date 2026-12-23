@@ -1,7 +1,7 @@
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
-import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
+import { TeamChatDock } from '@/components/team-sessions/TeamChatDock'
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
@@ -332,7 +332,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 </NativeChatContextClearFade>
               </NativeChatWorkerChipHost>
             </NativeChatDockTranscript>
-            <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
+            <TeamChatDock {...usageProviderProps} worktreeId={ownerWorktreeId}>
               {subagents.dock}
               <NativeChatPairedServerAskStack {...pairedAsks} />
               {composerShown ? null : <NativeChatPromptSlotNotices notices={notices} />}
@@ -392,7 +392,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 notices={notices}
                 messages={session.messages}
               />
-            </NativeChatUsageLimitActionsProvider>
+            </TeamChatDock>
           </NativeChatSubagentSheetLayer>
           {handOff.dialog}
           <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />

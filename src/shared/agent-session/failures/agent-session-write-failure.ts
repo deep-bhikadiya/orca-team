@@ -204,7 +204,7 @@ export function agentSessionRpcErrorFailure(code: string | undefined): AgentSess
   if (code === 'method_not_found' || code === 'method_not_supported') {
     return { kind: 'refused', code: 'structured_agent_session_unsupported' }
   }
-  return code === 'invalid_argument' || code === 'unauthorized'
+  return code === 'invalid_argument' || code === 'unauthorized' || code === 'forbidden'
     ? { kind: 'refused', code: 'agent_session_operation_invalid' }
     : { kind: 'unconfirmed' }
 }

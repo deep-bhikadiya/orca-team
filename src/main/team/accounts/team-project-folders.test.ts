@@ -182,6 +182,16 @@ describe('TeamProjectFolders', () => {
     expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
     expect(commands).toContain('/orca -x u:20001,u:20002 -m g::---,m::rwx,o::--x')
 
+    // Removed and made again: it is opened again, whatever number the disk gives it.
+    commands.length = 0
+    expect(await folders.isOpen(join(path, 'src'))).toBe(true)
+    rmSync(path, { recursive: true })
+    mkdirSync(path)
+    expect(await folders.isOpen(path)).toBe(false)
+    await folders.sync()
+    expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
+    expect(await folders.isOpen(path)).toBe(true)
+
     // The way to a new folder could not be made: the next run makes it.
     const side = join(root, 'side')
     mkdirSync(join(side, 'b'), { recursive: true })

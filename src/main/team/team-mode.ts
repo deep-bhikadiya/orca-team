@@ -13,6 +13,7 @@ import { setTeamSessionEnv, setTeamStartRecorder } from './attribution/team-attr
 import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
 import { setProviderLaunchAccount } from './accounts/provider-account'
 import { providerLaunchForPerson } from './accounts/provider-launch'
+import { setReadyFolder } from './accounts/ready-folder'
 import { TeamAccounts } from './accounts/team-accounts'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
@@ -113,6 +114,7 @@ export function startOrcaTeamMode(
     setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
+    setReadyFolder((folder) => serverAccounts.readyFolder(folder))
     setHookPaneAccounts((paneKey) => {
       const handle = rpc.terminalOfPane(paneKey)
       const person = handle ? directory.terminalOwner(handle) : undefined

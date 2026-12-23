@@ -26,6 +26,7 @@ import {
   sealStructuredLaunchChildAsync,
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../environment/structured-session-child-env'
+import { handOverChatConversation } from '../../../team/accounts/chat-conversation'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 
@@ -293,7 +294,7 @@ export function composeStructuredLaunch<L>(
       return {
         ...resolved.launch,
         cwd: resolved.cwd,
-        env: child.env,
+        env: await handOverChatConversation(record, resolved.cwd, child.env),
         envToDelete: child.envToDelete,
         commandEnv: { ...resolved.commandEnv, ...child.commandEnv }
       }

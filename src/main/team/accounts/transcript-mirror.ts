@@ -3,7 +3,7 @@
 // same place in its own home, where Orca looks, so nothing it reads can be swapped for another file.
 import { randomUUID } from 'node:crypto'
 import { watch } from 'node:fs'
-import { link, lstat, mkdir, readdir, rename, unlink } from 'node:fs/promises'
+import { link, lstat, mkdir, readFile, readdir, rename, unlink } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { SETFACL, runAccountCommand } from './account-commands'
 import { ORCA_AS, SERVER_HOME, personHome } from './account-launch'
@@ -47,6 +47,33 @@ export async function adoptServerTranscripts(uid: number): Promise<void> {
   }
 }
 
+// Runs as the person, so nothing they put in the way can lead the server elsewhere.
+const KEEP_TRANSCRIPT = `set -eu
+umask 077
+mkdir -p -- "$1"
+[ -e "$2" ] || { cat > "$2.new" && mv -- "$2.new" "$2"; }`
+
+/** Gives the person their own copy of a conversation the server has, and follows that one from now on.
+ *  `file` is relative to a home. Another person's conversation stays theirs. */
+export async function handOverTranscript(uid: number, file: string): Promise<void> {
+  const folder = TRANSCRIPT_FOLDERS.find((name) => file.startsWith(`${name}/`))
+  const [own, theirs] = [join(SERVER_HOME, file), join(personHome(uid), file)]
+  const known = await lstat(own).catch(() => null)
+  if (!folder || !known?.isFile() || known.uid !== process.getuid?.()) {
+    return
+  }
+  const kept = await lstat(theirs).catch(() => null)
+  if (kept?.ino === known.ino) {
+    return
+  }
+  const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', dirname(theirs), theirs]
+  await runAccountCommand(ORCA_AS, [String(uid), '--', ...script], await readFile(own, 'utf8'))
+  const tree = { uid, from: join(personHome(uid), folder), to: join(SERVER_HOME, folder) }
+  const [first] = relative(tree.from, theirs).split('/')
+  await letServerRead(uid, join(tree.from, first), true)
+  await take(tree, theirs, true, true)
+}
+
 async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void> {
   const waiting = new Map<string, NodeJS.Timeout>()
   watch(folder, (_event, name) => {
@@ -71,7 +98,7 @@ export function transcriptOwner(path: string): number | undefined {
   return owners.get(path)
 }
 
-async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
+async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = false): Promise<void> {
   const stat = await lstat(path).catch(() => null)
   if (stat?.isDirectory()) {
     const key = `${path}:${stat.ino}`
@@ -90,7 +117,7 @@ async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
   const own = join(tree.to, relative(tree.from, path))
   const known = await lstat(own).catch(() => null)
   // An existing name for someone else's conversation, or for this one already.
-  if (known && (known.ino === stat.ino || known.uid !== tree.uid)) {
+  if (known && (known.ino === stat.ino || (known.uid !== tree.uid && !isHandedOver))) {
     if (known.ino === stat.ino) {
       owners.set(own, tree.uid)
     }
@@ -107,9 +134,9 @@ async function take(tree: Tree, path: string, isNew: boolean): Promise<void> {
   if (linked.isFile() && linked.uid === tree.uid) {
     owners.set(own, tree.uid)
     await rename(fresh, own)
-  } else {
-    await unlink(fresh)
   }
+  // Renaming over another name of the same file leaves both.
+  await unlink(fresh).catch(() => undefined)
 }
 
 /** Agents save files for their own account only, whatever the folder says. */

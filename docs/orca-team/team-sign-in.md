@@ -207,7 +207,13 @@ through a session they can see, and changes it only with a session they can type
 admins can act on all of it at once.
 
 A chat with an agent is different: everyone who has its project can read it, but only the person who
-started it, the owner and admins can write in it.
+started it, the owner and admins can write in it. In place of the message box, others see whose chat it is
+and a button that starts their own.
+
+The owner and admins can let someone write in a chat: right-click its tab, choose **Share with a
+Teammate…** and pick **Can type**. The agent keeps working with the projects and accounts of the person
+who started the chat, whoever writes in it. So share a chat only with people that person would trust with
+them. **Can read** takes it away again.
 
 ## Each person's own GitHub account
 

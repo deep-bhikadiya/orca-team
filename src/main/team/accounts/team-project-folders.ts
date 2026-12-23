@@ -2,7 +2,7 @@
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
-import { INHERITED, gateEntries } from './folder-gate'
+import { INHERITED, folderIdentity, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
 import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
 import { openToAccount } from './worktree-place'
@@ -54,7 +54,8 @@ export class TeamProjectFolders {
   private readonly entered = new Map<string, readonly number[]>()
   private ended: EndedFolder[] = []
   private started = false
-  private readonly passable = new Set<string>()
+  /** The folders people may pass through, each as it was then. */
+  private readonly passable = new Map<string, string>()
   private readonly lists = new FolderLists((file, args) => this.run(file, args))
   private readonly reported = new Set<string>()
   private running: Promise<void> | null = null
@@ -89,6 +90,16 @@ export class TeamProjectFolders {
   /** The folders open to a project's people now. */
   openFor(project: string): string[] {
     return [...this.openTo].filter(([, owner]) => owner === project).map(([path]) => path)
+  }
+
+  /** Whether `folder` is in a project's folder that is open now, and not one made again since. */
+  async isOpen(folder: string): Promise<boolean> {
+    const real = await realpath(folder).catch(() => folder)
+    const gate = [...this.openTo.keys()].find(
+      (path) => real === path || real.startsWith(`${path}/`)
+    )
+    const found = gate && (await lstat(gate).catch(() => null))
+    return !!found && !!this.applied.get(gate)?.startsWith(`${folderIdentity(found)} `)
   }
 
   private async apply(): Promise<void> {
@@ -164,15 +175,16 @@ export class TeamProjectFolders {
     const accounts = [...new Set([projectAccount, ...this.deps.accountsFor(project)])].toSorted(
       (a, b) => a - b
     )
-    const { ino, uid: owner } = await lstat(path)
+    const found = await lstat(path)
+    const owner = found.uid
     if (owner !== projectAccount && owner !== process.getuid?.()) {
       throw new Error(`${path} is owned by account ${owner}, so it stays closed to everyone else`)
     }
-    const wanted = `${ino} ${accounts.join(',')}`
+    const wanted = `${folderIdentity(found)} ${accounts.join(',')}`
     if (this.applied.get(path) === wanted) {
       return
     }
-    const isNew = this.applied.get(path)?.split(' ')[0] !== wanted.split(' ')[0]
+    const isNew = !this.applied.get(path)?.startsWith(`${folderIdentity(found)} `)
     if (isNew) {
       this.applied.delete(path)
     }
@@ -258,7 +270,11 @@ export class TeamProjectFolders {
 
   /** People may pass through `folder` to a project but not see what else is in it. */
   private async letThrough(folder: string, project: string): Promise<void> {
-    if (this.passable.has(folder) || !(project === folder || project.startsWith(`${folder}/`))) {
+    if (!(project === folder || project.startsWith(`${folder}/`))) {
+      return
+    }
+    const identity = folderIdentity(await lstat(folder))
+    if (this.passable.get(folder) === identity) {
       return
     }
     // It may have been a project itself, or a folder more people could list: nobody keeps that access.
@@ -273,7 +289,7 @@ export class TeamProjectFolders {
     if (this.deps.shelves.includes(folder)) {
       await keepSticky(folder)
     }
-    this.passable.add(folder)
+    this.passable.set(folder, identity)
   }
 
   /** Only a folder's owner can say who enters it: the server, or the project's account for a worktree. */

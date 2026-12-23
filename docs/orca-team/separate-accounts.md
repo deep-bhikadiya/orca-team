@@ -89,8 +89,9 @@ project too; the projects in it open as usual. The server's log names those.
 6. Open a terminal in a project and run `id -un`. It answers with an account such as `p20002`, not `orca`.
 
 People keep their Orca accounts, projects, roles and passwords. Their terminals start with a new, empty
-home folder, so tools and shell settings someone installed in the old shared home aren't there. The
-owner's earlier Claude and Codex conversations move along; the shared AI sign-ins stay signed in.
+home folder, so tools and shell settings someone installed in the old shared home aren't there. Earlier
+Claude and Codex chats go on for the person who started them. Of agents that ran in a terminal, only the
+owner's conversations move along. The shared AI sign-ins stay signed in.
 
 Files people attached to a chat before this can't be opened by their agents afterwards. Attach them again.
 
