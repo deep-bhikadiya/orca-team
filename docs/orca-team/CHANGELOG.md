@@ -4,6 +4,8 @@
 
 - New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
   switch for each member.
+- With separate accounts on, the owner and admins can list the folders around projects in a terminal, and
+  members the folder with their project's worktrees. `ls` there used to say "Permission denied".
 - New: every new prompt in an agent chat shows who wrote it. Older prompts, and terminals, stay without
   names.
 
