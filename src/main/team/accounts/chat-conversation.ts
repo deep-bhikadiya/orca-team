@@ -10,7 +10,7 @@ import { SERVER_HOME, TEAM_ACCOUNT_ENV } from './account-launch'
 import { readyTeamFolder } from './ready-folder'
 import { handOverTranscript } from './transcript-mirror'
 
-type ChatRecord = Pick<AgentSessionRecord, 'providerHandleChain' | 'rewind'>
+type ChatRecord = Pick<AgentSessionRecord, 'providerHandleChain' | 'rewind' | 'forkedFrom'>
 
 /** Readies the chat's folder, and gives the person whose agent is starting its conversation, if the
  *  server still has it.
@@ -35,13 +35,23 @@ export async function handOverChatConversation(
   return env
 }
 
-/** Relative to a home. Only conversations of the chat's own folder: the ids come from the agent. */
+/** Relative to a home. Only conversations this chat held itself, in its own folder: anyone may name
+ *  another person's when they start a chat from an earlier conversation. */
 export async function conversationFiles(
   record: ChatRecord,
   cwd: string,
   home = SERVER_HOME
 ): Promise<string[]> {
-  const head = agentSessionProviderHandleChainHead(record.providerHandleChain)?.handle
+  const chain = record.providerHandleChain
+  const head = agentSessionProviderHandleChainHead(chain)?.handle
+  const isHeldHere = (id: string | undefined): boolean =>
+    chain.some(({ handle }) => handle.nativeId === id) &&
+    // A fork's own copy, which Orca writes, counts as adopted too.
+    (record.forkedFrom !== undefined ||
+      !chain.some(({ handle, origin }) => origin === 'adopted' && handle.nativeId === id))
+  if (head && !isHeldHere(head.nativeId)) {
+    return []
+  }
   if (head?.agent === 'codex') {
     const path = await resolveSessionFilePath('codex', head.nativeId, {
       codexSessionsDirs: [join(home, '.codex', 'sessions')]
@@ -52,7 +62,8 @@ export async function conversationFiles(
     return []
   }
   const fork = record.rewind?.providerFork
-  const ids = [head?.nativeId, fork?.sessionId, fork?.sourceSessionId].filter(
+  const source = fork && !fork.materialized && isHeldHere(fork.sourceSessionId)
+  const ids = [head?.nativeId, fork?.sessionId, source ? fork.sourceSessionId : undefined].filter(
     (id) => id !== undefined && /^[\w-]+$/.test(id)
   )
   return encodeClaudeProjectPaths(cwd).flatMap((folder) =>

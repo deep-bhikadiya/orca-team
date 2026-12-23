@@ -1,46 +1,55 @@
 import React from 'react'
 import { Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { NativeChatPromptSlotNotices } from '@/components/native-chat/composer/controls/NativeChatComposerNotices'
 import { NativeChatUsageLimitActionsProvider } from '@/components/native-chat/usage/NativeChatUsageLimitActions'
 import { useTranslate } from '@/i18n/use-translate'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { captureAgentTabLaunchContext } from '@/lib/agent-session/launch/pane/agent-tab-launch-context'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import { useTeamChat } from './team-terminals'
+import type { TeamChatReader } from './team-terminals'
 
 type DockProps = React.ComponentProps<typeof NativeChatUsageLimitActionsProvider>
 
 /** A chat's dock. The server refuses what a member does in someone else's chat, so there it says that instead. */
 export function TeamChatDock({
+  team,
+  notices,
   worktreeId,
   ...dock
-}: DockProps & { worktreeId: string | null | undefined }): React.JSX.Element {
-  const { agent, groupId, sessionId, target } = dock.pane
-  const chat = useTeamChat(target, sessionId)
-  if (!chat?.owner || (chat.access !== 'none' && chat.access !== 'view')) {
+}: DockProps & {
+  team: TeamChatReader
+  notices: React.ComponentProps<typeof NativeChatPromptSlotNotices>['notices']
+  worktreeId: string | null | undefined
+}): React.JSX.Element {
+  const { agent, groupId } = dock.pane
+  if (team.canWrite || !dock.dock.shown) {
     return <NativeChatUsageLimitActionsProvider {...dock} />
   }
   return (
-    <TeamChatReadOnly
-      name={chat.owner.displayName}
-      onStartOwn={
-        worktreeId && isTuiAgent(agent)
-          ? () => {
-              const context = captureAgentTabLaunchContext(worktreeId)
-              launchAgentInNewTabWithOutcome({
-                requestId: createNonSecureContextUuid(),
-                focusIntent: context.focusIntent,
-                groupId: groupId ?? context.groupId,
-                agent,
-                worktreeId,
-                preferredSurface: 'chat',
-                launchSource: 'native_chat'
-              })
-            }
-          : undefined
-      }
-    />
+    <>
+      <NativeChatPromptSlotNotices notices={notices} />
+      <TeamChatReadOnly
+        name={team.ownerName}
+        onStartOwn={
+          worktreeId && isTuiAgent(agent)
+            ? () => {
+                const context = captureAgentTabLaunchContext(worktreeId)
+                launchAgentInNewTabWithOutcome({
+                  requestId: createNonSecureContextUuid(),
+                  focusIntent: context.focusIntent,
+                  groupId: groupId ?? context.groupId,
+                  agent,
+                  worktreeId,
+                  preferredSurface: 'chat',
+                  launchSource: 'native_chat'
+                })
+              }
+            : undefined
+        }
+      />
+    </>
   )
 }
 

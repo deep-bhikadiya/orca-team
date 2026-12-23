@@ -2,8 +2,8 @@
 // person's own home, for that person only. The server keeps a second name for every such file at the
 // same place in its own home, where Orca looks, so nothing it reads can be swapped for another file.
 import { randomUUID } from 'node:crypto'
-import { watch } from 'node:fs'
-import { link, lstat, mkdir, readFile, readdir, rename, unlink } from 'node:fs/promises'
+import { constants, lstatSync, renameSync, watch } from 'node:fs'
+import { link, lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { SETFACL, runAccountCommand } from './account-commands'
 import { ORCA_AS, SERVER_HOME, personHome } from './account-launch'
@@ -67,7 +67,17 @@ export async function handOverTranscript(uid: number, file: string): Promise<voi
     return
   }
   const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', dirname(theirs), theirs]
-  await runAccountCommand(ORCA_AS, [String(uid), '--', ...script], await readFile(own, 'utf8'))
+  // The copy reads the file itself, so it can't end early and look complete if the server stops.
+  const saved = await open(own, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    await runAccountCommand(ORCA_AS, [String(uid), '--', ...script], saved.fd)
+  } finally {
+    await saved.close()
+  }
+  // Theirs may be an older or cut-off copy, and the server's may be the only whole one.
+  if (((await lstat(theirs).catch(() => null))?.size ?? 0) < known.size) {
+    throw new Error(`the copy in the home of ${uid} is shorter`)
+  }
   const tree = { uid, from: join(personHome(uid), folder), to: join(SERVER_HOME, folder) }
   const [first] = relative(tree.from, theirs).split('/')
   await letServerRead(uid, join(tree.from, first), true)
@@ -99,6 +109,8 @@ export function transcriptOwner(path: string): number | undefined {
 }
 
 async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = false): Promise<void> {
+  const mayReplace = (uid: number): boolean =>
+    uid === tree.uid || (isHandedOver && uid === process.getuid?.())
   const stat = await lstat(path).catch(() => null)
   if (stat?.isDirectory()) {
     const key = `${path}:${stat.ino}`
@@ -117,7 +129,7 @@ async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = fal
   const own = join(tree.to, relative(tree.from, path))
   const known = await lstat(own).catch(() => null)
   // An existing name for someone else's conversation, or for this one already.
-  if (known && (known.ino === stat.ino || (known.uid !== tree.uid && !isHandedOver))) {
+  if (known && (known.ino === stat.ino || !mayReplace(known.uid))) {
     if (known.ino === stat.ino) {
       owners.set(own, tree.uid)
     }
@@ -129,11 +141,12 @@ async function take(tree: Tree, path: string, isNew: boolean, isHandedOver = fal
   await mkdir(dirname(own), { recursive: true, mode: 0o700 })
   const fresh = `${own}.${randomUUID()}`
   await link(path, fresh)
-  const linked = await lstat(fresh)
-  // The path may have become something else since; what was linked can't.
-  if (linked.isFile() && linked.uid === tree.uid) {
+  // Either name may have become something else since. Nothing else here runs between these.
+  const linked = lstatSync(fresh)
+  const now = lstatSync(own, { throwIfNoEntry: false })
+  if (linked.isFile() && linked.uid === tree.uid && (!now || mayReplace(now.uid))) {
     owners.set(own, tree.uid)
-    await rename(fresh, own)
+    renameSync(fresh, own)
   }
   // Renaming over another name of the same file leaves both.
   await unlink(fresh).catch(() => undefined)

@@ -115,11 +115,22 @@ function chatKey(target: RuntimeClientTarget | null, sessionId: string): string 
     : null
 }
 
-export function useTeamChat(
-  target: RuntimeClientTarget,
-  sessionId: string
-): TeamSession | undefined {
+function useTeamChat(target: RuntimeClientTarget, sessionId: string): TeamSession | undefined {
   return useTeamSession(chatKey(target, sessionId))
+}
+
+/** What the person using Orca may do in a chat. `prompts`: whether they see the agent's questions here. */
+export type TeamChatReader =
+  | { canWrite: true; prompts: 'shown' }
+  | { canWrite: false; prompts: 'unshown'; ownerName: string }
+
+const WRITER: TeamChatReader = { canWrite: true, prompts: 'shown' }
+
+export function useTeamChatReader(target: RuntimeClientTarget, sessionId: string): TeamChatReader {
+  const chat = useTeamChat(target, sessionId)
+  return chat?.owner && (chat.access === 'none' || chat.access === 'view')
+    ? { canWrite: false, prompts: 'unshown', ownerName: chat.owner.displayName }
+    : WRITER
 }
 
 /** The chat a tab shows, on whichever server has it; undefined for a terminal's tab. */
