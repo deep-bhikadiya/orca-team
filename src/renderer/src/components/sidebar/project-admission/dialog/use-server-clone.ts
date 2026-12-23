@@ -18,6 +18,39 @@ const PROGRESS_INTERVAL_MS = 1_000
 
 type RunningClone = { target: RuntimeClientTarget; operationId: string }
 
+async function runClone(
+  { target, operationId }: RunningClone,
+  args: CloneTargetArgs,
+  onEnded: () => void
+): Promise<Repo | null> {
+  // Cloning is the user's act: it may wake an idle-stopped WSL host (#46567).
+  const options = {
+    timeoutMs: CONNECT_TIMEOUT_MS,
+    responseTimeoutMs: CLONE_TIMEOUT_MS,
+    wake: true
+  }
+  try {
+    const result = await callRuntimeRpc<{ repo: Repo } | { cancelled: true }>(
+      target,
+      'repo.cloneCancellable',
+      { ...args, operationId },
+      options
+    )
+    return 'repo' in result ? result.repo : null
+  } catch (error) {
+    // An older server, or an empty folder that is already there: neither can be cancelled.
+    const isPlain =
+      hasRuntimeRpcErrorCode(error, 'method_not_found') ||
+      String(error).includes(CLONE_TARGET_ALREADY_EXISTS_ERROR)
+    if (!isPlain) {
+      throw error
+    }
+  } finally {
+    onEnded()
+  }
+  return (await callRuntimeRpc<{ repo: Repo }>(target, 'repo.clone', args, options)).repo
+}
+
 /** `onProgress` must be stable: a new one starts the polling again. */
 export function useServerClone(onProgress: (progress: CloneProgress) => void): {
   /** The new project, or null when it was cancelled. */
@@ -63,35 +96,11 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
 
   const cloneOnServer = useCallback(
     async (target: RuntimeClientTarget, args: CloneTargetArgs): Promise<Repo | null> => {
-      // Cloning is the user's act: it may wake an idle-stopped WSL host (#46567).
-      const options = {
-        timeoutMs: CONNECT_TIMEOUT_MS,
-        responseTimeoutMs: CLONE_TIMEOUT_MS,
-        wake: true
-      }
-      const operationId = createNonSecureContextUuid()
-      const clone = { target, operationId }
+      const clone = { target, operationId: createNonSecureContextUuid() }
       setRunning(clone)
-      try {
-        const result = await callRuntimeRpc<{ repo: Repo } | { cancelled: true }>(
-          target,
-          'repo.cloneCancellable',
-          { ...args, operationId },
-          options
-        )
-        return 'repo' in result ? result.repo : null
-      } catch (error) {
-        // An older server, or an empty folder that is already there: neither can be cancelled.
-        const isPlain =
-          hasRuntimeRpcErrorCode(error, 'method_not_found') ||
-          String(error).includes(CLONE_TARGET_ALREADY_EXISTS_ERROR)
-        if (!isPlain) {
-          throw error
-        }
-      } finally {
+      return runClone(clone, args, () =>
         setRunning((current) => (current === clone ? null : current))
-      }
-      return (await callRuntimeRpc<{ repo: Repo }>(target, 'repo.clone', args, options)).repo
+      )
     },
     []
   )

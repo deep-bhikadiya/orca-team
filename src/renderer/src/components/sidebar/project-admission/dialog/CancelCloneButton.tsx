@@ -18,9 +18,8 @@ export function CancelCloneButton({
       await onCancel()
     } catch (error) {
       toast.error(extractIpcErrorMessage(error, String(error)))
-    } finally {
-      setStopping(false)
     }
+    setStopping(false)
   }
   return (
     <Button variant="outline" className="w-full" disabled={stopping} onClick={() => void cancel()}>
