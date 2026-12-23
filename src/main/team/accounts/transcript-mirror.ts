@@ -47,11 +47,15 @@ export async function adoptServerTranscripts(uid: number): Promise<void> {
   }
 }
 
-// Runs as the person, so nothing they put in the way can lead the server elsewhere.
+// Runs as the person, so nothing they put in the way can lead the server elsewhere. A shorter copy they
+// have is older or cut off.
 const KEEP_TRANSCRIPT = `set -eu
 umask 077
 mkdir -p -- "$1"
-[ -e "$2" ] || { cat > "$2.new" && mv -- "$2.new" "$2"; }`
+[ "$(stat -c %s -- "$2" 2>/dev/null || echo 0)" -lt "$3" ] || exit 0
+cat > "$2.new"
+[ ! -e "$2" ] || mv -- "$2" "$2.old"
+mv -- "$2.new" "$2"`
 
 /** Gives the person their own copy of a conversation the server has, and follows that one from now on.
  *  `file` is relative to a home. Another person's conversation stays theirs. */
@@ -66,7 +70,8 @@ export async function handOverTranscript(uid: number, file: string): Promise<voi
   if (kept?.ino === known.ino) {
     return
   }
-  const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', dirname(theirs), theirs]
+  const copy = [dirname(theirs), theirs, String(known.size)]
+  const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', ...copy]
   // The copy reads the file itself, so it can't end early and look complete if the server stops.
   const saved = await open(own, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
@@ -74,13 +79,13 @@ export async function handOverTranscript(uid: number, file: string): Promise<voi
   } finally {
     await saved.close()
   }
-  // Theirs may be an older or cut-off copy, and the server's may be the only whole one.
-  if (((await lstat(theirs).catch(() => null))?.size ?? 0) < known.size) {
-    throw new Error(`the copy in the home of ${uid} is shorter`)
-  }
   const tree = { uid, from: join(personHome(uid), folder), to: join(SERVER_HOME, folder) }
   const [first] = relative(tree.from, theirs).split('/')
   await letServerRead(uid, join(tree.from, first), true)
+  // The server's may be the only whole one.
+  if (((await lstat(theirs).catch(() => null))?.size ?? 0) < known.size) {
+    throw new Error(`the copy in the home of ${uid} is shorter`)
+  }
   await take(tree, theirs, true, true)
 }
 
