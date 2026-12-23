@@ -20,6 +20,11 @@ This covers terminals, Claude, Codex and other agents, everything those start, a
 file and Git actions in a project run under an account that belongs to that project, so a link, a Git
 hook or a filter in one project can't reach another.
 
+The folders around projects, such as `/home/orca/orca/projects`, can be passed through but not changed.
+Only the owner and admins can list them, because the names in them show everyone's projects. Members can
+list the folder that holds the worktrees of a project they have. In the others, `ls` says "Permission
+denied".
+
 When someone loses a project, its folder closes to them and the server stops whatever they still have
 running in it, usually within a few seconds. Their work in other projects goes on. If a program of
 theirs keeps the server from finishing that, everything they have running is stopped. When someone is
