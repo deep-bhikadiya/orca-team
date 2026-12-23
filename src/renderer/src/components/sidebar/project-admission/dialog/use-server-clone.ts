@@ -1,6 +1,6 @@
 // A clone on a server: it can take hours on a slow line, so it shows its progress and can be cancelled
 // instead of giving up after a fixed time.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { CloneProgress } from '../../../../../../shared/git/clone/clone-progress'
 import {
@@ -18,6 +18,7 @@ const PROGRESS_INTERVAL_MS = 1_000
 
 type RunningClone = { target: RuntimeClientTarget; operationId: string }
 
+/** `onProgress` must be stable: a new one starts the polling again. */
 export function useServerClone(onProgress: (progress: CloneProgress) => void): {
   /** The new project, or null when it was cancelled. */
   cloneOnServer: (target: RuntimeClientTarget, args: CloneTargetArgs) => Promise<Repo | null>
@@ -25,8 +26,6 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
   cancelClone: (() => Promise<void>) | null
 } {
   const [running, setRunning] = useState<RunningClone | null>(null)
-  const report = useRef(onProgress)
-  report.current = onProgress
 
   useEffect(() => {
     if (!running) {
@@ -43,7 +42,7 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
           { timeoutMs: 15_000, background: true }
         )
         if (progress && !stopped) {
-          report.current(progress)
+          onProgress(progress)
         }
       } catch (error) {
         // An older server: the clone runs, without progress.
@@ -60,7 +59,7 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
       stopped = true
       clearTimeout(timer)
     }
-  }, [running])
+  }, [running, onProgress])
 
   const cloneOnServer = useCallback(
     async (target: RuntimeClientTarget, args: CloneTargetArgs): Promise<Repo | null> => {
