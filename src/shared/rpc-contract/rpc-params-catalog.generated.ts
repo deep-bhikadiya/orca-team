@@ -2444,6 +2444,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'repo.clone': RepoClone,
   'repo.cloneCancel': RepoCloneCancel,
   'repo.cloneCancellable': RepoCloneCancellable,
+  'repo.cloneProgress': RepoCloneCancel,
   'repo.create': RepoCreate,
   'repo.defaultCreateParent': null,
   'repo.gitAvailable': null,

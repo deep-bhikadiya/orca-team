@@ -58,9 +58,6 @@ async function gitExecFileAsyncUnlocked(
   return withGitSpan(
     { args, cwd: options.cwd, admissionTier: options.admissionTier },
     async (span) => {
-      if (options.onStderr && options.terminationBarrier) {
-        throw new Error('onStderr is not supported with terminationBarrier.')
-      }
       if (options.allowTruncatedOutput && !options.terminationBarrier) {
         throw new Error('allowTruncatedOutput requires terminationBarrier.')
       }

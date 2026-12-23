@@ -14,8 +14,7 @@ const GIT_TERMINATION_BARRIER_FALLBACK_TIMEOUT_MS = 2_147_000_000
 export async function execFileCaptureToTermination(
   command: string,
   args: string[],
-  // Why: runProcess owns this child's streams; git-exec-file refuses onStderr with a barrier.
-  options: Omit<ExecFileCaptureOptions, 'onStderr' | 'stdin' | 'timeout'> & {
+  options: Omit<ExecFileCaptureOptions, 'stdin' | 'timeout'> & {
     timeout?: number | null
     stdin?: string | Uint8Array
     allowTruncatedOutput?: boolean
@@ -85,6 +84,9 @@ export async function execFileCaptureToTermination(
       terminationBarrier: barrier,
       onChildTerminated: reportTerminated,
       onTreeTerminationVerified: reportTreeVerified,
+      ...(options.onStderr && {
+        onStderr: (chunk: Buffer | string) => options.onStderr?.(chunk.toString())
+      }),
       ...(options.spawnOnWorkerThread === false
         ? {}
         : {

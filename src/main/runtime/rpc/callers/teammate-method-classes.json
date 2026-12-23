@@ -1251,6 +1251,7 @@
     "repo.clone",
     "repo.cloneCancel",
     "repo.cloneCancellable",
+    "repo.cloneProgress",
     "repo.create",
     "repo.defaultCreateParent",
     "repo.reorder",

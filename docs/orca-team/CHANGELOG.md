@@ -4,6 +4,9 @@
 
 - New: **People** in a project's menu, for the owner and admins. It lists who can open the project, with a
   switch for each member.
+- Cloning on the server now shows its progress, size and speed, and can be cancelled. The window no longer
+  gives up after 10 minutes, so large repositories finish on a slow connection. When nothing arrives for 5
+  minutes, a clone over HTTPS stops and says so.
 - With separate accounts on, the owner and admins can list the folders around projects in a terminal, and
   members the folder with their project's worktrees. `ls` there used to say "Permission denied".
 - Phones now count as the person whose computer they were paired with. The owner's and admins' phones work

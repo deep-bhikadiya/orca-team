@@ -33,6 +33,19 @@ export const REPO_CLONE_CANCEL_METHODS = [
     }
   }),
   defineMethod({
+    name: 'repo.cloneProgress',
+    ...notShared('workspace'),
+    params: RepoCloneCancel,
+    handler: async (params, { pairedDeviceId, runtime }) => {
+      if (!pairedDeviceId) {
+        throw new Error('authenticated_device_identity_missing')
+      }
+      return {
+        progress: await runtime.repoCloneProgressForDevice(pairedDeviceId, params.operationId)
+      }
+    }
+  }),
+  defineMethod({
     name: 'repo.cloneCancel',
     ...notShared('workspace'),
     params: RepoCloneCancel,
