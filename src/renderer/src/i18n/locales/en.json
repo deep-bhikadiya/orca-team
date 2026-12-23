@@ -27305,6 +27305,10 @@
         "openOne": "Open a folder inside to choose it.",
         "noFolder": "No folder for it yet?",
         "create": "Create new project"
+      },
+      "cloneStep": {
+        "cancelling": "Cancelling...",
+        "cancel": "Cancel clone"
       }
     },
     "notes": {

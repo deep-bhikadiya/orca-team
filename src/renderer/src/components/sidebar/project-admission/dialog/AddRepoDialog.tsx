@@ -143,6 +143,7 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
     cloneError,
     cloneFolder,
     cloneProgress,
+    onCancelClone,
     isCloning,
     changeCloneUrl,
     changeCloneDestination,
@@ -322,6 +323,7 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
         cloneError={cloneError}
         cloneFolder={cloneFolder}
         cloneProgress={cloneProgress}
+        onCancelClone={onCancelClone}
         isCloning={isCloning}
         sshTargets={sshTargets}
         selectedTargetId={selectedTargetId}

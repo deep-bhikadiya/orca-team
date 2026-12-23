@@ -1,3 +1,4 @@
+import type { CloneProgress } from '../../../../../../shared/git/clone/clone-progress'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { CloneStep } from './AddRepoCloneStep'
 import { RemoteStep } from './AddRepoRemoteStep'
@@ -33,7 +34,8 @@ type AddRepoDialogStepContentProps = {
   cloneDestination: string
   cloneError: string | null
   cloneFolder: CloneFolderOverride | null
-  cloneProgress: { phase: string; percent: number } | null
+  cloneProgress: CloneProgress | null
+  onCancelClone?: (() => Promise<void>) | null
   isCloning: boolean
   sshTargets: (SshTarget & { state?: SshConnectionState })[]
   selectedTargetId: string | null
@@ -105,6 +107,7 @@ export function AddRepoDialogStepContent({
   cloneError,
   cloneFolder,
   cloneProgress,
+  onCancelClone,
   isCloning,
   sshTargets,
   selectedTargetId,
@@ -229,6 +232,7 @@ export function AddRepoDialogStepContent({
         cloneError={cloneError}
         cloneFolder={cloneFolder}
         cloneProgress={cloneProgress}
+        onCancelClone={onCancelClone}
         isCloning={isCloning}
         disableDestinationPicker={isRuntimeEnvironmentActive}
         runtimeEnvironmentId={activeRuntimeEnvironmentId}

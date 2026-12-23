@@ -4,6 +4,7 @@ import type {
   BaseRefDefaultResult,
   BaseRefSearchResult
 } from '../../../shared/repository/repo-types'
+import type { CloneProgress } from '../../../shared/git/clone/clone-progress'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { PreloadApi } from '../../api-types'
 
@@ -43,11 +44,8 @@ export const reposApi = {
 
   cloneAbort: () => ipcRenderer.invoke('repos:cloneAbort'),
 
-  onCloneProgress: (callback: (data: { phase: string; percent: number }) => void): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      data: { phase: string; percent: number }
-    ) => callback(data)
+  onCloneProgress: (callback: (data: CloneProgress) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, data: CloneProgress) => callback(data)
     return subscribeToIpc('repos:clone-progress', listener)
   },
 
