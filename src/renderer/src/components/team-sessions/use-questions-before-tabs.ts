@@ -2,7 +2,7 @@
 // before that tab is there to notify anyone, so it is told once more as soon as it is.
 import { useEffect, useRef } from 'react'
 import { getStructuredAgentSessionTurnCompletionFeed } from '@/runtime/native-chat/status/structured-agent-session-turn-completion-feed'
-import type { AgentSessionAttentionEdge } from '../../../../shared/agent-session/view/agent-session-attention'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useTeamHosts } from '../settings/team/use-team-host'
 
@@ -19,7 +19,7 @@ export function useQuestionsBeforeTabs(tabs: readonly Pick<Tab, 'entityId'>[]): 
   // Runs after the tabs' own components began to listen.
   useEffect(() => {
     shown.current = new Set(tabs.map(({ entityId }) => entityId))
-    for (const [sessionId, { at, tellAgain }] of questions.current) {
+    questions.current.forEach(({ at, tellAgain }, sessionId) => {
       const isLate = Date.now() - at > TAB_COMES_WITHIN_MS
       if (isLate || shown.current.has(sessionId)) {
         questions.current.delete(sessionId)
@@ -27,22 +27,34 @@ export function useQuestionsBeforeTabs(tabs: readonly Pick<Tab, 'entityId'>[]): 
       if (!isLate && shown.current.has(sessionId)) {
         tellAgain()
       }
-    }
+    })
   }, [tabs])
 
   useEffect(() => {
-    const stops = hosts.flatMap(({ target }) => {
-      const feed = getStructuredAgentSessionTurnCompletionFeed(target)
-      const listen = (edge: AgentSessionAttentionEdge): void => {
-        if (edge.type === 'prompt' && !shown.current.has(edge.prompt.sessionId)) {
-          questions.current.set(edge.prompt.sessionId, {
-            at: Date.now(),
-            tellAgain: () => feed.tellAgain(edge)
-          })
+    const stops = hosts.map(({ target }) =>
+      listenForQuestions(target, (sessionId, tellAgain) => {
+        if (!shown.current.has(sessionId)) {
+          questions.current.set(sessionId, { at: Date.now(), tellAgain })
         }
-      }
-      return [feed.activate(), feed.subscribe(listen)]
-    })
+      })
+    )
     return () => stops.forEach((stop) => stop())
   }, [hosts])
+}
+
+function listenForQuestions(
+  target: RuntimeClientTarget,
+  asked: (sessionId: string, tellAgain: () => void) => void
+): () => void {
+  const feed = getStructuredAgentSessionTurnCompletionFeed(target)
+  const deactivate = feed.activate()
+  const stop = feed.subscribe((edge) => {
+    if (edge.type === 'prompt') {
+      asked(edge.prompt.sessionId, () => feed.tellAgain(edge))
+    }
+  })
+  return () => {
+    stop()
+    deactivate()
+  }
 }

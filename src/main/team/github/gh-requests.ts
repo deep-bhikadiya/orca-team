@@ -2,12 +2,13 @@
 import * as http from 'node:http'
 import * as https from 'node:https'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Readable } from 'node:stream'
 
 type Sent = {
   method: string
   headers: Record<string, string>
   /** A stream goes on as it comes. */
-  body?: Buffer | IncomingMessage
+  body?: Buffer | Readable
   /** When this one closes, nobody waits for the answer any more. */
   until: ServerResponse
   /** Only for a change. GitHub makes it once it has all of it, so it is then waited for even if nobody else

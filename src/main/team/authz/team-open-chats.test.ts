@@ -69,6 +69,7 @@ beforeEach(() => {
   } as unknown as TeamRuntime)
 })
 afterEach(() => {
+  vi.useRealTimers()
   setTeamRuntime(null)
   setStructuredAgentSessionHost(null)
   setActiveTeamDirectory(null)
@@ -115,7 +116,9 @@ it.each(['send', 'cancel', 'respondToQuestion', 'respondToApproval', 'rename', '
 )
 
 it('logs who approved a request and who deleted a chat, and nothing that did not happen', async () => {
-  const by = (resolvedBy: string, resolvedAt = Date.now()) => ({
+  const now = 1_800_000_000_000
+  vi.useFakeTimers({ toFake: ['Date'], now })
+  const by = (resolvedBy: string, resolvedAt = now) => ({
     ok: true,
     replayed: false,
     value: { resolution: { resolvedBy, resolvedAt } }
@@ -131,7 +134,7 @@ it('logs who approved a request and who deleted a chat, and nothing that did not
   await answer('yes', { ...by('laptop'), replayed: true })
   // Somebody was faster, or Mia herself was before.
   await answer('yes', by('sams-laptop'))
-  await answer('yes', by('laptop', Date.now() - 60_000))
+  await answer('yes', by('laptop', now - 60_000))
   await admit('agentSession.delete', { sessionId: CHAT }, { outcome: 'refused' })()
   const answerWorker = (decision: string) =>
     admit('orchestration.approvalAnswer', { dispatch: 'ctx_1', prompt: 'item', decision }, {})()

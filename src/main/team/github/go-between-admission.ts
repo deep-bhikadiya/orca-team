@@ -1,6 +1,7 @@
 // Orca Team: whether a call to GitHub may go on. A program can hold a call open for as long as it likes, so
 // who it counts for is asked again whenever more of it has come.
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { Transform, type Readable } from 'node:stream'
 import type { GitCaller } from './go-between'
 import { readAll } from './go-between-headers'
 import type { Refusal } from './go-between-rules'
@@ -8,7 +9,6 @@ import type { Refusal } from './go-between-rules'
 const NOT_THE_SAME = 'Someone else wrote in this chat in the meantime. Run this again.'
 const STALLED = 'This call to GitHub stopped halfway. Run it again.'
 const LONGEST_BODY_MS = 5 * 60_000
-const CHECK_MS = 5000
 /** Git and gh send without such breaks once they have started. */
 const LONGEST_SILENCE_MS = 2 * 60_000
 
@@ -46,29 +46,41 @@ export async function readSentBody(request: IncomingMessage, limit: number): Pro
   }
 }
 
-/** Ends a call whose body goes on as it comes, when the body stops coming or its caller no longer counts.
- *  Call it right after `pipe`: listening for the body starts it. */
-export function watchSentBody(
+/** A body that goes on as it comes, for as long as it keeps coming and its caller still counts. */
+export function sentBody(
   request: IncomingMessage,
   response: ServerResponse,
   refusedNow: () => string | undefined,
   refuse: (sentence: string) => void
-): void {
-  let silence = 0
-  const checks = setInterval(() => {
+): Readable {
+  let silence: NodeJS.Timeout | undefined
+  const end = (sentence: string): void => {
+    clearTimeout(silence)
+    request.off('data', wait)
+    request.unpipe()
+    refuse(sentence)
+  }
+  const wait = (): void => {
+    clearTimeout(silence)
     // Paused is GitHub taking its time, not the sender.
-    silence = request.isPaused() ? 0 : silence + CHECK_MS
-    const refusal = refusedNow() ?? (silence > LONGEST_SILENCE_MS ? STALLED : undefined)
-    if (refusal !== undefined) {
-      stop()
-      request.unpipe()
-      refuse(refusal)
+    silence = setTimeout(() => (request.isPaused() ? wait() : end(STALLED)), LONGEST_SILENCE_MS)
+  }
+  // Never goes on once refused, so GitHub doesn't get the end of it.
+  const goOn = (next: () => void): void => {
+    const refusal = refusedNow()
+    if (refusal === undefined) {
+      next()
+    } else {
+      end(refusal)
     }
-  }, CHECK_MS)
-  const stop = (): void => clearInterval(checks)
-  request.on('data', () => {
-    silence = 0
+  }
+  const checked = new Transform({
+    transform: (chunk, _encoding, done) => goOn(() => done(null, chunk)),
+    flush: (done) => goOn(done)
   })
-  request.once('end', stop)
-  response.once('close', stop)
+  wait()
+  request.on('data', wait)
+  request.once('end', () => clearTimeout(silence))
+  response.once('close', () => clearTimeout(silence))
+  return request.pipe(checked)
 }

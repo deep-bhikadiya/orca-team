@@ -237,21 +237,16 @@ describe('gh in a chat', () => {
   })
 
   it("ends a release file that is held open once its writer doesn't count", async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    try {
-      const path = '/repos/example/app/releases/3/assets?name=a'
-      const said = asking('POST', path, 'uploads.github.com', (call) => {
-        call.write('half of it')
-        setTimeout(() => {
-          refuse = 'Mia no longer has this project.'
-          vi.advanceTimersByTime(5000)
-        }, 100)
-      })
-      expect(await said).toMatchObject({ status: 403, message: refuse })
-      expect([calls, changes]).toEqual([[], []])
-    } finally {
-      vi.useRealTimers()
-    }
+    const path = '/repos/example/app/releases/3/assets?name=a'
+    const said = asking('POST', path, 'uploads.github.com', (call) => {
+      call.write('half of it')
+      setTimeout(() => {
+        refuse = 'Mia no longer has this project.'
+        call.write('more of it')
+      }, 100)
+    })
+    expect(await said).toMatchObject({ status: 403, message: refuse })
+    expect([calls, changes]).toEqual([[], []])
   })
 
   it('drops a change when someone else writes while its ids are looked up', async () => {
@@ -315,6 +310,7 @@ describe('gh in a chat', () => {
       first: async () => {
         hangUp()
         // Until the door has seen it.
+        // ast-grep-ignore: test-no-real-time-wait -- the door shows nothing when it notices a caller that hung up.
         await new Promise((resolve) => setTimeout(resolve, 100))
       }
     }

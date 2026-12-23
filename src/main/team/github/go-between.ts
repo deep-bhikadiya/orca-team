@@ -15,7 +15,7 @@ import {
   type Linked,
   type UsedAccount
 } from './go-between-rules'
-import { admit, readSentBody, refusedSince, watchSentBody } from './go-between-admission'
+import { admit, readSentBody, refusedSince, sentBody } from './go-between-admission'
 import { passedOn, returned } from './go-between-headers'
 
 /** Whoever a call's id stands for. */
@@ -245,8 +245,9 @@ function forward(
   if (body || request.method === 'GET') {
     github.end(body)
   } else {
-    request.pipe(github)
-    watchSentBody(request, response, refusedNow, (sentence) => refuse(request, response, sentence))
+    sentBody(request, response, refusedNow, (sentence) => refuse(request, response, sentence)).pipe(
+      github
+    )
   }
 }
 

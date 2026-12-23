@@ -12,7 +12,10 @@ import { runningCommand, setGitDoor } from '../github/go-between-config'
 import { setTeamSessionEnv } from './team-attribution'
 import { withTeamGitEnv } from './team-git-env'
 
-const accounts = vi.hoisted(() => ({ on: true, list: { helper: '', folders: [] as object[] } }))
+const accounts = vi.hoisted((): { on: boolean; list: { helper: string; folders: object[] } } => ({
+  on: true,
+  list: { helper: '', folders: [] }
+}))
 vi.mock('../accounts/account-launch', async (actual) => ({
   ...(await actual<typeof AccountLaunch>()),
   areTeamAccountsEnabled: () => accounts.on

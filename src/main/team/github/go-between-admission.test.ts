@@ -1,4 +1,5 @@
 import { createServer, request, type ClientRequest, type Server } from 'node:http'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { startGoBetween, type GoBetween } from './go-between'
 
@@ -16,7 +17,7 @@ let started: number
 
 beforeEach(async () => {
   // Only what checks a call that is held open.
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   writer = 'mia'
   refuse = undefined
   taken = []
@@ -60,6 +61,11 @@ afterEach(async () => {
   github.close()
 })
 
+/** Long enough for the door to have taken what was sent. */
+const doorHasIt = (): Promise<void> =>
+  // ast-grep-ignore: test-no-real-time-wait -- the door shows nothing when a part of a body reaches it.
+  sleep(100)
+
 function start(path: string): { call: ClientRequest; said: Promise<string> } {
   const call = request({
     port: door.port,
@@ -84,8 +90,7 @@ function start(path: string): { call: ClientRequest; said: Promise<string> } {
 it('asks for large files as whoever wrote last once all of the list is here', async () => {
   const { call, said } = start(LIST)
   call.write('{"operation":')
-  // Long enough for the door to have started on it.
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await doorHasIt()
   writer = 'sam'
   call.end('"upload"}')
   expect(await said).toBe('200 taken')
@@ -93,22 +98,34 @@ it('asks for large files as whoever wrote last once all of the list is here', as
 })
 
 it.each([
-  ['someone else wrote', () => (writer = 'sam'), 5000, /^403 Someone else wrote in this chat/],
-  ['the person lost the project', () => (refuse = 'Mia lost it.'), 5000, /^403 Mia lost it\./],
-  ['nothing more comes', () => {}, 10_000, /^403 This call to GitHub stopped halfway/]
-])('ends a push that is held open once %s', async (_name, change, later, sentence) => {
+  ['someone else wrote', () => (writer = 'sam'), 'more', /^403 Someone else wrote in this chat/],
+  ['the person lost the project', () => (refuse = 'Mia lost it.'), 'more', /^403 Mia lost it\./],
+  [
+    'the person lost it before the end',
+    () => (refuse = 'Mia lost it.'),
+    'end',
+    /^403 Mia lost it\./
+  ],
+  ['nothing more comes', () => {}, 'nothing', /^403 This call to GitHub stopped halfway/]
+])('ends a push that is held open once %s', async (_name, change, then, sentence) => {
   const { call, said } = start(PUSH)
   call.write('half of ')
   await vi.waitFor(() => expect(started).toBe(1))
   vi.advanceTimersByTime(60_000)
   call.write('all ')
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await doorHasIt()
   // One that is still coming goes on.
   vi.advanceTimersByTime(115_000)
   change()
-  vi.advanceTimersByTime(later)
+  if (then === 'more') {
+    call.write('of ')
+  } else if (then === 'end') {
+    call.end()
+  } else {
+    vi.advanceTimersByTime(10_000)
+  }
   expect(await said).toMatch(sentence)
   call.end('it')
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await doorHasIt()
   expect(taken).toEqual([])
 })

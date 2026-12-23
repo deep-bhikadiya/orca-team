@@ -1,10 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const { rpc, state, findTeamChat } = vi.hoisted(() => ({
-  rpc: vi.fn(),
-  state: { unifiedTabsByWorktree: {} as Record<string, unknown[]> },
-  findTeamChat: vi.fn()
-}))
+const { rpc, state, findTeamChat } = vi.hoisted(() => {
+  const layout: { unifiedTabsByWorktree: Record<string, unknown[]> } = { unifiedTabsByWorktree: {} }
+  return { rpc: vi.fn(), state: layout, findTeamChat: vi.fn() }
+})
 vi.mock('@/store', () => ({ useAppStore: { getState: () => state } }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: rpc }))
 vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
@@ -39,10 +38,10 @@ beforeEach(() => {
 })
 
 async function deleteThread(): Promise<boolean> {
+  const where = [{}, { host, workspace: 'repo-a::/w/a', chat: 'chat' }]
+  type Args = Parameters<typeof prepareThreadClose>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: closing a chat reads only where it is.
-  const args = [{}, { host, workspace: 'repo-a::/w/a', chat: 'chat' }] as unknown as Parameters<
-    typeof prepareThreadClose
-  >
+  const args = where as unknown as Args
   const plan = await prepareThreadClose(...args)
   return plan.close(plan.check)
 }

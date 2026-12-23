@@ -32,13 +32,15 @@ import { setProjectChats } from './project-chats'
 // Real files and the real shell script. Only who owns a file is pretended: that needs a container.
 const disk = vi.hoisted(() => ({
   home: `${process.env.TMPDIR ?? '/tmp'}/chat-conversation-${process.pid}`,
-  owners: new Map<number, number>()
+  owners: new Map<string, number>(),
+  // Linux gives a new file the number of one that was just deleted.
+  idOf: ({ ino, birthtimeMs }: { ino: number; birthtimeMs: number }) => `${ino} ${birthtimeMs}`
 }))
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof FilePromises>()
   const pretended = async (path: PathLike) => {
     const stat = await fs.lstat(path)
-    stat.uid = disk.owners.get(stat.ino) ?? stat.uid
+    stat.uid = disk.owners.get(disk.idOf(stat)) ?? stat.uid
     return stat
   }
   return { ...fs, lstat: pretended }
@@ -69,8 +71,8 @@ vi.mock('./account-commands', async (original) => {
       }
       const said = await real.runAccountCommand(file, rest, input)
       for (const path of await filesIn(`people/${uid}`)) {
-        const { ino } = await lstat(join(disk.home, `people/${uid}`, path))
-        disk.owners.set(ino, disk.owners.get(ino) ?? Number(uid))
+        const id = disk.idOf(await lstat(join(disk.home, `people/${uid}`, path)))
+        disk.owners.set(id, disk.owners.get(id) ?? Number(uid))
       }
       return said
     }
@@ -111,7 +113,7 @@ async function put(owner: number, file: string, text = `${file} of ${owner}\n`):
   if (owner !== SERVER) {
     await link(at(file, owner), at(file))
   }
-  disk.owners.set((await lstat(at(file))).ino, owner)
+  disk.owners.set(disk.idOf(await lstat(at(file))), owner)
 }
 function thread(cwd = '/w/shared', base?: string): string {
   const history_base = base && { thread_id: base, end_ordinal_exclusive: 1, end_byte_offset: 1 }
@@ -410,21 +412,22 @@ describe('for someone else in the project', () => {
           if (method === 'thread/fork') {
             // The server has no name for it yet.
             await writeFile(join(home, rollout(copy)), saved)
-            disk.owners.set((await lstat(join(home, rollout(copy)))).ino, PROJECT)
+            disk.owners.set(disk.idOf(await lstat(join(home, rollout(copy)))), PROJECT)
           }
           return { thread: { id: method === 'thread/fork' ? copy : THREAD, historyMode: 'legacy' } }
         }
       })
     })
     const accountHome = { variable: 'CODEX_HOME', path: at('.codex') }
-    const record = {
+    const readFields = {
       sessionId: 'chat',
       provider: 'codex',
       providerHandleChain: chain('codex', THREAD),
       launchDirectory: cwd,
       accountHome
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy reads only these fields of the record.
-    } as unknown as AgentSessionRecord
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy reads only these fields of the record.
+    const record = readFields as unknown as AgentSessionRecord
     const input = {
       record,
       checkpoint: { selectedItemId: 'any', settled: true, turnId: 'turn-1' },

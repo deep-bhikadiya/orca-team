@@ -18,7 +18,7 @@ import { API_HOST, checkRestBody, readRestCall, type UPLOADS_HOST } from './gh-r
 import { checkBranches } from './github-fork-branches'
 import { GithubSignInEnded, repositoriesOfNodes } from './github-node-repositories'
 import type { LinkedById } from './go-between-graphql'
-import { watchSentBody } from './go-between-admission'
+import { sentBody } from './go-between-admission'
 import { passedOn } from './go-between-headers'
 import { decide, missingAccount, UNREACHABLE, type UsedAccount } from './go-between-rules'
 
@@ -114,13 +114,10 @@ export async function answerGhRest(call: GhCall): Promise<void> {
       ...(body && body.length > 0 ? { 'content-type': JSON_TYPE } : {}),
       ...(isAsPerson && account ? { authorization: `Bearer ${account.token}` } : {})
     },
-    body: asked.isFile ? request : body,
+    body: asked.isFile ? sentBody(request, response, call.refusedNow, refuse) : body,
     until: response,
     change
   })
-  if (asked.isFile) {
-    watchSentBody(request, response, call.refusedNow, refuse)
-  }
   const answered = await answer
   const status = answered.statusCode ?? 502
   if (status < 300) {

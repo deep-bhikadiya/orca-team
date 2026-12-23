@@ -6,7 +6,7 @@ const people = new Map([['mia', { id: 'mia', displayName: 'Mia' }]])
 let having: string[]
 let running: boolean
 let writer: string | null
-const known = {
+const readOnly = {
   directory: {
     user: (id: string) => people.get(id),
     activeUserIdsFor: () => having
@@ -15,8 +15,9 @@ const known = {
   projectOfChat: (id: string) => (id === 'chat' ? 'app' : id === 'other' ? 'new' : undefined),
   isAgentRunning: () => running,
   writerOf: () => writer
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only a person's id and name are read.
-} as unknown as Parameters<typeof gitCallerOf>[1]
+}
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only a person's id and name are read.
+const known = readOnly as unknown as Parameters<typeof gitCallerOf>[1]
 
 beforeEach(() => {
   having = ['mia']
