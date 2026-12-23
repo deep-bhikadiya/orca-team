@@ -1,6 +1,9 @@
+import { parseCloneProgress, type CloneProgress } from '../../../shared/git/clone/clone-progress'
 import { runWithClonePathLock } from '../../git/repositories/cloning/clone-path-lock'
 
 export const CLONE_CANCEL_TERMINATION_WAIT_MS = 10_000
+/** Git ends an HTTPS clone itself when nothing arrives for 5 minutes, however long the clone takes. */
+export const CLONE_STALL_ENV = { GIT_HTTP_LOW_SPEED_LIMIT: '1', GIT_HTTP_LOW_SPEED_TIME: '300' }
 
 export function waitForCloneChildTermination(
   terminated: Promise<void>,
@@ -29,6 +32,8 @@ export type CloneCancelOutcome = 'cancelled' | 'finished' | 'unconfirmed'
 export type CloneCancellation = {
   signal: AbortSignal
   seal(): void
+  /** Reads progress from what Git prints. */
+  observeGit(text: string): void
   /** Clears an unconfirmed cancellation record once delayed tree termination and cleanup succeed. */
   markCleanedUpAfterUnconfirmed(): void
 }
@@ -36,11 +41,15 @@ export type CloneCancellation = {
 const MAX_UNCONFIRMED_RECORDS = 64
 const MAX_CONFIRMED_FINISHED_RECORDS = 256
 
+type CloneJob = {
+  controller: AbortController
+  sealed: boolean
+  progress: CloneProgress | null
+  finished: Promise<CloneCancelOutcome>
+}
+
 export class RepositoryCloneOperations {
-  private readonly cancellable = new Map<
-    string,
-    { controller: AbortController; sealed: boolean; finished: Promise<CloneCancelOutcome> }
-  >()
+  private readonly cancellable = new Map<string, CloneJob>()
   // Keyed with a per-run token so delayed cleanup from an earlier run cannot clear a newer run's record.
   private readonly unconfirmed = new Map<string, symbol>()
   private readonly confirmedFinished = new Set<string>()
@@ -74,9 +83,10 @@ export class RepositoryCloneOperations {
     this.confirmedFinished.delete(key)
     const controller = new AbortController()
     let settle!: (outcome: CloneCancelOutcome) => void
-    const job = {
+    const job: CloneJob = {
       controller,
       sealed: false,
+      progress: null,
       finished: new Promise<CloneCancelOutcome>((resolve) => {
         settle = resolve
       })
@@ -88,6 +98,9 @@ export class RepositoryCloneOperations {
         signal: controller.signal,
         seal: () => {
           job.sealed = true
+        },
+        observeGit: (text) => {
+          job.progress = parseCloneProgress(text) ?? job.progress
         },
         markCleanedUpAfterUnconfirmed: () => {
           if (this.unconfirmed.get(key) === runToken) {
@@ -119,6 +132,11 @@ export class RepositoryCloneOperations {
       }
       settle(outcome)
     }
+  }
+
+  /** Null before Git's first step, and once the clone is over. */
+  progressOf(deviceId: string, operationId: string): CloneProgress | null {
+    return this.cancellable.get(JSON.stringify([deviceId, operationId]))?.progress ?? null
   }
 
   async cancelWithOutcome(deviceId: string, operationId: string): Promise<CloneCancelOutcome> {

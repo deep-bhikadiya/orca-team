@@ -4,6 +4,7 @@ import type {
   CloneTargetArgs,
   CloneTargetCheck
 } from '../../../shared/git/clone/clone-target-check'
+import type { CloneProgress } from '../../../shared/git/clone/clone-progress'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import type {
@@ -113,7 +114,7 @@ export type RepositoryApi = {
   }) => Promise<{ repo: Repo } | RepoCreateFailure>
   isGitAvailable: () => Promise<boolean>
   getDefaultCreateProjectParent: () => Promise<string>
-  onCloneProgress: (callback: (data: { phase: string; percent: number }) => void) => () => void
+  onCloneProgress: (callback: (data: CloneProgress) => void) => () => void
   getBaseRefDefault: (args: {
     repoId: string
     hostId?: ExecutionHostId

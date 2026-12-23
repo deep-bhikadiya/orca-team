@@ -44,7 +44,7 @@ export type GitExecOptions = {
   admissionExempt?: true
   /** Native macOS deletion spawns use the shared process worker. */
   spawnOnWorkerThread?: boolean
-  /** Observe stderr without changing capture/errors; incompatible with terminationBarrier. */
+  /** Observe stderr without changing capture/errors. */
   onStderr?: (chunk: string) => void
 }
 

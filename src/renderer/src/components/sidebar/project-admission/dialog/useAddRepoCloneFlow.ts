@@ -1,10 +1,10 @@
+import type { CloneProgress } from '../../../../../../shared/git/clone/clone-progress'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { AddRepoExistingWorkspaceSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { getCloneDestinationAutoFill } from '../create/clone-defaults'
+import { useServerClone } from './use-server-clone'
 import type { AddRepoDialogStep } from './add-repo-dialog-types'
 import { translate } from '@/i18n/i18n'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
@@ -49,7 +49,8 @@ export function useAddRepoCloneFlow({
   cloneDestination: string
   cloneError: string | null
   cloneFolder: CloneFolderOverride | null
-  cloneProgress: { phase: string; percent: number } | null
+  cloneProgress: CloneProgress | null
+  onCancelClone: (() => Promise<void>) | null
   isCloning: boolean
   changeCloneUrl: (url: string) => void
   changeCloneDestination: (destination: string) => void
@@ -65,10 +66,8 @@ export function useAddRepoCloneFlow({
   const [cloneError, setCloneError] = useState<string | null>(null)
   const { cloneFolder, cloneArgs, setCloneFolderName, resetCloneFolder, checkCloneFolderTaken } =
     useCloneFolderOverride(cloneUrl, cloneDestination)
-  const [cloneProgress, setCloneProgress] = useState<{
-    phase: string
-    percent: number
-  } | null>(null)
+  const [cloneProgress, setCloneProgress] = useState<CloneProgress | null>(null)
+  const { cloneOnServer, cancelClone, forgetClone } = useServerClone(setCloneProgress)
   const hostToken = activeRuntimeEnvironmentId?.trim() ?? ''
   const hostTokenRef = useRef(hostToken)
   hostTokenRef.current = hostToken
@@ -111,7 +110,8 @@ export function useAddRepoCloneFlow({
     setCloneError(null)
     resetCloneFolder()
     setCloneProgress(null)
-  }, [resetCloneFolder])
+    forgetClone()
+  }, [resetCloneFolder, forgetClone])
 
   // Each edit clears the last clone failure, which no longer describes these inputs.
   const changeCloneUrl = useCallback((url: string): void => {
@@ -168,15 +168,9 @@ export function useAddRepoCloneFlow({
       }
       const repo =
         target.kind === 'environment'
-          ? // Cloning is the user's act: it may wake an idle-stopped WSL host (#46567).
-            (
-              await callRuntimeRpc<{ repo: Repo }>(target, 'repo.clone', cloneArgs, {
-                timeoutMs: 10 * 60_000,
-                wake: true
-              })
-            ).repo
+          ? await cloneOnServer(target, cloneArgs)
           : await window.api.repos.clone(cloneArgs)
-      if (!isCurrent()) {
+      if (!repo || !isCurrent()) {
         return
       }
       const { repo: ownedRepo } = upsertAddedRepoWithProjectHostSetup(repo, {
@@ -208,6 +202,7 @@ export function useAddRepoCloneFlow({
     activeRuntimeEnvironmentId,
     checkCloneFolderTaken,
     cloneArgs,
+    cloneOnServer,
     fetchWorktrees,
     hostId,
     onGitRepoReady
@@ -219,6 +214,7 @@ export function useAddRepoCloneFlow({
     cloneError,
     cloneFolder,
     cloneProgress,
+    onCancelClone: isCloning ? cancelClone : null,
     isCloning,
     changeCloneUrl,
     changeCloneDestination,
