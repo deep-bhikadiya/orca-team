@@ -34,7 +34,9 @@ export async function listedFolderAccounts(userDataPath: string): Promise<Folder
 /** Written before a folder opens to anyone, so Orca never works there with its own rights. */
 export async function writeFolderAccounts(
   userDataPath: string,
-  folders: readonly FolderAccount[]
+  folders: readonly FolderAccount[],
+  /** What the programs of an account get besides, by account. */
+  extraEnv: ReadonlyMap<number, Record<string, string>> = new Map()
 ): Promise<void> {
   const file = listFile(userDataPath)
   if (!file) {
@@ -48,7 +50,13 @@ export async function writeFolderAccounts(
       return {
         path,
         account,
-        env: { HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(account) },
+        env: {
+          HOME: home,
+          USER: name,
+          LOGNAME: name,
+          TMPDIR: personTmp(account),
+          ...extraEnv.get(account)
+        },
         replacedEnv: {
           CLAUDE_CONFIG_DIR: join(home, '.claude'),
           ORCA_CLAUDE_CONFIG_DIR: join(home, '.claude'),

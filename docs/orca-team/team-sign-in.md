@@ -152,11 +152,13 @@ Every terminal and agent a person starts carries their identity: `GIT_AUTHOR_NAM
 `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` (their git name and email if set,
 otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA_TEAM_USER_EMAIL` and
 `ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
-team audit log. Terminals opened from the server itself, or from devices paired the old way, carry the
+team audit log. With [separate accounts](separate-accounts.md#agent-chats) on, a chat has none of these
+variables, and its commits carry the name of whoever wrote the last message. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
 
 **Settings › Team** has an **Activity** list for people who may read it: who signed in, invited or changed
-someone, gave access to a project, or started a session, newest first. Filter it by person to see what
+someone, gave access to a project, started a session, approved something in a chat or deleted one, newest
+first. With separate accounts on, it also shows what was pushed from a project or changed on GitHub by its chats. Filter it by person to see what
 they did and what was done to them.
 
 ## Project access
@@ -213,14 +215,16 @@ and taking the project away from someone ends that at once. There is nothing to 
 Teammate…** is for terminals only. The activity log names who approved something and who deleted a chat.
 
 A chat's tab is there for everyone in the project, so closing it closes it for all of them. The agent
-keeps working. When it needs an answer after that, the tab comes back for everyone. Until then, open the chat
+keeps working. When it needs an answer after that, the tab comes back for everyone, with a notification for
+those who have them on. Until then, open the chat
 from Agent Session History. To stop the agent, use the stop button in the chat before you close it.
 **Delete thread** in the Threads sidebar stops it too.
 
 What a chat's agent can reach depends on [separate accounts](separate-accounts.md):
 
 - **On:** the agent works only in the chat's own project, whoever writes. Git and GitHub act as the person
-  who wrote the last message.
+  who wrote the last message, and only in the repositories
+  [linked to the project](separate-accounts.md#linking-a-projects-github-repository).
 - **Off:** the agent runs as the server's one account, like every terminal, so nothing but Orca's own
   screens keeps it to its project. It uses the GitHub account of the person who **started** the chat, also
   when somebody else writes. Turn separate accounts on if people in a project shouldn't act with each
@@ -235,7 +239,8 @@ Members connect their own GitHub account so `git` and `gh` in their sessions act
    requests.
 2. In Orca, open **Settings › Your account** and choose **Connect** under GitHub. Paste the token. The
    page then says which GitHub account is connected.
-3. Open a new terminal. Terminals and agents that were already open keep the old setting.
+3. Open a new terminal. Terminals that were already open, and the agents in them, keep the old setting. With
+   separate accounts on, chats use the new account at once.
 
 The same place replaces the token or disconnects it. The token is never shown again. Until they
 connect or close the notice, Orca tells a member or admin when it opens that GitHub is missing.
@@ -246,7 +251,7 @@ password every time and does not sign the browser in, so nobody can connect an a
 else. Failed attempts count toward the same limit as sign-in.
 
 Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
-gives it only to that person's terminals and agents (`GH_TOKEN`, plus a git credential helper for
+gives it only to that person's terminals and the agents in them (`GH_TOKEN`, plus a git credential helper for
 github.com). With [separate accounts](separate-accounts.md#agent-chats) on, a chat's agent never gets it:
 the server uses it for the chat's Git and GitHub commands while that person wrote the last message.
 

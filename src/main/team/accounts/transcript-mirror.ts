@@ -2,7 +2,7 @@
 // person's own home, for that person only. The server keeps a second name for every such file at the
 // same place in its own home, where Orca looks, so nothing it reads can be swapped for another file.
 import { randomUUID } from 'node:crypto'
-import { constants, watch } from 'node:fs'
+import { constants, watch, type FSWatcher } from 'node:fs'
 import { link, lstat, mkdir, open, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
@@ -223,25 +223,41 @@ export async function followNewestCodexFiles(uid: number): Promise<void> {
   }
 }
 
+/** Before an account's home is made anew. A new folder can get the number of one that was followed, and
+ *  would then count as followed already. */
+export function stopFollowing(uid: number): void {
+  for (const [key, watcher] of followed) {
+    if (key.startsWith(`${personHome(uid)}/`)) {
+      watcher?.close()
+      followed.delete(key)
+    }
+  }
+}
+
 /** One that failed is not followed, so the next try starts over without leaving a second watcher. */
 async function followOnce(tree: Tree, folder: string, ino: number, isNew: boolean): Promise<void> {
   const key = `${folder}:${ino}`
   if (followed.has(key)) {
     return
   }
-  followed.add(key)
+  followed.set(key, null)
   try {
     if (isNew) {
       await letServerRead(tree.uid, [folder], true)
     }
-    await follow(tree, folder, isNew)
+    await follow(tree, folder, isNew, (watcher) => followed.set(key, watcher))
   } catch (error) {
     followed.delete(key)
     throw error
   }
 }
 
-async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void> {
+async function follow(
+  tree: Tree,
+  folder: string,
+  isNew: boolean,
+  started: (watcher: FSWatcher) => void
+): Promise<void> {
   const waiting = new Map<string, NodeJS.Timeout>()
   const watcher = watch(folder, (_event, name) => {
     if (name && !waiting.has(name)) {
@@ -252,6 +268,7 @@ async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void>
       waiting.set(name, setTimeout(settle, SETTLE_MS))
     }
   }).on('error', () => undefined)
+  started(watcher)
   const names = await readdir(folder).catch((error: unknown) => {
     watcher.close()
     throw error
@@ -261,7 +278,7 @@ async function follow(tree: Tree, folder: string, isNew: boolean): Promise<void>
   }
 }
 
-const followed = new Set<string>()
+const followed = new Map<string, FSWatcher | null>()
 /** The server's name for each conversation, and the account it belongs to. */
 const owners = new Map<string, number>()
 /** One change of a name at a time, so what was checked still holds. */

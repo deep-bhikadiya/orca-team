@@ -7,6 +7,8 @@ import {
 } from '../../shared/execution-host/execution-host'
 import { activeTeamDirectory } from './authz/team-directory'
 import { projectFolders } from './authz/team-project-folders'
+import { projectOfWorktree } from './authz/team-project-ids'
+import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree-change-invalidators'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { isExpiredPairingOffer, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
@@ -57,6 +59,10 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     return this.runtime.getTerminalHandleForPaneKey(paneKey) ?? null
   }
 
+  projectOfTerminal(handle: string): string | undefined {
+    return projectOfWorktree(this.runtime.getTerminalWorktreeIdForHandle(handle) ?? undefined)
+  }
+
   /** The folders of every project on this server's own disk. */
   async listTeamProjectFolders(): Promise<TeamProjectFolder[]> {
     const remote = new Set(
@@ -66,6 +72,12 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
         .map((repo) => repo.id)
     )
     return (await projectFolders(this.runtime)).filter(({ project }) => !remote.has(project))
+  }
+
+  /** Orca waits up to a minute after it failed to list a project's worktrees. This ends the wait. */
+  rescanTeamProject(projectId: string): void {
+    runWorktreeChangeInvalidators(projectId)
+    this.runtime.notifyWorktreesChangedForRemoteClients(projectId)
   }
 
   onTeamProjectsChanged(listener: () => void): void {

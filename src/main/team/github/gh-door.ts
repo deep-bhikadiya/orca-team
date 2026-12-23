@@ -6,8 +6,8 @@ import type { GitCaller, GoBetweenDeps } from './go-between'
 import { answerGhGraphql, answerGhRest, type GhCall, type GhLinks } from './gh-calls'
 import { API_HOST, UPLOADS_HOST } from './gh-rest-rules'
 import { isGraphql, refuseGh } from './gh-answers'
-import { readAll } from './go-between-headers'
-import { UNREACHABLE, type Refusal } from './go-between-rules'
+import { admit, readSentBody, refusedSince } from './go-between-admission'
+import { UNREACHABLE } from './go-between-rules'
 
 export type GhDoorDeps = Pick<GoBetweenDeps, 'callerOf' | 'tokenOf' | 'noteChange'> &
   GhLinks & {
@@ -27,10 +27,8 @@ const NO_ADDRESS =
   "gh in a chat can only use GitHub's own addresses for repositories, on github.com."
 const TOO_LONG =
   'This is more than a chat can send to GitHub in one call. Push it with Git instead.'
-const NOT_THE_SAME = 'Someone else wrote in this chat in the meantime. Run this again.'
 /** Held in memory to be checked, unlike a release's file. */
 const MAX_BODY = 64 * 1024 * 1024
-const LONGEST_BODY_MS = 5 * 60_000
 
 export function createGhDoor(deps: GhDoorDeps): GhDoor {
   const servers = new Map<number, Promise<Server>>()
@@ -41,7 +39,7 @@ export function createGhDoor(deps: GhDoorDeps): GhDoor {
         refuseGh(request, response, UNREACHABLE, 502)
       })
     })
-    // A large release file may take as long as it needs. `bodyOf` limits all else.
+    // A large release file may take as long as it needs. `readSentBody` limits all else.
     server.requestTimeout = 0
     // Left by a server that did not stop by itself.
     await rm(path, { force: true })
@@ -91,7 +89,11 @@ async function answer(
   response: ServerResponse
 ): Promise<void> {
   const chat = chatIn(request.headers.authorization) ?? ''
-  const early = callerNow(deps, chat, account)
+  const admittedNow = (): ReturnType<typeof admit> => {
+    const caller = deps.callerOf(chat)
+    return admit(caller?.isChat ? caller : undefined, account, NOT_YOURS)
+  }
+  const early = admittedNow()
   if ('refuse' in early) {
     return refuseGh(request, response, early.refuse)
   }
@@ -102,9 +104,9 @@ async function answer(
   if (host === API_HOST && Number(request.headers['content-length'] ?? 0) > MAX_BODY) {
     return refuseGh(request, response, TOO_LONG)
   }
-  const body = host === API_HOST ? await bodyOf(request) : undefined
+  const body = host === API_HOST ? await readSentBody(request, MAX_BODY) : undefined
   // Only now: until all of it was here, a program could have kept a call of an earlier writer's open.
-  const admitted = callerNow(deps, chat, account)
+  const admitted = admittedNow()
   if ('refuse' in admitted) {
     return refuseGh(request, response, admitted.refuse)
   }
@@ -115,43 +117,12 @@ async function answer(
     host,
     body,
     ...(await accountFor(deps, chat, caller)),
-    refusedNow: () => {
-      const now = callerNow(deps, chat, account)
-      if ('refuse' in now) {
-        return now.refuse
-      }
-      const { person, project } = now.caller
-      return person?.id === caller.person?.id && project === caller.project
-        ? undefined
-        : NOT_THE_SAME
-    },
+    refusedNow: () => refusedSince(caller, admittedNow()),
     links: deps,
     api: deps.api ?? `https://${API_HOST}`,
     uploads: deps.uploads ?? `https://${UPLOADS_HOST}`
   }
   return host === API_HOST && isGraphql(request) ? answerGhGraphql(call) : answerGhRest(call)
-}
-
-function callerNow(
-  deps: GhDoorDeps,
-  chat: string,
-  account: number
-): { caller: GitCaller } | Refusal {
-  const caller = deps.callerOf(chat)
-  // Every chat of a project comes from one account, so an id of another project's is refused.
-  if (!caller?.isChat || caller.account !== account) {
-    return { refuse: NOT_YOURS }
-  }
-  return caller.refuse === undefined ? { caller } : { refuse: caller.refuse }
-}
-
-async function bodyOf(request: IncomingMessage): Promise<Buffer> {
-  const late = setTimeout(() => request.destroy(), LONGEST_BODY_MS)
-  try {
-    return await readAll(request, MAX_BODY)
-  } finally {
-    clearTimeout(late)
-  }
 }
 
 async function accountFor(

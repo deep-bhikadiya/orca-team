@@ -126,6 +126,7 @@ describe('TeamProjectFolders', () => {
     let people = [20_001, 20_002]
     let admins = [20_001]
     let breaks = ''
+    let unsettled: string[] = []
     const projects = [{ project: 'a', path, own: true }]
     let kept: KeptFolder[] = []
     const commands: string[] = []
@@ -138,7 +139,8 @@ describe('TeamProjectFolders', () => {
       listers: () => ({ all: admins, people: [20_001, 20_002] }),
       projectAccount: async () => 30_001,
       list: async (listed) => void commands.push(`list ${listed.map((one) => one.account).join()}`),
-      ended: async () => {},
+      ended: async (_folders, projects) => void (unsettled = [...projects.unsettled]),
+      opened: (project) => void commands.push(`opened ${project}`),
       roots: [root],
       shelves: [join(root, 'worktrees')],
       serverHome: home,
@@ -153,6 +155,10 @@ describe('TeamProjectFolders', () => {
         }
         if (args[0] === '--set' && (statSync(dirname(args.at(-1)!)).mode & 1) === 0) {
           unreachable.push(args.at(-1)!)
+        }
+        if (breaks && file.endsWith(breaks)) {
+          breaks = ''
+          throw new Error('busy')
         }
         const gate = args[0] === '--set' ? (args[1]?.match(/u:\d+:rwx/g) ?? []).join(' ') : ''
         commands.push(`${file.split('/').pop()} ${gate}`.trim())
@@ -170,6 +176,7 @@ describe('TeamProjectFolders', () => {
       'setfacl',
       'find',
       'setfacl u:20001:rwx u:20002:rwx u:30001:rwx',
+      'opened a',
       '/orca/worktrees -x u:20001,u:20002',
       '/orca/worktrees -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x',
       '/orca -x u:20002 -m u:20001:r-x,g::---,m::rwx,o::--x'
@@ -189,13 +196,17 @@ describe('TeamProjectFolders', () => {
 
     // Removed and made again: it is opened again, whatever number the disk gives it.
     commands.length = 0
-    expect(await folders.isOpen(join(path, 'src'))).toBe(true)
+    expect(await folders.openAround(join(path, 'src'))).toEqual({ path, project: 'a' })
     rmSync(path, { recursive: true })
     mkdirSync(path)
-    expect(await folders.isOpen(path)).toBe(false)
+    expect(await folders.openAround(path)).toBeUndefined()
+    breaks = '/find'
+    await expect(folders.sync()).rejects.toThrow('1 project folders')
+    // Shut, so its account can't look through it for links from outside.
+    expect(folders.openFor('a')).toEqual([])
     await folders.sync()
     expect(commands).toContain('setfacl u:20002:rwx u:30001:rwx')
-    expect(await folders.isOpen(path)).toBe(true)
+    expect(await folders.openAround(path)).toBeDefined()
 
     // The way to a new folder could not be made: the next run makes it.
     const side = join(root, 'side')
@@ -203,8 +214,11 @@ describe('TeamProjectFolders', () => {
     projects.push({ project: 'a', path: join(side, 'b'), own: true })
     breaks = side
     await expect(folders.sync()).rejects.toThrow('1 project folders')
+    // Somebody who lost the project may still get in, so its account is not cleared yet.
+    expect(unsettled).toEqual(['a'])
     expect(statSync(side).mode & 0o777).not.toBe(0o711)
     await folders.sync()
+    expect(unsettled).toEqual([])
     expect(statSync(side).mode & 0o777).toBe(0o711)
 
     // One around another project never opens, and closes that one too.
@@ -238,6 +252,7 @@ describe('TeamProjectFolders', () => {
       projectAccount: async () => agent,
       list: async () => {},
       ended: async () => {},
+      opened: () => {},
       roots: [join(home, 'orca')],
       shelves: [],
       serverHome: home,

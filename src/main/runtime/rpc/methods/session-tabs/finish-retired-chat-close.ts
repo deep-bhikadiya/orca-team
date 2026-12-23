@@ -5,7 +5,7 @@ import type {
   RuntimeMobileSessionTabsResult
 } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { botOfSession } from '../../../../bots/bot-session-tabs'
-import { teamChatOutlivesTab } from '../../../../team/authz/team-chat-tabs'
+import { teamChatCanOutliveTab } from '../../../../team/authz/team-chat-tabs'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredSessionCloseSettled } from '../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { refusedMobileSessionTabClose } from '../../../session-lifecycle/close/mobile-session-tab-close-outcome'
@@ -21,9 +21,9 @@ export async function finishRetiredChatClose(
   const host = requireStructuredSessionHost(context, sessionId)
   const { runtime } = context
   const { store } = host.deps
-  // On a team server a closed tab leaves the chat running, so this is what ends it.
+  // On a team server a closed tab can leave the chat running, so this is what ends it.
   const outlivesTab = () =>
-    teamChatOutlivesTab(sessionId, true) && store.isSessionInBackground(sessionId)
+    teamChatCanOutliveTab(sessionId) && store.isSessionInBackground(sessionId)
   const retired = () =>
     getStructuredAgentSessionHost() === host &&
     store.getConversation(sessionId)?.location.workspaceId === snapshot.worktree &&

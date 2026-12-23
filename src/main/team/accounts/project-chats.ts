@@ -3,6 +3,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { NO_TOKENS, TEAM_ACCOUNT_ENV } from './account-launch'
 import { openChatFolder } from './chat-folder'
+import { accountPackageStore } from './package-stores'
 
 type ProjectChats = {
   /** Undefined for a chat outside every project. */
@@ -40,6 +41,7 @@ export async function chatProjectAccount(sessionId: string): Promise<number> {
 export async function projectChatEnv(sessionId: string): Promise<Record<string, string>> {
   const account = await chatProjectAccount(sessionId)
   const env = {
+    ...accountPackageStore(account),
     ...NO_TOKENS,
     GIT_TERMINAL_PROMPT: '0',
     ...(await githubEnv(sessionId, account)),

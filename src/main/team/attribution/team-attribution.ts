@@ -11,6 +11,7 @@ import {
   type RpcCallerIdentity
 } from '../../runtime/rpc/callers/rpc-caller-identity'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
+import { folderPackageStore } from '../accounts/package-stores'
 import { projectChatEnv } from '../accounts/project-chats'
 import {
   activeTeamDirectory,
@@ -134,7 +135,12 @@ export function setTeamStartRecorder(
 
 /** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. */
 export function withTeamAttribution<
-  T extends { env?: Record<string, string>; preAllocatedHandle?: string }
+  T extends {
+    env?: Record<string, string>
+    preAllocatedHandle?: string
+    cwd?: string
+    connectionId?: string | null
+  }
 >(args: T): T {
   const directory = activeTeamDirectory()
   if (!directory) {
@@ -148,7 +154,11 @@ export function withTeamAttribution<
   recordStart?.(person, args.preAllocatedHandle)
   return {
     ...args,
-    env: { ...args.env, ...teamPersonEnv(person) }
+    env: {
+      ...(args.connectionId ? {} : folderPackageStore(args.cwd)),
+      ...args.env,
+      ...teamPersonEnv(person)
+    }
   }
 }
 

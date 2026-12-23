@@ -66,8 +66,13 @@ describe('gh in a chat', () => {
     const standIn = () =>
       createServer(async (asked, answer) => {
         const chunks: Buffer[] = []
-        for await (const chunk of asked) {
-          chunks.push(chunk)
+        try {
+          for await (const chunk of asked) {
+            chunks.push(chunk)
+          }
+        } catch {
+          // The door ended the call halfway.
+          return
         }
         const { method, url, headers } = asked
         const body = Buffer.concat(chunks).toString()
@@ -229,6 +234,24 @@ describe('gh in a chat', () => {
     const { message } = await late(() => (refuse = 'Sam no longer has this project.'))
     expect(message).toBe('Sam no longer has this project.')
     expect(calls).toHaveLength(1)
+  })
+
+  it("ends a release file that is held open once its writer doesn't count", async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const path = '/repos/example/app/releases/3/assets?name=a'
+      const said = asking('POST', path, 'uploads.github.com', (call) => {
+        call.write('half of it')
+        setTimeout(() => {
+          refuse = 'Mia no longer has this project.'
+          vi.advanceTimersByTime(5000)
+        }, 100)
+      })
+      expect(await said).toMatchObject({ status: 403, message: refuse })
+      expect([calls, changes]).toEqual([[], []])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('drops a change when someone else writes while its ids are looked up', async () => {

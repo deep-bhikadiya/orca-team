@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { nativeChatScratchFolderFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
+import { initOrcaProfilePaths } from '../../orca-profiles/profile-storage-paths'
 import type { RpcMethod } from '../../runtime/rpc/core'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import type { TeamUser } from '../store/team-store-types'
@@ -127,6 +130,36 @@ describe('team project scope', () => {
     expect(await reaches('path:/w/b')).toBe(true)
     expect(await reaches('branch:main')).toBe(true)
     expect(await reaches('name:gone')).toBe(false)
+  })
+
+  it("counts a chat's scratch folder as the chat's project", async () => {
+    installFakeAppEnvironment({ getPath: () => '/data' })
+    initOrcaProfilePaths()
+    const chats = [
+      { sessionId: 'chat-a', location: { workspaceId: 'repo-a::/w/a' } },
+      { sessionId: 'chat-b', location: { workspaceId: 'repo-b::/w/b' } }
+    ]
+    const runtime = {
+      showManagedWorktree: async () => {
+        throw new Error('selector_not_found')
+      },
+      openAgentSessionRecordStore: async () => ({
+        listConversations: () => chats,
+        getConversation: (id: string) => chats.find(({ sessionId }) => sessionId === id) ?? null
+      })
+    }
+    const reaches = (chat: string): Promise<boolean> =>
+      namesOtherProject(
+        namedInCall('files.read', {
+          worktree: `path:${nativeChatScratchFolderFor('/data', chat)}`
+        }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace and the chat records are read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        { has: (project) => project === 'repo-a', terminal: () => null }
+      )
+    expect(await reaches('chat-a')).toBe(false)
+    expect(await reaches('chat-b')).toBe(true)
+    expect(await reaches('deleted-chat')).toBe(true)
   })
 
   it('looks up a chat the server has not loaded yet in its saved record', async () => {

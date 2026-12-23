@@ -7,17 +7,23 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamProjectFolder } from './team-folder-plan'
 import { ChatMoves, setChatMoves } from './chat-moves'
 import { EndedAccess, type StoppedTeamWork } from './ended-access'
+import { EndedProjects } from './ended-projects'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
 import { listedFolderAccounts, writeFolderAccounts } from './folder-account-list'
 import { KeptFolders, type KeptFolder } from './kept-folders'
+import { packageStores } from './package-stores'
+import { FolderPeople, ProjectPeople } from './project-people'
+import { RetryWait } from './retry-wait'
 import { AddedAccounts } from './added-accounts'
 import { publishServerTools } from './server-tools'
+import { openToReadersSoon } from './shared-file-rights'
 import { shareSignIns } from './shared-sign-ins'
 import { openWayToHomes, prepareCodexAccounts, preparePersonHome } from './team-homes'
 import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
-const RETRY_MS = 15_000
+const FOLDERS = 'could not update project folders'
+const FOLDER_PEOPLE = "could not save who has each project's folders"
 
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
@@ -30,9 +36,13 @@ export class TeamAccounts {
   private readonly folders: TeamProjectFolders
   private readonly kept: KeptFolders
   private readonly endedAccess: EndedAccess
+  private readonly people: ProjectPeople
+  private readonly folderPeople: FolderPeople
+  private readonly endedProjects: EndedProjects
   private readonly added: AddedAccounts
   private shared: Promise<void> | null = null
-  private retry: NodeJS.Timeout | null = null
+  private listed: readonly TeamProjectFolder[] = []
+  private readonly retry = new RetryWait(() => void this.sync())
 
   constructor(
     private readonly deps: {
@@ -40,17 +50,20 @@ export class TeamAccounts {
         TeamStoreRemote,
         'ensureUserAccounts' | 'ensureProjectAccount' | 'listProjectAccounts'
       >
-      directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'owner' | 'terminalOwner' | 'user'>
+      directory: Pick<
+        TeamDirectory,
+        'activeUserIdsFor' | 'owner' | 'ready' | 'terminalOwner' | 'user'
+      >
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
       /** Work of a person's that was stopped because they lost its project. */
       onStopped: (userId: string, work: readonly StoppedTeamWork[]) => void
+      onFolderOpened: (project: string) => void
     }
   ) {
     this.endedAccess = new EndedAccess({
       people: this.uids,
       isActive: (userId) => this.isActive(userId),
-      projectAccounts: this.projectUids,
       onStopped: deps.onStopped
     })
     this.added = new AddedAccounts(deps.userDataPath, () => this.prepareCodex())
@@ -64,13 +77,27 @@ export class TeamAccounts {
         () => this.kept.load()
       )
     )
+    this.people = new ProjectPeople(
+      join(deps.userDataPath, 'orca-team', 'project-people.json'),
+      (project) => deps.directory.activeUserIdsFor(project)
+    )
+    this.folderPeople = new FolderPeople(
+      join(deps.userDataPath, 'orca-team', 'folder-people.json'),
+      (account) => {
+        const project = this.projectOfAccount(account)
+        return project === undefined ? [] : deps.directory.activeUserIdsFor(project)
+      }
+    )
+    this.endedProjects = new EndedProjects({
+      people: this.people,
+      folderPeople: this.folderPeople,
+      accountOf: (project) => this.savedProjectUids.get(project),
+      openFolders: (project) => this.folders.openFor(project),
+      codexAccounts: () => this.added.codexIds()
+    })
     this.folders = new TeamProjectFolders({
-      folders: deps.projectFolders,
-      accountsFor: (project) =>
-        deps.directory
-          .activeUserIdsFor(project)
-          .map((id) => this.uids.get(id))
-          .filter((uid) => uid !== undefined),
+      folders: () => this.listFolders(),
+      accountsFor: (project) => this.accountsFor(project),
       peopleFor: (project) => deps.directory.activeUserIdsFor(project),
       kept: this.kept,
       listers: () => ({
@@ -79,9 +106,21 @@ export class TeamAccounts {
           .map(([, uid]) => uid),
         people: [...this.uids.values()]
       }),
-      projectAccount: (project) => this.projectAccount(project),
-      list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
-      ended: (folders) => this.endedAccess.end(folders),
+      projectAccount: async (project) => {
+        await this.notePeople(project)
+        return this.projectAccount(project)
+      },
+      list: async (folders) => {
+        const stores = await packageStores(this.listed, (project) =>
+          this.savedProjectUids.get(project)
+        )
+        await writeFolderAccounts(deps.userDataPath, folders, stores)
+        await this.saved(FOLDER_PEOPLE, this.folderPeople.noteFolders(folders))
+      },
+      ended: async (folders, projects) => {
+        await this.endedAccess.end(folders).finally(() => this.endedProjects.finish(projects))
+      },
+      opened: deps.onFolderOpened,
       roots: PROJECT_ROOTS,
       shelves: PROJECT_SHELVES,
       serverHome: SERVER_HOME
@@ -109,6 +148,35 @@ export class TeamAccounts {
     return [...this.savedProjectUids].find(([, uid]) => uid === account)?.[0]
   }
 
+  private accountsFor(project: string): number[] {
+    return this.deps.directory
+      .activeUserIdsFor(project)
+      .map((id) => this.uids.get(id))
+      .filter((uid) => uid !== undefined)
+  }
+
+  private async listFolders(): Promise<TeamProjectFolder[]> {
+    const folders = await this.deps.projectFolders()
+    this.listed = folders
+    const situation = folders.map(({ project, path }) =>
+      [path, project, ...this.accountsFor(project)].join(' ')
+    )
+    this.retry.given(situation.toSorted().join('\n'))
+    return folders
+  }
+
+  private notePeople(...projects: string[]): Promise<void> {
+    return this.saved('could not save who has each project', this.people.note(...projects))
+  }
+
+  /** Never in the way of closing a folder: without the file, only a restart forgets who left. */
+  private async saved(saving: string, noted: Promise<void>): Promise<void> {
+    await noted.then(
+      () => this.retry.worked(saving),
+      (error: unknown) => this.retry.failed(saving, error)
+    )
+  }
+
   private isActive(userId: string): boolean {
     return this.deps.directory.user(userId)?.status === 'active'
   }
@@ -127,9 +195,11 @@ export class TeamAccounts {
   /** The account a project's chats run under, or undefined while its home or its folder is not ready.
    *  'closed' for a folder that never opens as it is, such as one that spans several projects. */
   async chatAccount(project: string): Promise<number | 'closed' | undefined> {
-    const ready = (): number | undefined =>
-      this.folders.openFor(project).length > 0 ? this.projectUids.get(project) : undefined
-    const uid = ready()
+    const ready = async (): Promise<number | undefined> =>
+      this.folders.openFor(project).length > 0 && !(await this.endedProjects.isEnding(project))
+        ? this.projectUids.get(project)
+        : undefined
+    const uid = await ready()
     if (uid !== undefined) {
       return uid
     }
@@ -141,13 +211,25 @@ export class TeamAccounts {
     return this.folders.staysClosed(project) ? 'closed' : ready()
   }
 
-  /** Resolves once a project's folder is open to its people, also one that was only just made. */
-  async readyFolder(folder: string): Promise<void> {
-    if (
-      PROJECT_ROOTS.some((root) => isPathInsideOrEqual(root, folder)) &&
-      !(await this.folders.isOpen(folder))
-    ) {
+  /** Resolves once a project's folder is open to its people, also one that was only just made. `account` is
+   *  the project's, for something that is about to start under it. */
+  async readyFolder(folder: string, account?: number): Promise<void> {
+    if (!PROJECT_ROOTS.some((root) => isPathInsideOrEqual(root, folder))) {
+      return
+    }
+    const starting = account === undefined ? undefined : this.projectOfAccount(account)
+    const isEnding = async (): Promise<boolean> =>
+      starting !== undefined && (await this.endedProjects.isEnding(starting))
+    if ((await isEnding()) || !(await this.folders.openAround(folder))) {
       await this.sync()
+    }
+    if (await isEnding()) {
+      throw new Error("This project's folder is not open yet. Try again in a moment.")
+    }
+    const open = await this.folders.openAround(folder)
+    const own = open && this.projectUids.get(open.project)
+    if (open && own !== undefined) {
+      await openToReadersSoon(open.path, own, this.accountsFor(open.project))
     }
   }
 
@@ -169,13 +251,14 @@ export class TeamAccounts {
     this.savedProjectUids.set(project, uid)
     await preparePersonHome(uid, this.added.codexIds())
     this.projectUids.set(project, uid)
+    const following = `could not follow the conversations of account ${uid}`
     try {
       await mirrorTranscripts(uid)
+      this.retry.worked(following)
     } catch (error) {
       // The project's folder can open all the same.
       this.preparingProjects.delete(project)
-      this.retryLater()
-      console.warn(`[team] could not follow the conversations of account ${uid}:`, error)
+      this.retry.failed(following, error)
     }
     return uid
   }
@@ -205,20 +288,18 @@ export class TeamAccounts {
   async sync(): Promise<void> {
     try {
       await this.update()
+      this.retry.worked(FOLDERS)
     } catch (error) {
-      console.warn('[team] could not update project folders, retrying:', error)
-      this.retryLater()
+      this.retry.failed(FOLDERS, error)
     }
   }
 
-  private retryLater(): void {
-    this.retry ??= setTimeout(() => {
-      this.retry = null
-      void this.sync()
-    }, RETRY_MS).unref()
-  }
-
   private async update(): Promise<void> {
+    // Before it knows its people, everyone would seem to have lost everything.
+    await this.deps.directory.ready
+    // At once: a first run can take long, and someone who gets a project in the meantime may lose it again.
+    await this.notePeople(...(await this.people.projects()))
+    await this.saved(FOLDER_PEOPLE, this.folderPeople.noteFolders())
     this.shared ??= openWayToHomes()
       .then(shareSignIns)
       .then(() => this.added.share())
@@ -233,15 +314,15 @@ export class TeamAccounts {
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
         // One person's home must not keep others from working, or folders from closing.
-        await this.prepareOnce(userId, uid).catch((error: unknown) => {
-          console.warn(`[team] could not prepare account ${uid}, retrying:`, error)
-          this.retryLater()
-        })
+        const preparing = `could not prepare account ${uid}`
+        await this.prepareOnce(userId, uid).then(
+          () => this.retry.worked(preparing),
+          (error: unknown) => this.retry.failed(preparing, error)
+        )
       }
     }
     await this.endedAccess.stopInactive()
     await this.folders.sync()
-    await this.endedAccess.finish()
   }
 
   private async prepareCodex(): Promise<void> {

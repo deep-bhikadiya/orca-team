@@ -43,7 +43,7 @@ export async function handOverChatConversation(
   if (!uid) {
     return env
   }
-  await readyTeamFolder(cwd)
+  await readyTeamFolder(cwd, uid)
   if (!(await leadsToAccount(cwd, uid))) {
     throw new Error("This chat's folder leads out of its project, so nothing can run in it.")
   }

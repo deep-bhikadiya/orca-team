@@ -39,6 +39,11 @@ export class TeamDirectory {
 
   private rolePermissions: RolePermissions = {}
 
+  /** `projectOfTerminal`: undefined for a terminal outside any project, and for one that is gone. */
+  constructor(
+    private readonly projectOfTerminal: (handle: string) => string | undefined = () => undefined
+  ) {}
+
   /** Takes the store's current state and names the known people whose access it changed. */
   replace(
     users: readonly TeamUser[],
@@ -152,12 +157,22 @@ export class TeamDirectory {
     return userId === undefined ? undefined : this.users.get(userId)
   }
 
-  /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included). */
+  /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included).
+   *  A member's grant counts only while they have the terminal's project. */
   terminalAccess(userId: string, handle: string): 'owner' | 'view' | 'control' | null {
     if (this.terminalOwners.get(handle) === userId) {
       return 'owner'
     }
-    return this.terminalGrants.get(`${userId}\n${handle}`) ?? null
+    const granted = this.terminalGrants.get(`${userId}\n${handle}`)
+    if (!granted) {
+      return null
+    }
+    const project = this.projectOfTerminal(handle)
+    const lost =
+      project !== undefined &&
+      this.users.get(userId)?.role === 'member' &&
+      !this.projectsOf(userId).has(project)
+    return lost ? null : granted
   }
 
   owner(): TeamDirectoryUser | undefined {

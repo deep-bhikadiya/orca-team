@@ -6,6 +6,7 @@ import { folderIdentity, gateEntries, openInside } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
 import { assignFolders, type FolderToClose } from './folder-assignment'
 import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
+import type { ProjectsNow } from './ended-projects'
 import type { KeptFolders } from './kept-folders'
 import { foundFolders, leftFolders, realFolder, withoutDeleted } from './project-folders-on-disk'
 import { openToAccount } from './worktree-place'
@@ -41,8 +42,11 @@ export type TeamProjectFoldersDeps = {
   kept: Pick<KeptFolders, 'load' | 'keep'>
   /** Tells everything that starts programs which folders have an account. */
   list: (folders: readonly FolderAccount[]) => Promise<void>
-  /** Told once the folders are closed, so nothing can enter them while programs are being stopped. */
-  ended: (folders: readonly EndedFolder[]) => Promise<void>
+  /** Told once the folders are closed, so nothing can enter them while programs are being stopped. Also
+   *  without any, since something may be left to do from before. */
+  ended: (folders: readonly EndedFolder[], projects: ProjectsNow) => Promise<void>
+  /** Told when a folder opens. Git was refused in it until then. */
+  opened: (project: string) => void
   roots: readonly string[]
   /** Folders in a root that hold everyone's projects or worktrees. */
   shelves: readonly string[]
@@ -59,6 +63,8 @@ export class TeamProjectFolders {
   /** The accounts each folder was last open to. */
   private readonly entered = new Map<string, readonly number[]>()
   private ended: EndedFolder[] = []
+  /** By folder: the projects of those that may still be open to people who lost them. */
+  private readonly unsettled = new Map<string, string>()
   private started = false
   private closedProjects = new Set<string>()
   /** The folders people may pass through, each as it was then. */
@@ -104,24 +110,27 @@ export class TeamProjectFolders {
     return this.closedProjects.has(project)
   }
 
-  /** Whether `folder` is in a project's folder that is open now, and not one made again since. */
-  async isOpen(folder: string): Promise<boolean> {
+  /** The open project folder that `folder` is in; undefined for one that was made again since. */
+  async openAround(folder: string): Promise<{ path: string; project: string } | undefined> {
     const real = await realpath(folder).catch(() => folder)
-    const gate = [...this.openTo.keys()].find(
-      (path) => real === path || real.startsWith(`${path}/`)
-    )
-    const found = gate && (await lstat(gate).catch(() => null))
-    return !!found && !!this.applied.get(gate)?.startsWith(`${folderIdentity(found)} `)
+    const [path, project] =
+      [...this.openTo].find(([gate]) => real === gate || real.startsWith(`${gate}/`)) ?? []
+    const found = path && (await lstat(path).catch(() => null))
+    return found && project && this.applied.get(path)?.startsWith(`${folderIdentity(found)} `)
+      ? { path, project }
+      : undefined
   }
 
   private async apply(): Promise<void> {
     const failures: unknown[] = []
+    this.unsettled.clear()
     const { roots, shelves, accountsFor, peopleFor } = this.deps
     const accounts = new Map<string, number | undefined>()
     const added = await this.deps.folders()
     for (const project of new Set(added.map((folder) => folder.project))) {
       const account = await this.deps.projectAccount(project).catch((error: unknown) => {
         failures.push(error)
+        this.unsettled.set(project, project)
         return undefined
       })
       accounts.set(project, account)
@@ -149,7 +158,13 @@ export class TeamProjectFolders {
     )
     // Closing first: a folder that became mixed up with another project must not stay open.
     for (const folder of toClose) {
-      await this.close(folder).catch((error: unknown) => failures.push(error))
+      await this.close(folder).catch((error: unknown) => {
+        failures.push(error)
+        const project = listed.find(({ path }) => path === folder.path)?.project
+        if (project) {
+          this.unsettled.set(folder.path, project)
+        }
+      })
     }
     // Such as a worktree that is a link now: its path must not count as an open folder.
     const gatePaths = new Set(plan.gates.map((gate) => gate.path))
@@ -178,10 +193,13 @@ export class TeamProjectFolders {
     }
     await this.lists.apply(lists, people, gatePaths).catch((error: unknown) => failures.push(error))
     this.started = true
-    const ended = this.ended.splice(0)
-    if (ended.length > 0) {
-      await this.deps.ended(ended).catch((error: unknown) => failures.push(error))
+    const projects = {
+      listed: new Set(accounts.keys()),
+      unsettled: new Set(this.unsettled.values())
     }
+    await this.deps
+      .ended(this.ended.splice(0), projects)
+      .catch((error: unknown) => failures.push(error))
     if (failures.length > 0) {
       throw new AggregateError(failures, `${failures.length} project folders could not be updated`)
     }
@@ -229,20 +247,27 @@ export class TeamProjectFolders {
     const isNew = !this.applied.get(path)?.startsWith(`${folderIdentity(found)} `)
     if (isNew) {
       this.applied.delete(path)
+      this.openTo.delete(path)
     }
     this.passable.delete(path)
     this.shut.delete(path)
+    this.unsettled.set(path, project)
     // First the way in: the project's account must reach the folder to open one of its own.
     await this.makeWay(path, passThrough, projectAccount)
     if (isNew) {
       // New here, or replaced: shut the gate, then open what is behind it.
       await this.gate(path, [], owner)
+      this.unsettled.delete(path)
       await openInside(path, owner, (file, args) => this.run(file, args))
     }
     await this.gate(path, accounts, owner)
+    this.unsettled.delete(path)
     this.applied.set(path, wanted)
     this.noteEnded(path, project, accounts)
     this.openTo.set(path, project)
+    if (isNew) {
+      this.deps.opened(project)
+    }
   }
 
   private async makeWay(

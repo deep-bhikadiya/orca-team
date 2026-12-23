@@ -26,6 +26,8 @@ beforeEach(() => {
   hostCalls.close.mockClear()
   hostCalls.getSessionTabId = vi.fn(() => 'tab')
   hostCalls.setSessionTabVisibility = vi.fn(async () => {})
+  hostCalls.readStatusSummary = vi.fn(() => ({ status: 'working' }))
+  Reflect.set(hostCalls, 'reads', { agentStarting: () => false })
   setStructuredAgentSessionHost(host)
 })
 afterEach(() => {
@@ -58,6 +60,30 @@ it("closes a chat's tab without stopping its agent, only on a team server", asyn
   setActiveTeamDirectory(null)
   await closeTab()
   expect(hostCalls.close).toHaveBeenCalledWith(CHAT, 'user-close')
+})
+
+it('ends the agent of an idle chat when its tab is closed, also on a team server', async () => {
+  setActiveTeamDirectory(new TeamDirectory())
+  for (const summary of [
+    { status: 'attention' },
+    { status: 'idle', awaitsAnswer: true },
+    { status: 'idle', backgroundTasks: [{ kind: 'agent', state: 'working' }] }
+  ]) {
+    hostCalls.readStatusSummary.mockReturnValueOnce(summary)
+    await closeTab()
+  }
+  expect(hostCalls.close).not.toHaveBeenCalled()
+
+  hostCalls.readStatusSummary.mockReturnValueOnce({ status: 'idle' })
+  await closeTab()
+  expect(hostCalls.close).toHaveBeenCalledWith(CHAT, 'user-close')
+  // Not kept in the background, where it would still count as open after a usage limit.
+  expect(hostCalls.setSessionTabVisibility).toHaveBeenLastCalledWith(
+    CHAT,
+    false,
+    undefined,
+    expect.not.objectContaining({ background: true })
+  )
 })
 
 it('brings back the tab of a chat whose agent needs an answer, but not right after a close', async () => {

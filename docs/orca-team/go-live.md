@@ -1,4 +1,4 @@
-# Going live with Orca Team v0.1.4
+# Going live with Orca Team
 
 The order to switch the Mac mini from stock Orca to a team server. Each step can be checked before the
 next, and each has its own rollback in the linked guide.
@@ -25,7 +25,10 @@ next, and each has its own rollback in the linked guide.
 - A member signs in from the browser and sees only their granted projects.
 - A member doesn't see **Settings › Team**.
 - A terminal a member opens runs as `orca-agent` (`whoami`), and `echo $GIT_AUTHOR_NAME` prints their
-  name.
+  name. In Docker it runs as `orca`, or with [separate accounts](separate-accounts.md) as an account such as
+  `p20002`.
+- With separate accounts on, each project's GitHub repository is
+  [linked](separate-accounts.md#linking-a-projects-github-repository).
 - Suspending a member cuts their open app off at once.
 
 ## Rolling back

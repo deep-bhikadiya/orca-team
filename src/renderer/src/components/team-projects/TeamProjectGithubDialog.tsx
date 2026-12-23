@@ -38,13 +38,10 @@ export function TeamProjectGithubDialog({
   const show = useCallback(async (answer: Promise<TeamProjectGithub>) => {
     setBusy(true)
     setFailure(null)
-    try {
-      setGithub(await answer)
-    } catch (error) {
+    await answer.then(setGithub, (error: unknown) =>
       setFailure(error instanceof Error ? error.message : String(error))
-    } finally {
-      setBusy(false)
-    }
+    )
+    setBusy(false)
   }, [])
   useEffect(() => void show(readTeamProjectGithub(target, projectId)), [show, target, projectId])
 

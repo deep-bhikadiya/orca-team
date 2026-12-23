@@ -55,6 +55,26 @@ describe('TeamDirectory.replace', () => {
     expect(directory.replace([ann], [], [], { grants: [] })).toEqual(['ann'])
   })
 
+  it("ends a member's grant on a terminal with their access to its project", () => {
+    const projects: Record<string, string> = { 'term-a': 'a' }
+    const directory = new TeamDirectory((handle) => projects[handle])
+    const people = [user('ann', 'member'), user('sam', 'admin')]
+    const grants = ['ann', 'sam'].flatMap((userId) =>
+      ['term-a', 'term-loose'].map((agentSessionId) => ({
+        userId,
+        agentSessionId,
+        level: 'control' as const
+      }))
+    )
+    directory.replace(people, [], [access('ann', 'a')], { grants })
+    expect(directory.terminalAccess('ann', 'term-a')).toBe('control')
+    directory.replace(people, [], [], { grants })
+    expect(directory.terminalAccess('ann', 'term-a')).toBeNull()
+    // Admins have every project, and this terminal is in none.
+    expect(directory.terminalAccess('sam', 'term-a')).toBe('control')
+    expect(directory.terminalAccess('ann', 'term-loose')).toBe('control')
+  })
+
   it('names everyone of a role whose permissions changed', () => {
     const directory = new TeamDirectory()
     const people = [user('ann', 'member'), user('sam', 'admin')]

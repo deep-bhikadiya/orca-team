@@ -59,7 +59,9 @@ export function startOrcaTeamMode(
     | 'reconnectTeamMembers'
     | 'teamProjectName'
     | 'terminalOfPane'
+    | 'projectOfTerminal'
     | 'listTeamProjectFolders'
+    | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
     | 'pairedDevice'
   >,
@@ -96,7 +98,7 @@ export function startOrcaTeamMode(
     }
   }
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
-  const directory = new TeamDirectory()
+  const directory = new TeamDirectory((handle) => rpc.projectOfTerminal(handle))
   const notices = new TeamAccessNotices()
   setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
@@ -114,7 +116,8 @@ export function startOrcaTeamMode(
         projectFolders: () => rpc.listTeamProjectFolders(),
         userDataPath,
         onStopped: (userId, work) =>
-          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project))
+          addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project)),
+        onFolderOpened: (project) => rpc.rescanTeamProject(project)
       })
     : undefined
   const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
@@ -127,7 +130,7 @@ export function startOrcaTeamMode(
     setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
-    setReadyFolder((folder) => serverAccounts.readyFolder(folder))
+    setReadyFolder((folder, account) => serverAccounts.readyFolder(folder, account))
     setProjectChats({
       projectOf: projectOfChat,
       accountFor: (project) => serverAccounts.chatAccount(project),

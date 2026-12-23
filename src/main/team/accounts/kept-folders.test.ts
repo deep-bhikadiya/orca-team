@@ -53,6 +53,7 @@ describe('a folder that had an account', () => {
       kept: new KeptFolders(file, list),
       list: async (next) => void (listed = [...next]),
       ended: async () => {},
+      opened: () => {},
       roots: [root],
       shelves: [at('worktrees')],
       serverHome: home,

@@ -3622,6 +3622,8 @@
         "memberOff": "{{actor}} turned off for members: {{permission}}",
         "repositoryLinked": "{{actor}} linked {{repository}} to {{project}}",
         "repositoryUnlinked": "{{actor}} unlinked {{repository}} from {{project}}",
+        "repositoryPushed": "{{actor}} pushed to {{repository}} from {{project}}",
+        "repositoryChanged": "{{actor}} changed {{repository}} on GitHub from {{project}}: {{what}}",
         "chatApproved": "{{actor}} approved what an agent asked for in a chat of {{project}}",
         "chatDeleted": "{{actor}} deleted a chat of {{project}}"
       },

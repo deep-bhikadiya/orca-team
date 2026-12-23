@@ -60,8 +60,8 @@ lines again.
 When the script stops on conflicts, the merge is left in progress on `orca-team/upstream-sync`.
 For each file listed:
 
-- **Our own files** (`src/main/team/`, `src/team-web/`, `docs/orca-team/`, `config/scripts/orca-team/`,
-  `.github/workflows/orca-team-*`): upstream should never touch these. Keep ours:
+- **Our own files** (`src/main/team/`, `src/shared/team/`, `docs/orca-team/`, `config/scripts/orca-team/`,
+  `config/docker/orca-team/`, `.github/workflows/orca-team-*`): upstream should never touch these. Keep ours:
   `git checkout --ours <file>`.
 - **Upstream files we hooked into** (small edits so the team code can plug in): take upstream's
   version of the file and put our hook back on top. Keep the hook as small as it was, and prefer
@@ -86,7 +86,7 @@ line in the PR description for each conflict you resolved by hand, so reviewers 
 
 ## Keeping future syncs easy
 
-- Put fork code in new files under `src/main/team/` and `src/team-web/`; touch upstream files only
+- Put fork code in new files under `src/main/team/` and `src/shared/team/`; touch upstream files only
   for small, clearly marked hooks.
 - Sync often. A weekly merge of a few dozen commits is far easier than a quarterly one.
 - If upstream changes a file we hook into in a way that breaks the hook, fix it in the sync PR

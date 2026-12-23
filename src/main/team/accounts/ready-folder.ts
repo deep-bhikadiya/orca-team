@@ -5,15 +5,16 @@ import { folderAccountOf, readFolderAccounts } from '@orca/process-host/folder-a
 import { areTeamAccountsEnabled } from './account-launch'
 import { chatProjectAccount } from './project-chats'
 
-let makeReady: ((folder: string) => Promise<void>) | null = null
+let makeReady: ((folder: string, account?: number) => Promise<void>) | null = null
 
 export function setReadyFolder(next: typeof makeReady): void {
   makeReady = next
 }
 
-export async function readyTeamFolder(folder: string | undefined): Promise<void> {
+/** `account` is the project's, for what will run under it: nothing does while that one is being cleared. */
+export async function readyTeamFolder(folder: string | undefined, account?: number): Promise<void> {
   if (makeReady && folder) {
-    await makeReady(folder)
+    await makeReady(folder, account)
   }
 }
 

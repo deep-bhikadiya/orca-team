@@ -16,11 +16,18 @@ with **Share with a Teammate…** as before.
   push, the agent can't push either.
 - **Please do this once after the update, with separate accounts on:** confirm each project's GitHub
   repository. Open the project's menu, choose **GitHub repositories**, then **Link**. Until then its chats
-  can only read public repositories. Projects cloned from now on are linked by themselves.
-- Closing a chat's tab no longer stops its agent. The tab still closes for everyone in the project. Orca says
+  and Orca's own Git buttons there can only read public repositories. Projects cloned in Orca from now on are
+  linked by themselves. [How it works](separate-accounts.md#linking-a-projects-github-repository).
+- **In projects that use pnpm, with separate accounts on:** each project now has a pnpm store of its own. Run
+  `CI=true pnpm install` once in each folder and worktree that already has a `node_modules`. Until then pnpm can
+  stop with an error in a chat. Going back to v0.1.10 needs the same once more.
+  [Why](separate-accounts.md#pnpm).
+- Closing a chat's tab no longer stops an agent that is working or waits for an answer. The agent of an idle
+  chat ends, as before, and starts again with the next message. The tab still closes for everyone in the project. Orca says
   so, and offers to open the chat again; it also stays in Agent Session History. When the agent needs an
-  answer later, the tab comes back for everyone. To stop an agent, use the stop button in its chat.
-- The activity log shows who approved what an agent asked for, and who deleted a chat.
+  answer later, the tab comes back for everyone, with a notification. To stop an agent, use the stop button in its chat.
+- The activity log shows who approved what an agent asked for, and who deleted a chat. With separate accounts
+  on, it also shows what was pushed from a project or changed on GitHub by its chats, and as whom.
 
 What changes for chats, with separate accounts on:
 
@@ -33,6 +40,7 @@ What changes for chats, with separate accounts on:
 - Chats outside a project, or in a folder that spans several projects, can't run. Use a terminal there.
 - Removing someone from a project cuts the chat turns and Git commands running in it. Chats go on with the
   next message. The settings and caches in the chats' home folder are cleared.
+  [What happens then](separate-accounts.md#when-someone-loses-a-project).
 - The first start of a chat takes longer, and the server needs more disk space.
 
 Good to know:

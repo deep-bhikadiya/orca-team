@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { activeChatMoves } from './chat-moves'
+import type { ProjectsNow } from './ended-projects'
 import { TeamAccounts } from './team-accounts'
+import { resetProjectHome } from './project-home-reset'
 import { prepareCodexAccounts, preparePersonHome } from './team-homes'
 import { mirrorTranscripts } from './transcript-mirror'
 
 const opened = vi.hoisted(() => ({ folders: Array.of<string>(), closed: '', runs: 0 }))
+const team = vi.hoisted(() => ({ people: ['u1'] }))
 const codex = vi.hoisted(() => ({ ids: ['one'], onAdded: async () => {} }))
 
 vi.mock('./team-homes', () => ({
@@ -26,8 +29,11 @@ vi.mock('./kept-folders', () => ({
   KeptFolders: class {
     load = async () => []
     keep = async () => {}
-  }
+  },
+  replaceFile: async () => {}
 }))
+vi.mock('./account-commands', () => ({ runAccountCommand: async () => '' }))
+vi.mock('./project-home-reset', () => ({ resetProjectHome: vi.fn(async () => {}) }))
 vi.mock('./added-accounts', () => ({
   AddedAccounts: class {
     constructor(_userDataPath: string, onAdded: () => Promise<void>) {
@@ -40,13 +46,20 @@ vi.mock('./added-accounts', () => ({
 
 vi.mock('./team-project-folders', () => ({
   TeamProjectFolders: class {
-    constructor(private readonly deps: { projectAccount: (project: string) => Promise<number> }) {}
+    constructor(
+      private readonly deps: {
+        projectAccount: (project: string) => Promise<number>
+        ended: (folders: [], projects: ProjectsNow) => Promise<void>
+      }
+    ) {}
     openFor = () => opened.folders
     staysClosed = (project: string) => project === opened.closed
+    openAround = async () => undefined
     settled = async () => {}
     sync = async () => {
       opened.runs += 1
       await Promise.all([this.deps.projectAccount('p1'), this.deps.projectAccount('p1')])
+      await this.deps.ended([], { listed: new Set(['p1']), unsettled: new Set() })
     }
   }
 }))
@@ -77,14 +90,16 @@ function teamAccounts(): TeamAccounts {
       listProjectAccounts: async () => [{ projectId: 'app', uid: 30_002 }]
     },
     directory: {
-      activeUserIdsFor: () => ['u1'],
+      activeUserIdsFor: () => team.people,
+      ready: Promise.resolve(),
       owner: () => undefined,
       terminalOwner: (handle) => (handle === 'chat' ? mia : undefined),
       user: () => mia
     },
     projectFolders: async () => [],
     userDataPath: '/nowhere',
-    onStopped: () => {}
+    onStopped: () => {},
+    onFolderOpened: () => {}
   })
 }
 
@@ -122,6 +137,36 @@ it('gives a chat its account once the home and the folder of its project are rea
   opened.folders = ['/workspaces/p1']
   expect(await accounts.chatAccount('app')).toBeUndefined()
   expect(await accounts.chatAccount('p1')).toBe(30_001)
+})
+
+it('lets no chat start with what somebody who lost the project may have left in its home', async () => {
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {})
+  const accounts = teamAccounts()
+  opened.folders = ['/workspaces/p1']
+  team.people = ['u1', 'u2']
+  await accounts.sync()
+  expect(await accounts.chatAccount('p1')).toBe(30_001)
+  team.people = ['u1']
+  const reset = Promise.withResolvers<void>()
+  vi.mocked(resetProjectHome).mockReturnValueOnce(reset.promise)
+  const started = vi.fn()
+  const start = accounts.chatAccount('p1').then(started)
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(resetProjectHome).toHaveBeenCalledTimes(1)
+  expect(started).not.toHaveBeenCalled()
+  reset.resolve()
+  await start
+  expect(started).toHaveBeenCalledWith(30_001)
+
+  // One that got its account a moment before somebody left.
+  team.people = []
+  vi.mocked(resetProjectHome).mockRejectedValueOnce(new Error('the disk is full'))
+  const folder = '/workspaces/p1'
+  await expect(accounts.readyFolder(folder, 30_001)).rejects.toThrow('not open yet')
+  await vi.advanceTimersByTimeAsync(15_000)
+  await accounts.readyFolder(folder, 30_001)
+  expect(resetProjectHome).toHaveBeenCalledTimes(3)
+  team.people = ['u1']
 })
 
 it('says at once that the folder of a chat never opens', async () => {

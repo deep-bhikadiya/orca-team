@@ -24,7 +24,7 @@ export function botOfSession(
 }
 
 /** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity.
- *  On a team server every chat goes on without its tab. */
+ *  On a team server a chat whose agent is at work goes on without its tab. */
 export function runsForBot(
   bots: Pick<BotController, 'list'>,
   sessionId: string,

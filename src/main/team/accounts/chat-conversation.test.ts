@@ -16,7 +16,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionProviderHandleLink } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type * as AccountCommands from './account-commands'
 import type * as AccountLaunch from './account-launch'
+import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { claudeProjectBuckets } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
+import type * as CodexSession from '../../codex/app-server/codex-app-server-session'
+import { copyCodexConversation } from '../../codex/codex-conversation-copy'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import { setTeamSessionEnv } from '../attribution/team-attribution'
 import type * as GitDoor from '../github/go-between-config'
@@ -49,6 +52,11 @@ vi.mock('./account-launch', async (original) => ({
 vi.mock('../github/go-between-config', async (original) => ({
   ...(await original<typeof GitDoor>()),
   projectOfAccount: (account: number) => (account === 30_001 ? 'shared' : undefined)
+}))
+const codex = vi.hoisted(() => ({ run: vi.fn() }))
+vi.mock('../../codex/app-server/codex-app-server-session', async (original) => ({
+  ...(await original<typeof CodexSession>()),
+  runCodexAppServerSession: codex.run
 }))
 vi.mock('./account-commands', async (original) => {
   const real = await original<typeof AccountCommands>()
@@ -382,6 +390,65 @@ describe('for someone else in the project', () => {
     const env = await asBen(() => readyChatConversation(record, '/w/shared'))
     expect(env).toEqual({ ORCA_TEAM_ACCOUNT: String(PROJECT) })
     expect(await filesIn(`people/${PROJECT}`)).toEqual([rollout(THREAD)])
+  })
+
+  it("lets Ben fork Mia's chat, which Codex reads and copies in the project's home", async () => {
+    const cwd = join(disk.home, 'work')
+    await mkdir(cwd)
+    const event = (type: string) => ({ type: 'event_msg', payload: { type, turn_id: 'turn-1' } })
+    const said = { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hi' }] }
+    const turn = [event('task_started'), { type: 'response_item', payload: said }]
+    const lines = [...turn, event('task_complete')].map((line) => `${JSON.stringify(line)}\n`)
+    const saved = thread(cwd) + lines.join('')
+    await put(MIA, rollout(THREAD), saved)
+    const copy = PARENT.replace('0000', '2222')
+    codex.run.mockImplementation(async (launch: { env: Record<string, string> }, body) => {
+      const home = at('', Number(launch.env.ORCA_TEAM_ACCOUNT))
+      return body({
+        request: async (method: string) => {
+          expect(await readFile(join(home, rollout(THREAD)), 'utf8')).toBe(saved)
+          if (method === 'thread/fork') {
+            // The server has no name for it yet.
+            await writeFile(join(home, rollout(copy)), saved)
+            disk.owners.set((await lstat(join(home, rollout(copy)))).ino, PROJECT)
+          }
+          return { thread: { id: method === 'thread/fork' ? copy : THREAD, historyMode: 'legacy' } }
+        }
+      })
+    })
+    const accountHome = { variable: 'CODEX_HOME', path: at('.codex') }
+    const record = {
+      sessionId: 'chat',
+      provider: 'codex',
+      providerHandleChain: chain('codex', THREAD),
+      launchDirectory: cwd,
+      accountHome
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy reads only these fields of the record.
+    } as unknown as AgentSessionRecord
+    const input = {
+      record,
+      checkpoint: { selectedItemId: 'any', settled: true, turnId: 'turn-1' },
+      identity: {
+        sessionId: 'chat',
+        workspaceId: 'shared',
+        hostId: 'local' as const,
+        agent: 'codex' as const,
+        providerHandle: null
+      },
+      providerSessionId: THREAD,
+      accountHome
+    }
+    const invocation = {
+      resolveCommand: () => ({ command: 'codex', prefixArgs: [] }),
+      resolveLaunchArgs: () => [],
+      resolveWorkspacePath: async () => cwd
+    }
+    expect(await asBen(() => copyCodexConversation(input, invocation))).toEqual({
+      sessionId: copy,
+      coverage: { unit: 'codex-turn', ids: ['turn-1'] }
+    })
+    expect(await ownerOf(rollout(copy))).toBe(PROJECT)
+    expect(await filesIn(`people/${BEN}`)).toEqual([])
   })
 
   it('copies a chat for a terminal as it is now, and leaves the chat its own', async () => {

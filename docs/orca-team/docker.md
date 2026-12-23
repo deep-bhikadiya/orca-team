@@ -391,6 +391,9 @@ server may change its data in a way the older one can't read.
 The server never updates itself, and it refuses an update started from a paired app. Claude Code and
 Codex come with the image, so they are upgraded with it.
 
+After an update from v0.1.10 with separate accounts on,
+[link each project's GitHub repository](separate-accounts.md#linking-a-projects-github-repository) once.
+
 **Going back to the version before.** Its image is still on the Mac. This puts its folder back too, so
 that later commands use the same version:
 

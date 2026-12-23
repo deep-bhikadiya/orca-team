@@ -15,7 +15,8 @@ import {
   type Linked,
   type UsedAccount
 } from './go-between-rules'
-import { passedOn, readAll, returned } from './go-between-headers'
+import { admit, readSentBody, refusedSince, watchSentBody } from './go-between-admission'
+import { passedOn, returned } from './go-between-headers'
 
 /** Whoever a call's id stands for. */
 export type GitCaller = {
@@ -115,18 +116,24 @@ async function answer(
 ): Promise<void> {
   const id = idIn(request.headers['proxy-authorization'])
   const account = await accountOf(request.socket)
-  const caller = id === undefined ? undefined : deps.callerOf(id)
-  if (!caller || account === undefined || caller.account !== account) {
-    return refuse(request, response, NOT_YOURS)
-  }
-  if (caller.refuse !== undefined) {
-    return refuse(request, response, caller.refuse)
+  const admittedNow = (): ReturnType<typeof admit> =>
+    admit(id === undefined ? undefined : deps.callerOf(id), account, NOT_YOURS)
+  const early = admittedNow()
+  if ('refuse' in early) {
+    return refuse(request, response, early.refuse)
   }
   const asked = readGitRequest(request.method ?? '', request.url ?? '')
   if ('refuse' in asked) {
     return refuse(request, response, asked.refuse)
   }
-  const body = asked.writes === 'in-body' ? await readAll(request, MAX_LARGE_FILE_LIST) : undefined
+  const body =
+    asked.writes === 'in-body' ? await readSentBody(request, MAX_LARGE_FILE_LIST) : undefined
+  // Only now: until all of it was here, a program could have kept a call of an earlier writer's open.
+  const admitted = admittedNow()
+  if ('refuse' in admitted) {
+    return refuse(request, response, admitted.refuse)
+  }
+  const { caller } = admitted
   const call = {
     repository: asked.repository,
     writes:
@@ -150,6 +157,12 @@ async function answer(
   if (call.writes && !token) {
     return refuse(request, response, missingAccount(call, used))
   }
+  const refusedNow = (): string | undefined => refusedSince(caller, admittedNow())
+  // Looking up the link may have taken a while.
+  const refusal = refusedNow()
+  if (refusal !== undefined) {
+    return refuse(request, response, refusal)
+  }
   const headers = passedOn(request, PASSED_ON)
   if (decision.use === 'token' && token) {
     headers.authorization = `Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`
@@ -171,6 +184,7 @@ async function answer(
         })
       }
     },
+    refusedNow,
     explain: (status) => explainRefusal(status, call, link !== undefined, used)
   })
 }
@@ -202,12 +216,13 @@ type Exchange = {
   headers: Record<string, string>
   body: Buffer | undefined
   accepted: () => void
+  refusedNow: () => string | undefined
   explain: (status: number) => string | undefined
 }
 
 function forward(
   target: URL,
-  { request, response, headers, body, accepted, explain }: Exchange
+  { request, response, headers, body, accepted, refusedNow, explain }: Exchange
 ): void {
   const { request: open } = target.protocol === 'http:' ? http : https
   // A connection of its own: GitHub may be closing a kept one just as a push starts on it.
@@ -231,6 +246,7 @@ function forward(
     github.end(body)
   } else {
     request.pipe(github)
+    watchSentBody(request, response, refusedNow, (sentence) => refuse(request, response, sentence))
   }
 }
 

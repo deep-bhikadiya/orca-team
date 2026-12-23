@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type * as AccountLaunch from './account-launch'
-import { followNewestCodexFiles, mirrorTranscripts } from './transcript-mirror'
+import { followNewestCodexFiles, mirrorTranscripts, stopFollowing } from './transcript-mirror'
 
 const disk = vi.hoisted(() => ({
   home: `${process.env.TMPDIR ?? '/tmp'}/transcript-mirror-${process.pid}`,
@@ -39,6 +39,10 @@ it('follows only what is not followed yet when it tries again', async () => {
   await mirrorTranscripts(30_001)
   await mirrorTranscripts(30_001)
   expect(disk.watched).toEqual(folders)
+  // Its home is made anew, and a new folder can get an old one's number.
+  stopFollowing(30_001)
+  await mirrorTranscripts(30_001)
+  expect(disk.watched).toEqual([...folders, ...folders])
 })
 
 it('sees a conversation that Codex saved just now, in a folder nothing watches yet', async () => {

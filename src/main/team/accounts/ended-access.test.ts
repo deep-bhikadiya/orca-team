@@ -10,12 +10,11 @@ function setUp(options: { active?: string[]; fail?: (args: string[]) => boolean 
       ['mia', 20002],
       ['ben', 20003]
     ]),
-    projectAccounts: new Map([['alpha', 30001]]),
     isActive: (userId) => active.has(userId),
     onStopped,
     run: async (_file, args) => {
       const [account, mode] = args
-      const what = mode === '--stop' ? 'everything' : args.slice(7).join(',') || 'left behind'
+      const what = mode === '--stop' ? 'everything' : args.slice(7).join(',')
       calls.push(`${account} ${what}`)
       if (options.fail?.(args)) {
         throw new Error('failed')
@@ -32,7 +31,7 @@ describe('stopping programs when access ends', () => {
   it('stops only what the person had in the project they lost', async () => {
     const { ended, calls, onStopped } = setUp()
     await ended.end([{ ...alpha, kept: [20003], lost: [20002] }])
-    expect(calls).toEqual(['20002 /workspaces/alpha', '30001 left behind'])
+    expect(calls).toEqual(['20002 /workspaces/alpha'])
     expect(onStopped).toHaveBeenCalledExactlyOnceWith('mia', [{ key: 'pane-1', project: 'alpha' }])
   })
 
@@ -67,6 +66,6 @@ describe('stopping programs when access ends', () => {
     broken = false
     calls.length = 0
     await ended.finish()
-    expect(calls).toEqual(['20002 /workspaces/alpha', '30001 left behind'])
+    expect(calls).toEqual(['20002 /workspaces/alpha'])
   })
 })
