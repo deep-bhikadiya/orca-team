@@ -36,3 +36,17 @@ export function denyTeamRpcCall(
   }
   return null
 }
+
+/** What members see and do is kept to their projects only on computers and in browsers, so their phones
+ *  are refused. The owner's and admins' phones may open everything, as they may. */
+export function denyTeamPhoneCall(deviceIds: readonly string[] | undefined): string | null {
+  const directory = activeTeamDirectory()
+  if (!directory) {
+    return null
+  }
+  const principal = directory.principalFor(deviceIds ?? [])
+  if (principal.kind === 'member' && principal.status === 'active' && principal.role === 'member') {
+    return "Phones of team members can't use this server yet. Open it on a computer or in a browser."
+  }
+  return denyTeamRpcCall(deviceIds ?? [], '', undefined)
+}

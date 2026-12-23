@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { teamAccessEndedIn } from '../../../shared/team/team-access'
 import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
-import { denyTeamRpcCall } from './team-rpc-gate'
+import { setTeamDeviceLookup, teamDeviceIdsOf } from './team-device-ids'
+import { denyTeamPhoneCall, denyTeamRpcCall } from './team-rpc-gate'
 
 const user = (
   id: string,
@@ -65,6 +66,31 @@ describe('team RPC gate', () => {
     expect(denyTeamRpcCall(['new-key', 'mem-device'], 'settings.set', 'settings-write')).toContain(
       'admins'
     )
+  })
+
+  it('counts a phone as the person it was paired through, and refuses members on phones', () => {
+    const directory = new TeamDirectory()
+    directory.replace(
+      [user('own', 'owner'), user('mem', 'member'), user('adm', 'admin')],
+      [link('mem-computer', 'mem'), link('adm-computer', 'adm')]
+    )
+    setActiveTeamDirectory(directory)
+    const devices = [
+      { deviceId: 'mem-phone', parentDeviceId: 'mem-computer' },
+      { deviceId: 'adm-phone', parentDeviceId: 'adm-computer' }
+    ]
+    setTeamDeviceLookup((id) => devices.find(({ deviceId }) => deviceId === id))
+    const refusal = (device: Parameters<typeof teamDeviceIdsOf>[0]) =>
+      denyTeamPhoneCall(teamDeviceIdsOf(device).teamDeviceIds)
+    expect(refusal(devices[0])).toContain('Phones')
+    // Paired from that phone, not from the computer.
+    expect(refusal({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toContain('Phones')
+    expect(directory.principalForDevice('next')).toMatchObject({ userId: 'mem' })
+    expect(refusal(devices[1])).toBeNull()
+    expect(refusal({ deviceId: 'paired-by-owner' })).toBeNull()
+    directory.replace([user('adm', 'admin', 'suspended')], [link('adm-computer', 'adm')])
+    expect(teamAccessEndedIn(refusal(devices[1]) ?? '')).toBe('suspended')
+    setTeamDeviceLookup(() => undefined)
   })
 
   it("lets members use the server's shared connections, not change them", () => {
