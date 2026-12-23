@@ -9,11 +9,28 @@ afterEach(() => setActiveTeamDirectory(null))
 describe('who wrote a prompt on a team server', () => {
   it('is the signed-in person, not the name their device claims', () => {
     const directory = new TeamDirectory()
-    const mia = { id: 'u1', role: 'member', status: 'active', email: 'mia@example.com' }
-    directory.replace(
-      [{ ...mia, displayName: 'Mia' } as TeamUser],
-      [{ deviceId: 'd1', userId: 'u1', revokedAt: null } as TeamDeviceLink]
-    )
+    const mia: TeamUser = {
+      id: 'u1',
+      email: 'mia@example.com',
+      displayName: 'Mia',
+      gitName: null,
+      gitEmail: null,
+      role: 'member',
+      status: 'active',
+      hasPassword: true,
+      createdAt: 0,
+      updatedAt: 0,
+      lastSignInAt: null
+    }
+    const link: TeamDeviceLink = {
+      deviceId: 'd1',
+      userId: 'u1',
+      label: null,
+      linkedAt: 0,
+      linkedBy: null,
+      revokedAt: null
+    }
+    directory.replace([mia], [link])
     setActiveTeamDirectory(directory)
     const claimed = {
       by: 'device',
