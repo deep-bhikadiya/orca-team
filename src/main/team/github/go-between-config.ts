@@ -1,4 +1,4 @@
-// Orca Team: the settings that send a project's Git to the go-between. They hold an id, never a token: the
+// Orca Team: the settings that send a project's Git and gh to the go-between. They hold an id, never a token: the
 // project's own programs can read them.
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
@@ -14,6 +14,8 @@ export type GitDoor = {
   root: string
   /** Lets an account, and nobody else, read a folder of the server's. */
   letRead: (folder: string, account: number) => Promise<void>
+  /** Listens for the gh of a project's chats at a path in its folder. Without it only Git gets settings. */
+  openGh?: (account: number, path: string) => Promise<void>
   user: (userId: string) => TeamDirectoryUser | undefined
   writerOf: (sessionId: string) => string | null
 }
@@ -112,7 +114,8 @@ export function oneTimeGitEnv(
 /** The project whose account Orca's own Git is about to run under. */
 export const projectOfAccount = (account: number): string | undefined => door?.projectOf(account)
 
-/** For a chat's programs, which run under `uid`, its project's account. */
+/** All that a chat's programs need for GitHub, by Git and by gh, without anyone's token. They run under `uid`,
+ *  its project's account. */
 export async function chatGithubEnv(
   sessionId: string,
   uid: number
@@ -129,8 +132,47 @@ export async function chatGithubEnv(
   // Not GIT_CONFIG_COUNT: agents drop variables with KEY in their name, and Git then refuses to run.
   return {
     GIT_CONFIG_PARAMETERS: parameter('include.path', chatGitFile(door, sessionId, uid)),
-    GIT_TERMINAL_PROMPT: '0'
+    GIT_TERMINAL_PROMPT: '0',
+    ...(door.openGh ? await ghEnv(door.openGh, folder, sessionId, uid) : {})
   }
+}
+
+async function ghEnv(
+  open: NonNullable<GitDoor['openGh']>,
+  folder: string,
+  sessionId: string,
+  uid: number
+): Promise<Record<string, string>> {
+  const socket = join(folder, 'gh.sock')
+  const id = encodeURIComponent(sessionId)
+  const token = JSON.stringify(id)
+  const config = join(folder, `${id}.gh`)
+  await mkdir(config, { recursive: true })
+  await chmod(config, 0o755)
+  // The version keeps gh from rewriting files that it can only read.
+  await putFile(
+    join(config, 'config.yml'),
+    `version: "1"\ngit_protocol: https\nprompt: disabled\ntelemetry: disabled\nhttp_unix_socket: ${JSON.stringify(socket)}\n`
+  )
+  // gh wants a token to start at all. The door puts the right one in place of this id.
+  await putFile(
+    join(config, 'hosts.yml'),
+    `github.com:\n    users:\n        orca:\n            oauth_token: ${token}\n    user: orca\n    oauth_token: ${token}\n    git_protocol: https\n`
+  )
+  // A chat goes on without gh, which then says that it can't connect.
+  await open(uid, socket).catch((error: unknown) =>
+    console.warn('[team] gh in chats can not reach GitHub:', error)
+  )
+  // Empty rather than gone: gh passes over an empty one, but some package managers stop at a missing one.
+  return { GH_CONFIG_DIR: config, GH_TOKEN: '', GITHUB_TOKEN: '', GH_NO_UPDATE_NOTIFIER: '1' }
+}
+
+/** Never seen half written. Named apart, because a chat can be started twice at once. */
+async function putFile(file: string, text: string): Promise<void> {
+  const made = `${file}.${randomUUID()}.new`
+  await writeFile(made, text)
+  await chmod(made, 0o644)
+  await rename(made, file)
 }
 
 const chatGitFile = ({ root }: GitDoor, sessionId: string, uid: number): string =>
@@ -151,13 +193,7 @@ export async function writeChatGitFile(sessionId: string, writer: string | null)
     ...settings(door, project, sessionId)
   ].map(([section = '', key, value = '']) => `${header(section)}\n\t${key} = ${inFile(value)}\n`)
   // One after the other, so of two messages at once the later one's name stays.
-  chat.written = chat.written
-    .catch(() => {})
-    .then(async () => {
-      await writeFile(`${file}.new`, text.join(''))
-      await chmod(`${file}.new`, 0o644)
-      await rename(`${file}.new`, file)
-    })
+  chat.written = chat.written.catch(() => {}).then(() => putFile(file, text.join('')))
   await chat.written
 }
 

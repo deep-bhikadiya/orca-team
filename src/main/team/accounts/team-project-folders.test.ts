@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FolderLists, planFolderLists } from './folder-lists'
 import type { KeptFolder } from './kept-folders'
 import { planTeamFolders } from './team-folder-plan'
@@ -162,6 +162,7 @@ describe('TeamProjectFolders', () => {
     const folders = new TeamProjectFolders(deps)
     await folders.sync()
     expect(folders.openFor('a')).toEqual([path])
+    expect(folders.staysClosed('a')).toBe(false)
     expect(commands.splice(0)).toEqual([
       'list 30001',
       ' -x u:20001,u:20002',
@@ -206,10 +207,50 @@ describe('TeamProjectFolders', () => {
     await folders.sync()
     expect(statSync(side).mode & 0o777).toBe(0o711)
 
+    // One around another project never opens, and closes that one too.
+    projects.push({ project: 'around', path: side, own: true })
+    await folders.sync()
+    expect(folders.staysClosed('around')).toBe(true)
+    projects.pop()
+    await folders.sync()
+    expect(folders.staysClosed('around')).toBe(false)
+
     // After a restart: a project's account must reach its worktree to open it.
     mkdirSync(join(root, 'side2', 'c'), { recursive: true })
     projects.push({ project: 'a', path: join(root, 'side2', 'c'), own: true })
     await new TeamProjectFolders(deps).sync()
     expect(unreachable).toEqual([])
+  })
+
+  it('opens what an agent made in its own worktree as its account, and keeps private files closed', async () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-worktree-')))
+    dirs.push(home)
+    const path = join(home, 'orca', 'a')
+    mkdirSync(path, { recursive: true })
+    const agent = process.getuid?.() ?? 0
+    const commands: string[] = []
+    const folders = new TeamProjectFolders({
+      folders: async () => [{ project: 'a', path, own: true }],
+      accountsFor: () => [20_001],
+      peopleFor: () => [],
+      kept: { load: async () => [], keep: async () => {} },
+      listers: () => ({ all: [], people: [] }),
+      projectAccount: async () => agent,
+      list: async () => {},
+      ended: async () => {},
+      roots: [join(home, 'orca')],
+      shelves: [],
+      serverHome: home,
+      run: async (file, args) => {
+        commands.push([file, ...args].join(' '))
+        return ''
+      }
+    })
+    // The folder is this account's, so the server has to be another one.
+    vi.spyOn(process, 'getuid').mockReturnValue(10_001)
+    await folders.sync()
+    vi.restoreAllMocks()
+    const repair = commands.find((command) => command.includes('/find '))
+    expect(repair).toMatch(new RegExp(`orca-as ${agent} -- /usr/bin/find ${path} .*-perm -g\\+r`))
   })
 })

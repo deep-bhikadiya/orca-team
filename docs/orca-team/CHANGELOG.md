@@ -1,5 +1,56 @@
 # Orca Team changelog
 
+## v0.1.11
+
+**Chats now belong to their project.** Everyone who has a project can read, write, answer, approve, stop,
+rename and delete in all of its agent chats, whoever started them. There is no read-only chat any more, and
+nothing to share. Terminals, and agents that run in a terminal, stay private to the person who started them,
+with **Share with a Teammate…** as before.
+
+- New, with separate accounts on: a chat's agent can only reach the chat's own project, whoever writes in it.
+  That goes for the owner's chats too. For work across several projects, use an agent in a terminal.
+- New: the agent is told who wrote each prompt.
+- New, with separate accounts on: chats use GitHub without the agent ever seeing anyone's sign-in. Git and
+  GitHub act as the person who wrote the last message. Words you type with an answer or a decline count as a
+  message; just approving something doesn't. Without a connected GitHub account, or with one that may not
+  push, the agent can't push either.
+- **Please do this once after the update, with separate accounts on:** confirm each project's GitHub
+  repository. Open the project's menu, choose **GitHub repositories**, then **Link**. Until then its chats
+  can only read public repositories. Projects cloned from now on are linked by themselves.
+- Closing a chat's tab no longer stops its agent. The tab still closes for everyone in the project. Orca says
+  so, and offers to open the chat again; it also stays in Agent Session History. When the agent needs an
+  answer later, the tab comes back for everyone. To stop an agent, use the stop button in its chat.
+- The activity log shows who approved what an agent asked for, and who deleted a chat.
+
+What changes for chats, with separate accounts on:
+
+- Chats no longer use your personal Claude and Codex settings, memory, skills and MCP servers, your SSH keys,
+  `~/.npmrc` or other logins. Files in the project still count. Agents in a terminal keep all of it.
+- Scripts that use `$GH_TOKEN`, cargo's own Git, tools like pre-commit, and private repositories outside
+  github.com have no sign-in in a chat. Use a terminal for those.
+- The chats of a project share one home folder, so one chat can read what another left there.
+- A chat and a terminal can't stop each other's dev servers.
+- Chats outside a project, or in a folder that spans several projects, can't run. Use a terminal there.
+- Removing someone from a project cuts the chat turns and Git commands running in it. Chats go on with the
+  next message. The settings and caches in the chats' home folder are cleared.
+- The first start of a chat takes longer, and the server needs more disk space.
+
+Good to know:
+
+- Everyone in a project can also change a chat's model and permission mode, and clear or rewind it.
+- When you open a conversation from a terminal as a chat, everyone in the project can read it.
+- After a restart, members can continue all chats of their projects, but no longer agents that worked in a
+  terminal for another agent. Only the owner and admins can.
+- Members can no longer add a folder inside an existing project as a project of its own.
+- With separate accounts off, the agent runs as the server's one account, and a chat uses the GitHub account
+  of the person who started it, also when somebody else writes.
+- With separate accounts on, the first message after the update moves a chat's saved conversation to its
+  project, and the chat goes on with everything it knew. Old copies stay in people's home folders; Claude's get
+  names that end in `.jsonl.moved`.
+- Going back to v0.1.10 with separate accounts on takes one more step before you start the older server, which
+  gives the conversations back to people. Without it, chats go on from an old copy or are not found.
+  [Separate accounts](separate-accounts.md#going-back-to-v0110) has the exact steps.
+
 ## v0.1.10
 
 - New: the owner and admins can share an agent chat with a member, from its tab's menu. The agent keeps

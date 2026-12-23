@@ -62,6 +62,21 @@ describe('starting a program as a person', () => {
     })
   })
 
+  it("keeps the gh folder and the Git name that a project's chat gets, and no other", () => {
+    const started = (GH_CONFIG_DIR: string, account = '30001') =>
+      personLaunch(
+        launch({ ORCA_TEAM_ACCOUNT: account, GH_CONFIG_DIR, GIT_AUTHOR_NAME: 'Mia' }),
+        ''
+      ).env
+    const made = '/home/orca/people/.github/30001/gh'
+    expect(started(made).GH_CONFIG_DIR).toBe(made)
+    // The chat's Git settings hold the name of its last writer, which these would hide.
+    expect(started(made)).not.toHaveProperty('GIT_AUTHOR_NAME')
+    expect(started('/home/orca/.config/gh')).not.toHaveProperty('GH_CONFIG_DIR')
+    expect(started(made, '20002')).not.toHaveProperty('GH_CONFIG_DIR')
+    expect(started(made, '20002').GIT_AUTHOR_NAME).toBe('Mia')
+  })
+
   it("turns Orca's hooks off in the person's own Codex folders", () => {
     const off = (codexHome: string) =>
       `hooks.state={"${codexHome}/hooks.json:stop:0:0"={enabled=false}}`

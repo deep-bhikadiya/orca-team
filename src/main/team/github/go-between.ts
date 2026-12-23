@@ -15,6 +15,7 @@ import {
   type Linked,
   type UsedAccount
 } from './go-between-rules'
+import { passedOn, readAll, returned } from './go-between-headers'
 
 /** Whoever a call's id stands for. */
 export type GitCaller = {
@@ -40,8 +41,20 @@ export type GoBetweenDeps = {
     repository: string,
     account: { userId: string; token: string } | undefined
   ) => Promise<Linked | undefined>
+  /** Told once GitHub has taken a change. */
+  noteChange: (change: GithubChange) => void
   /** Only tests use another. */
   github?: string
+}
+
+export type GithubChange = {
+  userId: string
+  project: string
+  repository: string
+  /** The chat that asked for it; null for a command of Orca's. */
+  chat: string | null
+  /** `push`, or what a call to GitHub changed. */
+  what: string
 }
 
 export type GoBetween = { port: number; close: () => Promise<void> }
@@ -50,6 +63,7 @@ const NOT_YOURS = "Only this project's own Git commands and chats can use GitHub
 const ONLY_PUSH =
   'Orca pushes here only when someone clicks Push, not from a hook of another Git command.'
 const LARGE_FILE_CALL = /\/info\/lfs\//
+/** The tool asks for a hundred files at a time, far below this. */
 const MAX_LARGE_FILE_LIST = 4 * 1024 * 1024
 
 export async function startGoBetween(deps: GoBetweenDeps): Promise<GoBetween> {
@@ -112,7 +126,7 @@ async function answer(
   if ('refuse' in asked) {
     return refuse(request, response, asked.refuse)
   }
-  const body = asked.writes === 'in-body' ? await readAll(request) : undefined
+  const body = asked.writes === 'in-body' ? await readAll(request, MAX_LARGE_FILE_LIST) : undefined
   const call = {
     repository: asked.repository,
     writes:
@@ -136,7 +150,7 @@ async function answer(
   if (call.writes && !token) {
     return refuse(request, response, missingAccount(call, used))
   }
-  const headers = passedOn(request)
+  const headers = passedOn(request, PASSED_ON)
   if (decision.use === 'token' && token) {
     headers.authorization = `Basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`
   }
@@ -145,29 +159,32 @@ async function answer(
     response,
     headers,
     body,
+    accepted: () => {
+      if (person && id !== undefined && isPush(asked.target, request)) {
+        const { repository } = asked
+        deps.noteChange({
+          userId: person.id,
+          project,
+          repository,
+          chat: isChat ? id : null,
+          what: 'push'
+        })
+      }
+    },
     explain: (status) => explainRefusal(status, call, link !== undefined, used)
   })
 }
+
+/** Before a large push Git sends four empty bytes, to see whether it may. */
+const isPush = (target: string, { method, headers }: IncomingMessage): boolean =>
+  method === 'POST' && target.endsWith('/git-receive-pack') && headers['content-length'] !== '4'
 
 function idIn(header: string | undefined): string | undefined {
   const [, sent] = /^Basic ([\w+/=]+)$/i.exec(header ?? '') ?? []
   return sent && Buffer.from(sent, 'base64').toString('utf8').split(':')[0]
 }
 
-/** The tool asks for a hundred files at a time, far below the limit. */
-async function readAll(request: IncomingMessage): Promise<Buffer> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of request) {
-    size += chunk.length
-    if (size > MAX_LARGE_FILE_LIST) {
-      throw new Error('a list of large files was too long')
-    }
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks)
-}
-
+/** Never a sign-in that Git found in the project's own settings. */
 const PASSED_ON = [
   'accept',
   'accept-encoding',
@@ -179,35 +196,19 @@ const PASSED_ON = [
   'user-agent'
 ]
 
-/** Never a sign-in that Git found in the project's own settings. */
-function passedOn(request: IncomingMessage): Record<string, string> {
-  return Object.fromEntries(
-    PASSED_ON.flatMap((name) => {
-      const value = request.headers[name]
-      return typeof value === 'string' ? [[name, value]] : []
-    })
-  )
-}
-
-const KEPT_BACK = new Set([
-  'connection',
-  'keep-alive',
-  'proxy-authenticate',
-  'set-cookie',
-  'strict-transport-security',
-  'transfer-encoding',
-  'www-authenticate'
-])
-
 type Exchange = {
   request: IncomingMessage
   response: ServerResponse
   headers: Record<string, string>
   body: Buffer | undefined
+  accepted: () => void
   explain: (status: number) => string | undefined
 }
 
-function forward(target: URL, { request, response, headers, body, explain }: Exchange): void {
+function forward(
+  target: URL,
+  { request, response, headers, body, accepted, explain }: Exchange
+): void {
   const { request: open } = target.protocol === 'http:' ? http : https
   // A connection of its own: GitHub may be closing a kept one just as a push starts on it.
   const github = open(target, { method: request.method, headers, agent: false }, (answered) => {
@@ -217,7 +218,10 @@ function forward(target: URL, { request, response, headers, body, explain }: Exc
       answered.resume()
       return refuse(request, response, sentence)
     }
-    response.writeHead(status, returned(answered, target))
+    if (status === 200) {
+      accepted()
+    }
+    response.writeHead(status, backHere(answered, target))
     pipeline(answered, response, () => {})
   })
   github.on('error', () => refuse(request, response, UNREACHABLE, 502))
@@ -230,14 +234,9 @@ function forward(target: URL, { request, response, headers, body, explain }: Exc
   }
 }
 
-function returned(answered: IncomingMessage, target: URL): Record<string, string | string[]> {
-  const headers: Record<string, string | string[]> = {}
-  for (const [name, value] of Object.entries(answered.headers)) {
-    if (value !== undefined && !KEPT_BACK.has(name)) {
-      headers[name] = value
-    }
-  }
-  // A renamed repository: Git must come back here with the new name, not go to GitHub by itself.
+/** A renamed repository: Git must come back here with the new name, not go to GitHub by itself. */
+function backHere(answered: IncomingMessage, target: URL): Record<string, string | string[]> {
+  const headers = returned(answered)
   if (typeof headers.location === 'string' && headers.location.startsWith(`${target.origin}/`)) {
     headers.location = `http://github.com${headers.location.slice(target.origin.length)}`
   }

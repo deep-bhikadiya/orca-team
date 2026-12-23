@@ -70,8 +70,9 @@ function fromCommand<T>(run: () => T, inChat = false): T {
 
 it('signs what Orca writes for a person, but not what an agent in a chat sends', () => {
   const typedBy = (body: AgentJournalMessageItem) => withActingTypist(body).typedBy
-  expect(fromCommand(() => typedBy(message))).toEqual(miasProgram)
-  // One that doesn't say where it runs is nobody's, least of all the owner's.
+  // Naming a terminal proves nothing, and whose message it is decides whose GitHub a chat uses.
+  expect(fromCommand(() => typedBy(message))).toBeUndefined()
+  // One that doesn't say where it runs is nobody's either, least of all the owner's.
   const unknown = { kind: 'local-cli' } as const
   expect(runWithActiveRpcCaller(unknown, () => typedBy(message))).toBeUndefined()
   // The chat was started by Mia, but others write in it too.
@@ -90,6 +91,7 @@ it('signs what Orca writes for a person, but not what an agent in a chat sends',
 })
 
 it('signs `orca agent send`', async () => {
+  accounts.on = false
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a resumed send reads only these.
   const ctx = {
     orchestrationMutation: { requestId: 'r', callerFingerprint: 'f' },
@@ -113,6 +115,7 @@ it('signs `orca agent send`', async () => {
 })
 
 it("signs a new chat's first message", async () => {
+  accounts.on = false
   const envelope = {
     sessionId: CHAT,
     clientOperationId: 'op',

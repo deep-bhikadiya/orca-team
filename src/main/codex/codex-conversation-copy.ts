@@ -12,6 +12,7 @@ import { requireLegacyAgentSessionAccountHome } from '../../shared/agent-session
 import { parseAgentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import { asRecord } from '../ai-vault/parsing/session-record-fields'
 import type { StructuredAgentSessionAdapter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import { seeNewCodexConversation } from '../team/accounts/chat-conversation'
 import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
 import {
   isCodexAppServerUnsupportedError,
@@ -227,7 +228,7 @@ export async function copyCodexConversation(
           return { sessionId: id, coverage }
         }
         const captured = await codexForkHistory({
-          path: await find(id),
+          path: await seeNewCodexConversation(record.sessionId).then(() => find(id)),
           roots: stores,
           selectedItemId: checkpoint.selectedItemId,
           turnId: checkpoint.turnId,

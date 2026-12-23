@@ -6,6 +6,7 @@ import type {
   StructuredAgentSessionHostDeps,
   StructuredAgentSessionHostSession
 } from '../agent-session-wire/host/structured-agent-session-host-types'
+import { isInChatsProject } from '../../team/accounts/ready-folder'
 import { hostStructuredAgentSessionCurrentWork } from '../agent-session-wire/observations/structured-agent-session-host-current-work'
 import { rewindCheckpointStorage } from './rewind-checkpoint-storage'
 import { RewindCheckpointService, type RewindFileRestoreOutcome } from './rewind-checkpoint-service'
@@ -224,6 +225,9 @@ export function createStructuredAgentSessionRewindCheckpoints(
         if (service?.hasActiveRestore(sessionId) && workspaceId !== undefined) {
           await service.waitForWorkspaceRestore(null, null, signal, sessionId, workspaceId)
         }
+        return
+      }
+      if (!(await isInChatsProject(sessionId, dir.cwd))) {
         return
       }
       await getService().captureTurnBaseline({

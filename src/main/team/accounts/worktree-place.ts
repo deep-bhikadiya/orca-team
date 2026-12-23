@@ -68,9 +68,19 @@ export async function openToAccount(parent: string, account: number): Promise<bo
   }
   const shared = PROJECT_SHELVES.includes(real) || (await isShared(real, account, accounts))
   await chmod(real, shared ? 0o1711 : 0o711)
-  await runAccountCommand(SETFACL, ['-m', `u:${account}:rwx,g::---,m::rwx,o::--x`, '--', real])
+  await runAccountCommand(SETFACL, [
+    '-m',
+    `u:${account}:rwx,g::---,m::rwx,o::--x,${closedToOthers()}`,
+    '--',
+    real
+  ])
   return true
 }
+
+/** What an agent makes here with its own `git worktree add` is closed to everyone but the project's account,
+ *  which owns it, and the server, until the server opens it to the project's people. */
+const closedToOthers = (): string =>
+  `d:u::rwx,d:u:${process.getuid?.()}:rwx,d:g::---,d:o::---,d:m::rwx`
 
 async function isShared(
   parent: string,

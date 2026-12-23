@@ -12,7 +12,8 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import { chatWriter } from './chat-writer'
 import { accountOfConnection } from './connection-account'
 import { askGithub } from './github-repository'
-import { startGoBetween } from './go-between'
+import { createGhDoor } from './gh-door'
+import { startGoBetween, type GithubChange } from './go-between'
 import { gitCallerOf } from './go-between-callers'
 import { setGitDoor } from './go-between-config'
 import { readProjectRemotes } from './project-remotes'
@@ -52,11 +53,14 @@ export function startProjectGithub(deps: {
       .loadProjectAccounts()
       .catch((error: unknown) => console.warn('[team] could not load project accounts:', error))
   ])
-  startGoBetween({
-    accountOfConnection,
+  const shared = {
     tokenOf,
-    linkFor: (project, name, account) => repositories.linkFor(project, name, account),
-    callerOf: (id) =>
+    linkFor: (
+      project: string,
+      name: string,
+      account: { userId: string; token: string } | undefined
+    ) => repositories.linkFor(project, name, account),
+    callerOf: (id: string) =>
       gitCallerOf(id, {
         directory,
         projectOfChat,
@@ -64,8 +68,15 @@ export function startProjectGithub(deps: {
         isAgentRunning: (sessionId) =>
           getStructuredAgentSessionHost()?.agentRunning(sessionId) === true,
         writerOf: chatWriter
-      })
-  }).then(
+      }),
+    noteChange: (change: GithubChange) => recordChange(store, change)
+  }
+  const gh = createGhDoor({
+    ...shared,
+    linkOf: async (project, repoId) =>
+      (await repositories.linkedTo(project)).find((link) => link.repoId === repoId)
+  })
+  startGoBetween({ ...shared, accountOfConnection }).then(
     async ({ port }) => {
       await loaded
       setGitDoor({
@@ -81,6 +92,7 @@ export function startProjectGithub(deps: {
             folder
           ])
         },
+        openGh: (account, path) => gh.open(account, path),
         user: (userId) => directory.user(userId),
         writerOf: chatWriter
       })
@@ -88,4 +100,17 @@ export function startProjectGithub(deps: {
     (error: unknown) => console.warn('[team] projects can not reach GitHub:', error)
   )
   return repositories
+}
+
+function recordChange(store: TeamStoreRemote, change: GithubChange): void {
+  const { userId, project, repository, chat, what } = change
+  store
+    .appendAudit({
+      actorUserId: userId,
+      action: what === 'push' ? 'project.github.pushed' : 'project.github.changed',
+      targetType: 'user',
+      targetId: userId,
+      detail: { projectId: project, repository, chat, what }
+    })
+    .catch((error: unknown) => console.warn('[team] could not record a change on GitHub:', error))
 }

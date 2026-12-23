@@ -1,9 +1,9 @@
 import type * as Fs from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type * as AccountLaunch from './account-launch'
-import { mirrorTranscripts } from './transcript-mirror'
+import { followNewestCodexFiles, mirrorTranscripts } from './transcript-mirror'
 
 const disk = vi.hoisted(() => ({
   home: `${process.env.TMPDIR ?? '/tmp'}/transcript-mirror-${process.pid}`,
@@ -39,4 +39,13 @@ it('follows only what is not followed yet when it tries again', async () => {
   await mirrorTranscripts(30_001)
   await mirrorTranscripts(30_001)
   expect(disk.watched).toEqual(folders)
+})
+
+it('sees a conversation that Codex saved just now, in a folder nothing watches yet', async () => {
+  const uid = process.getuid?.() ?? 0
+  const day = join('.codex/sessions', '2026/12/24')
+  await mkdir(join(disk.home, 'people', String(uid), day), { recursive: true })
+  await writeFile(join(disk.home, 'people', String(uid), day, 'copy.jsonl'), 'copy')
+  await followNewestCodexFiles(uid)
+  expect(await readFile(join(disk.home, day, 'copy.jsonl'), 'utf8')).toBe('copy')
 })

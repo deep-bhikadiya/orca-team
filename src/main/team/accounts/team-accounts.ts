@@ -124,6 +124,23 @@ export class TeamAccounts {
     return this.kept.load()
   }
 
+  /** The account a project's chats run under, or undefined while its home or its folder is not ready.
+   *  'closed' for a folder that never opens as it is, such as one that spans several projects. */
+  async chatAccount(project: string): Promise<number | 'closed' | undefined> {
+    const ready = (): number | undefined =>
+      this.folders.openFor(project).length > 0 ? this.projectUids.get(project) : undefined
+    const uid = ready()
+    if (uid !== undefined) {
+      return uid
+    }
+    // Another run changes nothing for a closed one, and takes long. One under way may.
+    await this.folders.settled()
+    if (!this.folders.staysClosed(project)) {
+      await this.sync()
+    }
+    return this.folders.staysClosed(project) ? 'closed' : ready()
+  }
+
   /** Resolves once a project's folder is open to its people, also one that was only just made. */
   async readyFolder(folder: string): Promise<void> {
     if (

@@ -7,7 +7,13 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { refuseTunnel, startGoBetween, type GitCaller, type GoBetween } from './go-between'
+import {
+  refuseTunnel,
+  startGoBetween,
+  type GitCaller,
+  type GithubChange,
+  type GoBetween
+} from './go-between'
 import { chatGithubEnv, oneTimeGitEnv, runningCommand, setGitDoor } from './go-between-config'
 import { startGithubStandIn, type GithubStandIn } from './github-stand-in.test-fixture'
 
@@ -25,6 +31,7 @@ describe('the go-between, used by Git', () => {
   let account: number
   let writer: string
   let links: Record<string, { fullName: string; canPush: boolean }>
+  let changes: GithubChange[]
 
   beforeEach(async () => {
     root = await realpath(await mkdtemp(join(tmpdir(), 'go-between-')))
@@ -34,6 +41,7 @@ describe('the go-between, used by Git', () => {
     await github.add('example/public', { public: true, tokens: { [MIAS]: 'push' } })
     account = PROJECT_ACCOUNT
     writer = 'mia'
+    changes = []
     links = { 'example/app': { fullName: 'example/app', canPush: true } }
     const callerOf = (id: string): GitCaller | undefined => {
       const command = runningCommand(id)
@@ -53,7 +61,8 @@ describe('the go-between, used by Git', () => {
       callerOf,
       accountOfConnection: async () => account,
       tokenOf: async (userId) => (userId === 'mia' ? MIAS : TOMS),
-      linkFor: async (_project, name) => links[name]
+      linkFor: async (_project, name) => links[name],
+      noteChange: (change) => changes.push(change)
     })
     setGitDoor({
       port: door.port,
@@ -202,10 +211,16 @@ describe('the go-between, used by Git', () => {
     expect((await git({}, app(), 'log', '-1', '--format=%an <%ae>')).stdout).toBe(
       'mia "B" \\ C <mia@example.com>\n'
     )
+    const push = { project: 'app', repository: 'example/app', what: 'push', userId: 'mia' }
+    expect(changes).toEqual([
+      { ...push, chat: null },
+      { ...push, chat: CHAT }
+    ])
     writer = 'tom'
     await expect(git(env, app(), 'push', 'origin', 'HEAD:more')).rejects.toThrow(
       "remote: This used Tom's GitHub account, which can't push to example/app. Someone who can push to it should write the next message."
     )
+    expect(changes).toHaveLength(2)
     expect(Object.keys(env).filter((key) => key.includes('KEY'))).toEqual([])
   })
 

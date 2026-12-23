@@ -18,6 +18,7 @@ import { resolveStructuredChatTabName } from '@/runtime/native-chat/naming/struc
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
 import { isBotChatTab } from '@/components/bots/bot-workspace'
+import { teamChatClosedNotice } from '@/components/team-sessions/team-chat-closed-notice'
 
 export function createWorkspaceTabCloseCommands({
   worktreeId,
@@ -66,7 +67,9 @@ export function createWorkspaceTabCloseCommands({
         if (isBotChatTab(live ?? item, state)) {
           return
         }
+        const tellClosed = teamChatClosedNotice(item)
         if (state.closeUnifiedTab(item.id)) {
+          tellClosed()
           whenEmptied?.()
         }
       }

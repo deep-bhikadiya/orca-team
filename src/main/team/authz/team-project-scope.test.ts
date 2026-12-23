@@ -121,7 +121,7 @@ describe('team project scope', () => {
         { projects: [], selectors: [selector], chats: [], pages: [], agents: [] },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the workspace id is read.
         runtime as unknown as Parameters<typeof namesOtherProject>[1],
-        { has: (project) => project === 'repo-a', terminal: () => null, isAnothers: () => false }
+        { has: (project) => project === 'repo-a', terminal: () => null }
       )
     expect(await reaches('path:/w/a')).toBe(false)
     expect(await reaches('path:/w/b')).toBe(true)
@@ -149,8 +149,7 @@ describe('team project scope', () => {
         runtime as unknown as Parameters<typeof namesOtherProject>[1],
         {
           has: (project) => project === 'repo-a',
-          terminal: (chat) => (chat === 'chat-loose-mine' ? 'owner' : null),
-          isAnothers: () => false
+          terminal: (chat) => (chat === 'chat-loose-mine' ? 'owner' : null)
         }
       )
     expect(await reaches('chat-a')).toBe(false)
@@ -184,8 +183,7 @@ describe('team project scope', () => {
       (pages[id] ? { workspaceId: pages[id] } : null) as never
     const member = {
       has: (project?: string) => project === 'repo-a',
-      terminal: () => null,
-      isAnothers: () => false
+      terminal: () => null
     }
     const reaches = (page: string) =>
       namesOtherProject(namedInCall('browser.screenshot', { page }), runtime, member)

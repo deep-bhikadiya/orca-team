@@ -12,6 +12,7 @@ import {
   SERVER_HOME,
   SHARED_SIGN_INS,
   chatFilesRoot,
+  isProjectAccount,
   personFolder,
   personHome,
   personTmp
@@ -31,6 +32,25 @@ link "$3/server-home/codex-hooks.json" .codex/hooks.json
 link "$4/codex/auth.json" .codex/auth.json
 [ -e .claude.json ] || printf '{"hasCompletedOnboarding":true}' > .claude.json
 [ -e .codex/config.toml ] || : > .codex/config.toml`
+
+/** What Claude and Codex are told in every chat of a project, beside the project's own notes. */
+export const PROJECT_NOTES = `# Working on this server
+
+Several people share this project and its chats. You run under the project's own account.
+
+- Save files in the project's folder. Other projects and people's home folders are closed to you.
+- \`git\` and \`gh\` use the GitHub account of whoever wrote the last message in the chat. They need no
+  sign-in, and there is no token to look for or to set.
+- If GitHub refuses, say so to that person. They connect their account in Orca, under Settings > Your
+  account, and it needs access to the repository.
+`
+
+// Notes that are there already may have been changed on purpose.
+const WRITE_NOTES = `set -eu
+umask 077
+for file in "$1/.claude/CLAUDE.md" "$1/.codex/AGENTS.md"; do
+  [ -e "$file" ] || [ -L "$file" ] || printf '%s' "$2" > "$file"
+done`
 
 /** The way to everyone's own folders. None of these can be listed, only passed through. */
 export async function openWayToHomes(): Promise<void> {
@@ -74,6 +94,9 @@ export async function preparePersonHome(
     folder
   ])
   await asPerson(uid, SET_UP_HOME, [personHome(uid), personTmp(uid), PEOPLE_TOOLS, SHARED_SIGN_INS])
+  if (isProjectAccount(uid)) {
+    await asPerson(uid, WRITE_NOTES, [personHome(uid), PROJECT_NOTES])
+  }
   await prepareCodexAccounts(uid, codexAccounts)
   return { isNew: made !== undefined }
 }

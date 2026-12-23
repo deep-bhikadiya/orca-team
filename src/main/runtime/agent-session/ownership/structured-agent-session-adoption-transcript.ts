@@ -9,6 +9,7 @@ import type {
   StructuredAgentTranscriptImportSettings
 } from '../../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { admitTeamAdoption } from '../../../team/authz/team-adoption'
 
 export type StructuredAgentSessionAdoptionInput = {
   settings: StructuredAgentTranscriptImportSettings
@@ -120,5 +121,6 @@ export async function findStructuredAgentSessionAdoptionTranscript(
     launchEnv: input.launchEnv,
     workspaceCwd: input.workspaceCwd
   })
+  await admitTeamAdoption({ ...input, transcriptPath: adoption.transcriptPath })
   return { adoption, candidates }
 }

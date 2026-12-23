@@ -1,18 +1,16 @@
 // Orca Team: after a restart the server offers to continue the work it cut, everyone's in one list.
-// A member sees and answers the offers of chats they may continue. Terminal workers stay with the
+// A member sees and answers the offers of chats in their projects. Terminal workers stay with the
 // owner and admins: an offer names its worker's task, not whose terminal it ran in.
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { requireInstalledStructuredHost } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-gate'
 import { structuredAgentsReadBy } from '../../runtime/rpc/methods/structured-sessions/structured-agent-session-policy'
-import { actsInAnothersChat } from './team-chat-scope'
 import { projectOfChat } from './team-named-projects'
 import type { SessionReach } from './team-session-content'
-import type { TerminalReach } from './team-terminal-scope'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
 
-type OfferReach = Pick<SessionReach, 'has'> & Pick<TerminalReach, 'isAnothers'>
+type OfferReach = Pick<SessionReach, 'has'>
 type IsMine = (sessionId: unknown) => boolean
 
 const DISMISS = 'agentSession.restartResumableDismiss'
@@ -28,7 +26,7 @@ const ANSWERS: ReadonlySet<string> = new Set([
   'agentSession.restartLaunchSettled'
 ])
 
-/** The call's params, naming only the member's own offers. */
+/** The call's params, naming only offers of the member's projects. */
 async function admitRestartIds(
   method: string,
   params: unknown,
@@ -63,7 +61,7 @@ function narrowRestartRows(result: unknown, mine: IsMine): unknown {
     : result
 }
 
-/** Runs a restart offer call for the member's own chats only; any other method as it is. */
+/** Runs a restart offer call for the chats of the member's projects only; any other method as it is. */
 export function withTeamRestartOffers<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
   member: OfferReach
@@ -71,10 +69,7 @@ export function withTeamRestartOffers<M extends RpcMethod | RpcStreamingMethod>(
   if (!ANSWERS.has(method.name)) {
     return method
   }
-  const mine: IsMine = (id) =>
-    typeof id === 'string' &&
-    member.has(projectOfChat(id)) &&
-    !actsInAnothersChat(method.name, [id], member)
+  const mine: IsMine = (id) => typeof id === 'string' && member.has(projectOfChat(id))
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     const admitted = ACTS.has(method.name)
       ? await admitRestartIds(method.name, params, context, mine)

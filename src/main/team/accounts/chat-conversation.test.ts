@@ -17,8 +17,14 @@ import type { AgentSessionProviderHandleLink } from '../../../shared/agent-sessi
 import type * as AccountCommands from './account-commands'
 import type * as AccountLaunch from './account-launch'
 import { claudeProjectBuckets } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
-import { handOverChatConversation } from './chat-conversation'
+import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
+import { setTeamSessionEnv } from '../attribution/team-attribution'
+import type * as GitDoor from '../github/go-between-config'
+import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
+import { handOverChatConversation, readyChatConversation } from './chat-conversation'
 import { ChatMoves, setChatMoves } from './chat-moves'
+import { lendChatConversation, lendConversationFile } from './conversation-lending'
+import { setProjectChats } from './project-chats'
 
 // Real files and the real shell script. Only who owns a file is pretended: that needs a container.
 const disk = vi.hoisted(() => ({
@@ -37,7 +43,12 @@ vi.mock('node:fs/promises', async (original) => {
 vi.mock('./account-launch', async (original) => ({
   ...(await original<typeof AccountLaunch>()),
   SERVER_HOME: disk.home,
+  areTeamAccountsEnabled: () => true,
   personHome: (uid: number) => `${disk.home}/people/${uid}`
+}))
+vi.mock('../github/go-between-config', async (original) => ({
+  ...(await original<typeof GitDoor>()),
+  projectOfAccount: (account: number) => (account === 30_001 ? 'shared' : undefined)
 }))
 vi.mock('./account-commands', async (original) => {
   const real = await original<typeof AccountCommands>()
@@ -233,6 +244,8 @@ describe('a Claude chat', () => {
     expect(await ownerOf(claude('abc-1.jsonl'))).toBe(PROJECT)
     // `claude --resume` in her terminal must not go on with the old copy.
     expect(await filesIn(`people/${MIA}`)).toEqual([claude('abc-1.jsonl.moved')])
+    // The guide's way back to v0.1.10 gives it back to those named here.
+    expect(await filesIn('.orca/moved-chats')).toEqual([`${MIA}/${claude('abc-1.jsonl')}`])
   })
 
   it("stops looking in its starter's home after the first move, also after a restart", async () => {
@@ -256,6 +269,24 @@ describe('a Claude chat', () => {
     await expect(start(chain('claude', 'abc-1'))).rejects.toThrow('could not be moved')
     const logged = vi.mocked(console.warn).mock.calls.flat().map(String).join(' ')
     expect(logged).toContain(`${MOVES} is damaged`)
+  })
+})
+
+describe('a chat that the server was moving when it stopped', () => {
+  it('goes on with all of it', async () => {
+    const files = [rollout(THREAD), rollout(`${THREAD}_${PARENT}`, '24')]
+    await put(MIA, files[0], thread())
+    await put(MIA, files[1], thread('/w/shared', THREAD))
+    const day = dirname(at(files[1], PROJECT))
+    await mkdir(dirname(day), { recursive: true })
+    await writeFile(day, 'in the way')
+    await expect(start(chain('codex', THREAD))).rejects.toThrow('could not be moved')
+    expect(await Promise.all(files.map(ownerOf))).toEqual([PROJECT, MIA])
+
+    await rm(day)
+    startServer()
+    await start(chain('codex', THREAD))
+    expect(await Promise.all(files.map(ownerOf))).toEqual([PROJECT, PROJECT])
   })
 })
 
@@ -284,7 +315,8 @@ describe('the copy', () => {
     await writeFile(`${own}.new`, 'on')
     await start(chain('claude', 'abc-1'))
     expect(await readFile(own, 'utf8')).toBe('one\ntwo\n')
-    expect(await readFile(`${own}.old`, 'utf8')).toBe('one\n')
+    // All of it is in the new one.
+    expect(await filesIn(`people/${PROJECT}`)).toEqual([file])
 
     await put(SERVER, claude('abc-2.jsonl'), 'one\n')
     await symlink(own, at(claude('abc-2.jsonl'), PROJECT))
@@ -301,5 +333,107 @@ describe('the copy', () => {
     await start(chain('claude', 'abc-1'))
     await appendFile(own, 'three\n')
     expect(await readFile(at(file), 'utf8')).toBe('one\ntwo\nthree\n')
+  })
+})
+
+describe('for someone else in the project', () => {
+  const file = claude('abc-1.jsonl')
+  const asBen = <T>(run: () => T): T =>
+    runWithActiveRpcCaller({ kind: 'paired-device', deviceId: 'ben-laptop' }, run)
+
+  beforeEach(() => {
+    const directory = new TeamDirectory()
+    const ben = {
+      id: 'ben',
+      email: 'ben@example.com',
+      displayName: 'Ben',
+      gitName: null,
+      gitEmail: null,
+      role: 'member' as const,
+      status: 'active' as const,
+      hasPassword: true,
+      createdAt: 0,
+      updatedAt: 0,
+      lastSignInAt: null
+    }
+    const laptop = { deviceId: 'ben-laptop', userId: 'ben', label: null, linkedAt: 0 }
+    directory.replace(
+      [ben],
+      [{ ...laptop, linkedBy: null, revokedAt: null }],
+      [{ userId: 'ben', projectId: 'shared' }]
+    )
+    setActiveTeamDirectory(directory)
+    setTeamSessionEnv(() => ({ ORCA_TEAM_ACCOUNT: String(BEN) }))
+    setProjectChats({
+      projectOf: () => 'shared',
+      accountFor: async () => PROJECT,
+      githubEnv: async () => ({})
+    })
+  })
+  afterEach(() => {
+    setActiveTeamDirectory(null)
+    setTeamSessionEnv(null)
+    setProjectChats(null)
+  })
+
+  it('has the conversation in its project before Codex forks it', async () => {
+    await put(MIA, rollout(THREAD), thread())
+    const record = { sessionId: 'chat', providerHandleChain: chain('codex', THREAD) }
+    const env = await asBen(() => readyChatConversation(record, '/w/shared'))
+    expect(env).toEqual({ ORCA_TEAM_ACCOUNT: String(PROJECT) })
+    expect(await filesIn(`people/${PROJECT}`)).toEqual([rollout(THREAD)])
+  })
+
+  it('copies a chat for a terminal as it is now, and leaves the chat its own', async () => {
+    await put(MIA, file, 'one\n')
+    await start(chain('claude', 'abc-1'))
+    const record = { sessionId: 'chat', providerHandleChain: chain('claude', 'abc-1') }
+    await asBen(() => lendChatConversation(record, '/w/shared'))
+    expect(await readFile(at(file, BEN), 'utf8')).toBe('one\n')
+    // Ben's went on by itself and is longer now: it is not what the chat shows.
+    await appendFile(at(file, BEN), "Ben's own words\n")
+    await appendFile(at(file, PROJECT), 'two\n')
+    await asBen(() => lendChatConversation(record, '/w/shared'))
+    expect(await readFile(at(file, BEN), 'utf8')).toBe('one\ntwo\n')
+    expect(await ownerOf(file)).toBe(PROJECT)
+    // And once more: both times his own words stay.
+    await appendFile(at(file, BEN), 'And more of them\n')
+    await asBen(() => lendChatConversation(record, '/w/shared'))
+    expect(await readFile(at(file, BEN), 'utf8')).toBe('one\ntwo\n')
+    expect(await readFile(`${at(file, BEN)}.old`, 'utf8')).toContain("Ben's own words")
+    expect(await readFile(`${at(file, BEN)}.old.2`, 'utf8')).toContain('And more of them')
+  })
+
+  it("copies of a person's own conversation only what the project was lent of it", async () => {
+    const parent = rollout(PARENT, '22')
+    await put(MIA, parent, thread())
+    await put(MIA, rollout(THREAD), thread('/w/shared', PARENT))
+    const record = { sessionId: 'chat', providerHandleChain: chain('codex', THREAD) }
+    await asBen(() => lendChatConversation(record, '/w/shared'))
+    await appendFile(at(parent, MIA), "Mia's later words\n")
+    await rm(at('', BEN), { recursive: true })
+    const again = [
+      () => lendChatConversation(record, '/w/shared'),
+      () => lendConversationFile('codex', at(rollout(THREAD)))
+    ]
+    for (const lend of again) {
+      await asBen(lend)
+      expect(await filesIn(`people/${BEN}`)).toEqual([parent, rollout(THREAD)])
+      expect(await readFile(at(parent, BEN), 'utf8')).toBe(thread())
+      await rm(at('', BEN), { recursive: true })
+    }
+    // A program of the project's put a way to hers in place of its copy.
+    await rm(dirname(at(parent, PROJECT)), { recursive: true })
+    await symlink(dirname(at(parent, MIA)), dirname(at(parent, PROJECT)))
+    await expect(asBen(again[0])).rejects.toThrow('missing in its project')
+    expect(await filesIn(`people/${BEN}`)).toEqual([])
+  })
+
+  it("copies from the history what is the project's, and nothing of another person's", async () => {
+    await put(PROJECT, file)
+    await put(MIA, claude('abc-2.jsonl'))
+    await asBen(() => lendConversationFile('claude', at(file)))
+    await asBen(() => lendConversationFile('claude', at(claude('abc-2.jsonl'))))
+    expect(await filesIn(`people/${BEN}`)).toEqual([file])
   })
 })

@@ -3,14 +3,15 @@
 // same place in its own home, where Orca looks, so nothing it reads can be swapped for another file.
 import { randomUUID } from 'node:crypto'
 import { constants, watch } from 'node:fs'
-import { link, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises'
+import { link, lstat, mkdir, open, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { SETFACL, runAccountCommand } from './account-commands'
-import { ORCA_AS, SERVER_HOME, personHome } from './account-launch'
+import { ORCA_AS, SERVER_HOME, isProjectAccount, personHome } from './account-launch'
 
 export const TRANSCRIPT_FOLDERS = ['.claude/projects', '.codex/sessions']
 const SETTLE_MS = 50
+const MOVED_FROM = '.orca/moved-chats'
 
 type Tree = { from: string; to: string; uid: number }
 
@@ -49,14 +50,25 @@ export async function adoptServerTranscripts(uid: number): Promise<void> {
 }
 
 // Runs as the person, so nothing they put in the way can lead the server elsewhere. A copy they have is kept
-// only if it is whole and theirs to write: a shorter one is older or cut off.
+// only if it is theirs to write and whole: a shorter one is older or cut off. One for a terminal must be
+// just as long: a longer one went on without the conversation. Whatever isn't in the new copy gets a name of
+// its own, because it may be all that is left of what they did.
 const KEEP_TRANSCRIPT = `set -eu
 umask 077
 mkdir -p -- "$1"
-if [ -f "$2" ] && [ ! -L "$2" ] && [ -O "$2" ] && [ "$(wc -c < "$2")" -ge "$3" ]; then exit 0; fi
+if [ -f "$2" ] && [ ! -L "$2" ] && [ -O "$2" ] && [ "$(wc -c < "$2")" "$4" "$3" ]; then exit 0; fi
 rm -rf -- "$2.new"
 cat > "$2.new"
-if [ -e "$2" ] || [ -L "$2" ]; then mv -- "$2" "$2.old"; fi
+begins_like() { [ -f "$1" ] && [ ! -L "$1" ] && head -c "$(($(wc -c < "$1")))" "$2" | cmp -s - "$1"; }
+if { [ -e "$2" ] || [ -L "$2" ]; } && ! begins_like "$2" "$2.new"; then
+  old="$2.old"
+  count=1
+  while [ -e "$old" ] || [ -L "$old" ]; do
+    count=$((count + 1))
+    old="$2.old.$count"
+  done
+  mv -- "$2" "$old"
+fi
 mv -- "$2.new" "$2"`
 
 /** One copy of a conversation at a time, so no two write the same new file. */
@@ -74,11 +86,13 @@ export function handOverTranscript(
     if (!copy) {
       return
     }
+    const holders = await holdersOf(file, copy.ino, from, uid)
+    await noteHolders(file, holders)
     await take(copy.tree, copy.path, false, from)
     if ((await lstat(join(SERVER_HOME, file))).uid !== uid) {
       throw new Error(`the server does not follow the copy in the home of ${uid}`)
     }
-    await setAside(file, copy.ino, from, uid)
+    await setAside(file, holders)
   })
 }
 
@@ -89,22 +103,42 @@ export function lendTranscript(uid: number, file: string, owner: number): Promis
   })
 }
 
+/** A copy for a person's terminal, as the project has it now. What the project was only lent goes on in its
+ *  owner's home, and the server's name leads there: they get no more of it than the project got. */
+export function copyForTerminal(uid: number, file: string, project: number): Promise<void> {
+  return runKeyedSerializedOperation(copying, file, async () => {
+    const own = join(SERVER_HOME, file)
+    const isProjects = (await lstat(own).catch(() => null))?.uid === project
+    const source = isProjects ? own : join(personHome(project), file)
+    if (!(await copyTranscript(uid, file, [project], { source, asItIsNow: true }))) {
+      throw new Error("Part of this chat's saved conversation is missing in its project.")
+    }
+  })
+}
+
 async function copyTranscript(
   uid: number,
   file: string,
-  from: readonly number[]
+  from: readonly number[],
+  { source = join(SERVER_HOME, file), asItIsNow = false } = {}
 ): Promise<{ tree: Tree; path: string; ino: number } | null> {
   const folder = TRANSCRIPT_FOLDERS.find((name) => file.startsWith(`${name}/`))
-  const [own, theirs] = [join(SERVER_HOME, file), join(personHome(uid), file)]
-  const known = await lstat(own).catch(() => null)
+  const theirs = join(personHome(uid), file)
+  const known = await lstat(source).catch(() => null)
   if (!folder || !known?.isFile() || known.uid === uid || !from.includes(known.uid)) {
     return null
   }
-  const copy = [dirname(theirs), theirs, String(known.size)]
+  const copy = [dirname(theirs), theirs, String(known.size), asItIsNow ? '-eq' : '-ge']
   const script = ['/bin/sh', '-c', KEEP_TRANSCRIPT, 'sh', ...copy]
   // The copy reads the file itself, so it can't end early and look complete if the server stops.
-  const saved = await open(own, constants.O_RDONLY | constants.O_NOFOLLOW)
+  // Without waiting: a pipe put in its place would never open.
+  const saved = await open(source, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
+    // In a project's home its programs could have put another file there since.
+    const opened = await saved.stat()
+    if (opened.ino !== known.ino || opened.dev !== known.dev) {
+      throw new Error(`${source} was replaced just now`)
+    }
     await runAccountCommand(ORCA_AS, [String(uid), '--', ...script], saved.fd)
   } finally {
     await saved.close()
@@ -124,25 +158,68 @@ function wayTo(root: string, path: string): string[] {
   return names.map((_name, index) => join(root, ...names.slice(0, index + 1)))
 }
 
-/** A person's own `claude --resume` would go on with the copy they had, which nothing follows any more.
- *  A Codex file stays: other conversations of theirs may have been forked from it, and read it. */
-async function setAside(
+/** The accounts with the conversation itself in their home, not a copy. */
+async function holdersOf(
   file: string,
   ino: number,
   from: readonly number[],
   uid: number
-): Promise<void> {
-  if (!file.startsWith('.claude/')) {
-    return
-  }
+): Promise<number[]> {
+  const holders: number[] = []
   for (const account of from) {
-    const old = join(personHome(account), file)
     if (account === uid || account === process.getuid?.()) {
       continue
     }
-    if ((await lstat(old).catch(() => null))?.ino === ino) {
-      await asPerson(account, ['/bin/mv', '-f', '--', old, `${old}.moved`]).catch(report)
+    if ((await lstat(join(personHome(account), file)).catch(() => null))?.ino === ino) {
+      holders.push(account)
     }
+  }
+  return holders
+}
+
+/** Going back to v0.1.10 gives each conversation back to the person it was moved from (see
+ *  docs/orca-team/separate-accounts.md). Kept where only the server can write: with a note of their own
+ *  making, a person would be given anyone's conversation. */
+async function noteHolders(file: string, holders: readonly number[]): Promise<void> {
+  for (const person of holders.filter((account) => !isProjectAccount(account))) {
+    const note = join(SERVER_HOME, MOVED_FROM, String(person), file)
+    await mkdir(dirname(note), { recursive: true, mode: 0o700 })
+    await writeFile(note, '')
+  }
+}
+
+/** A person's own `claude --resume` would go on with the copy they had, which nothing follows any more.
+ *  A Codex file stays: other conversations of theirs may have been forked from it, and read it. */
+async function setAside(file: string, holders: readonly number[]): Promise<void> {
+  if (!file.startsWith('.claude/')) {
+    return
+  }
+  for (const account of holders) {
+    const old = join(personHome(account), file)
+    await asPerson(account, ['/bin/mv', '-f', '--', old, `${old}.moved`]).catch(report)
+  }
+}
+
+/** Follows what an account's Codex saved a moment ago, before the watcher tells of it. */
+export async function followNewestCodexFiles(uid: number): Promise<void> {
+  const from = join(personHome(uid), '.codex/sessions')
+  const tree = { uid, from, to: join(SERVER_HOME, '.codex/sessions') }
+  // By year, month and day.
+  for (let folder = from; ;) {
+    const entries = await readdir(folder, { withFileTypes: true })
+    for (const entry of entries.filter((found) => found.isFile())) {
+      await take(tree, join(folder, entry.name), true)
+    }
+    const newest = entries
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name)
+      .toSorted()
+      .at(-1)
+    if (newest === undefined) {
+      return
+    }
+    folder = join(folder, newest)
+    await letServerRead(uid, [folder], false)
   }
 }
 

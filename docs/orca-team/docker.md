@@ -398,6 +398,9 @@ that later commands use the same version:
 cd ~/orca-team-server && rm -rf orca-team-docker.newer && mv orca-team-docker orca-team-docker.newer && mv orca-team-docker.previous orca-team-docker && cd orca-team-docker && docker compose up -d --wait
 ```
 
+With separate accounts on, going back from v0.1.11 to v0.1.10 needs
+[one more command](separate-accounts.md#going-back-to-v0110) before the start, or chats forget what was said.
+
 If the older server can't read the data, [restore](#restore) the backup you took before the upgrade.
 When the new version has proved itself, `docker image ls orca-team-server` shows the old images, and
 `docker image rm orca-team-server:<old version>` frees the space.

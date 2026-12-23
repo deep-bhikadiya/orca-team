@@ -109,9 +109,9 @@ async function call(name: string, params: object): Promise<Record<string, unknow
   return answer as Record<string, unknown>
 }
 
-it("shows a member only their own chats' offers, with no terminal workers", async () => {
+it("shows a member the offers of their projects' chats, with no terminal workers", async () => {
   const offers = await call('agentSession.restartResumable', {})
-  expect(ids(offers.sessions)).toEqual(['mine'])
+  expect(ids(offers.sessions)).toEqual(['mine', 'theirs'])
   expect(ids(offers.failed)).toEqual(['mine-failed'])
   const taken = await call('agentSession.restartLaunchSettled', { until: 'taken' })
   expect(ids(taken.sessions)).toEqual(['mine'])
@@ -119,15 +119,15 @@ it("shows a member only their own chats' offers, with no terminal workers", asyn
   expect(settled.continuedSessionIds).toEqual(['mine'])
 })
 
-it("continues and dismisses only a member's own chats when the call names none", async () => {
+it("continues and dismisses only chats of a member's projects when the call names none", async () => {
   const answer = await call('agentSession.restartContinue', {})
-  expect(restartResume.continueAfterRestart.mock.calls[0]).toContainEqual(['mine'])
+  expect(restartResume.continueAfterRestart.mock.calls[0]).toContainEqual(['mine', 'theirs'])
   expect(workers.continue).toHaveBeenCalledWith([])
   expect(ids(answer.continued)).toEqual(['mine'])
-  expect(answer.skipped).toEqual(['mine'])
+  expect(answer.skipped).toEqual(['mine', 'theirs'])
 
-  expect(await call('agentSession.restartResumableDismiss', {})).toMatchObject({ dismissed: 2 })
-  expect(restartResume.dismiss.mock.calls[0]).toContainEqual(['mine', 'mine-failed'])
+  expect(await call('agentSession.restartResumableDismiss', {})).toMatchObject({ dismissed: 3 })
+  expect(restartResume.dismiss.mock.calls[0]).toContainEqual(['mine', 'theirs', 'mine-failed'])
   expect(workers.dismiss).toHaveBeenCalledWith([])
 })
 

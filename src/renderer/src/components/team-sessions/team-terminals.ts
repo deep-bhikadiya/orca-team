@@ -115,22 +115,22 @@ function chatKey(target: RuntimeClientTarget | null, sessionId: string): string 
     : null
 }
 
-function useTeamChat(target: RuntimeClientTarget, sessionId: string): TeamSession | undefined {
-  return useTeamSession(chatKey(target, sessionId))
+/** Whether a chat is on a team server, as far as its tab has been answered. */
+export function isTeamChat(target: RuntimeClientTarget | null, sessionId: string): boolean {
+  const key = chatKey(target, sessionId)
+  return key !== null && known.has(key)
 }
 
-/** What the person using Orca may do in a chat. `prompts`: whether they see the agent's questions here. */
-export type TeamChatReader =
-  | { canWrite: true; prompts: 'shown' }
-  | { canWrite: false; prompts: 'unshown'; ownerName: string }
-
-const WRITER: TeamChatReader = { canWrite: true, prompts: 'shown' }
-
-export function useTeamChatReader(target: RuntimeClientTarget, sessionId: string): TeamChatReader {
-  const chat = useTeamChat(target, sessionId)
-  return chat?.owner && (chat.access === 'none' || chat.access === 'view')
-    ? { canWrite: false, prompts: 'unshown', ownerName: chat.owner.displayName }
-    : WRITER
+/** The same, asking the server when no tab has. */
+export async function findTeamChat(
+  target: RuntimeClientTarget,
+  sessionId: string
+): Promise<boolean> {
+  const key = chatKey(target, sessionId)
+  if (target.kind === 'environment' && key !== null && !known.has(key)) {
+    await ask(target.environmentId, [key])
+  }
+  return isTeamChat(target, sessionId)
 }
 
 /** The chat a tab shows, on whichever server has it; undefined for a terminal's tab. */

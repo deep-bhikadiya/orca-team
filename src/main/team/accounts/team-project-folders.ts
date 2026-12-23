@@ -2,7 +2,7 @@
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
-import { INHERITED, folderIdentity, gateEntries } from './folder-gate'
+import { folderIdentity, gateEntries, openInside } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
 import { assignFolders, type FolderToClose } from './folder-assignment'
 import { FolderLists, entriesOf, planFolderLists, type FolderListers } from './folder-lists'
@@ -18,8 +18,6 @@ import {
   type AccountCommand
 } from './account-commands'
 import type { TeamFolderGate, TeamProjectFolder } from './team-folder-plan'
-
-const FIND = '/usr/bin/find'
 
 /** Who can no longer enter a folder. `lost` is null when the server just started and can't know. */
 export type EndedFolder = {
@@ -62,6 +60,7 @@ export class TeamProjectFolders {
   private readonly entered = new Map<string, readonly number[]>()
   private ended: EndedFolder[] = []
   private started = false
+  private closedProjects = new Set<string>()
   /** The folders people may pass through, each as it was then. */
   private readonly passable = new Map<string, string>()
   private readonly lists = new FolderLists((file, args) => this.run(file, args))
@@ -98,6 +97,11 @@ export class TeamProjectFolders {
   /** The folders open to a project's people now. */
   openFor(project: string): string[] {
     return [...this.openTo].filter(([, owner]) => owner === project).map(([path]) => path)
+  }
+
+  /** Whether none of a project's folders is one to open, until they change. */
+  staysClosed(project: string): boolean {
+    return this.closedProjects.has(project)
   }
 
   /** Whether `folder` is in a project's folder that is open now, and not one made again since. */
@@ -139,6 +143,10 @@ export class TeamProjectFolders {
       server: process.getuid?.(),
       peopleFor
     })
+    const opening = new Set(plan.gates.map(({ project }) => project))
+    this.closedProjects = new Set(
+      plan.closed.map(({ project }) => project).filter((project) => !opening.has(project))
+    )
     // Closing first: a folder that became mixed up with another project must not stay open.
     for (const folder of toClose) {
       await this.close(folder).catch((error: unknown) => failures.push(error))
@@ -227,37 +235,9 @@ export class TeamProjectFolders {
     // First the way in: the project's account must reach the folder to open one of its own.
     await this.makeWay(path, passThrough, projectAccount)
     if (isNew) {
-      // New here, or replaced: shut the gate, then open what is behind it. Only the server's own files
-      // need that; people's files are made with the inherited access.
+      // New here, or replaced: shut the gate, then open what is behind it.
       await this.gate(path, [], owner)
-      await this.run(FIND, [
-        path,
-        '-xdev',
-        '-mindepth',
-        '1',
-        '-user',
-        String(process.getuid?.()),
-        '(',
-        '-type',
-        'd',
-        '-exec',
-        SETFACL,
-        '-m',
-        `u::rwx,g::rwx,o::rwx,${INHERITED}`,
-        '--',
-        '{}',
-        '+',
-        '-o',
-        '-type',
-        'f',
-        '-exec',
-        '/bin/chmod',
-        'u+rw,go+rwX',
-        '--',
-        '{}',
-        '+',
-        ')'
-      ])
+      await openInside(path, owner, (file, args) => this.run(file, args))
     }
     await this.gate(path, accounts, owner)
     this.applied.set(path, wanted)

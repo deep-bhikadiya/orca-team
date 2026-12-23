@@ -12,9 +12,7 @@ import { TeamAdminError } from '../admin/team-admin-service'
 import { agentReach } from './team-named-projects'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import type { SessionReach } from './team-session-content'
-import type { TerminalReach } from './team-terminal-scope'
 
-type WorkReach = SessionReach & Pick<TerminalReach, 'isAnothers'>
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
 
@@ -78,7 +76,7 @@ function runningHelpers(
 }
 
 /** Whether a member may see, or drive, what an id names. One that names nothing here is left to the call. */
-export function workReach(runtime: OrcaRuntimeService, member: WorkReach, drives: boolean) {
+export function workReach(runtime: OrcaRuntimeService, member: SessionReach, drives: boolean) {
   const db = runtime.getExistingOrchestrationDb()
   const terminal = (handle: string | null | undefined): boolean => {
     const access = member.terminal(handle ?? undefined)
@@ -172,7 +170,7 @@ export function workReach(runtime: OrcaRuntimeService, member: WorkReach, drives
 /** Runs an orchestration call only for work the member may reach; any other method as it is. */
 export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
-  member: WorkReach
+  member: SessionReach
 ): M {
   if (!method.name.startsWith('orchestration.')) {
     return method

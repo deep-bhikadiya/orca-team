@@ -4,6 +4,7 @@ import { TeamAccounts } from './team-accounts'
 import { prepareCodexAccounts, preparePersonHome } from './team-homes'
 import { mirrorTranscripts } from './transcript-mirror'
 
+const opened = vi.hoisted(() => ({ folders: Array.of<string>(), closed: '', runs: 0 }))
 const codex = vi.hoisted(() => ({ ids: ['one'], onAdded: async () => {} }))
 
 vi.mock('./team-homes', () => ({
@@ -40,7 +41,11 @@ vi.mock('./added-accounts', () => ({
 vi.mock('./team-project-folders', () => ({
   TeamProjectFolders: class {
     constructor(private readonly deps: { projectAccount: (project: string) => Promise<number> }) {}
+    openFor = () => opened.folders
+    staysClosed = (project: string) => project === opened.closed
+    settled = async () => {}
     sync = async () => {
+      opened.runs += 1
       await Promise.all([this.deps.projectAccount('p1'), this.deps.projectAccount('p1')])
     }
   }
@@ -106,6 +111,26 @@ it("knows whose account Git runs under before the project's home is ready", asyn
   expect(accounts.projectOfAccount(30_002)).toBe('app')
   expect(accounts.accountOfProject('app')).toBe(30_002)
   expect(preparePersonHome).not.toHaveBeenCalled()
+})
+
+it('gives a chat its account once the home and the folder of its project are ready', async () => {
+  const accounts = teamAccounts()
+  opened.folders = []
+  // The saved number alone is not enough: nothing may start in a home that isn't there.
+  await accounts.loadProjectAccounts()
+  expect(await accounts.chatAccount('p1')).toBeUndefined()
+  opened.folders = ['/workspaces/p1']
+  expect(await accounts.chatAccount('app')).toBeUndefined()
+  expect(await accounts.chatAccount('p1')).toBe(30_001)
+})
+
+it('says at once that the folder of a chat never opens', async () => {
+  const accounts = teamAccounts()
+  opened.folders = []
+  opened.closed = 'folder:both'
+  opened.runs = 0
+  expect(await accounts.chatAccount('folder:both')).toBe('closed')
+  expect(opened.runs).toBe(0)
 })
 
 it("opens a project whose conversations can't be followed yet, and tries that again", async () => {

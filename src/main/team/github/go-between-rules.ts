@@ -20,7 +20,7 @@ export type Linked = {
 
 export const UNREACHABLE = 'GitHub could not be reached from the server. Try again in a moment.'
 
-const WHERE = "GitHub repositories in the project's menu"
+export const WHERE = "GitHub repositories in the project's menu"
 const NOT_ALLOWED = "Git in a project can't use this address on GitHub."
 
 const REPOSITORY = /^\/([\w-]{1,100})\/([\w.-]{1,100}?)(?:\.git)?\/(info\/.+|git-[\w-]+)$/
@@ -81,7 +81,7 @@ export function decide(
   if (!linked) {
     return request.writes
       ? {
-          refuse: `${request.repository} is not linked to this project, so nothing can be pushed to it. Link it under ${WHERE}.`
+          refuse: `${request.repository} is not linked to this project, so nothing can be pushed to it or changed in it. Link it under ${WHERE}.`
         }
       : { use: 'none' }
   }
@@ -92,6 +92,10 @@ export function decide(
   }
   return request.writes && linked.isUnsure ? { refuse: UNREACHABLE } : { use: 'token' }
 }
+
+/** GitHub also says 403 to someone who asked too often. */
+export const isLimit = (headers: Record<string, unknown>): boolean =>
+  headers['x-ratelimit-remaining'] === '0' || headers['retry-after'] !== undefined
 
 /** Whose account a call used, for the sentence that says why it failed. */
 export type UsedAccount = {
@@ -106,7 +110,7 @@ export function missingAccount(
   { person }: UsedAccount
 ): string {
   const effect = writes
-    ? `nothing can be pushed to ${repository}`
+    ? `nothing can be pushed to ${repository} or changed in it`
     : `${repository} can only be read if it is public`
   return person === null
     ? `The last message in this chat was not written by a person, so ${effect}. Write a message and ask again.`

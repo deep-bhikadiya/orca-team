@@ -1,5 +1,5 @@
-// Orca Team: starts a program under a person's own account in the server container. Used by the server
-// and by its terminal daemon, so it knows a person only by the account number in the program's
+// Orca Team: starts a program under a person's or a project's own account in the server container. Used by
+// the server and by its terminal daemon, so it knows them only by the account number in the program's
 // environment, which the server sets last.
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
@@ -66,6 +66,22 @@ const HOME_KEYS = [
 ]
 const KEPT_TEAM_KEYS = new Set(['ORCA_TEAM_USER_ID', 'ORCA_TEAM_USER_EMAIL', 'ORCA_TEAM_USER_NAME'])
 
+const FIXED_GIT_NAME = [
+  'GIT_AUTHOR_NAME',
+  'GIT_AUTHOR_EMAIL',
+  'GIT_COMMITTER_NAME',
+  'GIT_COMMITTER_EMAIL'
+]
+/** Everyone in a project can read what its programs get, so a token set for all agents stays out. */
+export const NO_TOKENS = {
+  GH_TOKEN: '',
+  GITHUB_TOKEN: '',
+  GH_ENTERPRISE_TOKEN: '',
+  GITHUB_ENTERPRISE_TOKEN: ''
+}
+/** People's own numbers are lower. */
+export const isProjectAccount = (uid: number): boolean => uid > 30_000
+
 type Launch = { file: string; args: string[]; env: Record<string, string> }
 
 export function areTeamAccountsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -121,8 +137,18 @@ function personEnv(
       own[key] = value
     }
   }
-  // The server's own gh setup is closed to people; theirs is in their home.
-  delete own.GH_CONFIG_DIR
+  const isProject = isProjectAccount(Number(uid))
+  // The server's own gh setup is closed to people; theirs is in their home. A chat's is made for it.
+  if (!isProject || !own.GH_CONFIG_DIR?.startsWith(`${PEOPLE_ROOT}/`)) {
+    delete own.GH_CONFIG_DIR
+  }
+  if (isProject) {
+    Object.assign(own, NO_TOKENS)
+    // They would hide the name in the chat's Git settings, which follows its last writer.
+    for (const key of FIXED_GIT_NAME) {
+      delete own[key]
+    }
+  }
   const home = personHome(uid)
   for (const key of HOME_KEYS) {
     if (own[key]) {

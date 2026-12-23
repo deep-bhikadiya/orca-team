@@ -77,7 +77,7 @@ export type TeamProjectAccess = {
 export const TEAM_SESSION_ACCESS_LEVELS = ['view', 'control'] as const
 export type TeamSessionAccessLevel = (typeof TEAM_SESSION_ACCESS_LEVELS)[number]
 
-/** `agentSessionId` is the terminal's handle. */
+/** `agentSessionId` is the terminal's handle. Chats need no grant: everyone with the project uses them. */
 export type TeamSessionAccess = {
   userId: string
   agentSessionId: string
@@ -88,10 +88,6 @@ export type TeamSessionAccess = {
 
 /** Refuses a session nobody shared with the person; the pane says so in its own words instead. */
 export const TEAM_OTHERS_SESSION = "This is another person's session. Ask a team admin for access."
-
-/** A chat acts with the accounts and access of the person who started it. */
-export const TEAM_OTHERS_CHAT =
-  "This is another person's chat. You can read it, but not write in it. Start your own to ask something."
 
 /** Whose terminal it is, and what the person asking may do with it. */
 export type TeamTerminal = {

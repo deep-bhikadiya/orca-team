@@ -17,8 +17,8 @@ import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { withClonedRepositoryLink } from './team-clone-link'
-import { TEAM_OTHERS_CHAT, TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
-import { actsInAnothersChat } from './team-chat-scope'
+import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
 import { withTeamRestartOffers } from './team-restart-offers'
 import { withProjectFolderPicker } from './team-project-places'
@@ -225,19 +225,17 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
 ): TeamProjectAdmission<M> {
   const member = teamProjectMembership(scope)
   if (!member) {
-    return { method: withClonedRepositoryLink(called, scope) }
+    return { method: withClonedRepositoryLink(withChatRecords(called, scope), scope) }
   }
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
     return { refusal: REFUSAL }
   }
-  if (actsInAnothersChat(called.name, named.chats, member)) {
-    return { refusal: TEAM_OTHERS_CHAT }
-  }
   if (namesNoPage(called.name, named)) {
     return { refusal: 'Name the page or the workspace it is in.' }
   }
-  const content = withSessionContent(withTeamRestartOffers(called, member), member)
+  const answered = withChatRecords(withTeamRestartOffers(called, member), scope)
+  const content = withSessionContent(answered, member)
   const scoped = withTeamPathScope(content, member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined

@@ -1,4 +1,5 @@
 // Orca Team: agents that Orca runs itself, without a terminal: chats, and one-off questions to an agent.
+import { folderAccountOf, readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { ORCA_STRUCTURED_SESSION_ENV } from '../../../shared/agent-launch/environment/structured-session-marker'
 import {
   resolveProviderChildEnv,
@@ -8,8 +9,8 @@ import { currentTeamPerson, teamPersonEnv } from '../attribution/team-attributio
 import { activeTeamDirectory } from '../authz/team-directory'
 import { TEAM_ACCOUNT_ENV, personLaunch } from './account-launch'
 
-/** The launch as the person it is for. Only what the server asks for itself, such as which models an
- *  agent offers, keeps the server's account; a chat never does. */
+/** The launch as the project whose folder it runs in, else as the person it is for. Only what the server asks
+ *  for itself, such as which models an agent offers, keeps the server's account; a chat never does. */
 export function providerLaunchForPerson(
   launch: ProviderProcessLaunch,
   baseEnv: NodeJS.ProcessEnv
@@ -21,12 +22,11 @@ export function providerLaunchForPerson(
     }
   }
   if (!env[TEAM_ACCOUNT_ENV] && !env[ORCA_STRUCTURED_SESSION_ENV]) {
-    const directory = activeTeamDirectory()
-    const person = directory && currentTeamPerson(directory)
-    if (!person) {
+    const account = launchEnv(launch.cwd)
+    if (!account) {
       return launch
     }
-    Object.assign(env, teamPersonEnv(person))
+    Object.assign(env, account)
   }
   const own = personLaunch(
     { file: launch.command, args: launch.args, env },
@@ -39,4 +39,15 @@ export function providerLaunchForPerson(
     env: own.env,
     envToDelete: Object.keys(baseEnv).filter((key) => !(key in own.env))
   }
+}
+
+function launchEnv(cwd: string | undefined): Record<string, string> | undefined {
+  const accounts = readFolderAccounts()
+  const folder = cwd && accounts && folderAccountOf(cwd, accounts)
+  if (folder) {
+    return { [TEAM_ACCOUNT_ENV]: String(folder.account) }
+  }
+  const directory = activeTeamDirectory()
+  const person = directory && currentTeamPerson(directory)
+  return person ? teamPersonEnv(person) : undefined
 }

@@ -131,6 +131,18 @@ export function teamActivityText(
         '{{actor}} unlinked {{repository}} from {{project}}',
         names
       )
+    case 'chat.approved':
+      return t(
+        'settings.team.activity.chatApproved',
+        '{{actor}} approved what an agent asked for in a chat of {{project}}',
+        names
+      )
+    case 'chat.deleted':
+      return t(
+        'settings.team.activity.chatDeleted',
+        '{{actor}} deleted a chat of {{project}}',
+        names
+      )
     case 'access.session.granted':
       return detail.level === 'control'
         ? t(

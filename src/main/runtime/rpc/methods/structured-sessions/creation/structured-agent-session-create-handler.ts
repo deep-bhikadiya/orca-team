@@ -6,6 +6,7 @@ import {
   homeTabListOf,
   selectsInList
 } from '../../../../../bots/team-share/teammate-rules'
+import { admitClientSuppliedChat } from '../../../../../team/authz/team-adoption'
 import { withAttachPerson } from './structured-agent-session-create-tab-person'
 import { chatAuthorOf } from '../../../../../bots/team-share/bot-share-chats'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
@@ -46,6 +47,7 @@ import {
 async function resolveClientSuppliedAttach(params: z.infer<typeof AttachParams>, ctx: RpcContext) {
   await ensureHostInstalled(ctx, params.agent)
   const host = requireHost(ctx, params.agent)
+  admitClientSuppliedChat(Boolean(host.deps.store.getRecord(params.envelope.sessionId)), ctx.caller)
   if (!host.supportsCreate(params.location, params.agent)) {
     throw agentSessionRefusalError('structured_agent_session_unsupported', {
       reason: 'hostUnsupported'

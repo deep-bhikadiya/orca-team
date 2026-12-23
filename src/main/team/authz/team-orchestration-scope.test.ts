@@ -57,7 +57,6 @@ const runtime = {
 } as unknown as OrcaRuntimeService
 
 const member: Parameters<typeof workReach>[1] = {
-  isAnothers: (id) => id === THEIR_CHAT,
   has: (project) => project === 'repo-a',
   terminal: (handle) =>
     handle === 'term_mine' ? 'owner' : handle === 'term_watched' ? 'view' : null
@@ -81,13 +80,10 @@ describe("a member's reach into work agents hand to each other", () => {
     await expect(call('orchestration.taskShow', reads, { task: 'task-theirs' })).rejects.toThrow()
   })
 
-  it("follows a run a colleague's chat coordinates, but never takes it over", async () => {
+  it("follows and changes a run that a colleague's chat in their project coordinates", async () => {
     const on = (kind: string) => ({ kind, targets: { id: 'run' } })
     expect(await call('orchestration.runShow', on('reads'), { id: 'run-chat' })).toBe('ran')
-    await expect(call('orchestration.runUse', on('localOnly'), { id: 'run-chat' })).rejects.toThrow(
-      'another person'
-    )
-    expect(await call('orchestration.runUse', on('localOnly'), { id: 'run-mine' })).toBe('ran')
+    expect(await call('orchestration.runUse', on('localOnly'), { id: 'run-chat' })).toBe('ran')
   })
 
   it('drives a session only with control of it, and never a group', async () => {

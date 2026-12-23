@@ -127,8 +127,7 @@ export async function agentReach(
   }
   if (agent.kind === 'chat') {
     const workspace = agent.record.location.workspaceId
-    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) &&
-      !(drives && member.isAnothers(agent.record.sessionId))
+    return member.has(projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace))
       ? 'theirs'
       : 'others'
   }
@@ -155,7 +154,6 @@ export function projectOfPage(pageId: string, runtime: OrcaRuntimeService): stri
 type Reach = {
   has: (project: string | undefined) => boolean
   terminal: (handle: string | undefined) => unknown
-  isAnothers: (handle: string) => boolean
 }
 
 /** Whether a chat is on record and not the member's to use. The chat host starts late and may not know it
