@@ -4,6 +4,7 @@
 import { ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { INHERITED, gateEntries } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
+import { FolderLists, planFolderLists, type FolderListers } from './folder-lists'
 import { openToAccount } from './worktree-place'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import {
@@ -29,6 +30,8 @@ export type TeamProjectFoldersDeps = {
   folders: () => Promise<TeamProjectFolder[]>
   /** The account numbers of everyone who may work in a project. */
   accountsFor: (project: string) => readonly number[]
+  /** Who may list the folders around projects. */
+  listers: () => FolderListers
   /** The account of Orca's own programs in a project. */
   projectAccount: (project: string) => Promise<number>
   /** Tells everything that starts programs which folders have an account. */
@@ -51,6 +54,7 @@ export class TeamProjectFolders {
   private ended: EndedFolder[] = []
   private started = false
   private readonly passable = new Set<string>()
+  private readonly lists = new FolderLists((file, args) => this.run(file, args))
   private readonly reported = new Set<string>()
   private running: Promise<void> | null = null
   private queued: Promise<void> | null = null
@@ -94,7 +98,8 @@ export class TeamProjectFolders {
       }))
     )
     const folders = found.filter((entry): entry is TeamProjectFolder => entry.path !== null)
-    const { gates, closed } = planTeamFolders(folders, this.deps.roots, this.deps.shelves)
+    const plan = planTeamFolders(folders, this.deps.roots, this.deps.shelves)
+    const { gates, closed } = plan
     const failures: unknown[] = []
     // Closing first: a folder that became mixed up with another project must not stay open.
     for (const { path } of closed) {
@@ -115,6 +120,9 @@ export class TeamProjectFolders {
     if (listed.length > 0) {
       await this.openShelves().catch((error: unknown) => failures.push(error))
     }
+    const { all, people } = this.deps.listers()
+    const lists = planFolderLists(plan, this.deps.shelves, all, this.deps.accountsFor)
+    await this.lists.apply(lists, people).catch((error: unknown) => failures.push(error))
     this.started = true
     const ended = this.ended.splice(0)
     if (ended.length > 0) {

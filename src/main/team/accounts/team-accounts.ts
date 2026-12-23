@@ -48,6 +48,12 @@ export class TeamAccounts {
           .activeUserIdsFor(project)
           .map((id) => this.uids.get(id))
           .filter((uid) => uid !== undefined),
+      listers: () => ({
+        all: [...this.uids]
+          .filter(([id]) => this.isActive(id) && deps.directory.user(id)?.role !== 'member')
+          .map(([, uid]) => uid),
+        people: [...this.uids.values()]
+      }),
       projectAccount: (project) => this.projectAccount(project),
       list: (folders) => writeFolderAccounts(deps.userDataPath, folders),
       ended: (folders) => this.endedAccess.end(folders),
