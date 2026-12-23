@@ -9,6 +9,8 @@
   minutes, the clone stops and says so.
 - With separate accounts on, the owner and admins can list the folders around projects in a terminal, and
   members the folder with their project's worktrees. `ls` there used to say "Permission denied".
+- Fixed, with separate accounts on: on a new server, or right after someone joined, their first terminal
+  could fail to start.
 - New: every new prompt in an agent chat shows who wrote it. Older prompts, and terminals, stay without
   names.
 

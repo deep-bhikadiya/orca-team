@@ -17,6 +17,7 @@ const RETRY_MS = 15_000
 
 export class TeamAccounts {
   private readonly uids = new Map<string, number>()
+  private readonly preparing = new Map<string, Promise<void>>()
   private readonly projectUids = new Map<string, number>()
   private readonly folders: TeamProjectFolders
   private readonly endedAccess: EndedAccess
@@ -129,7 +130,7 @@ export class TeamAccounts {
     for (const { userId, uid } of accounts) {
       if (!this.uids.has(userId)) {
         // One person's home must not keep others from working, or folders from closing.
-        await this.prepare(userId, uid).catch((error: unknown) =>
+        await this.prepareOnce(userId, uid).catch((error: unknown) =>
           console.warn(`[team] could not prepare account ${uid}:`, error)
         )
       }
@@ -143,6 +144,15 @@ export class TeamAccounts {
     for (const uid of this.uids.values()) {
       await prepareCodexAccounts(uid, this.added.codexIds())
     }
+  }
+
+  /** Updates can overlap, and two of them setting up one home would break each other's files. */
+  private prepareOnce(userId: string, uid: number): Promise<void> {
+    const pending =
+      this.preparing.get(userId) ??
+      this.prepare(userId, uid).finally(() => this.preparing.delete(userId))
+    this.preparing.set(userId, pending)
+    return pending
   }
 
   private async prepare(userId: string, uid: number): Promise<void> {
