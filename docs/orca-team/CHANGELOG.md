@@ -1,6 +1,6 @@
 # Orca Team changelog
 
-## Next
+## v0.1.7
 
 - The desktop app now says when you are suspended, signed out or disconnected from a team server, and how
   to get back in. It used to show an empty Orca or an old account page.
