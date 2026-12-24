@@ -110,6 +110,14 @@ export function AutomationWorkspaceField({
             onValueChange={(baseBranch) => onDraftChange((current) => ({ ...current, baseBranch }))}
           />
         ) : null}
+        {draft.workspaceMode === 'new_per_run' && repo && !isFolderRepo(repo) ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'components.automations.workspaceField.newRunKeepsWorktree',
+              'Each run makes a worktree and keeps it. Settings > Workspace Cleanup can delete finished ones automatically.'
+            )}
+          </p>
+        ) : null}
       </div>
     </Field>
   )

@@ -7,6 +7,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import { runOwnHandle, type RunOwnHandleRuntime } from '../launch/automation-terminal-launch'
 import {
   AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
+  blockedRunError,
   type AutomationRunTerminalHost
 } from '../observation/runtime-terminal-run-observer'
 
@@ -16,20 +17,27 @@ type HookReviewTerminalHost = Pick<AutomationRunTerminalHost, 'waitForTerminal'>
     closeTerminal(handle: string): Promise<unknown>
   }
 
-async function isStillOnHookReview(
+/** Questions an agent asks before it starts, by the error their runs end with. */
+const STARTUP_QUESTIONS: ReadonlyMap<string | null | undefined, string> = new Map([
+  [AGENT_HOOKS_REVIEW_BLOCKED_ERROR, 'agent-hooks-review-prompt'],
+  [blockedRunError('agent-trust-workspace'), 'agent-trust-workspace']
+])
+
+async function isStillAsking(
   runtime: HookReviewTerminalHost,
-  handle: string
+  handle: string,
+  question: string | undefined
 ): Promise<boolean> {
   try {
     const wait = await runtime.waitForTerminal(handle, { condition: 'tui-idle', timeoutMs: 250 })
-    return wait.blockedReason === 'agent-hooks-review-prompt'
+    return question !== undefined && wait.blockedReason === question
   } catch {
     return false
   }
 }
 
-/** Earlier runs wait on the same hook review; keep only the newest stuck tab per automation. */
-export async function closeEarlierHookReviewRunTerminals(
+/** Earlier runs that never started wait for the same answer; keep only the newest stuck tab per automation. */
+export async function closeEarlierStuckRunTerminals(
   deps: {
     store: Pick<Store, 'listAutomationRuns'>
     runtime: HookReviewTerminalHost
@@ -42,8 +50,7 @@ export async function closeEarlierHookReviewRunTerminals(
     .listAutomationRuns(latest.automationId)
     .filter(
       (run) =>
-        run.error === AGENT_HOOKS_REVIEW_BLOCKED_ERROR &&
-        automationRunRecency(run) < automationRunRecency(latest)
+        STARTUP_QUESTIONS.has(run.error) && automationRunRecency(run) < automationRunRecency(latest)
     )
   for (const run of stale) {
     // Leave a pane that now holds another process, may have been used, or moved past the prompt.
@@ -52,7 +59,7 @@ export async function closeEarlierHookReviewRunTerminals(
       !handle ||
       !run.terminalPtyId ||
       runtime.readTerminalClientUse(run.terminalPtyId) !== 'unused' ||
-      !(await isStillOnHookReview(runtime, handle))
+      !(await isStillAsking(runtime, handle, STARTUP_QUESTIONS.get(run.error)))
     ) {
       continue
     }
@@ -67,7 +74,7 @@ export async function closeEarlierHookReviewRunTerminals(
         terminalPtyId: null
       })
     } catch (error) {
-      console.warn('[automations] could not close a run stuck on hook review:', error)
+      console.warn('[automations] could not close a run stuck at a question:', error)
     }
   }
 }

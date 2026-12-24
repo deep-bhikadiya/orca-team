@@ -173,6 +173,9 @@ async function waitForAgentStart(
 
 export const AGENT_HOOKS_REVIEW_BLOCKED_ERROR = AUTOMATION_RUN_FAILURE_COPY.hooksReviewBlocked
 
+export const blockedRunError = (blockedReason: string): string =>
+  `Automation agent is blocked: ${blockedReason}.`
+
 function blockedObservation(
   blockedReason: string,
   outputSnapshot: AutomationRunOutputSnapshot | null
@@ -183,7 +186,7 @@ function blockedObservation(
     outputSnapshot,
     ...(blockedReason === 'agent-hooks-review-prompt'
       ? automationRunFailure('hooksReviewBlocked')
-      : { error: `Automation agent is blocked: ${blockedReason}.` })
+      : { error: blockedRunError(blockedReason) })
   }
 }
 
