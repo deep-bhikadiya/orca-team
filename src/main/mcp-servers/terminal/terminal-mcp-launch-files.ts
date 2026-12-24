@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { listRegisteredPtys } from '../../memory/pty-registry'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
+import { givenFiles } from '../../team/accounts/account-launch'
 import { wslAutomountRootFor } from '../../wsl/filesystem/wsl-automount-root'
 import { terminalMcpPanes } from './terminal-mcp-panes'
 
@@ -27,10 +28,12 @@ async function liveReferencedLaunchFiles(): Promise<Set<string>> {
   return referenced
 }
 
+const launchFiles = () => givenFiles('launches', join(getAppEnvironment().getPath('userData'), DIR))
+
 async function launchDir(): Promise<string> {
-  const dir = join(getAppEnvironment().getPath('userData'), DIR)
+  const { folder: dir, folderMode } = launchFiles()
   // Made again each time: removing it while Orca runs mustn't stop later launches.
-  await mkdir(dir, { recursive: true, mode: 0o700 })
+  await mkdir(dir, { recursive: true, mode: folderMode })
   let sweep = swept.get(dir)
   if (!sweep) {
     // Only sweep .json files from earlier runs that no surviving recorded terminal still references.
@@ -65,7 +68,7 @@ export async function writeTerminalMcpLaunchFile(
 ): Promise<string> {
   const digest = createHash('sha256').update(contents).digest('hex').slice(0, 24)
   const path = join(await launchDir(), `${agent}-${digest}.${extension}`)
-  await writePluginFileAtomically(path, contents, { mode: 0o600 })
+  await writePluginFileAtomically(path, contents, { mode: launchFiles().fileMode })
   return path
 }
 

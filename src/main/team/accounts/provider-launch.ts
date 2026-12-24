@@ -1,13 +1,14 @@
 // Orca Team: agents that Orca runs itself, without a terminal: chats, and one-off questions to an agent.
 import { folderAccountOf, readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { ORCA_STRUCTURED_SESSION_ENV } from '../../../shared/agent-launch/environment/structured-session-marker'
+import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import {
   resolveProviderChildEnv,
   type ProviderProcessLaunch
 } from '../../provider-process/provider-process-launch'
 import { currentTeamPerson, teamPersonEnv } from '../attribution/team-attribution'
 import { activeTeamDirectory } from '../authz/team-directory'
-import { TEAM_ACCOUNT_ENV, personLaunch } from './account-launch'
+import { TEAM_ACCOUNT_ENV, personHome, personLaunch } from './account-launch'
 
 /** The launch as the project whose folder it runs in, else as the person it is for. Only what the server asks
  *  for itself, such as which models an agent offers, keeps the server's account; a chat never does. */
@@ -28,14 +29,15 @@ export function providerLaunchForPerson(
     }
     Object.assign(env, account)
   }
-  const own = personLaunch(
-    { file: launch.command, args: launch.args, env },
-    process.env.ORCA_USER_DATA_PATH ?? ''
-  )
+  const serverData = process.env.ORCA_USER_DATA_PATH ?? ''
+  const own = personLaunch({ file: launch.command, args: launch.args, env }, serverData)
+  // Checks of the MCP servers start in the server's own data, which is closed to everyone else.
+  const isClosed =
+    serverData !== '' && launch.cwd !== undefined && isPathInsideOrEqual(serverData, launch.cwd)
   return {
     command: own.file,
     args: own.args,
-    cwd: launch.cwd,
+    cwd: isClosed ? personHome(own.args[0] ?? '') : launch.cwd,
     env: own.env,
     envToDelete: Object.keys(baseEnv).filter((key) => !(key in own.env))
   }

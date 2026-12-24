@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { wslGuestDrivePath } from './terminal-mcp-launch-files'
+import * as accounts from '../../team/accounts/account-launch'
+import { writeTerminalMcpLaunchFile, wslGuestDrivePath } from './terminal-mcp-launch-files'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -136,4 +137,27 @@ describe('launch file sweep and live pane retention', () => {
       unregisterPty('pty-long-lived')
     }
   })
+})
+
+it("puts a person's launch file where their terminals and automations can open it", async () => {
+  const [own, given] = ['own', 'given'].map((name) => mkdtempSync(join(tmpdir(), `mcp-${name}-`)))
+  dirs.push(own, given)
+  setAppEnvironment({
+    getPath: () => own,
+    getAppPath: () => own,
+    getVersion: () => '0.0.0',
+    isPackaged: () => true,
+    getCliLauncherPath: () => null,
+    onWillQuit: () => {},
+    exit: () => {},
+    getAppMetrics: () => []
+  })
+  const files = vi
+    .spyOn(accounts, 'givenFiles')
+    .mockReturnValue({ folder: given, fileMode: 0o644, folderMode: 0o711 })
+  const path = await writeTerminalMcpLaunchFile('claude', '{}', 'json')
+  expect(files).toHaveBeenCalledWith('launches', join(own, 'mcp-terminal-launch'))
+  expect(path.startsWith(given)).toBe(true)
+  expect(statSync(path).mode & 0o777).toBe(0o644)
+  files.mockRestore()
 })

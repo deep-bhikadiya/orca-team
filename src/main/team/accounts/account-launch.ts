@@ -51,7 +51,8 @@ export const GIVEN_FILES = {
   attachments: join(PEOPLE_CHATS, 'agent-session-attachments'),
   drafts: join(PEOPLE_CHATS, 'drafts'),
   pastes: join(PEOPLE_CHATS, 'pastes'),
-  handoffs: join(PEOPLE_CHATS, 'handoffs')
+  handoffs: join(PEOPLE_CHATS, 'handoffs'),
+  launches: join(PEOPLE_CHATS, 'launches')
 }
 
 /** Where such files go, and the modes for ones that are otherwise private to the server. */
@@ -111,6 +112,15 @@ export async function launchAsPerson(launch: Launch): Promise<Launch> {
   }
   return personLaunch(launch, userDataPath)
 }
+
+/** A tool's path as people reach it, for commands that are typed into a person's shell. */
+export const peopleToolPath = (
+  path: string,
+  userDataPath = process.env.ORCA_USER_DATA_PATH
+): string =>
+  userDataPath && areTeamAccountsEnabled()
+    ? withPublishedTools(path, userDataPath, PEOPLE_TOOLS)
+    : path
 
 export function personLaunch(launch: Launch, userDataPath: string): Launch {
   const uid = launch.env[TEAM_ACCOUNT_ENV]

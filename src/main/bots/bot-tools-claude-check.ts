@@ -116,6 +116,7 @@ export async function claudeBotToolProblems(
   } catch (error) {
     signal?.throwIfAborted()
     if (!claudeManagedSettingsRefuse(error, CLAUDE_MCP_CONFIG_FLAG.option)) {
+      console.warn('[bot-tools] Claude Code could not check the tools', error)
       throw new Error('Claude Code could not check the tools. Check its setup and try again.')
     }
     noteClaudeMcpConfigRefused(true)

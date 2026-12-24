@@ -17,6 +17,7 @@ import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { withClonedRepositoryLink } from './team-clone-link'
+import { withTeamMcpServers } from './team-mcp-servers'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
@@ -259,7 +260,10 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   const filter = LISTS[method.name]
   if (!filter) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary method stays a unary method of the same signature.
-    const created = withTeamProjectCreation(method, member.userId, member.has) as M
+    const created = withTeamMcpServers(
+      withTeamProjectCreation(method, member.userId, member.has),
+      member
+    ) as M
     return { method: withClonedRepositoryLink(created, scope) }
   }
   const handler: RpcMethod['handler'] = async (handlerParams, context) =>

@@ -1,11 +1,7 @@
-// Orca Team: tool servers and remote hosts are set up once for everyone on the server. Orca lets every
-// paired device change them; here members use what is there, and the owner and admins change it.
+// Orca Team: remote hosts, and what MCP servers do for the whole server, are set up once for everyone. Orca
+// lets every paired device change them; here members use what is there, and the owner and admins change it.
+// What members may do with single MCP servers is settled in team-mcp-servers.ts.
 const SHARED_SETUP: ReadonlySet<string> = new Set([
-  'mcpServers.add',
-  'mcpServers.update',
-  'mcpServers.remove',
-  'mcpServers.setAgentEnabled',
-  'mcpServers.setWorkspaces',
   'mcpServers.setSharedProcess',
   'mcpServers.move',
   'mcpServers.copy',
@@ -15,10 +11,6 @@ const SHARED_SETUP: ReadonlySet<string> = new Set([
   // Counts, and restarts, everyone's sessions.
   'mcpServers.sessions.stale',
   'mcpServers.sessions.restart',
-  'mcpServers.signIn.start',
-  'mcpServers.signIn.finish',
-  'mcpServers.signIn.cancel',
-  'mcpServers.signOut',
   'ssh.addTarget',
   'ssh.updateTarget',
   'ssh.removeTarget'

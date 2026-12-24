@@ -10,7 +10,7 @@ import { useSettingsHostLabel } from '../host-scope/use-host-setting'
 import type { McpServerSubPage } from './mcp-server-sub-page'
 import { McpServersPane } from './McpServersPane'
 import { McpServerPage } from './McpServerPage'
-import { McpServersLock } from './McpServersLock'
+import { McpServersLock, McpServersLockNote } from './McpServersLock'
 import { useMcpCapabilityStatus } from './use-mcp-capability-status'
 
 export function McpServersSettings({
@@ -108,5 +108,10 @@ export function McpServersSettings({
       }
     />
   )
-  return <McpServersLock target={target}>{page}</McpServersLock>
+  return (
+    <McpServersLock target={target}>
+      {subPage ? null : <McpServersLockNote />}
+      {page}
+    </McpServersLock>
+  )
 }

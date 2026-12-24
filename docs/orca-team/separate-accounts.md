@@ -110,6 +110,8 @@ Use an agent in a terminal for work that needs one of these. It keeps all of you
 - Other projects, and people's home folders.
 - Your own Claude and Codex settings, memory, skills and MCP servers. What is in the project's folder counts,
   such as its `CLAUDE.md`, `AGENTS.md` and `.claude` folder.
+  The connectors of the Claude account that the server is signed in to are different: every chat and terminal gets
+  them. Disconnect the ones you don't want to share in that account's settings on claude.ai.
 - Your SSH keys, and logins such as `~/.npmrc`. A GitHub remote with an SSH address works all the same.
 - `$GH_TOKEN`: the agent never sees anyone's sign-in. Scripts that need it fail. Cargo's own Git and tools
   like pre-commit only reach public repositories.

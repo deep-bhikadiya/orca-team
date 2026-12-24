@@ -37,6 +37,7 @@ import {
   type McpSignInServer
 } from '../../mcp-servers/McpServerSignInDialog'
 import { showMcpServerChangeToast } from '../../mcp-servers/mcp-server-change-toast'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { useSettingsHostLabel } from '../../host-scope/use-host-setting'
 import { useRepoMcpConfigs } from './use-repo-mcp-configs'
 import { McpConfigFileRow } from './McpConfigFileRow'
@@ -107,6 +108,7 @@ export function McpRepoServersSection({
   const isFolder = isFolderRepo(repo)
   const target = useStableMcpTarget(given)
   const hostName = useSettingsHostLabel(target)
+  const adminsOnly = useTeamAdminsOnlyNote({ target, onServer: true })
   const { list, error, refreshing, refresh } = useMcpServers(target)
   const files = useRepoMcpConfigs(repo)
   const [adding, setAdding] = useState(false)
@@ -222,6 +224,7 @@ export function McpRepoServersSection({
             const needsSignIn = mcpServerNeedsSignIn(server)
             const keyMissing = mcpServerKeyMissing(server)
             const saving = savingIds.has(server.id)
+            const lockedNote = server.memberMayChange ? null : adminsOnly
             const isOn = isMcpWorkspaceOn(server.workspaces, repo.id)
             const isInherited =
               isOn && server.workspaces.later && !server.workspaces.on.includes(repo.id)
@@ -247,7 +250,7 @@ export function McpRepoServersSection({
                     {scopeLabel ? (
                       <span className="text-xs text-muted-foreground">{scopeLabel}</span>
                     ) : null}
-                    {needsSignIn ? (
+                    {lockedNote ? null : needsSignIn ? (
                       <Button
                         variant="secondary"
                         size="pill"
@@ -270,7 +273,8 @@ export function McpRepoServersSection({
                     ) : null}
                     <Switch
                       checked={isOn}
-                      disabled={saving}
+                      title={lockedNote ?? undefined}
+                      disabled={saving || lockedNote !== null}
                       pending={saving ? 'saving' : undefined}
                       aria-label={title}
                       onCheckedChange={(on) => setOn(server, on)}
