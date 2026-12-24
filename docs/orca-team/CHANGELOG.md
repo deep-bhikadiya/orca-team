@@ -1,5 +1,18 @@
 # Orca Team changelog
 
+## v0.1.14
+
+- Fixed, with separate accounts on: automations no longer stop at the agent's question whether it may trust the
+  project's folder. The first time someone uses Claude with **Full access**, Claude still asks that person once to
+  accept it. Run `claude --dangerously-skip-permissions` in a terminal and answer, then the automation goes on.
+- When a run of an automation waits at such a question, the tabs of its earlier runs that wait at one close, so they
+  don't use up the server's memory.
+- An automation with **New run** now says that each run makes a worktree and keeps it. To have finished ones deleted, turn on
+  **Settings > Workspace Cleanup > Delete finished automation workspaces**. The three newest runs, and
+  worktrees with uncommitted or unpushed work, stay.
+- The server's address opens Orca when you are signed in to it in that browser, and the sign-in page only when you aren't.
+- **Open GitHub** on the start page, and the GitHub links in the settings and the help menu, open this repository.
+
 ## v0.1.13
 
 - Fixed: members can clone and create projects again when an owner or admin has opened a folder that holds

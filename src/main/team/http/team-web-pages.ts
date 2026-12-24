@@ -71,7 +71,7 @@ const JOIN_BODY = `
 const SCRIPT = `
 // Signed in already: the address opens Orca. If that sign-in has ended, Orca comes back with 'again'.
 const query = new URLSearchParams(location.search);
-if (document.body.dataset.page === 'sign-in' && !query.has('for') && !query.has('again') &&
+if (document.body.dataset.page === 'sign-in' && !location.search &&
   localStorage.getItem('orca.web.runtimeEnvironment.v1')) {
   location.replace('/web-index.html');
 }
