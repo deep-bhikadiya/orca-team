@@ -135,7 +135,8 @@ test("a terminal belongs to its person until it's shared", async () => {
 
 test('taking a project away counts at once, and giving it back needs no new sign-in', async () => {
   const outcome = (): Promise<string> => readNotes(mia, shared).then(() => 'reads it', String)
-  expect(await outcome()).toBe('reads it')
+  // The server may have only just started: every project stays closed until its folders are ready.
+  await expect.poll(outcome, { timeout: 60_000 }).toBe('reads it')
   await revokeProject(owner, mia, shared.id)
   await expect.poll(outcome).toContain(NOT_YOUR_PROJECT)
   expect(await everythingListed(mia)).not.toContain(shared.name)
