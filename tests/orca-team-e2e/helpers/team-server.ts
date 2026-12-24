@@ -1,6 +1,6 @@
 // A real server in team mode: the built `orcad` on a throwaway profile, or the Docker container that the
 // workflow started. Tests use both in the same way.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -22,6 +22,8 @@ export type TeamServer = {
   /** Runs a command on the server's computer as the server itself. */
   shell: (script: string) => Promise<string>
   restart: () => Promise<void>
+  /** Whether open terminals live on when the server restarts. */
+  keepsTerminals: boolean
   dispose: () => Promise<void>
 }
 
@@ -102,6 +104,7 @@ async function plainServer(): Promise<TeamServer> {
       await run('sh', ['-c', makeRepositoryScript(folder, name)])
       return folder
     },
+    keepsTerminals: true,
     restart: async () => {
       // SIGTERM keeps the terminals running, as an update of a real server does.
       await serve.stop()
@@ -120,7 +123,7 @@ async function plainServer(): Promise<TeamServer> {
   }
 }
 
-function containerServer(container: string): TeamServer {
+async function containerServer(container: string): Promise<TeamServer> {
   const url = process.env.ORCA_TEAM_E2E_URL
   const password = process.env.ORCA_TEAM_E2E_OWNER_PASSWORD
   if (!url || !password) {
@@ -128,6 +131,15 @@ function containerServer(container: string): TeamServer {
   }
   const shell = (script: string): Promise<string> =>
     run('docker', ['exec', '-u', 'orca', '-w', '/', container, 'sh', '-c', script])
+  const script = readFileSync(path.join(__dirname, 'scripted-model.mjs')).toString('base64')
+  /** The model that chats talk to; compose.journey.yaml in the workflow names this port. */
+  const startModel = async (): Promise<void> => {
+    await shell(`echo ${script} | base64 -d > /tmp/scripted-model.mjs`)
+    const start = ['node', '/tmp/scripted-model.mjs', '9911']
+    await run('docker', ['exec', '-d', '-u', 'orca', '-w', '/', container, ...start])
+  }
+  // A second one, for the next test file, finds the port taken and ends.
+  await startModel()
   return {
     url,
     owner: { email: OWNER_EMAIL, password },
@@ -136,11 +148,13 @@ function containerServer(container: string): TeamServer {
       await shell(makeRepositoryScript(`/workspaces/${name}`, name))
       return `/workspaces/${name}`
     },
+    keepsTerminals: false,
     restart: async () => {
       await run('docker', ['restart', container])
       await expect
         .poll(async () => (await answersInTeamMode(url)).setUp, { timeout: 90_000 })
         .toBe(true)
+      await startModel()
     },
     // The workflow owns the container and prints its log.
     dispose: async () => {}
@@ -149,7 +163,7 @@ function containerServer(container: string): TeamServer {
 
 export async function startTeamServer(): Promise<TeamServer> {
   const container = process.env.ORCA_TEAM_E2E_CONTAINER
-  const server = container ? containerServer(container) : await plainServer()
+  const server = await (container ? containerServer(container) : plainServer())
   await expect
     .poll(async () => (await answersInTeamMode(server.url)).teamMode, { timeout: 60_000 })
     .toBe(true)

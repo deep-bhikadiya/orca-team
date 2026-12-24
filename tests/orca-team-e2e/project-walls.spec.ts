@@ -1,11 +1,8 @@
 // What a member may reach over their own connection. It fails when a sync loses the team's server class,
 // its role check or its project check, wherever in Orca those are switched on.
-import { randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { expect, test } from '@stablyai/playwright-test'
-import {
-  createStructuredAgentSessionOperationId,
-  structuredAgentSessionCreateFingerprint
-} from '../../src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import { newChat } from './helpers/team-chat'
 import {
   addProject,
   everythingListed,
@@ -23,7 +20,7 @@ import { openTerminal, runInTerminal, screenOf } from './helpers/team-terminal'
 import { startTeamServer, type TeamServer } from './helpers/team-server'
 
 const NOT_YOUR_PROJECT = 'You do not have access to that project'
-const SOMEONE_ELSES = "someone else's"
+const SOMEONE_ELSES = "another person's session"
 
 let server: TeamServer
 let owner: Person
@@ -51,20 +48,6 @@ test.afterAll(async () => {
   }
   await server?.dispose()
 })
-
-function newChat(project: Project): object {
-  const sessionId = randomUUID()
-  const chat = { worktree: project.worktree, agent: 'claude' as const }
-  return {
-    envelope: {
-      sessionId,
-      clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
-      expectedRuntimeFence: null,
-      payloadFingerprint: structuredAgentSessionCreateFingerprint({ sessionId, ...chat })
-    },
-    ...chat
-  }
-}
 
 test('a member sees and opens only the projects they were given', async () => {
   const forOwner = await everythingListed(owner)
@@ -98,7 +81,9 @@ test('a member can not run the server or the team', async () => {
     ['team.projects.grant', { userId: mia.id, projectId: beta.id, level: 'use' }],
     ['team.providerKeys', null]
   ] as const) {
-    expect(await mia.refusal(method, params), method).toMatch(/admin|can not|can't|cannot/i)
+    expect(await mia.refusal(method, params), method).toMatch(
+      /^Only team admins can|do not have permission|do not have access/
+    )
   }
   // Only a shell on the server may do this, whoever asks.
   await owner.refusal('team.owner.resetPassword', { password: 'a-new-password' })
@@ -110,8 +95,17 @@ test("a terminal belongs to its person until it's shared", async () => {
   expect(await runInTerminal(mia, terminal, 'echo "$GIT_AUTHOR_EMAIL $ORCA_TEAM_USER_ID"')).toBe(
     `${mia.email} ${mia.id}`
   )
+  // Ben sees that there is a tab, but not its title, where agents say what they work on.
+  const title = `invoices-${randomBytes(3).toString('hex')}`
+  const [word, mark] = title.split('-')
+  const setTitle = `printf '\\033]0;%s-%s\\007' ${word} ${mark}; read -r wait`
+  await mia.call('terminal.send', { terminal, text: setTitle, enter: true })
+  await expect.poll(() => everythingListed(mia)).toContain(title)
+  expect(await everythingListed(ben)).not.toContain(title)
+  expect(await ben.call('terminal.list', {})).toMatchObject({ terminals: [] })
+  await mia.call('terminal.send', { terminal, text: 'go on', enter: true })
+
   const send = { terminal, text: 'echo from-ben', enter: true }
-  expect(await everythingListed(ben)).not.toContain(terminal)
   expect(await ben.refusal('terminal.read', { terminal })).toContain(SOMEONE_ELSES)
   expect(await ben.refusal('terminal.send', send)).toContain(SOMEONE_ELSES)
   expect(await ben.refusal('terminal.close', { terminal })).toContain(SOMEONE_ELSES)
@@ -128,12 +122,15 @@ test("a terminal belongs to its person until it's shared", async () => {
     .poll(() => screenOf(ben, terminal).then(() => 'reads it', String))
     .toContain(SOMEONE_ELSES)
 
-  // The server restarts for every update; the terminal lives on and must still be Mia's.
+  // The server restarts for every update; the terminal lives on and must still be Mia's. In Docker it ends
+  // with the container.
   await server.restart()
-  await expect
-    .poll(() => screenOf(mia, terminal).catch(String), { timeout: 60_000 })
-    .toContain('typed')
-  expect(await ben.refusal('terminal.read', { terminal })).toContain(SOMEONE_ELSES)
+  if (server.keepsTerminals) {
+    await expect
+      .poll(() => screenOf(mia, terminal).catch(String), { timeout: 60_000 })
+      .toContain('typed')
+    expect(await ben.refusal('terminal.read', { terminal })).toContain(SOMEONE_ELSES)
+  }
 })
 
 test('taking a project away counts at once, and giving it back needs no new sign-in', async () => {
@@ -149,7 +146,7 @@ test('taking a project away counts at once, and giving it back needs no new sign
 test('a suspended member is out until an admin lets them back in', async () => {
   await owner.call('team.members.setStatus', { userId: ben.id, status: 'suspended' })
   await expect.poll(() => readNotes(ben, beta).then(() => 'reads it', String)).not.toBe('reads it')
-  await expect(signIn(server, ben)).rejects.toThrow(/suspended|email or password/i)
+  await expect(signIn(server, ben)).rejects.toThrow('do not match an active team member')
   await owner.call('team.members.setStatus', { userId: ben.id, status: 'active' })
   const back = await signIn(server, ben)
   await expectReadsNotes(back, beta)

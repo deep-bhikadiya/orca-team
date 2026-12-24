@@ -1,0 +1,144 @@
+// With separate accounts, the operating system itself keeps people and projects apart. These tests need the
+// Docker image: its account helper, folder rights and own view don't exist in a plain server.
+import { randomBytes } from 'node:crypto'
+import { expect, test } from '@stablyai/playwright-test'
+import { newChat, readChat, say, startChat } from './helpers/team-chat'
+import {
+  addProject,
+  grantProject,
+  joinTeam,
+  revokeProject,
+  signInOwner,
+  type Person,
+  type Project
+} from './helpers/team-people'
+import { openTerminal, runInTerminal } from './helpers/team-terminal'
+import { secretOf, startTeamServer, type TeamServer } from './helpers/team-server'
+
+const PERSON_ACCOUNT = /^2[01]\d{3}$/
+const PROJECT_ACCOUNT = /^3[01]\d{3}$/
+
+let server: TeamServer
+let owner: Person
+let mia: Person
+let ben: Person
+let sam: Person
+let alpha: Project
+let beta: Project
+let shared: Project
+
+test.describe.configure({ mode: 'serial' })
+test.describe('@accounts', () => {
+  test.beforeAll(async () => {
+    server = await startTeamServer()
+    owner = await signInOwner(server)
+    mia = await joinTeam(server, owner, 'Mia')
+    ben = await joinTeam(server, owner, 'Ben')
+    sam = await joinTeam(server, owner, 'Sam')
+    alpha = await addProject(server, owner, 'alpha', [mia])
+    beta = await addProject(server, owner, 'beta', [ben])
+    shared = await addProject(server, owner, 'shared', [mia, ben])
+  })
+
+  test.afterAll(async () => {
+    for (const person of [owner, mia, ben, sam]) {
+      person?.close()
+    }
+    await server?.dispose()
+  })
+
+  test("a member's terminal runs as them and reaches only their projects", async () => {
+    const terminal = await openTerminal(mia, alpha)
+    const bens = await openTerminal(ben, beta)
+    const miasAccount = await runInTerminal(mia, terminal, 'id -u')
+    const bensAccount = await runInTerminal(ben, bens, 'id -u')
+    expect(miasAccount).toMatch(PERSON_ACCOUNT)
+    expect(bensAccount).toMatch(PERSON_ACCOUNT)
+    expect(miasAccount).not.toBe(bensAccount)
+
+    expect(await runInTerminal(mia, terminal, 'cat notes.txt')).toBe(secretOf(alpha.name))
+    expect(await runInTerminal(mia, terminal, 'echo x > made.txt && git status --short')).toContain(
+      'made.txt'
+    )
+    for (const closed of [
+      `cat ${beta.folder}/notes.txt`,
+      `ls /home/orca/people/${bensAccount}`,
+      'ls /data/profile',
+      'cat /data/profile/orca-team/team.db'
+    ]) {
+      expect(await runInTerminal(mia, terminal, `${closed} && echo OPENED`), closed).toMatch(
+        /No such file|denied/
+      )
+    }
+    // In a view of her own the other project isn't there at all.
+    expect(await runInTerminal(mia, terminal, 'ls /workspaces')).not.toContain(beta.name)
+  })
+
+  test("Orca's own Git and search run under the project's account", async () => {
+    const terminal = await openTerminal(mia, alpha)
+    // A hook is a program a member wrote, and a link is a folder a member chose.
+    await runInTerminal(
+      mia,
+      terminal,
+      `printf '#!/bin/sh\\nid -u > "$PWD/who.txt"\\n' > .git/hooks/post-commit && chmod +x .git/hooks/post-commit`
+    )
+    await runInTerminal(mia, terminal, `ln -s ${beta.folder} other`)
+    await mia.call('git.bulkStage', { worktree: alpha.worktree, filePaths: ['made.txt'] })
+    await mia.call('git.commit', { worktree: alpha.worktree, message: 'from the app' })
+    expect(await runInTerminal(mia, terminal, 'cat who.txt')).toMatch(PROJECT_ACCOUNT)
+
+    const search = { worktree: alpha.worktree, query: 'secret of' }
+    const found = JSON.stringify(await mia.call('files.search', search))
+    expect(found).toContain(alpha.name)
+    expect(found).not.toContain(beta.name)
+  })
+
+  test('a chat works as its project, for everyone who has it, and names who wrote', async () => {
+    const chat = await startChat(mia, shared)
+    const mark = randomBytes(4).toString('hex')
+    const started = await say(mia, chat, `RUN: echo uid-${mark}-$(id -u)`, /^DONE uid-\w+-\d{5}/)
+    const account = started.map((text) => /^DONE uid-\w+-(\d{5})/.exec(text)?.[1]).find(Boolean)
+    expect(account).toMatch(PROJECT_ACCOUNT)
+
+    // The scripted model repeats what it was sent: the agent is told who wrote the prompt.
+    const told = new RegExp(`^DONE [^]*written by "Ben[^]*hello ${mark}`)
+    // In the chat itself the prompt stays as he typed it.
+    expect(await say(ben, chat, `hello ${mark}`, told)).toContain(`hello ${mark}`)
+
+    await say(ben, chat, `RUN: cat ${alpha.folder}/notes.txt`, /^DONE [^]*(No such file|denied)/)
+    await say(mia, chat, 'RUN: echo "token=[$GH_TOKEN$GITHUB_TOKEN]"', /^DONE token=\[\]/)
+
+    await expect(readChat(sam, chat)).rejects.toThrow(/access to that project/)
+    expect(await sam.refusal('agentSession.create', newChat(shared))).toContain('that project')
+  })
+
+  test('taking a project away ends what the person still runs in it', async () => {
+    const terminal = await openTerminal(ben, shared)
+    const seconds = `4${Math.floor(Math.random() * 9000) + 1000}`
+    await ben.call('terminal.send', { terminal, text: `sleep ${seconds}`, enter: true })
+    const running = (): Promise<string> => server.shell(`pgrep -fc 'sleep ${seconds}' || true`)
+    const runs = async (): Promise<boolean> => Number(await running()) > 1
+    await expect.poll(runs).toBe(true)
+    await revokeProject(owner, ben, shared.id)
+    await expect.poll(runs).toBe(false)
+    const elsewhere = await openTerminal(ben, beta)
+    expect(await runInTerminal(ben, elsewhere, `cat ${shared.folder}/notes.txt`)).toMatch(
+      /No such file|denied/
+    )
+    await grantProject(owner, ben, shared.id)
+  })
+
+  test('all of it still holds after the server restarts', async () => {
+    await server.restart()
+    await expect
+      .poll(() => openTerminal(mia, alpha).then(() => 'opened', String), { timeout: 60_000 })
+      .toBe('opened')
+    const terminal = await openTerminal(mia, alpha)
+    expect(await runInTerminal(mia, terminal, 'id -u')).toMatch(PERSON_ACCOUNT)
+    expect(await runInTerminal(mia, terminal, `cat ${beta.folder}/notes.txt`)).toMatch(
+      /No such file|denied/
+    )
+    const chat = await startChat(ben, shared)
+    await say(ben, chat, 'RUN: echo again-$(id -u)', /^DONE again-3[01]\d{3}/)
+  })
+})
