@@ -6,8 +6,6 @@ name: orca-team journeys
 
 on:
   pull_request:
-  push:
-    branches: ['orca-team/journeys-trial*']
   workflow_dispatch:
 
 permissions:
