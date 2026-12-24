@@ -49,6 +49,8 @@ async function teamOfTwo(server: RunningServer) {
   const garden = await add('garden')
   await add('cellar')
   await olivia.call('team.projects.grant', { userId: mia.user.id, projectId: garden, level: 'use' })
+  // A new project ends Mia's open connections, so that her app comes back with it. That can cut off a call.
+  await vi.waitFor(async () => expect(await projectsOf(mia)).toEqual(['garden']), 10_000)
   return { olivia, mia }
 }
 

@@ -44,10 +44,11 @@ it(
     ]
 
     await mia.call('ui.set', { sidebarWidth: 400, workspaceStatuses: board })
-    // A change that also trusts a project's scripts takes another way through the server.
-    await mia.call('ui.set', { rightSidebarWidth: 450, trustedOrcaHooks: {} })
+    await mia.call('ui.set', { rightSidebarWidth: 450 })
     await mia.call('ui.recordFeatureInteraction', 'tasks')
-    await sam.call('ui.set', { sidebarWidth: 320, rightSidebarWidth: 420 })
+    await sam.call('ui.set', { sidebarWidth: 320 })
+    // A change that also trusts a project's scripts, as an admin may, takes another way through the server.
+    await sam.call('ui.set', { rightSidebarWidth: 420, trustedOrcaHooks: {} })
 
     const labels = ['Seeds', 'Harvested']
     expect({ owner: await viewOf(owner), mia: await viewOf(mia), sam: await viewOf(sam) }).toEqual({

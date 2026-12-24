@@ -8,6 +8,7 @@ import {
   EVERY_METHOD,
   alwaysChecked,
   isAdminOnly,
+  miasOwnCall,
   signMiaIn,
   signOut,
   textFields,
@@ -258,7 +259,7 @@ describe('calls that make or open a project', () => {
         !opensFolders(name) &&
         !isAdminOnly(method)
       ) {
-        const unchecked = await uncheckedFields(method)
+        const unchecked = await uncheckedFields(method, (await miasOwnCall(method)) ?? {})
         const checked = fields.filter((field) => !unchecked.includes(field) && !isFolder(field))
         // One that has to name its project or session is about that one.
         unknown.push(...(alwaysChecked(params, new Set(checked)) ? [] : [name]))
