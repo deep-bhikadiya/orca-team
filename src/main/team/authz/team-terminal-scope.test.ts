@@ -105,8 +105,8 @@ describe('team terminal scope', () => {
     const runtime = {
       listTerminals: async () => ({
         terminals: [
-          { handle: 'mine', tabId: 'a', leafId: '1' },
-          { handle: 'theirs', tabId: 'b', leafId: '2' }
+          { handle: 'mine', tabId: 'a', leafId: '1', worktreeId: 'folder:my-notes' },
+          { handle: 'theirs', tabId: 'b', leafId: '2', worktreeId: 'folder:our-notes' }
         ]
       })
     } as unknown as OrcaRuntimeService
@@ -125,5 +125,8 @@ describe('team terminal scope', () => {
     expect(await layout({ type: 'renameTab', tabId: 'b' })).toBe(false)
     expect(await ends('session.tabs.close', { worktree: 'w', tabId: 'b' })).toBe(true)
     expect(await ends('terminal.closeAll', { worktree: 'w' })).toBe(true)
+    const deleting = (id: string) => ends('folderWorkspace.delete', { folderWorkspaceId: id })
+    expect(await deleting('our-notes')).toBe(true)
+    expect(await deleting('my-notes')).toBe(false)
   })
 })

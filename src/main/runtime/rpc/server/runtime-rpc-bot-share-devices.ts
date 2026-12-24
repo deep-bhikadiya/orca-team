@@ -1,6 +1,7 @@
 import type { RpcRequest } from '../core'
 import type { DeviceEntry } from './pairing/device-entry'
-import { denyTeamPhone } from '../../../team/authz/team-phone-gate'
+import type { Bot } from '../../../../shared/bot-types'
+import { denyTeamPhone, maySeeSharedAgents } from '../../../team/authz/team-phone-gate'
 import type { BotShareDevice, BotShareDeviceStore } from './pairing/bot-share-device-store'
 import { botShareCallerScopeOf, callerScopeOf } from './pairing/device-principal'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
@@ -23,6 +24,11 @@ export class RuntimeRpcBotShareDevices extends RuntimeRpcMobileDevices {
       reply(JSON.stringify(this.buildError(id, 'forbidden', refusal)))
     }
     return refusal !== null
+  }
+
+  /** The agents whose people's workspaces a paired computer may open: none for a team member's. */
+  protected sharedAgentsFor(device: DeviceEntry): Bot[] {
+    return maySeeSharedAgents(device) ? this.runtime.bots.list() : []
   }
 
   /** Ends a shared bot's teammate devices (one teammate's with `accountId`), each with the phones

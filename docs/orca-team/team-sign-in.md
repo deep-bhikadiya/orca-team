@@ -137,8 +137,9 @@ Devices paired the old way (`orca pair`, or the desktop's Remote Orca Servers pa
 are not linked to anyone and keep full owner access. That is the bootstrap and recovery path, so
 keep pairing links to yourself.
 
-SSH hosts are set up once for everyone on the server. Members see and use them; only the owner and
-admins add, change or remove them.
+SSH hosts, and the server's Orca and Google accounts, are set up once for everyone on the server. Members use
+what is there; only the owner and admins add, change or remove them. Only they can also clean up workspaces and old
+chats of every project at once, and start work on another server that this one is paired with.
 
 ### MCP servers
 
@@ -204,7 +205,8 @@ boundary then, not an OS one.
 
 Each terminal, with the agent in it, belongs to the person who started it, and stays theirs across server
 restarts. Other members see the tab with that person's name, but can't read, type in or close it, and see
-neither what it is working on nor whether it needs an answer. The owner and admins can use every session.
+neither what it is working on nor whether it needs an answer. A workspace or project that has another person's
+session in it can't be deleted or put to sleep by a member either. The owner and admins can use every session.
 
 An admin can share a session: right-click its tab, choose **Share with a Teammate…** and pick **Can
 view** or **Can type** for each member. Members need the project first (Settings › Team). **No access**

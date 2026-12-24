@@ -18,7 +18,11 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 
 type Rule = {
   /** Why the member may not make this call. */
-  refuses?: (params: Row, runtime: OrcaRuntimeService, member: SessionReach) => string | undefined
+  refuses?: (
+    params: Row,
+    runtime: OrcaRuntimeService,
+    member: SessionReach
+  ) => string | undefined | Promise<string | undefined>
   /** The part of the answer that is about their projects. */
   keeps?: (result: Row, runtime: OrcaRuntimeService, member: SessionReach) => unknown
 }
@@ -129,6 +133,15 @@ const WORKSPACE_ROWS: Rule = {
   keeps: (result, _runtime, member) => withoutOtherProjects(result, member)
 }
 
+const isTheirPort = ({ owner }: Row, member: SessionReach): boolean =>
+  isRow(owner) && member.has(projectOf(text(owner.worktreeId)))
+const PORTS: Rule = {
+  keeps: (result, _runtime, member) => ({
+    ...result,
+    ports: rows(result.ports).filter((port) => !isRow(port.owner) || isTheirPort(port, member))
+  })
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   'webhooks.list': {
     keeps: (result, runtime, member) => ({
@@ -172,16 +185,33 @@ const RULES: Readonly<Record<string, Rule>> = {
   'workspaceCleanup.report': WORKSPACE_ROWS,
   // The app asks this on its own to offer deleting them, which is for the owner and admins.
   'workspaceCleanup.oldOrcaChats': { keeps: () => null },
-  'workspacePorts.scan': {
-    keeps: (result, _runtime, member) => ({
-      ...result,
-      ports: rows(result.ports).filter(
-        ({ owner }) => !isRow(owner) || member.has(projectOf(text(owner.worktreeId)))
+  // Its workspace only says on which computer to look, and there it looks at every project.
+  'workspacePorts.scan': PORTS,
+  'workspacePorts.scanHost': PORTS,
+  'workspacePorts.killHost': {
+    refuses: async ({ worktree, pid, port }, runtime, member) => {
+      const { ports } = await runtime.scanWorkspacePortsOnHost(String(worktree))
+      return ports.some(
+        (found) => found.pid === pid && found.port === port && isTheirPort(row(found), member)
       )
-    })
+        ? undefined
+        : NOT_YOURS
+    }
   },
   'workspacePorts.kill': {
     refuses: ({ repoId }) => (repoId ? undefined : 'Name the project whose port to stop.')
+  },
+  // The chats an update would stop, by title.
+  'updater.restartImpact': {
+    keeps: (result, _runtime, member) => ({
+      ...result,
+      chats: rows(result.chats).filter(({ worktreeId }) => member.has(projectOf(text(worktreeId))))
+    })
+  },
+  // Which set-up scripts may run without asking, in every project. The call made for that is an admin's.
+  'ui.set': {
+    refuses: ({ trustedOrcaHooks }) =>
+      trustedOrcaHooks === undefined ? undefined : 'Only team admins can approve set-up scripts.'
   },
   'agent.launch': REUSES_TERMINAL,
   'agent.launchReplay': REUSES_TERMINAL,
@@ -231,7 +261,7 @@ export function withServerWideCalls<M extends RpcMethod | RpcStreamingMethod>(
   }
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     const { runtime } = context
-    const refusal = rule.refuses?.(row(params), runtime, member)
+    const refusal = await rule.refuses?.(row(params), runtime, member)
     if (refusal) {
       throw new TeamAdminError('forbidden', refusal)
     }

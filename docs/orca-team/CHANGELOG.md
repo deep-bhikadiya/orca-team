@@ -12,6 +12,16 @@
   worktrees with uncommitted or unpushed work, stay.
 - The server's address opens Orca when you are signed in to it in that browser, and the sign-in page only when you aren't.
 - **Open GitHub** on the start page, and the GitHub links in the settings and the help menu, open this repository.
+- Only the owner and admins can now sign the server in to Orca or Google, clean up workspaces and old chats of every
+  project at once, and start work on another server that this one is paired with.
+- Settings now show members which bot, session history and agent launch settings only team admins can change.
+- Lists of skills, runs of automations and ports, the disk space report, the chats an update would stop and rewinding a
+  chat keep to the member's own projects.
+- A member can't delete a workspace or project while a teammate has a private terminal in it. The owner and admins can.
+- Only the owner and admins can approve set-up scripts that run without asking.
+- Fixed, with separate accounts on: writing a commit message or a pull request text failed with some agents, because
+  the agent couldn't open the file with its instructions.
+- Fixed: the line that tells OpenCode who wrote a prompt no longer shows in the titles and the search of its sessions.
 
 ## v0.1.13
 

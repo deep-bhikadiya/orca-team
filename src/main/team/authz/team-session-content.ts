@@ -97,6 +97,19 @@ function automationProject(automation: Parameters<typeof getAutomationRunRepoId>
   return getAutomationRunRepoId(automation)
 }
 
+/** A run says which project it was for; an older one is its automation's, or its workspace's once that is gone. */
+function projectOfRun(run: Row, runtime: SessionRuntime): string | undefined {
+  const context = isRow(run.runContext) ? text(run.runContext.repoId) : undefined
+  if (context) {
+    return context
+  }
+  try {
+    return automationProject(runtime.showAutomation(String(run.automationId)))
+  } catch {
+    return projectOfWorktree(text(run.workspaceId))
+  }
+}
+
 /** Drops rows about other projects' workspaces from a storage or cleanup result, however deep. */
 export function withoutOtherProjects(value: unknown, member: Pick<SessionReach, 'has'>): unknown {
   if (Array.isArray(value)) {
@@ -167,6 +180,9 @@ const NARROWED: Readonly<Record<string, Narrow>> = {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own rows; the helper reads optional fields.
       member.has(automationProject(row as Parameters<typeof automationProject>[0]))
     ),
+  // Without an automation it lists the runs of every one, with what their agents wrote.
+  'automation.runs': (result, runtime, member) =>
+    keep(result, 'runs', (run) => isRow(run) && member.has(projectOfRun(run, runtime))),
   'notifications.getMissedSince': (result, runtime, member) =>
     keep(result, 'notifications', (event) => notice(event, runtime, member)),
   'notifications.subscribe': (event, runtime, member) =>

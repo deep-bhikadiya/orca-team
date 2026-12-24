@@ -82,7 +82,17 @@ function serverOf() {
         { port: 5432 }
       ]
     }),
-    killWorkspacePort: doing('stop port')
+    scanWorkspacePortsOnHost: async () => ({
+      ports: [
+        { pid: 3, port: 3000, owner: { worktreeId: LOGIN } },
+        { pid: 4, port: 4000, owner: { worktreeId: BILLING } }
+      ]
+    }),
+    killWorkspacePort: doing('stop port'),
+    killWorkspacePortOnHost: doing('stop port'),
+    getUIState: () => ({}),
+    updateUIState: doing('save'),
+    updateUIStateWithHookTrust: doing('approve')
   }
 }
 
@@ -99,7 +109,14 @@ const PREPARED: Record<string, unknown> = {
       { worktreeId: BILLING, repoId: 'billing' }
     ]
   },
-  'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } }
+  'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
+  'updater.restartImpact': {
+    chats: [
+      { title: 'Fix the login', worktreeId: LOGIN },
+      { title: 'Raise the prices', worktreeId: BILLING }
+    ],
+    terminalPtyIds: []
+  }
 }
 
 let dispatcher: RpcDispatcher
@@ -186,6 +203,35 @@ it('a member stops a port only by naming the project it is in', async () => {
   expect(done).toEqual(['stop port {"repoId":"login","pid":7,"port":3000}'])
 })
 
+it('a member stops a port of a workspace only when it is of their own project', async () => {
+  // The workspace only says on which computer to look.
+  const stop = (pid: number, port: number) =>
+    mia('workspacePorts.killHost', {
+      worktree: `id:${LOGIN}`,
+      executionHostId: 'local',
+      pid,
+      port
+    })
+  expect(await stop(4, 4000)).toBe(NOT_HERS)
+  // The number is hers, the program is not.
+  expect(await stop(4, 3000)).toBe(NOT_HERS)
+  expect(done).toEqual([])
+  await stop(3, 3000)
+  expect(done).toHaveLength(1)
+})
+
+it('only the owner and admins approve set-up scripts that may run without asking', async () => {
+  const trustedOrcaHooks = { billing: { all: { approvedAt: 1 } } }
+  expect(await mia('ui.set', { trustedOrcaHooks })).toBe(
+    'Only team admins can approve set-up scripts.'
+  )
+  expect(await mia('ui.set', { trustedOrcaHooks: {} })).toContain('Only team admins')
+  expect(done).toEqual([])
+  await mia('ui.set', { sidebarWidth: 300 })
+  await call('sam', 'ui.set', { trustedOrcaHooks })
+  expect(done).toEqual(['save {"sidebarWidth":300}', expect.stringContaining('approve ')])
+})
+
 it.each([
   [
     'worktree.lineageList',
@@ -202,6 +248,16 @@ it.each([
     'workspacePorts.scan',
     {},
     { ports: [{ port: 3000, owner: { worktreeId: LOGIN } }, { port: 5432 }] }
+  ],
+  [
+    'workspacePorts.scanHost',
+    { worktree: `id:${LOGIN}` },
+    { ports: [{ pid: 3, port: 3000, owner: { worktreeId: LOGIN } }] }
+  ],
+  [
+    'updater.restartImpact',
+    undefined,
+    { chats: [{ title: 'Fix the login', worktreeId: LOGIN }], terminalPtyIds: [] }
   ],
   [
     'workspaceCleanup.report',

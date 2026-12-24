@@ -14,6 +14,7 @@ import { choicesOf } from './team-method-census.test-support'
 import { terminalsEndedBy } from './team-terminal-scope'
 
 const WORKSPACE = 'shop::/work/shop'
+const EMPTY_WORKSPACE = 'shop::/work/shop-fix'
 const OTHER_PROJECT = 'payroll::/work/payroll'
 const TABS = {
   mia: '11111111-1111-4111-8111-111111111111',
@@ -44,13 +45,15 @@ beforeEach(() => {
       const owner = owners.find((name) => pane === paneOf(name))
       return owner ? `term_${owner}` : null
     },
-    listTerminals: async () => ({
-      terminals: owners.map((name) => ({
-        handle: `term_${name}`,
-        tabId: TABS[name],
-        leafId: LEAF,
-        worktreeId: WORKSPACE
-      }))
+    listTerminals: async (selector?: string) => ({
+      terminals: owners
+        .map((name) => ({
+          handle: `term_${name}`,
+          tabId: TABS[name],
+          leafId: LEAF,
+          worktreeId: WORKSPACE
+        }))
+        .filter(({ worktreeId }) => !selector || selector === `id:${worktreeId}`)
     }),
     resolveTerminalPane: (pane: string) => ({
       handle: 'term_1',
@@ -157,6 +160,24 @@ it.each<[string, string, (owner: Owner) => object]>([
   expect(await call('mia', method, on('mia'))).toBe('done')
   expect(await call('sam', method, on('ben'))).toBe('done')
   expect(done).toEqual([method, method])
+})
+
+it('a member can not delete a workspace or project that a colleague has a terminal in', async () => {
+  const theirs = "This is another person's session. Ask a team admin for access."
+  const inside = [{ path: '/work/shop', head: 'a1', branch: 'main' }]
+  const workspace = { worktree: `id:${WORKSPACE}`, force: true }
+  expect(await call('mia', 'worktree.rm', workspace)).toBe(theirs)
+  expect(
+    await call('mia', 'worktree.rm', {
+      worktree: `id:${EMPTY_WORKSPACE}`,
+      approvedNestedWorktrees: inside
+    })
+  ).toBe(theirs)
+  expect(await call('mia', 'repo.rm', { repo: 'id:shop' })).toBe(theirs)
+  expect(done).toEqual([])
+  expect(await call('mia', 'worktree.rm', { worktree: `id:${EMPTY_WORKSPACE}` })).toBe('done')
+  expect(await call('sam', 'worktree.rm', workspace)).toBe('done')
+  expect(await call('sam', 'repo.rm', { repo: 'id:shop' })).toBe('done')
 })
 
 it('a member can not find a pane of a project they do not have, nor move a tab there', async () => {
