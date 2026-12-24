@@ -1,5 +1,18 @@
 # Orca Team changelog
 
+## v0.1.13
+
+- Fixed: members can clone and create projects again when an owner or admin has opened a folder that holds
+  everyone's projects, such as `/home/orca/orca/projects`, as a project. Before, Orca said the folder was inside
+  another project.
+- Cloning a repository whose folder name is taken now offers another name to members too, also when the
+  project that has it isn't theirs.
+- Fixed, with separate accounts on: creating a new Git project in the folder for projects could fail with
+  "Failed to initialize git repository".
+- Fixed, with separate accounts on: a person who deleted their own home or temporary folder couldn't open a
+  terminal any more. Orca now sets both up again before a terminal or chat starts. It can't bring back the files that
+  were in them.
+
 ## v0.1.12
 
 **Members' terminals can now hide everything that isn't theirs.** With separate accounts on, add

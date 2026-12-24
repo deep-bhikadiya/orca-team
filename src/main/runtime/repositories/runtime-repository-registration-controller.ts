@@ -24,6 +24,7 @@ import {
 import type { RepoCreateFailure } from '../../../shared/repository/creation/repo-create-failure-copy'
 import { getDefaultCreateProjectParent } from './default-create-project-parent'
 import { withoutWin32Namespace } from './win32-namespaced-project-path'
+import { newProjectFolderMode } from '../../team/accounts/account-launch'
 
 type RuntimeRepositoryRegistrationDependencies = {
   getStore: () => RuntimeStore | null
@@ -224,7 +225,7 @@ export class RuntimeRepositoryRegistrationController {
           return repoCreateFailure('targetNotEmpty', { name: trimmedName })
         }
       } else {
-        await mkdir(targetPath, { recursive: false })
+        await mkdir(targetPath, { recursive: false, mode: newProjectFolderMode() })
         createdDir = true
       }
     } catch (error) {

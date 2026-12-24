@@ -11,6 +11,7 @@ describe('projects a member creates', () => {
   let repos: { id: string; path: string }[]
   let mine: Set<string>
   let granted: string[]
+  let usual: string
   let kept: { path: string; hadAccess: string[] }[] | undefined
 
   beforeEach(async () => {
@@ -25,6 +26,7 @@ describe('projects a member creates', () => {
     ]
     mine = new Set(['mine'])
     granted = []
+    usual = root
     kept = undefined
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the grant is reached.
     setTeamRuntime({
@@ -46,11 +48,22 @@ describe('projects a member creates', () => {
   /** Runs a call the way Orca would: a path already registered answers with that project. */
   function call(
     name: string,
-    params: { path: string; parentPath?: string; folderPath?: string }
+    params: {
+      path: string
+      parentPath?: string
+      folderPath?: string
+      name?: string
+      url?: string
+      destination?: string
+      folderName?: string
+    }
   ): Promise<unknown> {
     const method = {
       name,
-      handler: async ({ path }: { path: string }) => {
+      handler: async ({ path, folderName = 'secret' }: { path: string; folderName?: string }) => {
+        if (name === 'repo.checkCloneTarget') {
+          return { target: { status: 'free', folderName } }
+        }
         const known = repos.find((repo) => repo.path === path)
         const repo = known ?? { id: `new:${basename(path)}`, path }
         if (!known) {
@@ -63,7 +76,7 @@ describe('projects a member creates', () => {
       listRepos: () => repos,
       listFolderWorkspaces: () => [],
       listProjectGroups: () => [],
-      getDefaultCreateProjectParent: () => root,
+      getDefaultCreateProjectParent: () => usual,
       listManagedWorktrees: async () => ({
         worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
       })
@@ -123,12 +136,51 @@ describe('projects a member creates', () => {
       ['repo.create', { path: '', parentPath: join(root, 'mine/sub') }],
       ['repo.create', { path: '', parentPath: ` ${join(root, 'mine')}` }]
     ] as const) {
-      await expect(call(name, params)).rejects.toThrow('inside another project')
+      await expect(call(name, params)).rejects.toThrow('in or around another project')
     }
     expect(repos).toHaveLength(3)
     await call('repo.add', { path: join(root, 'mine') })
     await call('repo.create', { path: join(root, 'fresh'), parentPath: root })
     expect(granted).toEqual(['new:fresh'])
+  })
+
+  it("still makes projects in the place for them when that is someone's project too", async () => {
+    kept = []
+    for (const [id, path] of [
+      ['places', '/home/orca/orca/projects'],
+      ['home', '/home/orca'],
+      ['theirs', '/home/orca/orca/projects/theirs']
+    ] as const) {
+      repos.push({ id, path })
+    }
+    usual = '/home/orca/orca/projects'
+    await call('repo.create', { path: `${usual}/new`, parentPath: usual, name: 'new' })
+    expect(granted).toEqual(['new:new'])
+    await expect(
+      call('repo.create', { path: '', parentPath: `${usual}/theirs`, name: 'new' })
+    ).rejects.toThrow('in or around another project')
+  })
+
+  it("treats the name of a project they can't see as taken, and offers another", async () => {
+    const url = 'https://git.example.com/team/secret.git'
+    const clone = { path: '', url, destination: root }
+    for (const [name, params] of [
+      ['repo.clone', clone],
+      ['repo.create', { path: '', parentPath: root, name: 'secret' }]
+    ] as const) {
+      await expect(call(name, params)).rejects.toThrow('A folder with that name is already there')
+    }
+    expect(granted).toEqual([])
+    expect(await call('repo.checkCloneTarget', clone)).toEqual({
+      target: {
+        status: 'taken',
+        folderName: 'secret',
+        reason: 'not-empty',
+        suggestedFolderName: 'secret-2'
+      }
+    })
+    await call('repo.clone', { ...clone, path: join(root, 'secret-2'), folderName: 'secret-2' })
+    expect(granted).toEqual(['new:secret-2'])
   })
 
   it("gives a removed project's folder only to people who had it", async () => {
@@ -137,7 +189,7 @@ describe('projects a member creates', () => {
       { path: join(root, 'secret-worktree'), hadAccess: [] }
     ]
     await expect(call('repo.add', { path: join(root, 'free') })).rejects.toThrow(
-      'inside another project'
+      'in or around another project'
     )
     kept[0]!.hadAccess.push('user')
     await call('repo.add', { path: join(root, 'free') })

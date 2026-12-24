@@ -40,6 +40,11 @@ export async function makeProjectTemp(prefix: string): Promise<string> {
   return folder
 }
 
+/** The folder for everyone's projects hands its access list down, and Git refuses to start in a folder that
+ *  others could write in. A new project's opens to its people once it is one. */
+export const newProjectFolderMode = (): number | undefined =>
+  areTeamAccountsEnabled() ? 0o755 : undefined
+
 /** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
  *  name, so only whoever is told a file's name can open it. */
 export const GIVEN_FILES = {

@@ -36,6 +36,10 @@ const inside = (outer: string, path: string): boolean =>
 const overlap = (one: string, other: string): boolean =>
   isPathInsideOrEqual(one, other) || isPathInsideOrEqual(other, one)
 
+/** A folder that a place for everyone's projects is in. Added as a project it opens to nobody. */
+export const holdsPlaces = (path: string, places: readonly string[]): boolean =>
+  places.some((place) => isPathInsideOrEqual(path, place))
+
 /** `folders`, `roots` and `shelves` are real paths. One gate per outermost folder: whatever is in it
  *  follows it. A folder around a root or a shelf never opens, so adding it as a project closes nothing.
  *  `kept` are the folders that had an account before; a stray worktree doesn't get those either. */
@@ -46,8 +50,7 @@ export function planTeamFolders<F extends TeamProjectFolder>(
   kept: readonly { path: string; account: number }[] = []
 ): TeamFolderPlan<F> {
   const places = [...roots, ...shelves]
-  const holdsProjects = ({ path }: TeamProjectFolder): boolean =>
-    places.some((place) => isPathInsideOrEqual(path, place))
+  const holdsProjects = ({ path }: TeamProjectFolder): boolean => holdsPlaces(path, places)
   const own = added.filter((folder) => folder.own && !holdsProjects(folder))
   const isStray = ({ project, path, account }: TeamProjectFolder): boolean =>
     !own.some((folder) => folder.project === project && isPathInsideOrEqual(folder.path, path)) &&

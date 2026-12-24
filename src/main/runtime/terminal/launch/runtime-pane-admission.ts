@@ -26,6 +26,7 @@ import {
 import { TERMINAL_PANE_CLOSED } from '../../../../shared/workspace-layout/closed-pane-spawn-refusal'
 import { noteCallerOpenedTerminal } from '../../rpc/server/pairing/paired-terminal-creators'
 import { readyTeamFolder } from '../../../team/accounts/ready-folder'
+import { repairHome } from '../../../team/accounts/home-repair'
 import { withTeamAttribution } from '../../../team/attribution/team-attribution'
 import { tabListOfPty } from '../../session-tabs/person/person-workspace-target'
 
@@ -214,9 +215,11 @@ export async function spawnInAdmittedPane(
     const looked = afterAdmission ? await afterAdmission() : undefined
     const spawn = looked ? { ...spawnArgs, ...looked } : spawnArgs
     await readyTeamFolder(spawn.connectionId ? undefined : spawn.cwd)
+    const attributed = withTeamAttribution(spawn)
+    await repairHome(spawn.connectionId ? undefined : attributed.env)
     noteCallerOpenedTerminal(spawnArgs.preAllocatedHandle)
     // SAFETY: Callers require spawn; a lost capability during admission keeps the original failure.
-    return controller.spawn!(withTeamAttribution(spawn))
+    return controller.spawn!(attributed)
   }
   // A paired client can open the temporary pane as soon as admission publishes it.
   const { worktreeId, tabId, leafId } = args
