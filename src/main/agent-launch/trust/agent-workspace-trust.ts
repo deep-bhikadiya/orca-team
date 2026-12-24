@@ -14,6 +14,7 @@ import {
 } from '../../../shared/shell/launch/environment-overlay'
 import { applyWorkspaceTrustOnThisHost, launchedAgentHome } from './execution-host-workspace-trust'
 import { getLocalCodexTrustConfigFiles } from '../../codex/configuration/homes/codex-home-paths'
+import { trustFolderAsPerson } from '../../team/accounts/person-folder-trust'
 import { getCachedWslHome } from '../../wsl/discovery/wsl-home-cache'
 
 export type AgentTrustLaunchContext = {
@@ -89,6 +90,9 @@ export async function applyAgentWorkspaceTrust(
   if (context.connectionId) {
     // Forward to the SSH relay so trust is written on the agent’s host.
     return { agentWorkspaceTrust: { workspacePath } }
+  }
+  if (await trustFolderAsPerson(preset, workspacePath, context.env)) {
+    return {}
   }
   // The other writers target local homes, which WSL agents do not read.
   if (preset !== 'claude' && isWslLaunch(workspacePath, context)) {
