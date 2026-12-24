@@ -121,6 +121,10 @@ export function createStructuredAgentSessionRewindCheckpoints(
     if (signal?.aborted) {
       return false
     }
+    // Every restore asks this first, with the folder it is about to change.
+    if (!(await isInChatsProject(excludingSessionId, cwd))) {
+      return true
+    }
     const { deps, sessions, conversationDelivery, runtimeState, clientDelivery } = readHost()
     const targetRecord = deps.store.getRecord(excludingSessionId)
     const targetWorkspaceId = targetRecord?.location.workspaceId

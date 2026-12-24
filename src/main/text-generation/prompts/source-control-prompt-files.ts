@@ -1,12 +1,13 @@
 import type { GenerationArgument } from '../../../shared/source-control/ai/generation/generation-argument'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getUtf8ChunkEndIndex } from '../../../shared/text/utf8-byte-limits'
 import { encodePosixPrintfRecords } from '../../../shared/shell/launch/posix-printf-encoding'
 import { toWindowsWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { CommitMessagePlan } from '../../../shared/source-control/ai/generation/commit-message-plan'
+import { givenFiles } from '../../team/accounts/account-launch'
 
 // Reserve the transport signature under the native text attachment cap.
 const PAYLOAD_BYTES = 5 * 1024 * 1024 - 3
@@ -92,10 +93,12 @@ export function stageLocalPromptFiles<T extends GenerationArgument>(
   if (!files.length && !plan.promptFile) {
     return plan
   }
-  const directory = mkdtempSync(join(tmpdir(), 'orca-generation-'))
+  const { folder, folderMode, fileMode } = givenFiles('launches', tmpdir())
+  const directory = mkdtempSync(join(folder, 'orca-generation-'))
   own(directory)
+  chmodSync(directory, folderMode)
   for (const file of files) {
-    writeFileSync(join(directory, file.name), policyContent(file, directory), { mode: 0o600 })
+    writeFileSync(join(directory, file.name), policyContent(file, directory), { mode: fileMode })
   }
   return materializedPlan(plan, directory, files)
 }

@@ -16,10 +16,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionProviderHandleLink } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type * as AccountCommands from './account-commands'
 import type * as AccountLaunch from './account-launch'
+import { agentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { claudeProjectBuckets } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
+import { CLAUDE_STRUCTURED_AGENT } from '../../claude/structured/claude-structured-agent-definition'
 import type * as CodexSession from '../../codex/app-server/codex-app-server-session'
 import { copyCodexConversation } from '../../codex/codex-conversation-copy'
+import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { composeStructuredLaunch } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
+import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import { AI_VAULT_METHODS } from '../../runtime/rpc/methods/history/ai-vault'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import { setTeamSessionEnv } from '../attribution/team-attribution'
 import type * as GitDoor from '../github/go-between-config'
@@ -52,6 +61,7 @@ vi.mock('./account-launch', async (original) => ({
   personHome: (uid: number) => `${disk.home}/people/${uid}`
 }))
 vi.mock('./home-repair', () => ({ repairHome: async () => {} }))
+vi.mock('./chat-folder', () => ({ openChatFolder: async () => {} }))
 vi.mock('../github/go-between-config', async (original) => ({
   ...(await original<typeof GitDoor>()),
   projectOfAccount: (account: number) => (account === 30_001 ? 'shared' : undefined)
@@ -506,5 +516,86 @@ describe('for someone else in the project', () => {
     await asBen(() => lendConversationFile('claude', at(file)))
     await asBen(() => lendConversationFile('claude', at(claude('abc-2.jsonl'))))
     expect(await filesIn(`people/${BEN}`)).toEqual([file])
+  })
+
+  describe('through the parts of Orca that use it', () => {
+    const record = agentSessionRecordFixture({
+      sessionId: 'chat',
+      provider: 'claude',
+      accountHome: agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, at('.claude')),
+      providerHandleChain: chain('claude', 'abc-1')
+    })
+    const resolveWorkspacePath = async (): Promise<string> => '/w/shared'
+    const store = {
+      selectWritableRecord: () => ({ kind: 'writable' as const, record }),
+      requireWritableRecord: () => record,
+      pinLaunchDirectory: async () => record
+    }
+
+    /** What Ben's app asks for before it opens a terminal that goes on with a conversation. */
+    async function openInTerminal(params: Record<string, unknown>): Promise<unknown> {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: opening a conversation in a terminal reads only these.
+      const runtime = {
+        getRuntimeId: () => 'server',
+        ensureStructuredAgentSessionHost: async () => {},
+        prepareAiVaultSessionResume: async () => ({ useRealCodexHome: false })
+      } as unknown as OrcaRuntimeService
+      const rpc = new RpcDispatcher({ runtime, methods: AI_VAULT_METHODS })
+      return rpc.dispatch(
+        { id: '1', authToken: 't', method: 'aiVault.prepareSessionResume', params },
+        { pairedDeviceId: 'ben-laptop', clientKind: 'runtime' }
+      )
+    }
+    afterEach(() => setStructuredAgentSessionHost(null))
+
+    it("gives Ben a copy when he goes on with Mia's chat in a terminal", async () => {
+      await put(PROJECT, file)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy for a terminal reads only these.
+      const host = { deps: { store, resolveWorkspacePath }, savedContent: async () => 'content' }
+      setStructuredAgentSessionHost(host as unknown as StructuredAgentSessionHost)
+      const { workspaceId } = record.location
+      const opened = await openInTerminal({
+        sourceChat: { sessionId: 'chat', workspaceId },
+        fork: true
+      })
+      expect(opened).toMatchObject({ ok: true, result: { cliForkSource: { sessionId: 'abc-1' } } })
+      expect(await filesIn(`people/${BEN}`)).toEqual([file])
+    })
+
+    it("gives him a copy from the history of what is the project's, and nothing of Mia's own", async () => {
+      const mias = claude('abc-2.jsonl')
+      await put(PROJECT, file)
+      await put(MIA, mias)
+      for (const filePath of [at(file), at(mias)]) {
+        const opened = await openInTerminal({ agent: 'claude', filePath, codexHome: null })
+        expect(opened).toMatchObject({ ok: true })
+      }
+      expect(await filesIn(`people/${BEN}`)).toEqual([file])
+    })
+
+    it("brings a chat's conversation to its project when its agent starts", async () => {
+      await put(MIA, file)
+      const launch = composeStructuredLaunch(
+        CLAUDE_STRUCTURED_AGENT,
+        {
+          store,
+          resolveWorkspacePath,
+          resolveBaseEnvironment: async () => ({}),
+          resolveAgentEnvironment: async () => ({})
+        },
+        async () => ({ launch: {}, env: {}, inheritedEnvToDelete: [] })
+      )
+      const { workspaceId, executionHostId } = record.location
+      const identity = {
+        sessionId: 'chat',
+        workspaceId,
+        hostId: executionHostId,
+        agent: 'claude' as const,
+        providerHandle: null
+      }
+      const { env } = await launch({ identity, spawnToken: 'spawn' })
+      expect(env).toMatchObject({ ORCA_TEAM_ACCOUNT: String(PROJECT) })
+      expect(await filesIn(`people/${PROJECT}`)).toEqual([file])
+    })
   })
 })

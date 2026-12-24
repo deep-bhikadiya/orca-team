@@ -31,7 +31,9 @@ export function withPersonTranscripts(body: unknown): unknown {
       own[key] = path
     }
   }
-  return { ...body, payload: own }
+  // A report can also name the folder where Grok keeps its conversations. The server can't open a person's,
+  // so it looks in none.
+  return { ...body, payload: own, grokHome: '/dev/null' }
 }
 
 export function serverNameOf(
