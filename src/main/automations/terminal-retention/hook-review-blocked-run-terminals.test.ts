@@ -6,8 +6,7 @@ import { closeEarlierStuckRunTerminals } from './hook-review-blocked-run-termina
 vi.mock('../launch/automation-terminal-launch', () => ({ runOwnHandle: vi.fn() }))
 
 const run = (id: string, createdAt: number, error: string | null): AutomationRun =>
-  // SAFETY: the function reads only these fields.
-  // oxlint-disable-next-line typescript/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the function reads only these fields.
   ({
     id,
     automationId: 'a',
@@ -33,8 +32,7 @@ it('closes earlier runs that still ask about the folder, and none that a person 
   await closeEarlierStuckRunTerminals(
     {
       store: { listAutomationRuns: () => runs },
-      // SAFETY: the function uses only these members.
-      // oxlint-disable-next-line typescript/consistent-type-assertions
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the function uses only these members.
       runtime: {
         readTerminalClientUse: (id: string) => (id === 'used' ? 'used' : 'unused'),
         waitForTerminal: async (handle: string) => ({

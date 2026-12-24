@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { isTooBroadToPreTrust } from '../../../shared/agent-launch/permissions/workspace-pretrust-scope'
 import { resolveClaudeGitTrustRoot } from '../../claude/configuration/claude-git-trust-root'
-import { upsertProjectTrustContent } from '../../codex/trust/toml/config-toml-project-trust'
+import { upsertCanonicalProjectTrustContent } from '../../codex/trust/toml/config-toml-project-trust'
 import { runAccountCommand } from './account-commands'
 import {
   ORCA_AS,
@@ -101,8 +101,7 @@ function agentHomes(
 async function trustForCodex(uid: string, file: string, folders: string[]): Promise<void> {
   const own = await asPerson(uid, 'cat -- "$1"', [file])
   const next = folders.reduce(
-    (text, folder) =>
-      upsertProjectTrustContent(text, folder, 'trusted', { alreadyCanonical: true }),
+    (text, folder) => upsertCanonicalProjectTrustContent(text, folder, 'trusted'),
     own
   )
   if (next !== own) {

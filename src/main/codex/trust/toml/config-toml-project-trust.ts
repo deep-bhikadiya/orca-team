@@ -21,10 +21,20 @@ export function upsertProjectTrustContent(
   trustLevel: CodexProjectTrustLevel,
   options?: { alreadyCanonical?: boolean }
 ): string {
+  return upsertCanonicalProjectTrustContent(
+    existingContent,
+    options?.alreadyCanonical ? projectPath : canonicalizeLocalProjectPath(projectPath),
+    trustLevel
+  )
+}
+
+/** For a path that is resolved already: reads nothing from disk. */
+export function upsertCanonicalProjectTrustContent(
+  existingContent: string,
+  trustedProjectPath: string,
+  trustLevel: CodexProjectTrustLevel
+): string {
   const existing = repairOrcaDuplicateTrustTables(stripLeadingBom(existingContent))
-  const trustedProjectPath = options?.alreadyCanonical
-    ? projectPath
-    : canonicalizeLocalProjectPath(projectPath)
   const headerLineEnd = findProjectHeaderLineEnd(existing, trustedProjectPath)
   const eol = existing.includes('\r\n') ? '\r\n' : '\n'
   const trustLine = `trust_level = "${trustLevel}"`
