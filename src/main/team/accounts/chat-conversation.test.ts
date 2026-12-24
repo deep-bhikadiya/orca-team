@@ -550,8 +550,8 @@ describe('for someone else in the project', () => {
 
     it("gives Ben a copy when he goes on with Mia's chat in a terminal", async () => {
       await put(PROJECT, file)
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy for a terminal reads only these.
       const host = { deps: { store, resolveWorkspacePath }, savedContent: async () => 'content' }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy for a terminal reads only these.
       setStructuredAgentSessionHost(host as unknown as StructuredAgentSessionHost)
       const { workspaceId } = record.location
       const opened = await openInTerminal({

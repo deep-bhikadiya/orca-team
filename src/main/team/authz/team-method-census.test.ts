@@ -43,58 +43,64 @@ const upstreamSays = (name: string): string =>
 const REFERENCE =
   /(worktree|workspace|repo|project|folder|session|chat|terminal|handle|pane|pty|tab|leaf|group|page)(s|ids?|keys?|uuid)?$|(setup|automation|hook)ids?$/i
 
-it('every call the server has is decided for members, and so is every field that may name something of others', async () => {
-  const calls = names(CALL_DECISIONS.map((row) => row.calls).join(' '))
-  const rows = KEY_DECISIONS.map((row) => ({ keys: names(row.keys), calls: names(row.calls) }))
-  const undecidedCalls: string[] = []
-  const undecidedFields: string[] = []
+it(
+  'every call the server has is decided for members, and so is every field that may name something of others',
+  async () => {
+    const calls = names(CALL_DECISIONS.map((row) => row.calls).join(' '))
+    const rows = KEY_DECISIONS.map((row) => ({ keys: names(row.keys), calls: names(row.calls) }))
+    const undecidedCalls: string[] = []
+    const undecidedFields: string[] = []
 
-  for (const method of EVERY_METHOD) {
-    if (isAdminOnly(method) || isOrchestration(method)) {
-      continue
-    }
-    const unchecked = await uncheckedFields(method)
-    const checked = new Set(textFields(method.params).filter((field) => !unchecked.includes(field)))
-    const isDecided =
-      (await answerTo(method, {})) === 'refused' ||
-      isKnownToTheTeam(method) ||
-      alwaysChecked(method.params, checked)
-    if (!isDecided) {
-      calls.use(method.name)
-      undecidedCalls.push(
-        ...(calls.has(method.name) ? [] : [`${method.name} (${upstreamSays(method.name)})`])
-      )
-    }
-    for (const field of unchecked) {
-      const key = field.split('.').findLast((step) => step !== '[]' && step !== '{}') ?? ''
-      if (!REFERENCE.test(key)) {
+    for (const method of EVERY_METHOD) {
+      if (isAdminOnly(method) || isOrchestration(method)) {
         continue
       }
-      const reasons = rows.filter((row) => row.calls.has(method.name) && row.keys.has(key))
-      for (const row of reasons) {
-        row.calls.use(method.name)
-        row.keys.use(key)
+      const unchecked = await uncheckedFields(method)
+      const checked = new Set(
+        textFields(method.params).filter((field) => !unchecked.includes(field))
+      )
+      const isDecided =
+        (await answerTo(method, {})) === 'refused' ||
+        isKnownToTheTeam(method) ||
+        alwaysChecked(method.params, checked)
+      if (!isDecided) {
+        calls.use(method.name)
+        undecidedCalls.push(
+          ...(calls.has(method.name) ? [] : [`${method.name} (${upstreamSays(method.name)})`])
+        )
       }
-      undecidedFields.push(...(reasons.length > 0 ? [] : [`${method.name}: ${field}`]))
+      for (const field of unchecked) {
+        const key = field.split('.').findLast((step) => step !== '[]' && step !== '{}') ?? ''
+        if (!REFERENCE.test(key)) {
+          continue
+        }
+        const reasons = rows.filter((row) => row.calls.has(method.name) && row.keys.has(key))
+        for (const row of reasons) {
+          row.calls.use(method.name)
+          row.keys.use(key)
+        }
+        undecidedFields.push(...(reasons.length > 0 ? [] : [`${method.name}: ${field}`]))
+      }
     }
-  }
 
-  expect(
-    undecidedCalls,
-    `Orca has calls that no team rule knows. Decide what a member may do with each of them:
+    expect(
+      undecidedCalls,
+      `Orca has calls that no team rule knows. Decide what a member may do with each of them:
   - nothing, it is for the owner and admins: add it to team-shared-setup.ts;
   - use it for their own projects or sessions only: check or narrow it in team-server-wide.ts;
   - use it, because it is about their own things or shared by everyone on purpose: say so in
     team-method-decisions.test-support.ts.`
-  ).toEqual([])
-  expect(
-    undecidedFields,
-    `These fields sound as if they name a project, chat, terminal or pane, and a member can put a colleague's
+    ).toEqual([])
+    expect(
+      undecidedFields,
+      `These fields sound as if they name a project, chat, terminal or pane, and a member can put a colleague's
   in them. Either let team-named-projects.ts read the field, or check the call in team-server-wide.ts, or say
   in KEY_DECISIONS of team-method-decisions.test-support.ts why it is harmless.`
-  ).toEqual([])
-  expect(
-    [calls, ...rows.flatMap((row) => [row.keys, row.calls])].flatMap((list) => [...list.unused]),
-    'Nothing needs these any more: take them out of team-method-decisions.test-support.ts.'
-  ).toEqual([])
-}, 60_000)
+    ).toEqual([])
+    expect(
+      [calls, ...rows.flatMap((row) => [row.keys, row.calls])].flatMap((list) => [...list.unused]),
+      'Nothing needs these any more: take them out of team-method-decisions.test-support.ts.'
+    ).toEqual([])
+  },
+  /* It makes every call the server has, many times. */ 60_000
+)

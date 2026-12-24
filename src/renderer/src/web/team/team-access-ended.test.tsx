@@ -119,7 +119,7 @@ const answerAccess = (access: string): void => {
 it.each([
   ['suspended', 'Your account is suspended', 'replace', '/team/sign-in?signed-out'],
   ['removed', 'Your account was removed', 'replace', '/team/sign-in?signed-out'],
-  ['active', 'You were signed out', 'assign', '/team/sign-in']
+  ['active', 'You were signed out', 'assign', '/team/sign-in?again']
 ] as const)(
   'someone whose access is "%s" reads "%s" instead of the pairing form, and can go to the sign-in page',
   async (access, title, way, page) => {

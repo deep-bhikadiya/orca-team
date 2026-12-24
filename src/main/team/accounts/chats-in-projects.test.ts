@@ -11,6 +11,7 @@ import { CLAUDE_STRUCTURED_AGENT } from '../../claude/structured/claude-structur
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import { probeOpenCodeLaunchModelContext } from '../../opencode/model-launch/opencode-launch-model-context'
 import { spawnManagedProviderProcess } from '../../provider-process/managed-provider-process'
+import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import { composeStructuredLaunch } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { setTeamSessionEnv } from '../attribution/team-attribution'
@@ -92,7 +93,7 @@ async function startChat(): Promise<void> {
     sessionId: CHAT,
     accountHome: agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, join(base, 'claude'))
   })
-  const launch = await composeStructuredLaunch(
+  const launch = await composeStructuredLaunch<ProviderProcessLaunch>(
     CLAUDE_STRUCTURED_AGENT,
     {
       store: {

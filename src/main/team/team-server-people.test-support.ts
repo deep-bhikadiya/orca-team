@@ -94,6 +94,7 @@ afterEach(async () => {
   setTeamAutomationRecorder(null)
 })
 
+type Call = (method: string, params?: unknown) => Promise<unknown>
 export type TeamServer = Awaited<ReturnType<typeof startTeamServer>>
 export type Connection = Awaited<ReturnType<TeamServer['connect']>>
 
@@ -176,7 +177,7 @@ export async function startTeamServer() {
   const directory = new TeamDirectory((handle) => server.projectOfTerminal(handle))
   setActiveTeamDirectory(directory)
   setTeamDeviceLookup((deviceId) => server.pairedDevice(deviceId))
-  recordTeamStarts(directory, { recordTerminalOwner: async () => {}, appendAudit: async () => {} })
+  recordTeamStarts(directory, { recordTerminalOwner: async () => {}, appendAudit: async () => 0 })
   const connections = new Set<RemoteRuntimeSharedControlConnection>()
   finish = async () => {
     for (const connection of connections) {
@@ -285,7 +286,7 @@ export async function startTeamServer() {
     open,
     connect,
     setPeople,
-    openTerminal: async (by: { call: Connection['call'] }, where: Project) =>
+    openTerminal: async (by: { call: Call }, where: Project) =>
       OpenedTerminal.parse(
         await by.call('session.tabs.createTerminal', { worktree: `id:${where.workspace}` })
       ).tab

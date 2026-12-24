@@ -2,7 +2,7 @@
 // its role check or its project check, wherever in Orca those are switched on.
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@stablyai/playwright-test'
-import { newChat } from './helpers/team-chat'
+import { newChat } from './people-and-server/team-chat'
 import {
   addProject,
   everythingListed,
@@ -15,9 +15,9 @@ import {
   signInOwner,
   type Person,
   type Project
-} from './helpers/team-people'
-import { openTerminal, runInTerminal, screenOf } from './helpers/team-terminal'
-import { startTeamServer, type TeamServer } from './helpers/team-server'
+} from './people-and-server/team-people'
+import { openTerminal, runInTerminal, screenOf } from './people-and-server/team-terminal'
+import { startTeamServer, type TeamServer } from './people-and-server/team-server'
 
 const NOT_YOUR_PROJECT = 'You do not have access to that project'
 const SOMEONE_ELSES = "another person's session"

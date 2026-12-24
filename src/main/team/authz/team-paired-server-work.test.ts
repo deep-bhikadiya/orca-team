@@ -134,7 +134,8 @@ it('leaves the other server as a whole to the owner and admins', async () => {
   expect(await call('mia', 'workerList', { on: 'studio' })).toBe(
     'Name one of your own runs or sessions.'
   )
-  expect(await call('mia', 'workerStart', { spec: 'Read the log', on: 'studio' })).toBe(
+  const work = { spec: 'Read the log', from: MIAS_CHAT, on: 'studio' }
+  expect(await call('mia', 'workerStart', work)).toBe(
     'Only the owner and admins can use another server from here.'
   )
   expect(forwarded).toEqual([])

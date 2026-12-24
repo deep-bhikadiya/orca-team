@@ -145,6 +145,7 @@ it.each(['its own tab', 'Close Others'] as const)(
   'closing a chat on any other Orca server says nothing (%s)',
   async (way) => {
     await closeChat(way, `plain-${way}`, false)
+    // ast-grep-ignore: test-no-real-time-wait-tsx -- nothing may appear, so there is nothing to wait for
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByText(NOTICE)).toBeNull()
   }

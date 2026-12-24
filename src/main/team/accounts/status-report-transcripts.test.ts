@@ -20,7 +20,7 @@ import type * as TranscriptMirror from './transcript-mirror'
 const [BEN, MIA] = [20_002, 20_003]
 const disk = vi.hoisted(() => ({
   root: `${process.env.TMPDIR ?? '/tmp'}/status-report-${process.pid}`,
-  opened: [] as string[],
+  opened: new Array<string>(),
   owners: new Map<string, number>()
 }))
 /** The real functions, which also write down each path they are asked for. */
@@ -117,6 +117,7 @@ it('keeps to that also for reports that were left while the server was off', asy
     JSON.stringify({
       ...buildBody(stop(path), { paneKey, tabId }),
       source: 'claude',
+      // ast-grep-ignore: test-no-wall-clock -- the spool drops records older than a week by the real clock
       receivedAt: Date.now()
     })
   )

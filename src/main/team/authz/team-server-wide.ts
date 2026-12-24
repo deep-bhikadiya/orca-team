@@ -189,7 +189,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   'agentSession.create': drivingPane(({ resumeFrom }) => row(row(resumeFrom).cliSource).paneKey),
   'terminal.recoverPane': drivingPane(({ paneKey }) => paneKey),
   'terminal.split': drivingPane(({ pane }) =>
-    isRow(pane) ? `${pane.tabId}:${pane.leafId}` : undefined
+    isRow(pane) ? `${text(pane.tabId)}:${text(pane.leafId)}` : undefined
   ),
   'terminal.agentId': {
     refuses: ({ paneKey }, runtime, member) => {

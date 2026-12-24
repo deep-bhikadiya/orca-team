@@ -127,7 +127,7 @@ const identityOf = (agent: string) => ({
 function start(definition: StructuredAgentDefinition) {
   const record = recordOf(definition)
   const claims = { GIT_AUTHOR_NAME: 'Sam', GH_TOKEN: 'token of sam', ORCA_TEAM_ACCOUNT: '20009' }
-  return composeStructuredLaunch(
+  return composeStructuredLaunch<{ instructions: string | null }>(
     definition,
     {
       store: {

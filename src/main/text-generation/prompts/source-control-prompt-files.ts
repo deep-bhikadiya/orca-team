@@ -1,6 +1,6 @@
 import type { GenerationArgument } from '../../../shared/source-control/ai/generation/generation-argument'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getUtf8ChunkEndIndex } from '../../../shared/text/utf8-byte-limits'
@@ -94,9 +94,9 @@ export function stageLocalPromptFiles<T extends GenerationArgument>(
     return plan
   }
   const { folder, folderMode, fileMode } = givenFiles('launches', tmpdir())
-  const directory = mkdtempSync(join(folder, 'orca-generation-'))
+  const directory = join(folder, `orca-generation-${randomUUID()}`)
+  mkdirSync(directory, { mode: folderMode })
   own(directory)
-  chmodSync(directory, folderMode)
   for (const file of files) {
     writeFileSync(join(directory, file.name), policyContent(file, directory), { mode: fileMode })
   }

@@ -58,50 +58,61 @@ async function whatItCanDo(team: TeamServer, offer: Record<string, unknown>) {
   }
 }
 
-it("a device paired in a member's terminal has that member's access, not the owner's", async () => {
-  const { team, orcaPair } = await startServerWithCommands()
-  const mia = await team.connect(MIA)
-  const hers = await team.openTerminal(mia, team.projects.garden)
-  const owners = await team.openTerminal(team.owner, team.projects.garden)
+it(
+  "a device paired in a member's terminal has that member's access, not the owner's",
+  async () => {
+    const { team, orcaPair } = await startServerWithCommands()
+    const mia = await team.connect(MIA)
+    const hers = await team.openTerminal(mia, team.projects.garden)
+    const owners = await team.openTerminal(team.owner, team.projects.garden)
 
-  const pairIn = (handle: string) =>
-    orcaPair({ callerTerminalHandle: handle, terminalHandle: handle })
-  expect(await whatItCanDo(team, await pairIn(hers.terminal))).toEqual({
-    projects: ['garden'],
-    settings: 'Only team admins can do this (settings.update).'
-  })
-  expect(await whatItCanDo(team, await pairIn(owners.terminal))).toEqual({
-    projects: ['garden', CANARY],
-    settings: null
-  })
-}, 120_000)
+    const pairIn = (handle: string) =>
+      orcaPair({ callerTerminalHandle: handle, terminalHandle: handle })
+    expect(await whatItCanDo(team, await pairIn(hers.terminal))).toEqual({
+      projects: ['garden'],
+      settings: 'Only team admins can do this (settings.update).'
+    })
+    expect(await whatItCanDo(team, await pairIn(owners.terminal))).toEqual({
+      projects: ['garden', CANARY],
+      settings: null
+    })
+  },
+  /* It starts a whole server. */ 120_000
+)
 
-it('no device is paired when it could only become the owner’s by mistake', async () => {
-  const { team, orcaPair } = await startServerWithCommands()
-  // Hers, but the server restarted since: it no longer knows from which device she opened it.
-  team.directory.noteTerminalOwner('term_mias', MIA.id)
-  const newTerminal =
-    "The server can't tell which device this runs on. Open a new terminal in Orca and pair from there."
-  const refused = {
-    'in her terminal': [{ callerTerminalHandle: 'term_mias' }, newTerminal],
-    // An older or changed command that leaves its option out still tells where it runs.
-    'by a command that names its terminal only in passing': [
-      { terminalHandle: 'term_mias' },
-      newTerminal
-    ],
-    'by the agent of a chat, which several people may write in': [
-      { agentSessionId: GARDEN_CHAT },
-      "A chat can't pair a device. Open a terminal in Orca and pair from there."
-    ]
-  } satisfies Record<string, [From, string]>
+it(
+  'no device is paired when it could only become the owner’s by mistake',
+  async () => {
+    const { team, orcaPair } = await startServerWithCommands()
+    // Hers, but the server restarted since: it no longer knows from which device she opened it.
+    team.directory.noteTerminalOwner('term_mias', MIA.id)
+    const newTerminal =
+      "The server can't tell which device this runs on. Open a new terminal in Orca and pair from there."
+    const refused = {
+      'in her terminal': [{ callerTerminalHandle: 'term_mias' }, newTerminal],
+      // An older or changed command that leaves its option out still tells where it runs.
+      'by a command that names its terminal only in passing': [
+        { terminalHandle: 'term_mias' },
+        newTerminal
+      ],
+      'by the agent of a chat, which several people may write in': [
+        { agentSessionId: GARDEN_CHAT },
+        "A chat can't pair a device. Open a terminal in Orca and pair from there."
+      ]
+    } satisfies Record<string, [From, string]>
 
-  const answers: Record<string, unknown> = {}
-  for (const [how, [from]] of Object.entries(refused)) {
-    answers[how] = await orcaPair(from)
-  }
-  expect(answers).toMatchObject(
-    Object.fromEntries(
-      Object.entries(refused).map(([how, [, message]]) => [how, { ok: false, error: { message } }])
+    const answers: Record<string, unknown> = {}
+    for (const [how, [from]] of Object.entries(refused)) {
+      answers[how] = await orcaPair(from)
+    }
+    expect(answers).toMatchObject(
+      Object.fromEntries(
+        Object.entries(refused).map(([how, [, message]]) => [
+          how,
+          { ok: false, error: { message } }
+        ])
+      )
     )
-  )
-}, 120_000)
+  },
+  /* It starts a whole server. */ 120_000
+)

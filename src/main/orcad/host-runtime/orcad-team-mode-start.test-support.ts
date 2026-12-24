@@ -21,6 +21,8 @@ import { createOrcadRuntimeRpcServer } from './orcad-runtime-rpc'
 
 const COMMAND = resolve('config/docker/orca-team/orca-team.mjs')
 const scratch = mkdtempSync(join(tmpdir(), 'orcad-team-'))
+// Where Claude Code is installed, a server sets it up a moment after it started: not the real one's.
+process.env.CLAUDE_CONFIG_DIR = join(scratch, 'claude')
 const { workerFile } = vi.hoisted(() => ({ workerFile: { path: '' } }))
 
 // Only the place of the worker's file differs from a real server: no build has made one here.

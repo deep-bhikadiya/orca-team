@@ -29,42 +29,46 @@ async function viewOf(person: Caller) {
   }
 }
 
-it('people change their own view of Orca, and only the board is shared', async () => {
-  const team = await startTeamServer()
-  const folder = join(root, 'views')
-  setTeamPersonViews(new TeamPersonViews(folder))
-  const { owner } = team
-  const [mia, sam] = [await team.connect(MIA), await team.connect(SAM)]
-  await owner.call('ui.set', { sidebarWidth: 300, rightSidebarWidth: 500 })
-  const board = [
-    { id: 'todo', label: 'Seeds' },
-    { id: 'done', label: 'Harvested' }
-  ]
+it(
+  'people change their own view of Orca, and only the board is shared',
+  async () => {
+    const team = await startTeamServer()
+    const folder = join(root, 'views')
+    setTeamPersonViews(new TeamPersonViews(folder))
+    const { owner } = team
+    const [mia, sam] = [await team.connect(MIA), await team.connect(SAM)]
+    await owner.call('ui.set', { sidebarWidth: 300, rightSidebarWidth: 500 })
+    const board = [
+      { id: 'todo', label: 'Seeds' },
+      { id: 'done', label: 'Harvested' }
+    ]
 
-  await mia.call('ui.set', { sidebarWidth: 400, workspaceStatuses: board })
-  // A change that also trusts a project's scripts takes another way through the server.
-  await mia.call('ui.set', { rightSidebarWidth: 450, trustedOrcaHooks: {} })
-  await mia.call('ui.recordFeatureInteraction', 'tasks')
-  await sam.call('ui.set', { sidebarWidth: 320, rightSidebarWidth: 420 })
+    await mia.call('ui.set', { sidebarWidth: 400, workspaceStatuses: board })
+    // A change that also trusts a project's scripts takes another way through the server.
+    await mia.call('ui.set', { rightSidebarWidth: 450, trustedOrcaHooks: {} })
+    await mia.call('ui.recordFeatureInteraction', 'tasks')
+    await sam.call('ui.set', { sidebarWidth: 320, rightSidebarWidth: 420 })
 
-  const labels = ['Seeds', 'Harvested']
-  expect({ owner: await viewOf(owner), mia: await viewOf(mia), sam: await viewOf(sam) }).toEqual({
-    owner: { left: 300, right: 500, board: labels, hasUsedTasks: false },
-    mia: { left: 400, right: 450, board: labels, hasUsedTasks: true },
-    sam: { left: 320, right: 420, board: labels, hasUsedTasks: false }
-  })
+    const labels = ['Seeds', 'Harvested']
+    expect({ owner: await viewOf(owner), mia: await viewOf(mia), sam: await viewOf(sam) }).toEqual({
+      owner: { left: 300, right: 500, board: labels, hasUsedTasks: false },
+      mia: { left: 400, right: 450, board: labels, hasUsedTasks: true },
+      sam: { left: 320, right: 420, board: labels, hasUsedTasks: false }
+    })
 
-  // The owner's own first use of a feature is still counted, and not as Mia's or Sam's.
-  await owner.call('ui.recordFeatureInteraction', 'tasks')
-  expect([(await viewOf(owner)).hasUsedTasks, (await viewOf(sam)).hasUsedTasks]).toEqual([
-    true,
-    false
-  ])
-  // Saved a moment later. Waiting for each person's last change keeps the test from ending before it.
-  const saved = async ({ id }: typeof MIA): Promise<unknown> =>
-    JSON.parse(await readFile(join(folder, `${id}.json`), 'utf8'))
-  await vi.waitFor(async () => {
-    expect(await saved(MIA)).toMatchObject({ featureInteractions: { tasks: expect.anything() } })
-    expect(await saved(SAM)).toMatchObject({ sidebarWidth: 320 })
-  }, 10_000)
-}, 120_000)
+    // The owner's own first use of a feature is still counted, and not as Mia's or Sam's.
+    await owner.call('ui.recordFeatureInteraction', 'tasks')
+    expect([(await viewOf(owner)).hasUsedTasks, (await viewOf(sam)).hasUsedTasks]).toEqual([
+      true,
+      false
+    ])
+    // Saved a moment later. Waiting for each person's last change keeps the test from ending before it.
+    const saved = async ({ id }: typeof MIA): Promise<unknown> =>
+      JSON.parse(await readFile(join(folder, `${id}.json`), 'utf8'))
+    await vi.waitFor(async () => {
+      expect(await saved(MIA)).toMatchObject({ featureInteractions: { tasks: expect.anything() } })
+      expect(await saved(SAM)).toMatchObject({ sidebarWidth: 320 })
+    }, 10_000)
+  },
+  /* It starts a whole server. */ 120_000
+)

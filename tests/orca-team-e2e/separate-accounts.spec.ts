@@ -2,7 +2,7 @@
 // Docker image: its account helper, folder rights and own view don't exist in a plain server.
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@stablyai/playwright-test'
-import { newChat, readChat, say, startChat } from './helpers/team-chat'
+import { newChat, readChat, say, startChat } from './people-and-server/team-chat'
 import {
   addProject,
   grantProject,
@@ -11,9 +11,9 @@ import {
   signInOwner,
   type Person,
   type Project
-} from './helpers/team-people'
-import { openTerminal, runInTerminal } from './helpers/team-terminal'
-import { secretOf, startTeamServer, type TeamServer } from './helpers/team-server'
+} from './people-and-server/team-people'
+import { openTerminal, runInTerminal } from './people-and-server/team-terminal'
+import { secretOf, startTeamServer, type TeamServer } from './people-and-server/team-server'
 
 const PERSON_ACCOUNT = /^2[01]\d{3}$/
 const PROJECT_ACCOUNT = /^3[01]\d{3}$/

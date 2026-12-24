@@ -18,6 +18,7 @@ import {
   createPiRpcLaunchResolver
 } from '../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import { generateCommitMessageFromContext } from '../../text-generation/commit-message-text-generation'
+import type * as OwnershipJournal from '../../provider-process/provider-ownership-journal'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import type * as AccountLaunch from './account-launch'
 import { GIVEN_FILES } from './account-launch'
@@ -27,6 +28,11 @@ import { providerLaunchForPerson } from './provider-launch'
 // Both need the other Linux accounts of a real server.
 vi.mock('./chat-folder', () => ({ openChatFolder: async () => {} }))
 vi.mock('./home-repair', () => ({ repairHome: async () => {} }))
+// On Linux a small program of Orca's own starts the agents, which no build has made here.
+vi.mock('../../provider-process/provider-ownership-journal', async (original) => ({
+  ...(await original<typeof OwnershipJournal>()),
+  providerOwnershipBootId: () => null
+}))
 // The real rules, in a temporary folder that stands for /home/orca: that one can't be made here.
 const disk = vi.hoisted(() => ({ home: '' }))
 const here = vi.hoisted(() => (path: string) => path.replace(/^\/home\/orca/, disk.home))
@@ -89,6 +95,7 @@ beforeEach(() => {
     getAppMetrics: () => []
   })
   vi.stubEnv('HOME', serverHome)
+  vi.stubEnv('XDG_CONFIG_HOME', undefined)
   vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
   vi.stubEnv('ORCA_USER_DATA_PATH', data)
   vi.stubEnv('ORCA_CHILD_PROCESS_WORKER_DISABLED', '1')

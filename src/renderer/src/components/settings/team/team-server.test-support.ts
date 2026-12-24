@@ -36,7 +36,6 @@ const me = (role: TeamRole): TeamMe => ({
     displayName: 'Mia',
     role,
     status: 'active',
-    osUser: null,
     createdAt: 1
   },
   permissions: role === 'member' ? [] : [...TEAM_ADMIN_CHOICES]

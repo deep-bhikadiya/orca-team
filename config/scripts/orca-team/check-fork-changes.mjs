@@ -204,7 +204,7 @@ function main() {
   }
   console.log(`Upstream moves from ${result.oldUpstream} to ${result.newUpstream}.`)
   for (const { path, reason } of result.explained) {
-    console.log(`  explained: ${path}: ${reason}`)
+    console.log(['  explained', path, reason].join(': '))
   }
   if (result.refused.length > 0) {
     console.error(

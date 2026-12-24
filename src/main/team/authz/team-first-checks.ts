@@ -12,17 +12,16 @@ export function checkingFirst<M extends RpcMethod | RpcStreamingMethod>(
   check: Check
 ): M {
   const { [CHECK]: earlier }: Checked = method
+  const settle: Check = async (params, context) => {
+    await check(params, context)
+    await earlier?.(params, context)
+  }
   let settled: { params: unknown; result: Promise<void> } | undefined
   // A call is admitted anew each time, so asked twice about the same one it need not look twice.
   const checked: Check = (params, context) => {
-    if (settled?.params !== params) {
-      const result = (async () => {
-        await check(params, context)
-        await earlier?.(params, context)
-      })()
-      settled = { params, result }
-    }
-    return settled.result
+    const known = settled?.params === params ? settled : undefined
+    const { result } = known ?? (settled = { params, result: settle(params, context) })
+    return result
   }
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     await checked(params, context)

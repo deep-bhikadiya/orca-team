@@ -242,7 +242,7 @@ const paramsWith = (steps: readonly string[], value: string): unknown => {
 export async function uncheckedFields(method: AnyMethod): Promise<string[]> {
   const unchecked: string[] = []
   for (const field of new Set(textFields(method.params))) {
-    const answers = []
+    const answers: Awaited<ReturnType<typeof answerTo>>[] = []
     for (const thing of SAMS_THINGS) {
       answers.push(await answerTo(method, paramsWith(field.split('.'), thing)))
     }

@@ -138,14 +138,26 @@ const NOT_TO_AN_ORCA_SERVER = [
   'src/shared/team/edge-access-headers.ts' // openTeamEdgeWebSocket itself
 ]
 
-it('every connection that Orca opens itself has a decision about Cloudflare Access', () => {
-  const found = execFileSync(
-    'git',
-    ['grep', '--untracked', '-lE', 'new +[A-Za-z.]*WebSocket *\\(', '--', 'src', ':!src/renderer'],
-    { cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8' }
-  )
-    .trim()
-    .split('\n')
-    .filter((file) => !/[.-]test[.-]|\/testing\//.test(file))
-  expect(found.toSorted()).toEqual(NOT_TO_AN_ORCA_SERVER)
-}, 60_000)
+it(
+  'every connection that Orca opens itself has a decision about Cloudflare Access',
+  () => {
+    const found = execFileSync(
+      'git',
+      [
+        'grep',
+        '--untracked',
+        '-lE',
+        'new +[A-Za-z.]*WebSocket *\\(',
+        '--',
+        'src',
+        ':!src/renderer'
+      ],
+      { cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8' }
+    )
+      .trim()
+      .split('\n')
+      .filter((file) => !/[.-]test[.-]|\/testing\//.test(file))
+    expect(found.toSorted()).toEqual(NOT_TO_AN_ORCA_SERVER)
+  },
+  /* Git reads every source file. */ 60_000
+)

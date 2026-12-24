@@ -61,10 +61,10 @@ async function shown() {
   if (!history.ok) {
     throw new Error('history refused')
   }
-  const { items, queuedMessages = [] } = history.page
+  const { items, queuedMessages } = history.page
   return {
     sent: items.flatMap(({ body }) => (body.kind === 'message' ? [body] : [])),
-    waiting: queuedMessages
+    waiting: queuedMessages ?? []
   }
 }
 

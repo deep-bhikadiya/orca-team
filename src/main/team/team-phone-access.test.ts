@@ -133,7 +133,7 @@ it("sends no notification to a member's phone, while an admin's still gets all o
     registry.setPushRegistration(devices[0]!.deviceId, {
       registrationId: `${user.id}'s phone`,
       filter: { onlyWhenDesktopAway: false },
-      expiresAt: Date.now() + 60_000
+      expiresAt: Date.UTC(2100, 0, 1)
     })
   }
   const sent: string[] = []

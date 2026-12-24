@@ -85,7 +85,9 @@ const wordsOf = (project: Project, chat: string): string[] => [
 /** An agent at work in a new terminal; `task` is in its title, its output and its prompt. */
 async function startAgent(team: TeamServer, by: Caller, where: Project, task: string) {
   const tab = await team.openTerminal(by, where)
-  team.runtime.onPtyData(tab.ptyId, `\x1b]0;${task} title\x07${task} output\r\n`, Date.now())
+  // ast-grep-ignore: test-no-wall-clock -- the server compares it with the real clock
+  const now = Date.now()
+  team.runtime.onPtyData(tab.ptyId, `\x1b]0;${task} title\x07${task} output\r\n`, now)
   team.hooks.ingestTerminalStatus({
     paneKey: `${tab.parentTabId}:${tab.leafId}`,
     worktreeId: where.workspace,
@@ -114,102 +116,110 @@ const agentFinished = (team: TeamServer, where: Project): void =>
     worktreeId: where.workspace
   })
 
-it("a member's lists tell only about the project they were given", async () => {
-  const team = await startTeamServer()
-  const { garden, canary } = team.projects
-  const mia = await team.connect(MIA)
-  await startAgent(team, team.owner, canary, CANARY)
-  await startAgent(team, await team.connect(SAM), garden, SAMS_TASK)
-  await startAgent(team, mia, garden, 'water-the-plants')
-  for (const project of [garden, canary]) {
-    agentFinished(team, project)
-    await team.owner.call('automation.create', {
-      name: `${project.folder.name} every morning`,
-      prompt: 'Tidy up',
-      agentId: 'claude',
-      rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=30',
-      dtstart: Date.now() + 86_400_000,
-      repo: `id:${project.repoId}`,
-      workspaceMode: 'new_per_run'
-    })
-  }
-
-  const asked = {
-    ...Object.fromEntries(
-      spansWorkspaces
-        .filter((method) => !isStreamingMethod(method))
-        .map((method) => [method.name, method.params === null ? null : {}])
-    ),
-    ...LISTS
-  }
-  const answers = { owner: new Map<string, unknown>(), mia: new Map<string, unknown>() }
-  for (const [method, params] of Object.entries(asked)) {
-    answers.owner.set(method, await team.owner.request(method, params))
-    answers.mia.set(method, await mia.request(method, params))
-  }
-  answers.owner.set(DISK_SCAN, await diskScan(team.owner))
-  answers.mia.set(DISK_SCAN, await diskScan(mia))
-  const everyList = [...Object.keys(LISTS), DISK_SCAN].sort()
-  const telling = (who: 'owner' | 'mia', words: readonly string[]): string[] =>
-    [...answers[who]].flatMap(([method, answer]) => (says(answer, words) ? [method] : [])).sort()
-
-  expect(telling('mia', wordsOf(canary, CANARY_CHAT))).toEqual([])
-  expect(telling('mia', [SAMS_TASK])).toEqual([])
-  // Both would also be so if the lists were empty, refused or gone.
-  expect(telling('mia', wordsOf(garden, GARDEN_CHAT))).toEqual(everyList)
-  expect(telling('owner', wordsOf(canary, CANARY_CHAT))).toEqual(everyList)
-  expect(telling('owner', [SAMS_TASK])).toEqual([
-    'session.tabs.listAll',
-    'terminal.list',
-    'worktree.ps'
-  ])
-}, 120_000)
-
-it("a member's live updates tell only about the project they were given", async () => {
-  // A new kind of update about whole projects has to join the table, or nobody would look at it.
-  expect(Object.keys(STREAMS)).toEqual(
-    expect.arrayContaining(spansWorkspaces.filter(isStreamingMethod).map((method) => method.name))
-  )
-  const team = await startTeamServer()
-  const { garden, canary } = team.projects
-  const mia = await team.connect(MIA)
-  const announceTurn = turnAnnouncer(team)
-  const listen = async (by: Caller) => {
-    const heard = new Map<string, unknown[]>()
-    for (const [method, params] of Object.entries(STREAMS)) {
-      const frames: unknown[] = []
-      heard.set(method, frames)
-      await by.socket.subscribe(method, params, 30_000, {
-        onResponse: (frame) => frames.push(frame),
-        onError: (error) => frames.push(error)
+it(
+  "a member's lists tell only about the project they were given",
+  async () => {
+    const team = await startTeamServer()
+    const { garden, canary } = team.projects
+    const mia = await team.connect(MIA)
+    await startAgent(team, team.owner, canary, CANARY)
+    await startAgent(team, await team.connect(SAM), garden, SAMS_TASK)
+    await startAgent(team, mia, garden, 'water-the-plants')
+    for (const project of [garden, canary]) {
+      agentFinished(team, project)
+      await team.owner.call('automation.create', {
+        name: `${project.folder.name} every morning`,
+        prompt: 'Tidy up',
+        agentId: 'claude',
+        rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=30',
+        dtstart: Date.UTC(2100, 0, 1),
+        repo: `id:${project.repoId}`,
+        workspaceMode: 'new_per_run'
       })
     }
-    return (words: readonly string[]): string[] =>
-      [...heard].flatMap(([method, frames]) => (says(frames, words) ? [method] : []))
-  }
-  const ownerHeard = await listen(team.owner)
-  const miaHeard = await listen(mia)
 
-  const workIn = async (by: Caller, project: Project, chat: string, task: string) => {
-    const tab = await startAgent(team, by, project, task)
-    agentFinished(team, project)
-    announceTurn(project, chat)
-    // Only words that this work brought about, except for the chat's name in the list of chats.
-    return [tab, `Finished in ${project.folder.name}`, chat]
-  }
-  const everyStream = Object.keys(STREAMS)
-  const hidden = await workIn(team.owner, canary, CANARY_CHAT, CANARY)
-  await vi.waitFor(() => expect(ownerHeard(hidden)).toEqual(everyStream), 30_000)
-  await workIn(await team.connect(SAM), garden, GARDEN_CHAT, SAMS_TASK)
-  await vi.waitFor(() => expect(ownerHeard([SAMS_TASK])).toEqual(NAMES_TASKS), 30_000)
-  // Each stream keeps its order: once Mia hears of her own work, all before it has reached her.
-  const own = await workIn(mia, garden, GARDEN_CHAT, 'water-the-plants')
-  await vi.waitFor(() => expect(miaHeard(own)).toEqual(everyStream), 30_000)
-  await vi.waitFor(() => expect(miaHeard(['water-the-plants'])).toEqual(NAMES_TASKS), 30_000)
+    const asked = {
+      ...Object.fromEntries(
+        spansWorkspaces
+          .filter((method) => !isStreamingMethod(method))
+          .map((method) => [method.name, method.params === null ? null : {}])
+      ),
+      ...LISTS
+    }
+    const answers = { owner: new Map<string, unknown>(), mia: new Map<string, unknown>() }
+    for (const [method, params] of Object.entries(asked)) {
+      answers.owner.set(method, await team.owner.request(method, params))
+      answers.mia.set(method, await mia.request(method, params))
+    }
+    answers.owner.set(DISK_SCAN, await diskScan(team.owner))
+    answers.mia.set(DISK_SCAN, await diskScan(mia))
+    const everyList = [...Object.keys(LISTS), DISK_SCAN].sort()
+    const telling = (who: 'owner' | 'mia', words: readonly string[]): string[] =>
+      [...answers[who]].flatMap(([method, answer]) => (says(answer, words) ? [method] : [])).sort()
 
-  expect(miaHeard([...hidden, ...wordsOf(canary, CANARY_CHAT)])).toEqual([])
-  expect(miaHeard([SAMS_TASK])).toEqual([])
-}, 120_000)
+    expect(telling('mia', wordsOf(canary, CANARY_CHAT))).toEqual([])
+    expect(telling('mia', [SAMS_TASK])).toEqual([])
+    // Both would also be so if the lists were empty, refused or gone.
+    expect(telling('mia', wordsOf(garden, GARDEN_CHAT))).toEqual(everyList)
+    expect(telling('owner', wordsOf(canary, CANARY_CHAT))).toEqual(everyList)
+    expect(telling('owner', [SAMS_TASK])).toEqual([
+      'session.tabs.listAll',
+      'terminal.list',
+      'worktree.ps'
+    ])
+  },
+  /* It starts a whole server. */ 120_000
+)
+
+it(
+  "a member's live updates tell only about the project they were given",
+  async () => {
+    // A new kind of update about whole projects has to join the table, or nobody would look at it.
+    expect(Object.keys(STREAMS)).toEqual(
+      expect.arrayContaining(spansWorkspaces.filter(isStreamingMethod).map((method) => method.name))
+    )
+    const team = await startTeamServer()
+    const { garden, canary } = team.projects
+    const mia = await team.connect(MIA)
+    const announceTurn = turnAnnouncer(team)
+    const listen = async (by: Caller) => {
+      const heard = new Map<string, unknown[]>()
+      for (const [method, params] of Object.entries(STREAMS)) {
+        const frames: unknown[] = []
+        heard.set(method, frames)
+        await by.socket.subscribe(method, params, 30_000, {
+          onResponse: (frame) => frames.push(frame),
+          onError: (error) => frames.push(error)
+        })
+      }
+      return (words: readonly string[]): string[] =>
+        [...heard].flatMap(([method, frames]) => (says(frames, words) ? [method] : []))
+    }
+    const ownerHeard = await listen(team.owner)
+    const miaHeard = await listen(mia)
+
+    const workIn = async (by: Caller, project: Project, chat: string, task: string) => {
+      const tab = await startAgent(team, by, project, task)
+      agentFinished(team, project)
+      announceTurn(project, chat)
+      // Only words that this work brought about, except for the chat's name in the list of chats.
+      return [tab, `Finished in ${project.folder.name}`, chat]
+    }
+    const everyStream = Object.keys(STREAMS)
+    const hidden = await workIn(team.owner, canary, CANARY_CHAT, CANARY)
+    await vi.waitFor(() => expect(ownerHeard(hidden)).toEqual(everyStream), 30_000)
+    await workIn(await team.connect(SAM), garden, GARDEN_CHAT, SAMS_TASK)
+    await vi.waitFor(() => expect(ownerHeard([SAMS_TASK])).toEqual(NAMES_TASKS), 30_000)
+    // Each stream keeps its order: once Mia hears of her own work, all before it has reached her.
+    const own = await workIn(mia, garden, GARDEN_CHAT, 'water-the-plants')
+    await vi.waitFor(() => expect(miaHeard(own)).toEqual(everyStream), 30_000)
+    await vi.waitFor(() => expect(miaHeard(['water-the-plants'])).toEqual(NAMES_TASKS), 30_000)
+
+    expect(miaHeard([...hidden, ...wordsOf(canary, CANARY_CHAT)])).toEqual([])
+    expect(miaHeard([SAMS_TASK])).toEqual([])
+  },
+  /* It starts a whole server. */ 120_000
+)
 
 /** Says that a chat's turn ended, to everyone the chat host really has listening. */
 function turnAnnouncer(team: TeamServer) {
@@ -232,7 +242,7 @@ function turnAnnouncer(team: TeamServer) {
           },
           sessionId,
           turnId: 'turn-1',
-          outcome: 'completed',
+          outcome: 'success',
           completedAt: 1
         }
       })

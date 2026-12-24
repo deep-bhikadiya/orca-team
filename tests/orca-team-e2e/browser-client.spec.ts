@@ -9,8 +9,8 @@ import {
   signInOwner,
   type Person,
   type Project
-} from './helpers/team-people'
-import { startTeamServer, type TeamServer } from './helpers/team-server'
+} from './people-and-server/team-people'
+import { startTeamServer, type TeamServer } from './people-and-server/team-server'
 
 let server: TeamServer
 let owner: Person

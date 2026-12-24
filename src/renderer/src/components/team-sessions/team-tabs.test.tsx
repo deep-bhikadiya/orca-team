@@ -167,13 +167,12 @@ async function offers(tab: HTMLElement): Promise<Record<'button' | 'close' | 'sh
   }
 }
 
-it.each(Object.keys(SESSION_TABS) as Kind[])(
-  'the tab of a session that a teammate started names them (%s)',
-  async (kind) => {
-    const tab = await showTab(kind, `sams-${kind}`, { owner: SAM, access: 'control' })
-    expect(owners(tab)).toEqual(['Started by Sam'])
-  }
-)
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these are its keys.
+const KINDS = Object.keys(SESSION_TABS) as Kind[]
+it.each(KINDS)('the tab of a session that a teammate started names them (%s)', async (kind) => {
+  const tab = await showTab(kind, `sams-${kind}`, { owner: SAM, access: 'control' })
+  expect(owners(tab)).toEqual(['Started by Sam'])
+})
 
 it.each<[string, Kind, Answer | null, Awaited<ReturnType<typeof offers>>]>([
   [

@@ -4,10 +4,9 @@
 import { act, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { publishBots } from '@/lib/bot-catalog-snapshot'
+import { publishBots, stampBotHost } from '@/lib/bot-catalog-snapshot'
 import { useAppStore } from '@/store'
 import { mascotAvatar } from '../../../../shared/bot-avatar'
-import type { Bot } from '../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import BotConnectorsPanel from '../bots/BotConnectorsPanel'
 import { setBotSettingsPlace } from '../bots/settings-view/bot-settings-place'
@@ -56,10 +55,10 @@ it.each(['desktop', 'browser'] as const)(
   60_000
 )
 
-const bot: Bot = {
+const bot = stampBotHost('runtime:team', {
   id: 'scout',
   name: 'Scout',
-  hostId: 'runtime:team',
+  hostId: 'local',
   folder: 'scout',
   folderWorkspaceId: 'scout-home',
   agent: 'claude',
@@ -75,7 +74,7 @@ const bot: Bot = {
   chatSessionId: null,
   createdAt: 1,
   updatedAt: 1
-}
+})
 
 /** The app asks its servers who this person is. */
 function App({ children }: { children: ReactNode }): ReactNode {
