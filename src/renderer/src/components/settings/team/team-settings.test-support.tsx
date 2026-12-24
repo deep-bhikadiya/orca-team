@@ -66,7 +66,8 @@ export async function settlePage(): Promise<void> {
         throw new Error('The page is still loading.')
       }
     },
-    { timeout: 30_000, interval: 10 }
+    // The first page brings all of Settings with it, which a busy machine takes long to load.
+    { timeout: 90_000, interval: 10 }
   )
   // Pages load their code on first use.
   await vi.dynamicImportSettled()

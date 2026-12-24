@@ -133,7 +133,8 @@ export type Walk = ReadonlyMap<string, readonly Press[]>
 async function pressEverything(calls: ServerCall[], open: () => Promise<void>): Promise<Press[]> {
   await open()
   const home = pageName()
-  const presses: Press[] = [{ control: 'opening it', calls: [...calls] }]
+  const presses: Press[] = [{ control: 'opening it', calls: [] }]
+  let heard = 0
   const pressed = new Set<string>()
   const choices = new Map<string, number>()
   let list = ''
@@ -141,6 +142,9 @@ async function pressEverything(calls: ServerCall[], open: () => Promise<void>): 
   let subpage = ''
   let lookedAgain = false
   for (;;) {
+    // A call can come late, such as while the page opens again: it belongs to what was pressed last.
+    presses.at(-1)?.calls.push(...calls.slice(heard))
+    heard = calls.length
     const seen = new Map<string, number>()
     const waiting = controls().flatMap((element) => {
       const label = nameOf(element) + dialogOf(element)
@@ -168,10 +172,8 @@ async function pressEverything(calls: ServerCall[], open: () => Promise<void>): 
         return presses
       }
       // Some calls and dialogs wait for code that loads on first use.
-      const count = calls.length
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
       await settlePage()
-      presses.at(-1)?.calls.push(...calls.slice(count))
       lookedAgain = true
       continue
     }
@@ -193,9 +195,8 @@ async function pressEverything(calls: ServerCall[], open: () => Promise<void>): 
         pressed.delete(list)
       }
     }
-    const count = calls.length
+    presses.push({ control: next.control, calls: [] })
     await press(next.element)
-    presses.push({ control: next.control, calls: calls.slice(count) })
     if (pageName() !== home) {
       await open()
       // What is left on the project's page it was on.
