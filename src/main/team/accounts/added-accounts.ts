@@ -4,6 +4,7 @@
 import { lstat, mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ADDED_ACCOUNTS, sharedSignIn, type AiTool } from './added-account-launch'
+import { setRepairedCodexAccounts } from './home-repair'
 import { onFolderChange, shareSignIn } from './shared-sign-ins'
 
 const FILES: Record<AiTool, string> = { claude: '.credentials.json', codex: 'auth.json' }
@@ -16,7 +17,9 @@ export class AddedAccounts {
     private readonly userDataPath: string,
     /** Codex keeps its sign-in in its home, so each person needs one for each account. */
     private readonly onCodexAdded: () => Promise<void>
-  ) {}
+  ) {
+    setRepairedCodexAccounts(() => this.codexIds())
+  }
 
   codexIds(): readonly string[] {
     return [...this.codex]

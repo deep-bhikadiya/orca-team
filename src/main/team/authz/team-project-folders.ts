@@ -1,6 +1,8 @@
 // Orca Team: every folder the server's projects use.
 import { realpath } from 'node:fs/promises'
 import type { RpcContext } from '../../runtime/rpc/core'
+import { PROJECT_ROOTS, PROJECT_SHELVES } from '../accounts/account-launch'
+import { holdsPlaces } from '../accounts/team-folder-plan'
 
 export type Runtime = Pick<
   RpcContext['runtime'],
@@ -11,6 +13,11 @@ export type Runtime = Pick<
   | 'getDefaultCreateProjectParent'
 >
 export type Has = (project: string | undefined) => boolean
+
+/** Such as the folder all projects are in, which someone added as a project of its own. It must not stand in
+ *  the way of the projects in it. */
+export const holdsEveryonesProjects = (path: string): boolean =>
+  holdsPlaces(path, [...PROJECT_ROOTS, ...PROJECT_SHELVES])
 
 export async function spellings(path: string): Promise<string[]> {
   const real = await realpath(path).catch(() => path)

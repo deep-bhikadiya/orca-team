@@ -51,6 +51,7 @@ vi.mock('./account-launch', async (original) => ({
   areTeamAccountsEnabled: () => true,
   personHome: (uid: number) => `${disk.home}/people/${uid}`
 }))
+vi.mock('./home-repair', () => ({ repairHome: async () => {} }))
 vi.mock('../github/go-between-config', async (original) => ({
   ...(await original<typeof GitDoor>()),
   projectOfAccount: (account: number) => (account === 30_001 ? 'shared' : undefined)

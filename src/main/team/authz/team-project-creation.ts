@@ -1,14 +1,23 @@
 // Orca Team: a member who creates a project gets access to it. Adding a folder an admin's choice keeps
 // from them (a project itself, a folder in or around it, or one of its worktrees) is refused instead.
-import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
+import type { CloneTargetCheck } from '../../../shared/git/clone/clone-target-check'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import type { RpcMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { requireTeamRuntime } from '../admin/team-runtime'
-import { projectFolders, spellings, type Has, type Runtime } from './team-project-folders'
+import { deriveValidatedClonePath } from '../../git/repositories/cloning/repo-clone-path'
+import { freeCloneTarget, lostFolders, takenByOthers } from './team-new-folder-name'
+import {
+  holdsEveryonesProjects,
+  projectFolders,
+  spellings,
+  type Has,
+  type Runtime
+} from './team-project-folders'
 import { projectOfWorktree } from './team-project-ids'
-import { requireProjectPlace, spelledOut } from './team-project-places'
+import { memberProjectPlaces, requireProjectPlace, spelledOut } from './team-project-places'
 
 type Row = Record<string, unknown>
 
@@ -25,6 +34,8 @@ type Creation = {
   opens?: (params: Row, runtime: Runtime) => string[]
   /** The folders the call makes a new project in. */
   makesIn?: (params: Row) => string[]
+  /** The new project's own folder. */
+  makes?: (params: Row) => string | undefined
   /** Adding a folder that is a project of theirs answers with that project. */
   findsOwn?: true
   /** The project whose own folder the call changes. */
@@ -45,11 +56,39 @@ function folderWorkspaceFolders(params: Row, runtime: Runtime): string[] {
 
 const destination = (params: Row): string[] => texts([params.destination])
 
+function createdFolder({ parentPath, name }: Row): string | undefined {
+  const [parent, folder] = [text(parentPath), text(name)?.trim()]
+  return parent && folder ? join(spelledOut(parent), folder) : undefined
+}
+
+function clonedFolder(params: Row): string | undefined {
+  const [url, parent] = [text(params.url), text(params.destination)]
+  try {
+    return url && parent
+      ? deriveValidatedClonePath({
+          url: url.trim(),
+          destination: spelledOut(parent),
+          folderName: text(params.folderName)
+        })
+      : undefined
+  } catch {
+    // The clone itself says what is wrong with it.
+    return undefined
+  }
+}
+
+const CHECK_CLONE = 'repo.checkCloneTarget'
+
 const CREATIONS: Readonly<Record<string, Creation>> = {
   'repo.add': { opens: (params) => texts([params.path]), findsOwn: true, answers: repoAnswer },
-  'repo.create': { makesIn: (params) => texts([params.parentPath]), answers: repoAnswer },
-  'repo.clone': { makesIn: destination, answers: repoAnswer },
-  'repo.cloneCancellable': { makesIn: destination, answers: repoAnswer },
+  'repo.create': {
+    makesIn: (params) => texts([params.parentPath]),
+    makes: createdFolder,
+    answers: repoAnswer
+  },
+  'repo.clone': { makesIn: destination, makes: clonedFolder, answers: repoAnswer },
+  'repo.cloneCancellable': { makesIn: destination, makes: clonedFolder, answers: repoAnswer },
+  [CHECK_CLONE]: { makesIn: destination },
   // Its answer names what is in the folder.
   'projectGroup.scanNested': { opens: (params) => texts([params.path]), looks: true },
   'projectGroup.importNested': {
@@ -63,7 +102,7 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
     findsOwn: true,
     answers: setupAnswer
   },
-  'projectHostSetup.clone': { makesIn: destination, answers: setupAnswer },
+  'projectHostSetup.clone': { makesIn: destination, makes: clonedFolder, answers: setupAnswer },
   'projectHostSetup.update': {
     opens: (params) => texts([row(params.updates).path]),
     findsOwn: true
@@ -92,7 +131,9 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
 
 const REFUSAL =
   'That folder belongs to a project you do not have access to. Ask a team admin to add you.'
-const SHARED_FOLDER = 'This folder is inside another project. Ask a team admin.'
+const sharedFolder = (places: readonly string[]): string =>
+  `This folder is in or around another project. Choose a different one in ${places.join(' or ')}.`
+const NAME_TAKEN = 'A folder with that name is already there. Choose another name or parent folder.'
 
 /** True when a folder is in, around or the same as another project's, and in none of the member's. */
 async function reachesOtherProject(folders: string[], runtime: Runtime, has: Has) {
@@ -125,13 +166,11 @@ async function sharesFolder(
     return false
   }
   const changed = changes?.(params)
-  const known = (await projectFolders(runtime)).filter(({ project }) => project !== changed)
-  const lost = await Promise.all(
-    (await accounts.keptFolders())
-      .filter(({ hadAccess }) => !hadAccess.includes(member.userId))
-      .map(async ({ path }) => ((await lstat(path).catch(() => null)) ? [{ path }] : []))
+  const known = (await projectFolders(runtime)).filter(
+    ({ project, path }) => project !== changed && !holdsEveryonesProjects(path)
   )
-  const others = [...lost.flat(), ...(looks ? [] : known)]
+  const lost = await lostFolders(await accounts.keptFolders(), member.userId)
+  const others = [...lost, ...(looks ? [] : known)]
   // A repository of theirs is found again; anything else there would be a second project.
   const isOwn = (path: string): boolean =>
     findsOwn === true &&
@@ -175,7 +214,23 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
     }
     const call = { params: row(params), opened, madeIn }
     if (await sharesFolder(creation, call, runtime, { userId, has })) {
-      throw new TeamAdminError('forbidden', SHARED_FOLDER)
+      throw new TeamAdminError('forbidden', sharedFolder(await memberProjectPlaces(runtime)))
+    }
+    const makes = creation.makes?.(row(params))
+    if (makes !== undefined || method.name === CHECK_CLONE) {
+      const kept = (await requireTeamRuntime().serverAccounts?.keptFolders()) ?? []
+      const isTaken = await takenByOthers(runtime, has, await lostFolders(kept, userId))
+      if (makes === undefined) {
+        const check = async (folderName?: string): Promise<CloneTargetCheck> => {
+          const asked = folderName === undefined ? params : { ...row(params), folderName }
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this method's own answer.
+          return ((await method.handler(asked, context)) as { target: CloneTargetCheck }).target
+        }
+        return { target: await freeCloneTarget(check, spelledOut(madeIn[0] ?? ''), isTaken) }
+      }
+      if (await isTaken(makes)) {
+        throw new TeamAdminError('forbidden', NAME_TAKEN)
+      }
     }
     const before = new Set([
       ...runtime.listRepos().map((repo) => repo.id),
