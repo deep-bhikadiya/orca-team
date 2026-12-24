@@ -231,6 +231,7 @@ describe('calls that make or open a project', () => {
   const OPENS_NO_PROJECT: Record<string, string> = {
     'agentSessionAttachment.read': 'A file sent with a prompt.',
     'agentSessionAttachment.readTextChunk': 'A file sent with a prompt.',
+    'browser.cookie.set': 'Which pages of a site get the cookie.',
     'browser.download': 'Where a download goes.',
     'browser.extensionReload': 'A browser extension.',
     'desktopBrowserBridge.fileRead': "A file on the member's own computer.",
