@@ -32,7 +32,7 @@ FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    acl bash ca-certificates curl fd-find file git git-lfs jq less libcap2-bin make nano nftables openssh-client \
+    acl bash bubblewrap ca-certificates curl fd-find file git git-lfs jq less libcap2-bin make nano nftables openssh-client \
     patch procps python3 python3-venv ripgrep rsync tini tree unzip util-linux vim-tiny xz-utils zip \
   && rm -rf /var/lib/apt/lists/*
 

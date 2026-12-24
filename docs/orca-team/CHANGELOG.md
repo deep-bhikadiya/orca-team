@@ -1,5 +1,14 @@
 # Orca Team changelog
 
+## v0.1.12
+
+**Members' terminals can now hide everything that isn't theirs.** With separate accounts on, add
+`:compose.own-view.yaml` at the end of `COMPOSE_FILE`. Members' terminals, and all chats, then show only the
+person's or the chat's own projects, a home folder and the system's programs. Other projects and other people's
+commands aren't there at all. It is off unless you add it.
+[Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server) says how it works, and what it
+changes in Docker.
+
 ## v0.1.11
 
 **Chats now belong to their project.** Everyone who has a project can read, write, answer, approve, stop,

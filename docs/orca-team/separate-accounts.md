@@ -143,6 +143,27 @@ project can read it. You can do that with your own conversations only, and with 
 the project it was held in. Your old copy of a Claude conversation gets another name, ending in
 `.jsonl.moved`, so that `claude --resume` doesn't go on with it by mistake.
 
+## Hiding the rest of the server
+
+Separate accounts refuse what someone may not open, but a member can still walk up to `/`, list the system's
+folders, and see the commands that others are running. Add `:compose.own-view.yaml` at the end of
+`COMPOSE_FILE` to hide that too, and run `docker compose up -d`. It restarts the server.
+
+Members' terminals, agents in them, and all chats then start in a view of their own, made by
+[bubblewrap](https://github.com/containers/bubblewrap). It holds their projects, their home folder and the
+system's programs, read-only. Other projects, `/data` and other people's programs aren't there at all. The
+owner and admins still see everything in their terminals.
+
+- **A project someone gets while a terminal is open** shows up in the next terminal they open. The same goes for
+  the first worktree of a project. A project they lose is refused at once, also in a terminal that is open.
+- **The AI sign-ins stay readable**, because Claude and Codex run under the same account as the terminal.
+- **The network is shared.** A member can open another project's dev server at `127.0.0.1` if they know its port.
+- **What it changes in Docker:** five more system calls (`clone`, `unshare`, `mount`, `umount2`, `pivot_root`) and
+  a `/proc` without Docker's masks. The server gets no more rights. The helper that changes account closes the
+  calls again for everything outside a view, and nothing inside one can make another.
+- Tested with Docker Desktop on a Mac. On Linux, AppArmor or a limit on user namespaces can block it. The server
+  then says so and doesn't start.
+
 ## What stays shared
 
 - **The AI sign-ins.** Everyone's agents use the team's Claude and Codex accounts, including those added
@@ -180,7 +201,7 @@ project too; the projects in it open as usual. The server's log names those.
 
 1. Ask people to finish what they are doing. Their terminals and agents stop during the restart.
 2. [Back up](docker.md#backup) the three volumes.
-3. In `.env`, add `:compose.accounts.yaml` to the end of `COMPOSE_FILE`. It must be the last one:
+3. In `.env`, add `:compose.accounts.yaml` to the end of `COMPOSE_FILE`. Only `compose.own-view.yaml` may come after it:
 
    ```
    COMPOSE_FILE=compose.yaml:compose.firewall.yaml:compose.accounts.yaml
@@ -314,7 +335,7 @@ more, with what was said in between.
 
 ## Turning it off
 
-1. Remove `:compose.accounts.yaml` from `COMPOSE_FILE`.
+1. Remove `:compose.accounts.yaml` from `COMPOSE_FILE`, and `:compose.own-view.yaml` if you added it.
 2. Ask people to finish what they are doing.
 3. Projects now have files that belong to several accounts, which the server can't change with
    accounts off. Stop it, give everything in the projects back to it, and start it again:
@@ -362,7 +383,8 @@ on again as above, so that the server sets the access lists anew.
 | "This used …'s GitHub account, which can't push to …"                | Give that account access on GitHub, or let someone whose account can push write the next message.                             |
 | "Someone else wrote in this chat in the meantime"                    | Another person's message came while something was being sent to GitHub. Ask the agent to run it again.                        |
 | "this account can't use the folder it was to start in"               | The person doesn't have that project, or its folder stays closed. Look for the folder in the log.                             |
-| "people's own accounts don't work in this container"                 | `compose.accounts.yaml` must be the last file in `COMPOSE_FILE`.                                                              |
+| "people's own accounts don't work in this container"                 | `compose.accounts.yaml` must come last in `COMPOSE_FILE`, or right before `compose.own-view.yaml`.                            |
+| "this computer's Docker doesn't allow a view of their own"           | Remove `:compose.own-view.yaml` from `COMPOSE_FILE`, see [Hiding the rest of the server](#hiding-the-rest-of-the-server).     |
 | A log line says a folder "is not opened to people's own accounts"    | Move the project to a folder of its own under `/workspaces`.                                                                  |
 | A log line says a folder "is owned by account …, so it stays closed" | Someone made that folder by hand. Add it again from Orca, or give it back to the server with the command below, then restart. |
 
