@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { collectModuleSpecifiers } from '../static-analysis/module-requests/static-module-specifiers.mjs'
 import { isTestOnlySourcePath } from '../static-analysis/process-boundaries/test-only-source-path.mjs'
@@ -143,7 +143,13 @@ it('has a decision about the Linux account for every file that starts programs i
   const found = mentions.filter(
     (file) => /\.[cm]?[jt]sx?$/.test(file) && !isTestOnlySourcePath(file) && startsPrograms(file)
   )
-  const decided = Object.values(DECIDED).flatMap((files) => Object.keys(files))
+  // Upstream often only moves a file. That is no new decision, as long as there is no doubt which file it is.
+  const decided = Object.values(DECIDED)
+    .flatMap((files) => Object.keys(files))
+    .map((file) => {
+      const namesakes = found.filter((other) => basename(other) === basename(file))
+      return existsSync(join(ROOT, file)) || namesakes.length !== 1 ? file : namesakes[0]
+    })
   expect(
     found.filter((file) => !decided.includes(file)),
     'New files start programs their own way. If a person or a project decides what runs, start it through @orca/process-host in its folder, or through launchAsPerson. Then add the file to DECIDED.'

@@ -68,9 +68,16 @@ function takenFromTheRepository(file) {
 // these files only when they run, so a renamed one is found out on the day of a release.
 it("finds everything that this fork's own workflows take from the repository", () => {
   const ours = readdirSync(join(ROOT, WORKFLOWS)).filter((name) => name.startsWith('orca-team-'))
-  expect(ours).toEqual(
-    expect.arrayContaining(['orca-team-mac-build.yml', 'orca-team-upstream-sync.yml'])
-  )
+  // GitHub takes these from the pull request itself, so one that a sync drops is just not there: nothing is red.
+  expect(ours.toSorted()).toEqual([
+    'orca-team-e2e.yml',
+    'orca-team-mac-build.yml',
+    'orca-team-sync-check.yml',
+    'orca-team-upstream-sync.yml'
+  ])
+  for (const check of ['orca-team-e2e.yml', 'orca-team-sync-check.yml']) {
+    expect(readYaml(join(WORKFLOWS, check)).on, check).toHaveProperty('pull_request')
+  }
   const taken = ours.flatMap((name) =>
     takenFromTheRepository(`${WORKFLOWS}/${name}`).map(([what, there]) => ({ name, what, there }))
   )

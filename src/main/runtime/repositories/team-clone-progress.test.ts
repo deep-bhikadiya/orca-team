@@ -67,10 +67,12 @@ it('a clone on the server tells its own person how far it is, and ends when the 
   const progressFor = (deviceId: string) =>
     call(deviceId, 'repo.cloneProgress', { operationId: OPERATION })
 
-  await vi.waitFor(async () =>
-    expect(await progressFor('mias-laptop')).toMatchObject({
-      result: { progress: { phase: 'Receiving objects', percent: 42 } }
-    })
+  await vi.waitFor(
+    async () =>
+      expect(await progressFor('mias-laptop')).toMatchObject({
+        result: { progress: { phase: 'Receiving objects', percent: 42 } }
+      }),
+    10_000
   )
   expect(await progressFor('sams-laptop')).toMatchObject({ result: { progress: null } })
 

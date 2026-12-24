@@ -6,7 +6,6 @@ name: orca-team journeys
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: ['orca-team/journeys-trial*']
   workflow_dispatch:
@@ -122,6 +121,9 @@ jobs:
               environment:
                 ANTHROPIC_BASE_URL: http://127.0.0.1:9911
                 ANTHROPIC_API_KEY: made-up-for-this-test
+                # The server's own, which no chat may see.
+                GH_TOKEN: made-up-for-this-test
+                GITHUB_TOKEN: made-up-for-this-test
           YAML
           sed -e "s|^ORCA_TEAM_PUBLIC_ADDRESS=.*|ORCA_TEAM_PUBLIC_ADDRESS=$ORCA_TEAM_E2E_URL|" \
             -e 's|^COMPOSE_FILE=.*|COMPOSE_FILE=compose.yaml:compose.accounts.yaml:compose.own-view.yaml:compose.journey.yaml|' \

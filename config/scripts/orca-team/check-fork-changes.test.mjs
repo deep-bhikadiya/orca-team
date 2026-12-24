@@ -132,6 +132,30 @@ describe('check-fork-changes', () => {
     expect([...refused, ...unexplained]).toEqual([])
   })
 
+  it('says nothing about a line we had replaced when it is in no file that upstream moved or changed', () => {
+    const moved = sync({
+      upstream: {
+        'src/updater.js': null,
+        'src/lifecycle/updater.js': ['if (!app.isPackaged) {', '  return', '}']
+      },
+      merged: { 'src/lifecycle/updater.js': ['if (!canSelfUpdate()) {', '  return', '}'] }
+    })
+    expect([...moved.refused, ...moved.unexplained]).toEqual([])
+  })
+
+  it('finds our replacement lost in a file that upstream moved', () => {
+    const { unexplained } = sync({
+      upstream: {
+        'src/updater.js': null,
+        'src/lifecycle/updater.js': ['if (!app.isPackaged) {', '  return', '}']
+      },
+      merged: {}
+    })
+    expect(unexplained).toMatchObject([
+      { path: 'src/updater.js', lines: ['lost:      if (!canSelfUpdate()) {'] }
+    ])
+  })
+
   it('accepts a changed line once the description says why, and still not another file', () => {
     const newCall = '  const denied = denyTeamCall(method, caller)'
     const result = sync({

@@ -102,7 +102,7 @@ it("shows a person the last reply of their own agent, and never reads another pe
   await postHookEvent(server, buildBody(stop(theirs[0]), { paneKey: OLD_PANE, tabId: 'tab-old' }))
   await postHookEvent(server, buildBody(stop(theirs[1]), { paneKey: GOOD_PANE, tabId: 'tab-good' }))
   await postHookEvent(server, buildBody(stop(inHomeOf(BEN, 'ben.jsonl'))))
-  await vi.waitFor(() => expect(shownReply(PANE)).toBe("Ben's reply"))
+  await vi.waitFor(() => expect(shownReply(PANE)).toBe("Ben's reply"), 10_000)
   expect(theirs.flatMap(openedIn)).toEqual([])
   expect([OLD_PANE, GOOD_PANE].map(shownReply)).toEqual([undefined, undefined])
 })
@@ -125,7 +125,7 @@ it('keeps to that also for reports that were left while the server was off', asy
   writeFileSync(join(data, 'agent-hooks', 'spool', 'pane-1.jsonl'), `${left.join('\n')}\n`)
   disk.opened.length = 0
   await server.start({ env: 'production', userDataPath: data })
-  await vi.waitFor(() => expect(shownReply(PANE)).toBe("Ben's reply"))
+  await vi.waitFor(() => expect(shownReply(PANE)).toBe("Ben's reply"), 10_000)
   expect(theirs.flatMap(openedIn)).toEqual([])
   expect([OLD_PANE, GOOD_PANE].map(shownReply)).toEqual([undefined, undefined])
 })

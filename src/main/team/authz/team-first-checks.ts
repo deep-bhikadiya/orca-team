@@ -11,25 +11,20 @@ export function checkingFirst<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
   check: Check
 ): M {
-  const { [CHECK]: earlier }: Checked = method
-  const settle: Check = async (params, context) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: it only adds a field that may be missing.
+  const { [CHECK]: earlier } = method as M & Checked
+  const checkAll: Check = async (params, context) => {
     await check(params, context)
     await earlier?.(params, context)
   }
-  let settled: { params: unknown; result: Promise<void> } | undefined
-  // A call is admitted anew each time, so asked twice about the same one it need not look twice.
-  const checked: Check = (params, context) => {
-    const known = settled?.params === params ? settled : undefined
-    const { result } = known ?? (settled = { params, result: settle(params, context) })
-    return result
-  }
+  // Checked here as well, because not every call comes through the dispatcher and access can end at any moment.
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
-    await checked(params, context)
+    await check(params, context)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     return (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
-  return { ...method, handler, [CHECK]: checked } as M
+  return { ...method, handler, [CHECK]: checkAll } as M
 }
 
 /** For the dispatcher, before anything can answer the call. */

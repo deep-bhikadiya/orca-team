@@ -61,7 +61,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
   },
   {
     about: "everyone's",
-    why: 'Only orders or marks lists that everyone shares.',
+    why: 'Only orders or marks lists that everyone shares. What `ui.set` may not set is checked.',
     calls: `repo.reorder worktree.persistSortOrder ui.* agentActivity.* terminal.getAutoRestoreFit
       terminal.setAutoRestoreFit`
   },
@@ -81,7 +81,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
       settings.getTerminalQuickCommands skills.planBundledOrca skills.getInstallProgress
       skills.listManagedInstalls ssh.getState ssh.listTargets ssh.listTargetSummaries
       ssh.listRemovedTargetLabels ssh.listEditableTargets status.get terminalDaemon.limit
-      terminalDaemon.severedStatus updater.getStatus updater.restartImpact workspacePorts.probePage`
+      terminalDaemon.severedStatus updater.getStatus workspacePorts.probePage`
   },
   {
     about: "everyone's",
@@ -114,13 +114,13 @@ type KeyDecision = {
 export const KEY_DECISIONS: readonly KeyDecision[] = [
   {
     why: "A tab, pane or group in the workspace the call names. What ends a colleague's session is checked.",
-    keys: `tabId tabIds newTabId afterTabId activeTabId recentTabIds dirtyTabIds sourceTabId targetTabId
+    keys: `tabId tabIds newTabId afterTabId fromTabId splitFromTabId activeTabId recentTabIds dirtyTabIds sourceTabId targetTabId
       leafId newLeafId targetLeafId activeLeafId expandedLeafId chatLeafId renamedLeafIds paneKey paneKeys
       groupId toGroupId besideGroupId besideLastGroupId targetGroupId activeGroupId browserTabId pageId
       newPageId ptyId titlesByLeafId terminalHandle providerSession retiredChatSessionId`,
-    calls: `layout.apply session.tabs.* markdown.* terminal.createAgentSession terminal.adoptOrphans
+    calls: `layout.apply session.tabs.* markdown.* terminal.create terminal.createAgentSession terminal.adoptOrphans
       terminal.ensureAgentSession terminal.split terminal.reveal agentSession.create agent.launch
-      agent.launchReplay files.resolveTerminalPath`
+      agent.launchReplay files.resolveTerminalPath browser.tabCreate browser.openUrl`
   },
   {
     why: 'Only compared with the session the call names beside it.',
@@ -129,7 +129,7 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
   },
   {
     why: 'Who made the call or what it grew out of, kept with it as a note.',
-    keys: `callerSessionId callerAgentSessionId callerTerminalHandle originChatSessionId coordinatorHandle
+    keys: `callerSessionId callerAgentSessionId callerTerminalHandle callerPaneKey originChatSessionId coordinatorHandle
       parentWorktreeId cwdParentWorktree envParentWorkspace forkParentSessionId leadSessionId`,
     calls: '*'
   },
@@ -170,6 +170,11 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
     why: "A page on the member's own computer.",
     keys: 'browserPageId',
     calls: 'browser.clientHost.*'
+  },
+  {
+    why: 'Orca takes it only when it is the project of the set-up the call names.',
+    keys: 'pinFolderProjectId',
+    calls: 'projectHostSetup.update'
   },
   {
     why: 'The name for a new one; Orca picks another when it is taken.',

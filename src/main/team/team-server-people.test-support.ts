@@ -78,8 +78,9 @@ type Project = { folder: FolderWorkspace; workspace: string; path: string; repoI
 const idsOf = ({ folder, repoId }: Project): string[] => [repoId, `folder:${folder.id}`]
 
 const Added = z.object({ repo: z.object({ id: z.string() }) })
+const Id = z.string()
 const OpenedTerminal = z.object({
-  tab: z.looseObject({ parentTabId: z.string(), ptyId: z.string(), terminal: z.string() })
+  tab: z.looseObject({ parentTabId: Id, leafId: Id, ptyId: Id, terminal: Id })
 })
 
 let finish: (() => Promise<void>) | null = null

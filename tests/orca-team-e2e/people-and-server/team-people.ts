@@ -146,7 +146,10 @@ export const readNotes = (person: Person, project: Project): Promise<unknown> =>
   person.call('files.read', { worktree: project.worktree, relativePath: 'notes.txt' })
 
 export async function expectReadsNotes(person: Person, project: Project): Promise<void> {
-  expect(JSON.stringify(await readNotes(person, project))).toContain(secretOf(project.name))
+  // A project stays closed to people for the moment its folders are being opened for them.
+  await expect
+    .poll(() => readNotes(person, project).then(JSON.stringify, String), { timeout: 60_000 })
+    .toContain(secretOf(project.name))
 }
 
 /** Every list and overview a member's app asks for, as one text to look for names in. */

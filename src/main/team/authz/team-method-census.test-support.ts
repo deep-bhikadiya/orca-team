@@ -38,6 +38,7 @@ export const MIA: RpcCallerScope = {
 }
 const LEAF = '11111111-1111-4111-8111-111111111111'
 const SAMS_WORKSPACE = { id: 'repo-b::/srv/b', path: '/srv/b' }
+const MIAS_WORKSPACE = { id: 'repo-a::/srv/a', path: '/srv/a' }
 const SAMS_CHAT = '22222222-2222-4222-8222-222222222222'
 const SAMS_THINGS = [
   SAMS_WORKSPACE.id,
@@ -71,18 +72,26 @@ const runtime = {
     }
     throw new Error('selector_not_found')
   },
-  resolveRuntimeFileTarget: async () => ({ worktree: SAMS_WORKSPACE }),
+  resolveRuntimeFileTarget: async (selector: string) => ({
+    worktree: selector.includes(MIAS_WORKSPACE.id) ? MIAS_WORKSPACE : SAMS_WORKSPACE
+  }),
   getTerminalHandleForPaneKey: (pane: string) => (pane.startsWith('tab-b:') ? 'term_b' : null),
   getAgentProviderSessionRows: () => [],
   ensureStructuredAgentSessionHost: () => {},
-  listTerminals: async () => ({
-    terminals: [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF }]
+  listTerminals: async (selector?: string) => ({
+    terminals: selector?.includes(MIAS_WORKSPACE.id)
+      ? []
+      : [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF, worktreeId: SAMS_WORKSPACE.id }]
   }),
   showAutomation: () => samsAutomation,
-  getWebhooks: () => ({ automationOf: () => samsAutomation }),
+  getWebhooks: () => ({
+    automationOf: (hook: string) =>
+      hook === 'webhook-a' ? { projectId: 'repo-a' } : samsAutomation
+  }),
   listRepos: () => [{ id: 'repo-b', path: '/srv/b', projectGroupId: 'group-b' }],
   listProjectGroups: () => [{ id: 'group-b', parentGroupId: null, parentPath: '/srv/b' }],
-  listVisibleProjectHostSetups: () => [{ id: 'setup-b', hostId: 'local', repoId: 'repo-b' }],
+  listVisibleProjectHostSetups: () =>
+    ['a', 'b'].map((id) => ({ id: `setup-${id}`, hostId: 'local', repoId: `repo-${id}` })),
   listFolderWorkspaces: () => [],
   listManagedWorktrees: async () => ({ worktrees: [] }),
   getDefaultCreateProjectParent: () => '/srv'
@@ -238,13 +247,38 @@ const paramsWith = (steps: readonly string[], value: string): unknown => {
     : { [step === '{}' && rest.length === 0 ? value : step]: paramsWith(rest, value) }
 }
 
+/** Things of Mia's own, for the fields that take them. */
+const MIAS_THINGS: Readonly<Record<string, string>> = {
+  worktree: 'id:repo-a::/srv/a',
+  worktreeId: 'repo-a::/srv/a',
+  workspace: 'worktree:repo-a::/srv/a',
+  workspaceId: 'repo-a::/srv/a',
+  repo: 'id:repo-a',
+  repoId: 'repo-a',
+  projectId: 'repo-a',
+  setupId: 'setup-a',
+  hookId: 'webhook-a'
+}
+
+/** The call with only things of Mia's own in it, or null when it is refused even so. A call that is refused for
+ *  what it leaves out is refused whatever a field names, and every field would seem checked. */
+export async function miasOwnCall(method: AnyMethod): Promise<Record<string, unknown> | null> {
+  const fields = new Set(textFields(method.params))
+  const own = Object.fromEntries(Object.entries(MIAS_THINGS).filter(([field]) => fields.has(field)))
+  return (await answerTo(method, own)) === 'refused' ? null : own
+}
+
 /** The fields in which nothing of Sam's makes the call stop. */
-export async function uncheckedFields(method: AnyMethod): Promise<string[]> {
+export async function uncheckedFields(
+  method: AnyMethod,
+  own: Record<string, unknown>
+): Promise<string[]> {
   const unchecked: string[] = []
   for (const field of new Set(textFields(method.params))) {
     const answers: Awaited<ReturnType<typeof answerTo>>[] = []
     for (const thing of SAMS_THINGS) {
-      answers.push(await answerTo(method, paramsWith(field.split('.'), thing)))
+      const named = paramsWith(field.split('.'), thing)
+      answers.push(await answerTo(method, isObject(named) ? { ...own, ...named } : named))
     }
     if (!answers.includes('refused')) {
       unchecked.push(field)

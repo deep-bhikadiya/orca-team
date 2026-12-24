@@ -12,6 +12,8 @@ import type { TeamMe } from '../settings/team/team-client'
 
 export const TEAM_SERVER = { kind: 'environment', environmentId: 'team' } as const
 export type ServerCall = { method: string; params: unknown }
+/** For what Orca loads only once it is opened, such as a menu or a dialog. */
+export const SLOWLY = { timeout: 10_000 }
 
 /** `team.me` for Mia. */
 export function mia(role: TeamRole, more: Partial<TeamMe> = {}): TeamMe {

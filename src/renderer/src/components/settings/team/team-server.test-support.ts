@@ -34,9 +34,14 @@ const me = (role: TeamRole): TeamMe => ({
     id: 'mia',
     email: 'mia@example.com',
     displayName: 'Mia',
+    gitName: null,
+    gitEmail: null,
     role,
     status: 'active',
-    createdAt: 1
+    hasPassword: true,
+    createdAt: 1,
+    updatedAt: 1,
+    lastSignInAt: null
   },
   permissions: role === 'member' ? [] : [...TEAM_ADMIN_CHOICES]
 })

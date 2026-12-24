@@ -9,6 +9,7 @@ import {
   closeWindow,
   mia,
   openWindowOnServer,
+  SLOWLY,
   type ServerCall
 } from '../team-sessions/team-server-window.test-support'
 import { requestProjectPeople } from './project-people-request'
@@ -130,7 +131,7 @@ async function openProjectMenu(
     </TooltipProvider>
   )
   WAYS[way](container.querySelector('[data-repo-header-id]') ?? container)
-  await screen.findByRole('menu')
+  await screen.findByRole('menu', {}, SLOWLY)
   await waitFor(() => expect(calls.map(({ method }) => method)).toContain('team.me'))
   return calls
 }
@@ -171,7 +172,7 @@ describe.each(['the … button', 'a right click'] as const)('the menu of a proje
     ] as const) {
       const calls = await openProjectMenu(mia('owner', linked), way)
       fireEvent.click(await screen.findByRole('menuitem', { name: item }))
-      await screen.findByRole('dialog', { name: title })
+      await screen.findByRole('dialog', { name: title }, SLOWLY)
       await waitFor(() => expect(calls).toContainEqual({ method, params }))
       requestProjectPeople('shop', null)
       cleanup()

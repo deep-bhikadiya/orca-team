@@ -64,8 +64,9 @@ function changesOf(git, upstream, side) {
   return files
 }
 
-/** The changes in `before` that `after` lacks, less those that moved to another file. */
-function lostLines(before, after) {
+/** The changes in `before` that `after` lacks, less those that moved to another file. `cameBack` picks from
+ *  the lines we had removed the ones that are really there again: upstream may have dropped them as well. */
+function lostLines(before, after, cameBack) {
   const lost = new Map()
   const gained = new Map()
   for (const [path, { status, delta }] of after) {
@@ -81,7 +82,7 @@ function lostLines(before, after) {
       continue
     }
     const added = []
-    const returned = []
+    const notRemoved = []
     for (const [line, amount] of delta) {
       const missing = amount - (after.get(path)?.delta.get(line) ?? 0)
       if (amount > 0 && missing > 0) {
@@ -91,9 +92,10 @@ function lostLines(before, after) {
           added.push(line)
         }
       } else if (amount < 0 && missing < 0) {
-        returned.push(line)
+        notRemoved.push(line)
       }
     }
+    const returned = notRemoved.length > 0 ? cameBack(path, notRemoved) : []
     if (added.length + returned.length > 0) {
       lost.set(path, { added, returned })
     }
@@ -155,12 +157,12 @@ export function compareForkChanges({ git, base, head, upstream, notes = '' }) {
     result[reason ? 'explained' : 'unexplained'].push({ path, what, lines, reason })
   }
 
+  const [allBefore, allAfter] = [base, head].map((side) => blobsOf(git, side, [...before.keys()]))
   const own = [...before].filter(([, { status }]) => status === 'A').map(([path]) => path)
-  const [ownBefore, ownAfter] = [base, head].map((side) => blobsOf(git, side, own))
   for (const path of own) {
-    if (!ownAfter.has(path)) {
+    if (!allAfter.has(path)) {
       result.refused.push({ path, what: 'is gone', lines: [] })
-    } else if (ownAfter.get(path) !== ownBefore.get(path)) {
+    } else if (allAfter.get(path) !== allBefore.get(path)) {
       const problem = TEST_FILE.test(path) ? problemInTests(git, path, base, head) : null
       if (problem) {
         result.refused.push({ path, what: problem, lines: [] })
@@ -169,7 +171,18 @@ export function compareForkChanges({ git, base, head, upstream, notes = '' }) {
       }
     }
   }
-  for (const [path, { added, returned }] of lostLines(before, after)) {
+  const linesOf = (blob) => {
+    const counts = new Map()
+    for (const line of blob ? git('cat-file', 'blob', blob).split('\n') : []) {
+      counts.set(line.trim(), (counts.get(line.trim()) ?? 0) + 1)
+    }
+    return counts
+  }
+  const cameBack = (path, lines) => {
+    const [had, has] = [allBefore, allAfter].map((blobs) => linesOf(blobs.get(path)))
+    return lines.filter((line) => (has.get(line) ?? 0) > (had.get(line) ?? 0))
+  }
+  for (const [path, { added, returned }] of lostLines(before, after, cameBack)) {
     const lines = [
       ...added.map((line) => `lost:      ${line}`),
       ...returned.map((line) => `came back: ${line}`)

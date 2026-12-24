@@ -7,6 +7,7 @@ import {
   answerTo,
   isAdminOnly,
   isKnownToTheTeam,
+  miasOwnCall,
   signMiaIn,
   signOut,
   textFields,
@@ -43,6 +44,13 @@ const upstreamSays = (name: string): string =>
 const REFERENCE =
   /(worktree|workspace|repo|project|folder|session|chat|terminal|handle|pane|pty|tab|leaf|group|page)(s|ids?|keys?|uuid)?$|(setup|automation|hook)ids?$/i
 
+/** Let in only with a session, MCP server or open page that the server knows by its id, or answered with
+ *  nothing. The tests of those rules have some; no other field of these calls names anything of somebody. */
+const NEEDS_A_KNOWN_ID = names(
+  `nativeChat.readSession nativeChat.subscribe aiVault.deleteSession aiVault.prepareSession* mcpServers.*
+  browser.screencast.reclaimForDesktop`
+)
+
 it(
   'every call the server has is decided for members, and so is every field that may name something of others',
   async () => {
@@ -50,12 +58,17 @@ it(
     const rows = KEY_DECISIONS.map((row) => ({ keys: names(row.keys), calls: names(row.calls) }))
     const undecidedCalls: string[] = []
     const undecidedFields: string[] = []
+    const neverLetIn: string[] = []
 
     for (const method of EVERY_METHOD) {
       if (isAdminOnly(method) || isOrchestration(method)) {
         continue
       }
-      const unchecked = await uncheckedFields(method)
+      const own = await miasOwnCall(method)
+      if (!own) {
+        neverLetIn.push(method.name)
+      }
+      const unchecked = await uncheckedFields(method, own ?? {})
       const checked = new Set(
         textFields(method.params).filter((field) => !unchecked.includes(field))
       )
@@ -90,6 +103,11 @@ it(
   - use it for their own projects or sessions only: check or narrow it in team-server-wide.ts;
   - use it, because it is about their own things or shared by everyone on purpose: say so in
     team-method-decisions.test-support.ts.`
+    ).toEqual([])
+    expect(
+      neverLetIn.filter((name) => !NEEDS_A_KNOWN_ID.has(name)),
+      `These calls are refused even with a member's own project in them, so this test can't tell which of their
+  fields a rule reads. Give them what they ask for in MIAS_THINGS of team-method-census.test-support.ts.`
     ).toEqual([])
     expect(
       undecidedFields,

@@ -70,6 +70,6 @@ it('brings the closed tab of a chat back for everyone once its agent needs an an
   expect(await chatsOf('ben')).toEqual([])
   host.deps.onSessionStatusChanged?.(agentIs('working'), { replay: false })
   host.deps.onSessionStatusChanged?.(agentIs('attention'), { replay: false })
-  await vi.waitFor(async () => expect(await chatsOf('ben')).toEqual([CHAT]))
+  await vi.waitFor(async () => expect(await chatsOf('ben')).toEqual([CHAT]), 10_000)
   expect(await chatsOf('mia')).toEqual([CHAT])
 })

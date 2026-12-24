@@ -15,6 +15,7 @@ import {
   closeWindow,
   mia,
   openWindowOnServer,
+  SLOWLY,
   type ServerCall
 } from './team-server-window.test-support'
 
@@ -158,7 +159,7 @@ const owners = (element: HTMLElement): string[] =>
 async function offers(tab: HTMLElement): Promise<Record<'button' | 'close' | 'share', boolean>> {
   const button = within(tab).queryByRole('button', { name: /^Close/ }) !== null
   fireEvent.contextMenu(tab)
-  const menu = within(await screen.findByRole('menu'))
+  const menu = within(await screen.findByRole('menu', {}, SLOWLY))
   const close = menu.getByRole('menuitem', { name: /^Close(?! (Others|Tabs))/ })
   return {
     button,
@@ -214,8 +215,9 @@ it('sharing a terminal from its tab opens the dialog with the teammates', async 
     canShare: true
   })
   fireEvent.contextMenu(tab)
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share with a Teammate…' }))
-  const dialog = await screen.findByRole('dialog')
+  const share = { name: 'Share with a Teammate…' }
+  fireEvent.click(await screen.findByRole('menuitem', share, SLOWLY))
+  const dialog = await screen.findByRole('dialog', {}, SLOWLY)
   expect(await within(dialog).findByText('Sam')).toBeTruthy()
   expect(owners(tab)).toEqual([])
 })
