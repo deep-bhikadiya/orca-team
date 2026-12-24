@@ -9,6 +9,7 @@ import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-d
 import { mainProcessState as state } from '../../startup/main-process-state'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import { loadElectronAutoUpdater } from '../electron-updater-loader'
+import { isOrcaTeamForkBuild } from '../fork-update-lock'
 import {
   handleElectronUpdaterProxyLogin,
   prepareElectronUpdaterProxySession
@@ -31,6 +32,10 @@ import { readOneHopState, writeOneHopState } from './trigger'
 export async function runWindowsBridgeOneHopStartup(
   originVersion: string
 ): Promise<'installing' | 'continue'> {
+  // orca-team: this installs a stablyai/orca release, which has no team mode.
+  if (isOrcaTeamForkBuild()) {
+    return 'continue'
+  }
   try {
     const userDataPath = getCanonicalUserDataPath()
     const currentVersion = app.getVersion()
