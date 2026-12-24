@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { trustFolderAsPerson } from './person-folder-trust'
 
-const at = vi.hoisted(() => ({ root: '', accounts: true, ran: [] as string[] }))
+const at = vi.hoisted(() => {
+  const ran: string[] = []
+  return { root: '', accounts: true, ran }
+})
 
 vi.mock('./account-launch', () => ({
   ORCA_AS: 'orca-as',
