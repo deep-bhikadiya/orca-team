@@ -55,6 +55,30 @@ Use **Create a merge commit**. Squash or rebase merging replaces the merge with 
 loses track of which upstream commits we already have, and the next sync conflicts on the same
 lines again.
 
+## What protects the team features
+
+Every sync PR has to pass these checks before it is merged. Never merge around one.
+
+- **Team changes survive the sync** (`.github/workflows/orca-team-sync-check.yml`) compares our changes to
+  upstream before and after the merge, line by line. It fails when a hook in an upstream file is gone, when a
+  line we had replaced came back, or when a team file changed. A change that really had to differ needs a line of
+  its own in the PR description, which shows up in the check's output:
+
+  ```text
+  - `src/main/updater/lifecycle/updater-setup.ts`: upstream moved the check to updater-feed.ts, so the lock is there now
+  ```
+
+  It never accepts a missing team file, or a team test that is gone, skipped or has fewer cases. When upstream makes
+  one obsolete, remove it in a PR of its own first.
+
+- **The team tests** in the usual PR checks run the features themselves.
+
+The same comparison on your machine, after the merge is committed:
+
+```bash
+node config/scripts/orca-team/check-fork-changes.mjs
+```
+
 ## Resolving conflicts
 
 When the script stops on conflicts, the merge is left in progress on `orca-team/upstream-sync`.

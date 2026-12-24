@@ -69,6 +69,10 @@ mirror_latest_release_tag() {
 }
 
 push_and_pr() {
+  # The PR has the same check, which also reads the reasons in its description.
+  node config/scripts/orca-team/check-fork-changes.mjs \
+    --base "origin/$BASE_BRANCH" --upstream "upstream/$UPSTREAM_BRANCH" ||
+    echo "The PR can't be merged until each of these is put back or explained in its description." >&2
   git push --force -u origin "$SYNC_BRANCH"
   if [ "$open_pr" -eq 0 ]; then
     return
