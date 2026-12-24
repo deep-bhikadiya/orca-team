@@ -35,6 +35,12 @@ export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   'workspaceId',
   'workspaceIds',
   'workspaceKey',
+  // Where a tab is moved to.
+  'toWorkspace',
+  // The task whose checkout a review is read for.
+  'taskFolderWorktreeId',
+  // Another one the new agent is trusted to work in.
+  'trustWorktreeId',
   // A chat's own folder, which stands in for a workspace.
   'scratchFolder'
 ])
@@ -46,11 +52,11 @@ const PAGE_CALL = /^browser\.(?!clientHost\.)/
 const PAGELESS =
   /^browser\.(profile|extension|identity|clientHost|download|releaseDownload|readPrint|releasePrint|pagePromptAnswer|fileChooserAnswer|screencast\.(ack|unsubscribe))/
 
-/** A browser call that leaves open whose page it means. */
+/** A browser call that leaves open whose page it means, or a new terminal without a workspace: Orca takes
+ *  whichever its own window shows. */
 export function namesNoPage(method: string, named: NamedInCall): boolean {
   return (
-    method.startsWith('browser.') &&
-    !PAGELESS.test(method) &&
+    (method === 'terminal.create' || (method.startsWith('browser.') && !PAGELESS.test(method))) &&
     named.projects.length + named.selectors.length + named.pages.length === 0
   )
 }

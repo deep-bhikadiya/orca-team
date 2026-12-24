@@ -55,6 +55,53 @@ Use **Create a merge commit**. Squash or rebase merging replaces the merge with 
 loses track of which upstream commits we already have, and the next sync conflicts on the same
 lines again.
 
+## What protects the team features
+
+Upstream may reach `main` only through a sync PR. "Update branch" under GitHub's "Sync fork" button, or a merge
+pushed to `main` from a computer, skips everything below.
+
+Every sync PR has to pass these checks before it is merged. Never merge around one, and look for **Team changes
+survive the sync** in the PR's list of checks: a check that isn't listed didn't run, and that is not a pass.
+
+- **Team changes survive the sync** (`.github/workflows/orca-team-sync-check.yml`) compares our changes to
+  upstream before and after the merge, line by line. It fails when a hook in an upstream file is gone, when a
+  line we had replaced came back, or when a team file changed. A change that really had to differ needs a line of
+  its own in the PR description, which shows up in the check's output:
+
+  ```text
+  - `src/main/updater/lifecycle/updater-setup.ts`: upstream moved the check to updater-feed.ts, so the lock is there now
+  ```
+
+  It never accepts a missing team file, or a team test that is gone, skipped or has fewer cases. When upstream makes
+  one obsolete, remove it in a PR of its own first.
+
+- **A team server in use** (`.github/workflows/orca-team-e2e.yml`) builds the server of the PR and uses it as an
+  owner and as members do: once over their own connections and in the browser, and once in Docker with separate
+  accounts. The tests are in `tests/orca-team-e2e`.
+
+- **The team tests** in the usual PR checks run the features one by one:
+
+  | What they protect                                                                     | Where to look first                                                                                            |
+  | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+  | Team mode starts with the server, and sign-in, joining and setup work                 | `src/main/orcad/host-runtime/orcad-team-mode-start.test.ts`, `src/main/team/team-server-entry-points.test.ts`  |
+  | What each role may do, over real connections of a computer, a browser and a phone     | `src/main/team/team-member-connection.test.ts`, `src/main/team/team-member-canary.test.ts`                     |
+  | Every call the server has, and every field that names a project, chat or terminal     | `src/main/team/authz/team-method-census.test.ts`                                                               |
+  | Chats, terminals and orchestration stay with their person                             | the other tests in `src/main/team/authz`                                                                       |
+  | Programs run under the account of the person or the project                           | `src/main/team/accounts`, `config/scripts/orca-team/program-starts.test.mjs`                                   |
+  | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
+  | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
+  | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |
+  | The app and the server never update to the original Orca, and builds contain the team | `src/main/updater/fork-update-lock.test.ts`, `src/main/orcad/updates`, `config/scripts/orca-team`              |
+
+  Some of them hold a list that somebody has to decide about, such as what a member may do with a new call. When
+  upstream adds one, the test fails and its message says what to choose from. Decide, and add it to the list.
+
+The same comparison on your machine, after the merge is committed:
+
+```bash
+node config/scripts/orca-team/check-fork-changes.mjs
+```
+
 ## Resolving conflicts
 
 When the script stops on conflicts, the merge is left in progress on `orca-team/upstream-sync`.

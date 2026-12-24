@@ -209,7 +209,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
     const route = routeOwnerDeviceViewRequest(
       request,
       { deviceId: device.deviceId, view: authenticatedSocket?.device.teammateView },
-      this.runtime.bots.list()
+      this.sharedAgentsFor(device)
     )
     if (route.kind === 'refused') {
       reply(JSON.stringify(this.buildError(request.id, 'forbidden', 'unknown_tab_list_person')))

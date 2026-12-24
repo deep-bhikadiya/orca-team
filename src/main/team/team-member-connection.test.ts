@@ -1,0 +1,330 @@
+// What a person can do is decided by the device their call comes from. These tests sign people in to a real
+// server and call it over its real socket, so they fail when any step between the socket and the team's
+// rules is lost: without it, every signed-in person would work with the owner's rights.
+import { randomUUID } from 'node:crypto'
+import { on, once } from 'node:events'
+import { createServer, type Socket } from 'node:net'
+import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
+import nacl from 'tweetnacl'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import WebSocket from 'ws'
+import { z } from 'zod'
+import {
+  encodeDeviceProofMessage,
+  type DeviceProofPurpose
+} from '../../shared/remote-runtime/pairing/device-key-proof'
+import {
+  pairedRuntimeConnectionToken,
+  type PairedRuntimeConnection
+} from '../../shared/remote-runtime/pairing/paired-runtime-connection'
+import type { RuntimeRpcResponse } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { teamAccessEndedMessage } from '../../shared/team/team-access'
+import { SimulatedMobileE2EEV2Peer } from '../runtime/mobile-cloud-relay/testing/simulated-mobile-e2ee-v2-peer'
+import {
+  BEN,
+  CANARY,
+  MIA,
+  OLIVIA,
+  SAM,
+  startTeamServer,
+  type Connection,
+  type TeamServer
+} from './team-server-people.test-support'
+
+let team: TeamServer
+beforeEach(async () => {
+  team = await startTeamServer()
+}, /* It starts a whole server. */ 120_000)
+
+/** What a person's app shows them, and the words each refused call answers. */
+async function whatTheyCanDo(by: Pick<Connection, 'request' | 'refusal'>) {
+  const { canary } = team.projects
+  const projects = JSON.stringify(await by.request('folderWorkspace.list', {}))
+  return {
+    projects: ['garden', CANARY].filter((name) => projects.includes(`"${name}"`)),
+    theServersOwnSettings: await by.refusal('settings.update', { branchPrefix: 'none' }),
+    theOtherProject: await by.refusal('worktree.detectedList', { repo: `id:${canary.repoId}` }),
+    aTerminalInTheOtherProject: await by.refusal('session.tabs.createTerminal', {
+      worktree: `id:${canary.workspace}`
+    })
+  }
+}
+
+const EVERYTHING = {
+  projects: ['garden', CANARY],
+  theServersOwnSettings: null,
+  theOtherProject: null,
+  aTerminalInTheOtherProject: null
+}
+const NO_ACCESS = 'You do not have access to that project. Ask a team admin to add you.'
+const GARDEN_ONLY = {
+  projects: ['garden'],
+  theServersOwnSettings: 'Only team admins can do this (settings.update).',
+  theOtherProject: NO_ACCESS,
+  aTerminalInTheOtherProject: NO_ACCESS
+}
+
+describe('a person connected to the team server', () => {
+  it(
+    'has the projects and rights of their role, on a computer and in a browser',
+    async () => {
+      const mia = await team.connect(MIA)
+      const browser = await inTheirBrowser(mia)
+      const people = {
+        'the pairing of whoever set the server up': team.owner,
+        'Olivia, the owner': await team.connect(OLIVIA),
+        'Sam, an admin': await team.connect(SAM),
+        'Mia, a member of the garden': mia,
+        "Mia's browser": browser,
+        'Ben, a member of the other project': await team.connect(BEN)
+      }
+      const can: Record<string, unknown> = {}
+      for (const [person, connection] of Object.entries(people)) {
+        can[person] = await whatTheyCanDo(connection)
+      }
+
+      browser.close()
+      expect(can).toEqual({
+        'the pairing of whoever set the server up': EVERYTHING,
+        'Olivia, the owner': EVERYTHING,
+        'Sam, an admin': EVERYTHING,
+        'Mia, a member of the garden': GARDEN_ONLY,
+        "Mia's browser": GARDEN_ONLY,
+        'Ben, a member of the other project': {
+          ...EVERYTHING,
+          projects: [CANARY],
+          theServersOwnSettings: GARDEN_ONLY.theServersOwnSettings
+        }
+      })
+    },
+    /* It starts a whole server. */ 120_000
+  )
+
+  it(
+    'loses what an admin takes away while their app stays connected',
+    async () => {
+      const mia = await team.connect(MIA)
+      const look = () => mia.refusal('worktree.detectedList', { repo: `id:${garden().repoId}` })
+      expect(await look()).toBeNull()
+
+      team.setPeople([OLIVIA, SAM, MIA, BEN], [])
+      expect(await look()).toBe(NO_ACCESS)
+
+      team.setPeople([OLIVIA, SAM, { ...MIA, status: 'suspended' }, BEN], team.gardenIds)
+      expect(await look()).toBe(teamAccessEndedMessage('suspended'))
+      // Not even what names no project.
+      expect(await mia.refusal('status.get')).toBe(teamAccessEndedMessage('suspended'))
+    },
+    /* It starts a whole server. */ 120_000
+  )
+
+  it('gets a sign-in link of their own, also when two people sign in at the same moment', () => {
+    // Neither has connected yet: upstream hands out one unused link again and again.
+    const [mias, bens] = [team.offer('Orca app'), team.offer('Orca app')]
+    expect(bens.deviceId).not.toBe(mias.deviceId)
+    expect(bens.pairing.deviceToken).not.toBe(mias.pairing.deviceToken)
+  })
+})
+
+it(
+  "a member's phone gets nothing over a real connection, whichever way it asks",
+  async () => {
+    const phoneOf = async (user: typeof MIA) => {
+      const computer = await team.connect(user)
+      const { devices } = team.server['syncDelegatedMobileDevices'](computer.deviceId, [
+        { phoneKey: 'phone', name: 'Phone' }
+      ])
+      const [phone] = devices
+      if (!phone?.token) {
+        throw new Error('the phone got no pass')
+      }
+      return team.open(phone.deviceId, {
+        ...computer.connection,
+        credential: { kind: 'token', deviceToken: phone.token }
+      })
+    }
+    const answersTo = async (phone: Connection) => {
+      const updates = Promise.withResolvers<{ ok: boolean }>()
+      await phone.socket.subscribe('notifications.subscribe', {}, 30_000, {
+        onResponse: updates.resolve,
+        onError: updates.reject
+      })
+      return {
+        call: await phone.request('folderWorkspace.list', {}),
+        callInParts: await phone.request('rpc.callInParts', {
+          method: 'folderWorkspace.list',
+          params: {}
+        }),
+        updates: await updates.promise
+      }
+    }
+    const refused = {
+      ok: false,
+      error: { message: expect.stringContaining('Phones of team members') }
+    }
+
+    expect(await answersTo(await phoneOf(MIA))).toMatchObject({
+      call: refused,
+      callInParts: refused,
+      updates: refused
+    })
+    expect(await answersTo(await phoneOf(SAM))).toMatchObject({
+      call: { ok: true },
+      callInParts: { ok: true },
+      updates: { ok: true }
+    })
+  },
+  /* It starts a whole server. */ 120_000
+)
+
+const garden = () => team.projects.garden
+
+/** A browser tab signed in as the person: it makes a key of its own and from then on shows only that. */
+async function inTheirBrowser(app: Connection) {
+  const key = nacl.sign.keyPair()
+  const proof = (purpose: DeviceProofPurpose, transcriptHashB64: string): string =>
+    base64(
+      nacl.sign.detached(
+        encodeDeviceProofMessage(purpose, Buffer.from(transcriptHashB64, 'base64')),
+        key.secretKey
+      )
+    )
+  const signIn = await browserSocket(app.connection, () => ({
+    deviceToken: pairedRuntimeConnectionToken(app.connection)
+  }))
+  const registered = await signIn.request('pairing.registerDeviceKey', {
+    devicePublicKeyB64: base64(key.publicKey),
+    deviceProofB64: proof('register', signIn.transcriptHashB64),
+    ephemeral: true
+  })
+  signIn.close()
+  if (!registered.ok) {
+    throw new Error(registered.error.message)
+  }
+  const { deviceId } = z.object({ deviceId: z.string() }).parse(registered.result)
+  return browserSocket(app.connection, (transcriptHashB64) => ({
+    deviceId,
+    deviceProofB64: proof('auth', transcriptHashB64),
+    clientCapabilities: []
+  }))
+}
+
+const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
+
+/** A browser's own connection code needs a browser, so this speaks its protocol. */
+async function browserSocket(
+  { endpoint, hostPublicKeyB64 }: PairedRuntimeConnection,
+  auth: (transcriptHashB64: string) => Record<string, unknown>
+) {
+  const peer = new SimulatedMobileE2EEV2Peer(
+    nacl.box.keyPair(),
+    Buffer.from(hostPublicKeyB64, 'base64'),
+    null
+  )
+  const socket = new WebSocket(endpoint)
+  const received = on(socket, 'message')
+  const next = async (): Promise<string> => String((await received.next()).value?.[0])
+  await once(socket, 'open')
+  socket.send(JSON.stringify(peer.hello))
+  if (!peer.acceptReady(JSON.parse(await next()))) {
+    throw new Error('this is not the server of the sign-in link')
+  }
+  const { transcriptHashB64 } = peer
+  const say = (message: object): void => socket.send(peer.sealText(JSON.stringify(message)))
+  say({ type: 'e2ee_auth', v: 2, transcriptHashB64, ...auth(transcriptHashB64) })
+  expect(JSON.parse(peer.openText(await next()) ?? '')).toMatchObject({
+    type: 'e2ee_authenticated'
+  })
+  const request = async (method: string, params: unknown = null) => {
+    say({ id: method, method, params })
+    const answer: RuntimeRpcResponse<unknown> = JSON.parse(peer.openText(await next()) ?? '')
+    return answer
+  }
+  return {
+    transcriptHashB64,
+    request,
+    refusal: async (method: string, params: unknown = null): Promise<string | null> => {
+      const answer = await request(method, params)
+      return answer.ok ? null : answer.error.message
+    },
+    close: () => socket.close()
+  }
+}
+
+it(
+  'how far a clone is shows only to the person who started it',
+  async () => {
+    const mia = await team.connect(MIA)
+    const operationId = randomUUID()
+    const remote = await slowRemote()
+    try {
+      const clone = team.owner.request('repo.cloneCancellable', {
+        operationId,
+        url: `git://127.0.0.1:${remote.port}/seeds.git`,
+        destination: join(garden().path, '..')
+      })
+      const seen = (by: Pick<Connection, 'call'>) => by.call('repo.cloneProgress', { operationId })
+      await vi.waitFor(
+        async () =>
+          expect(await seen(team.owner)).toEqual({
+            progress: { phase: 'Receiving objects', percent: 12 }
+          }),
+        20_000
+      )
+      expect(await seen(mia)).toEqual({ progress: null })
+
+      expect(await team.owner.call('repo.cloneCancel', { operationId })).toMatchObject({
+        cancelled: true
+      })
+      expect(await clone).toMatchObject({ ok: true, result: { cancelled: true } })
+    } finally {
+      remote.close()
+    }
+  },
+  /* It starts a whole server. */ 120_000
+)
+
+/** A Git server that sends 12 of 100 files and then nothing more. */
+async function slowRemote(): Promise<{ port: number; close: () => void }> {
+  const line = (data: string | Buffer): Buffer => {
+    const body = Buffer.from(data)
+    return Buffer.concat([Buffer.from((body.length + 4).toString(16).padStart(4, '0')), body])
+  }
+  const commit = 'a'.repeat(40)
+  const emptyFile = Buffer.concat([Buffer.from([0x30]), deflateSync(Buffer.alloc(0))])
+  const pack = Buffer.concat([
+    Buffer.from('PACK'),
+    Buffer.from([0, 0, 0, 2, 0, 0, 0, 100]),
+    ...Array.from({ length: 12 }, () => emptyFile)
+  ])
+  const sockets = new Set<Socket>()
+  const server = createServer((socket) => {
+    sockets.add(socket)
+    socket.on('error', () => {})
+    let asked = ''
+    socket.on('data', (data) => {
+      const before = asked
+      asked += data.toString('latin1')
+      if (before === '') {
+        socket.write(line(`${commit} HEAD\0side-band-64k\n`))
+        socket.write(Buffer.concat([line(`${commit} refs/heads/main\n`), Buffer.from('0000')]))
+      } else if (!before.includes('done\n') && asked.includes('done\n')) {
+        socket.write(line('NAK\n'))
+        socket.write(line(Buffer.concat([Buffer.from([1]), pack])))
+      }
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (address === null || typeof address === 'string') {
+    throw new Error('no port')
+  }
+  return {
+    port: address.port,
+    close: () => {
+      sockets.forEach((socket) => socket.destroy())
+      server.close()
+    }
+  }
+}

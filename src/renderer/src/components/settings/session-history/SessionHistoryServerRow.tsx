@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useMountedRef } from '@/hooks/useMountedRef'
@@ -44,6 +45,9 @@ export function SessionHistoryServerRow({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const hostId = toRuntimeExecutionHostId(environment.id)
+  const adminsOnly = useTeamAdminsOnlyNote({
+    target: { kind: 'environment', environmentId: environment.id }
+  })
   const mounted = useMountedRef()
   const openSettingsPage = appStoreActions.openSettingsPage
   const openSettingsTarget = appStoreActions.openSettingsTarget
@@ -151,11 +155,12 @@ export function SessionHistoryServerRow({
   } else if (status) {
     statusText = enabled ? sessionSearchStatusMessage(status, t, intlLocale) : undefined
   }
+  statusText = adminsOnly ?? statusText
   return (
     <SessionHistoryComputerRow
       {...row}
       checked={enabled}
-      disabled={busy}
+      disabled={busy || adminsOnly !== null}
       {...(statusText === undefined ? {} : { status: statusText })}
       details={sessionSearchStatusDetails(status, t)}
     />

@@ -16,7 +16,12 @@ const row = (id: string, paneKey: string) => ({
 const runtime = {
   getAgentProviderSessionRows: () => [row('s-mine', 'mine'), row('s-theirs', 'theirs')],
   getTerminalHandleForPaneKey: (paneKey: string) => PANES[paneKey] ?? null,
-  showAutomation: (id: string) => ({ projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' })
+  showAutomation: (id: string) => {
+    if (id === 'deleted') {
+      throw new Error('Automation not found.')
+    }
+    return { projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' }
+  }
 } as unknown as SessionRuntime
 
 let access: ReturnType<SessionReach['terminal']> = null
@@ -62,6 +67,26 @@ describe('session content a member may read', () => {
     expect(admit('automation.runNow', { id: 'auto-a' })).not.toEqual(refused)
   })
 
+  it("lists the runs of their projects' automations, also of ones that are gone", () => {
+    const runs = [
+      { id: 'hers', automationId: 'auto-a' },
+      { id: 'his', automationId: 'auto-b' },
+      {
+        id: 'from before it moved to her project',
+        automationId: 'auto-a',
+        runContext: { repoId: 'repo-b' }
+      },
+      { id: 'hers, deleted', automationId: 'deleted', workspaceId: 'repo-a::/a' },
+      { id: 'his, deleted', automationId: 'deleted', workspaceId: 'repo-b::/b' },
+      { id: 'nowhere, deleted', automationId: 'deleted', workspaceId: null }
+    ]
+    expect(narrow('automation.runs', { runs, nextCursor: 'more' })).toEqual({
+      runs: [runs[0], runs[3]],
+      nextCursor: 'more'
+    })
+    expect(narrow('automation.runs', { run: runs[0] })).toEqual({ run: runs[0] })
+  })
+
   it('keeps lists and notices to their sessions and projects', () => {
     expect(
       narrow('aiVault.listSessions', {
@@ -93,5 +118,25 @@ describe('session content a member may read', () => {
         }
       })
     ).toEqual({ kind: 'result', analysis: { repos: [{ repoId: 'repo-a' }], worktrees: [] } })
+    // While it runs it says what it measures by name only.
+    expect(
+      narrow('workspaceSpace.analyzeStream', {
+        kind: 'progress',
+        progress: {
+          scannedRepoCount: 1,
+          currentRepoDisplayName: 'Beta',
+          currentWorktreeDisplayName: 'fix-beta',
+          completedMeasurements: [{ worktreeId: 'repo-a::/a' }, { worktreeId: 'repo-b::/b' }]
+        }
+      })
+    ).toEqual({
+      kind: 'progress',
+      progress: {
+        scannedRepoCount: 1,
+        currentRepoDisplayName: null,
+        currentWorktreeDisplayName: null,
+        completedMeasurements: [{ worktreeId: 'repo-a::/a' }]
+      }
+    })
   })
 })

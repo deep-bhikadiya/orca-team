@@ -205,7 +205,10 @@ export async function consumeOpenCodeMessages(
       updateTimeline(accumulator, timeObjectValue(message.time, 'created'))
       const summary = asRecord(message.summary)
       if (role === 'user') {
-        accumulator.title ??= extractString(summary?.title) ?? extractString(summary?.body)
+        accumulator.title ??=
+          titleWithoutPromptWriter(
+            extractString(summary?.title) ?? extractString(summary?.body) ?? ''
+          ) || null
       }
       const timestamp = timeObjectValue(message.time, 'created')
       const readsParts =

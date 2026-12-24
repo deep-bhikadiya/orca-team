@@ -17,6 +17,18 @@ export function denyTeamPhone(phone: TeamDevice): string | null {
   return denyTeamRpcCall(teamDeviceIds, '', undefined)
 }
 
+/** Whether this computer may open the workspace of somebody an agent is shared with. Orca takes every computer
+ *  for its owner's there, and lets it see that workspace as the owner does. */
+export function maySeeSharedAgents(computer: TeamDevice): boolean {
+  const { teamDeviceIds } = teamDeviceIdsOf(computer)
+  const principal = teamDeviceIds && activeTeamDirectory()?.principalFor(teamDeviceIds)
+  return (
+    !principal ||
+    principal.kind === 'owner-pairing' ||
+    (principal.kind === 'member' && principal.status === 'active' && principal.role !== 'member')
+  )
+}
+
 /** A refused phone gets no notifications either: they tell about every project. */
 export function isRefusedTeamPhone(deviceId: string): boolean {
   const phone = activeTeamDirectory() ? teamDevice(deviceId) : undefined

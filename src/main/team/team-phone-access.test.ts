@@ -1,11 +1,16 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { makeTestBot } from '../bots/bot.test-fixture'
+import { withTeamSharingOn } from '../bots/team-share/team-sharing-switch.test-fixture'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runWithActiveRpcCaller } from '../runtime/rpc/callers/active-call'
 import { STATUS_METHODS } from '../runtime/rpc/methods/host-management/status'
+import type { AuthenticatedMobileSocket } from '../runtime/rpc/mobile/mobile-socket-wiring'
+import { devicePrincipalOf } from '../runtime/rpc/server/pairing/device-principal'
+import { PushDispatcher } from '../runtime/push/push-dispatcher'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { teamPairingCreator } from './authz/team-pairing-creator'
 import { denyTeamPhone, isRefusedTeamPhone } from './authz/team-phone-gate'
@@ -118,4 +123,98 @@ it("refuses the phone of a member's computer, also for calls to another host, an
   expect(await answerTo(person('mem', 'member'), LOCAL_EXECUTION_HOST_ID)).toContain(
     'Phones of team members'
   )
+})
+
+// Orca lets each computer that is paired with a server open the workspaces of the people its agents are shared
+// with, and act there as the owner does.
+describe('an agent shared with somebody', () => {
+  withTeamSharingOn()
+
+  it("shows that person's workspace to the owner and admins, not to members", async () => {
+    const [mia, sam] = [person('mia', 'member'), person('sam', 'admin')]
+    const { server, directory, registry } = teamServer([mia, sam])
+    const share = { shareId: 'share-1', kind: 'account', accountId: 'partner' } as const
+    const bot = makeTestBot({
+      id: 'helper',
+      folderWorkspaceId: 'home',
+      shares: [{ ...share, email: 'partner@example.com', addedAt: 1, acceptedAt: 2 }]
+    })
+    vi.spyOn(server['runtime'].bots, 'list').mockReturnValue([bot])
+
+    const lookingInAs = async (user: TeamUser | null): Promise<string> => {
+      const computer = registry.addDevice(`${user?.id} computer`, 'runtime')
+      if (user) {
+        directory.noteLink(computer.deviceId, user)
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what the server reads of a signed-in connection.
+      const socket = {
+        connectionId: 'socket',
+        device: {
+          ...devicePrincipalOf(computer),
+          deviceToken: computer.token,
+          teammateView: { botId: bot.id, accountId: share.accountId }
+        },
+        transcriptHashB64: null,
+        clientCapabilities: [],
+        transport: { transport: 'direct' }
+      } as unknown as AuthenticatedMobileSocket
+      const answers: string[] = []
+      await server['handleWebSocketMessage'](
+        JSON.stringify({ id: '1', method: 'status.get' }),
+        (answer) => void answers.push(answer),
+        () => true,
+        undefined,
+        undefined,
+        null,
+        socket
+      )
+      return answers.join()
+    }
+    const nobodyThere = 'unknown_tab_list_person'
+    expect(await lookingInAs(mia)).toContain(nobodyThere)
+    expect(await lookingInAs({ ...sam, status: 'suspended' })).toContain(nobodyThere)
+    expect(await lookingInAs(sam)).not.toContain(nobodyThere)
+    expect(await lookingInAs(null)).not.toContain(nobodyThere)
+  })
+})
+
+it("sends no notification to a member's phone, while an admin's still gets all of them", () => {
+  const [mia, sam] = [person('mia', 'member'), person('sam', 'admin')]
+  const { server, directory, registry } = teamServer([mia, sam])
+  for (const user of [mia, sam]) {
+    const computer = registry.addDevice(`${user.id} computer`, 'runtime')
+    directory.noteLink(computer.deviceId, user)
+    const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
+      { phoneKey: 'phone', name: 'Phone' }
+    ])
+    registry.setPushRegistration(devices[0]!.deviceId, {
+      registrationId: `${user.id}'s phone`,
+      filter: { onlyWhenDesktopAway: false },
+      expiresAt: Date.UTC(2100, 0, 1)
+    })
+  }
+  const sent: string[] = []
+  const dispatcher = new PushDispatcher({
+    client: {
+      send: async ({ registrationIds, notification }) => {
+        sent.push(...registrationIds.map((phone) => `${notification.kind ?? 'alert'} to ${phone}`))
+        return {
+          ok: true,
+          results: registrationIds.map((registrationId) => ({ registrationId, status: 'queued' }))
+        }
+      }
+    },
+    registry
+  })
+  dispatcher.start()
+  const numbered = { notificationSeq: 1, notificationEpoch: 'epoch' }
+  dispatcher.enqueue({
+    type: 'notification',
+    source: 'agent-task-complete',
+    title: 'Finished',
+    body: 'What the agent said',
+    ...numbered
+  })
+  dispatcher.enqueue({ type: 'dismiss', notificationId: 'n', ...numbered })
+  expect(sent).toEqual(["alert to sam's phone", "dismiss to sam's phone"])
 })

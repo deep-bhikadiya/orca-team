@@ -19,6 +19,7 @@ import {
 } from '../../../transcripts/session-transcript-message-content'
 import { zcodeVisibleMessageFilter } from '../../zcode/session-scanner-zcode-visibility'
 import { zcodeTranscriptOrder } from '../../zcode/session-scanner-zcode-order'
+import { withoutPromptWriter } from '../../../../../shared/team/prompt-writer-line'
 import type SyncDatabase from '../../../../sqlite/sync-database'
 
 // Capture shares session decoding with listing but selects the full transcript instead of the preview window.
@@ -93,6 +94,12 @@ function captureRole(role: string | null): TranscriptMessageRole | null {
   return role === 'user' || role === 'assistant' ? role : null
 }
 
+// Search finds what the person typed, without Orca Team's line about who wrote it.
+function spokenWords(role: TranscriptMessageRole, parts: readonly string[]): string {
+  const words = parts.join('\n')
+  return role === 'user' ? withoutPromptWriter(words) : words
+}
+
 function buildCaptureQuery(db: SyncDatabase, agent: 'opencode' | 'zcode'): string {
   return `SELECT m.id AS message_id,
                  json_extract(m.data, '$.role') AS role,
@@ -154,7 +161,7 @@ export function readOpenCodeSessionMessages(
   const flush = (): void => {
     const message =
       openRole && openWords.length > 0
-        ? transcriptMessageFromText(openRole, openWords.join('\n'), openTimestamp)
+        ? transcriptMessageFromText(openRole, spokenWords(openRole, openWords), openTimestamp)
         : null
     if (message) {
       keep(message)

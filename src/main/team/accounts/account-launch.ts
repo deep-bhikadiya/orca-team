@@ -102,15 +102,20 @@ export const personTmp = (uid: number | string): string => join(personFolder(uid
 
 /** The same launch, as the person it is for. Refuses when nobody is named: never the server's account. */
 export async function launchAsPerson(launch: Launch): Promise<Launch> {
+  return (await personLauncher())(launch)
+}
+
+/** The same for starts that can't wait: asked for beforehand, it changes each launch at once. */
+export async function personLauncher(): Promise<(launch: Launch) => Launch> {
   if (!areTeamAccountsEnabled()) {
-    return launch
+    return (launch) => launch
   }
   // This process's own setting: a client can set the launch's, and everyone runs these tools.
   const userDataPath = process.env.ORCA_USER_DATA_PATH ?? ''
   if (userDataPath) {
     await publishServerTools(userDataPath, SERVER_HOME, PEOPLE_TOOLS)
   }
-  return personLaunch(launch, userDataPath)
+  return (launch) => personLaunch(launch, userDataPath)
 }
 
 /** A tool's path as people reach it, for commands that are typed into a person's shell. */

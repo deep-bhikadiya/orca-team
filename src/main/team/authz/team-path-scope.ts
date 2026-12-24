@@ -7,6 +7,7 @@ import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { GIVEN_FILES, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-launch'
+import { checkingFirst } from './team-first-checks'
 import { opensFolders } from './team-project-creation'
 import { scratchFolderAround, scratchFolderNamed, visualImagePaths } from './team-chat-scratch'
 import { WORKSPACE_FIELDS, reachesScratchFolder, type Reach } from './team-named-projects'
@@ -162,17 +163,21 @@ export function withTeamPathScope<M extends RpcMethod | RpcStreamingMethod>(
   if (!folders || NOT_FILES.test(method.name)) {
     return method
   }
+  const settle = (params: unknown, { runtime }: RpcContext): Promise<void> =>
+    check(method.name, params, runtime, member, folders)
+  const denies = method.name === VISUAL_IMAGE
+  if (!denies && !READS.test(method.name)) {
+    return checkingFirst(method, settle)
+  }
   const checked: RpcStreamingMethod['handler'] = async (params, context, emit) => {
-    await check(method.name, params, context.runtime, member, folders)
+    await settle(params, context)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     const result = await (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
-    if (READS.test(method.name)) {
-      // A link swapped in while the file was read must not get its content out.
-      await check(method.name, params, context.runtime, member, folders)
-    }
+    // A link swapped in while the file was read must not get its content out.
+    await settle(params, context)
     return result
   }
-  const handler = method.name === VISUAL_IMAGE ? withDeniedImage(checked) : checked
+  const handler = denies ? withDeniedImage(checked) : checked
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
   return { ...method, handler } as M
 }

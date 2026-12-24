@@ -25,6 +25,7 @@ import { admitRpcRequest } from './dispatch/rpc-request-admission-prologue'
 import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/orcad-readiness'
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { traceTrackedRpcCall } from '../../observability/slow-rpc-trace'
+import { runTeamChecks } from '../../team/authz/team-first-checks'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -212,6 +213,8 @@ export class RpcDispatcher {
   ): Promise<unknown> {
     const { runtime, pinnedCallerScope: scope } = this
     const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    // Orca Team: before a page or a worker on another computer can answer in the method's place.
+    await runTeamChecks(method, params, context)
     // Runtime test fakes may omit client-hosted browser routing.
     const clientHostedBrowser = await (runtime.routeClientHostedBrowserRpc?.(
       request.method,

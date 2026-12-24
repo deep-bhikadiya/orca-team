@@ -4,7 +4,17 @@ import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
-import { withTeamProjectCreation } from './team-project-creation'
+import {
+  EVERY_METHOD,
+  alwaysChecked,
+  isAdminOnly,
+  miasOwnCall,
+  signMiaIn,
+  signOut,
+  textFields,
+  uncheckedFields
+} from './team-method-census.test-support'
+import { opensFolders, withTeamProjectCreation } from './team-project-creation'
 
 describe('projects a member creates', () => {
   let root: string
@@ -56,6 +66,7 @@ describe('projects a member creates', () => {
       url?: string
       destination?: string
       folderName?: string
+      target?: object
     }
   ): Promise<unknown> {
     const method = {
@@ -69,7 +80,7 @@ describe('projects a member creates', () => {
         if (!known) {
           repos.push(repo)
         }
-        return { repo }
+        return { repo, worktreeId: `${repo.id}::${path}` }
       }
     }
     const runtime = {
@@ -194,5 +205,70 @@ describe('projects a member creates', () => {
     kept[0]!.hadAccess.push('user')
     await call('repo.add', { path: join(root, 'free') })
     expect(granted).toEqual(['new:free'])
+  })
+
+  it('gives them the folder an agent was started in, also when the launch is sent again', async () => {
+    const target = { kind: 'create-folder-workspace', create: { folderPath: join(root, 'free') } }
+    for (const name of ['agent.launch', 'agent.launchReplay']) {
+      await call(name, { path: join(root, name), target })
+      await expect(
+        call(name, {
+          path: join(root, 'secret'),
+          target: { ...target, create: { folderPath: join(root, 'secret/sub') } }
+        })
+      ).rejects.toThrow(/do not have access/)
+    }
+    expect(granted).toEqual(['new:agent.launch', 'new:agent.launchReplay'])
+  })
+})
+
+describe('calls that make or open a project', () => {
+  beforeEach(signMiaIn)
+  afterEach(signOut)
+
+  // Written by hand on purpose: a call that Orca adds must fail here until it is in CREATIONS, which checks the
+  // folder and gives the member what they made, or somebody has seen that it opens none.
+  const OPENS_NO_PROJECT: Record<string, string> = {
+    'agentSessionAttachment.read': 'A file sent with a prompt.',
+    'agentSessionAttachment.readTextChunk': 'A file sent with a prompt.',
+    'browser.cookie.set': 'Which pages of a site get the cookie.',
+    'browser.download': 'Where a download goes.',
+    'browser.extensionReload': 'A browser extension.',
+    'desktopBrowserBridge.fileRead': "A file on the member's own computer.",
+    'emulator.install': 'The app to install.',
+    'environment.doctor': 'Looks at how a project that is there is set up.',
+    'files.browseServerDir': 'Shows only where projects can be: team-project-places.ts.',
+    'folderWorkspace.getPathStatus': 'Only says whether the folder is there.',
+    'mobileWeb.bundle.brotliRange': 'A file of the web page.',
+    'mobileWeb.bundle.chunk': 'A file of the web page.',
+    'mobileWeb.bundle.range': 'A file of the web page.',
+    'projectGroup.create': 'A heading that projects are listed under.'
+  }
+  const isFolder = (field: string): boolean =>
+    /^(path|parentPath|folderPath|destination|projectPaths)(\.\[\])?$/.test(field)
+  // Calls to clone are counted in team-clone-link.test.ts.
+  const makesProject =
+    /^(repo|project|projectGroup|projectHostSetup|folderWorkspace)\.(add|create|import|setup|open|adopt|new)/
+
+  it("are all known, so that a member can't open a colleague's folder with a new one", async () => {
+    const unknown: string[] = []
+    for (const method of EVERY_METHOD) {
+      const { name, params } = method
+      const fields = textFields(params)
+      if (
+        (fields.some(isFolder) || makesProject.test(name)) &&
+        !opensFolders(name) &&
+        !isAdminOnly(method)
+      ) {
+        const unchecked = await uncheckedFields(method, (await miasOwnCall(method)) ?? {})
+        const checked = fields.filter((field) => !unchecked.includes(field) && !isFolder(field))
+        // One that has to name its project or session is about that one.
+        unknown.push(...(alwaysChecked(params, new Set(checked)) ? [] : [name]))
+      }
+    }
+    expect(
+      unknown.toSorted(),
+      'Does the new call make or open a project? Then add it to CREATIONS in team-project-creation.ts.'
+    ).toEqual(Object.keys(OPENS_NO_PROJECT))
   })
 })

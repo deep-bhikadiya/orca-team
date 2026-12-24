@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { defineMethod, type RpcContext } from '../../core'
 import { resolveDiscoveryTarget } from './skills-discovery-target'
 import { SKILLS_SHARE_METHOD } from './skills-share-method'
 import type { z } from 'zod'
@@ -40,6 +40,7 @@ import {
   SkillsDiscoverParams,
   SkillsGetInstallProgressParams
 } from '../../../../../shared/rpc-contract/skills/skills-params'
+import { reposOpenTo } from '../../../../team/authz/team-project-scope'
 import { unavailableWhileWslDistroStopped } from '../../../../skills/discovery/skill-discovery-stopped-wsl-roots'
 
 // A caller naming only the workspace gets its folder from the host, which refuses SSH workspaces like desktop.
@@ -68,10 +69,11 @@ function withBotLinkedSkills(
 }
 
 function skillDeleteDependencies(
-  runtime: Pick<OrcaRuntimeService, 'listRepos' | 'resolveSkillDiscoveryProviderRoots'>
+  runtime: Pick<OrcaRuntimeService, 'listRepos' | 'resolveSkillDiscoveryProviderRoots'>,
+  callerScope: RpcContext['callerScope']
 ): SkillDeleteRequestDependencies {
   return {
-    repos: () => runtime.listRepos(),
+    repos: () => reposOpenTo(callerScope, runtime.listRepos()),
     resolveProviderRootOverrides: (target) => runtime.resolveSkillDiscoveryProviderRoots(target),
     userDataPath: getAppEnvironment().getPath('userData')
   }
@@ -83,7 +85,7 @@ export const SKILL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: SkillsDiscoverParams,
-    handler: async (params, { runtime, clientKind }) => {
+    handler: async (params, { runtime, clientKind, callerScope }) => {
       const result = await unavailableWhileWslDistroStopped(async () => {
         // Resolve WSL preferences on the executing host; remote clients provide workspace identity, not trusted runtime absence.
         const resolvedTarget = withBotLinkedSkills(
@@ -92,10 +94,14 @@ export const SKILL_METHODS = [
           }),
           runtime.botLinkedSkillsFolderOfHome(params.worktreeId)
         )
-        return discoverSkillsOnTarget(resolvedTarget, runtime.listRepos(), {
-          providerRootOverrides: await runtime.resolveSkillDiscoveryProviderRoots(resolvedTarget),
-          refresh: params.refresh === true
-        })
+        return discoverSkillsOnTarget(
+          resolvedTarget,
+          reposOpenTo(callerScope, runtime.listRepos()),
+          {
+            providerRootOverrides: await runtime.resolveSkillDiscoveryProviderRoots(resolvedTarget),
+            refresh: params.refresh === true
+          }
+        )
       }, params.sourceKinds)
       if (params.compact === true) {
         const [{ resolveReplySnapshot }, { compactSkillDiscoveryReply }] = await Promise.all([
@@ -119,11 +125,11 @@ export const SKILL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: SkillDeleteRequestSchema,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime, callerScope }) =>
       previewSkillDeleteRequest(
         params,
         await resolveDiscoveryTarget(params.target ?? {}, runtime),
-        skillDeleteDependencies(runtime)
+        skillDeleteDependencies(runtime, callerScope)
       )
   }),
   defineMethod({
@@ -131,11 +137,11 @@ export const SKILL_METHODS = [
     permission: 'skills-admin',
     share: 'not-shared',
     params: SkillDeleteRequestSchema,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime, callerScope }) =>
       runSkillDeleteRequest(
         params,
         await resolveDiscoveryTarget(params.target ?? {}, runtime),
-        skillDeleteDependencies(runtime)
+        skillDeleteDependencies(runtime, callerScope)
       )
   }),
   // The host plans Orca's skills on its own disk; a paired client never sends a WSL target.

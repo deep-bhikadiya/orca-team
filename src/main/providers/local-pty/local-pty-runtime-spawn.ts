@@ -9,6 +9,7 @@ import { TERMINAL_SPAWN_ISSUE_REQUEST } from '../../../shared/terminal/pty/lifec
 import { getSharedRustPtyHostClient } from '../../pty/rust-pty-host/pty-backend'
 import { trackLocalPtySpawnRetirement } from './local-pty-spawn-state'
 import type { RustPtyHostClient } from '../../pty/rust-pty-host/rust-pty-host-client'
+import { launchAsPerson, personLauncher } from '../../team/accounts/account-launch'
 import { reportNodePtyLoadFailure } from '../pty/node-pty-load-failure'
 import {
   hostReportsChildExitStatus,
@@ -55,13 +56,14 @@ async function spawnWithRustHost(
   const launchOne = async (file: string, args: string[], spawnCwd: string): Promise<pty.IPty> => {
     signal?.throwIfAborted()
     assertWslDistroAllowed(file, args)
+    const person = await launchAsPerson({ file, args, env })
     const spawned = await rustHost
-      .spawnPty(file, args, {
+      .spawnPty(person.file, person.args, {
         name: params.termName ?? env.TERM ?? 'xterm-256color',
         cols,
         rows,
         cwd: spawnCwd,
-        env,
+        env: person.env,
         ...(signal ? { signal } : {})
       })
       .catch(trackLocalPtySpawnRetirement)
@@ -176,5 +178,14 @@ export async function loadLocalPtyRuntimeSpawn(): Promise<LocalPtySpawn> {
     }
     return spawned
   }
-  return (params) => spawnShellWithFallback({ ...params, ptySpawn })
+  const asPerson = await personLauncher()
+  return (params) =>
+    spawnShellWithFallback({
+      ...params,
+      // Here, so that a shell it falls back to is started as the person too.
+      ptySpawn: (file, args, options) => {
+        const person = asPerson({ file, args: [args].flat(), env: params.env })
+        return ptySpawn(person.file, person.args, { ...options, env: person.env })
+      }
+    })
 }

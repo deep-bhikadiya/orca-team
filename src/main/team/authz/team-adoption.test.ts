@@ -2,7 +2,21 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { agentSessionRecordFixture } from '../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import { resolveStructuredAgentSessionAdoptionForCreate } from '../../runtime/agent-session/ownership/structured-agent-session-create-adoption'
 import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
+import {
+  attachParams,
+  request,
+  STRUCTURED_CLIENT
+} from '../../runtime/rpc/methods/structured-sessions/protocol/structured-agent-session-rpc-client.test-fixture'
+import {
+  clearStructuredHostStub,
+  dispatcher,
+  hostStub
+} from '../../runtime/rpc/methods/structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 import { OrcaRuntimeWithStructuredResumeFolderCheck } from '../../runtime/session-tabs/chat/structured-session-resume-folder-check'
 import { ChatMoves, setChatMoves } from '../accounts/chat-moves'
 import type { TeamUser } from '../store/team-store-types'
@@ -69,7 +83,8 @@ beforeEach(() => {
   const directory = new TeamDirectory()
   directory.replace(
     [user('owner', 'owner'), user('mia', 'member'), user('ben', 'member')],
-    [laptop('mia'), laptop('ben')]
+    [laptop('mia'), laptop('ben')],
+    [{ userId: 'mia', projectId: 'repo-a' }]
   )
   setActiveTeamDirectory(directory)
   // The files here are this account's, so it stands for Mia's.
@@ -92,6 +107,7 @@ afterEach(() => {
   setActiveTeamDirectory(null)
   setConversationAccounts(null)
   setChatMoves(null)
+  clearStructuredHostStub()
   rmSync(base, { recursive: true, force: true })
 })
 
@@ -138,3 +154,65 @@ it('takes the saved conversation of a new chat from no member', () => {
   vi.stubEnv('ORCA_TEAM_ACCOUNTS', '')
   expect(() => admitClientSuppliedChat(false, caller)).not.toThrow()
 })
+
+it("finds a person's own conversation for a new chat, and refuses a colleague's", async () => {
+  const id = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+  const claude = join(files, 'claude')
+  const saved = join(claude, 'projects', project.replaceAll(/[^a-zA-Z0-9]/g, '-'))
+  mkdirSync(saved, { recursive: true })
+  const transcriptPath = join(saved, `${id}.jsonl`)
+  const line = {
+    type: 'user',
+    sessionId: id,
+    cwd: project,
+    message: { role: 'user', content: 'x' }
+  }
+  writeFileSync(transcriptPath, `${JSON.stringify(line)}\n`)
+  const transcriptImport = structuredAgentRuntimeMetadata('claude')?.transcriptImport
+  if (!transcriptImport) {
+    throw new Error('Claude must have saved conversations')
+  }
+  // What `agentSession.create` calls when somebody opens a saved conversation as a chat.
+  const open = () =>
+    resolveStructuredAgentSessionAdoptionForCreate({
+      settings: {},
+      agent: 'claude',
+      transcriptImport,
+      providerSessionId: id,
+      selectedAccountHome: { variable: 'CLAUDE_CONFIG_DIR', path: claude },
+      launchEnv: {},
+      workspaceCwd: project,
+      conversationName: 'Saved'
+    })
+  await expect(as('mia', open)).resolves.toMatchObject({ transcriptPath })
+  await expect(as('ben', open)).rejects.toMatchObject({
+    refusal: { message: expect.stringContaining('belongs to someone else') }
+  })
+})
+
+it.each(['agentSession.ensure', 'agentSession.create'])(
+  '%s takes a saved conversation from a member only for a chat that is on record',
+  async (method) => {
+    const host = hostStub()
+    setStructuredAgentSessionHost(host)
+    // The next check after ours, so a call that got past ours is told something else.
+    vi.mocked(host.supportsCreate).mockReturnValue(false)
+    const location = { ...attachParams().location, workspaceId: `repo-a::${project}` }
+    const store = { getConversation: () => null, latestClearedFrom: () => null }
+    const refusalOf = async (deviceId: string) => {
+      const reply = await dispatcher({ openAgentSessionRecordStore: async () => store }).dispatch(
+        request(method, attachParams({ location })),
+        {
+          ...STRUCTURED_CLIENT,
+          caller: { kind: 'paired-device', deviceId },
+          callerScope: { kind: 'runtime-paired', grants: [], teamDeviceIds: [deviceId] }
+        }
+      )
+      return /agent_session_identity_required|hostUnsupported/.exec(JSON.stringify(reply))?.[0]
+    }
+    expect(await refusalOf('mia-laptop')).toBe('agent_session_identity_required')
+    expect(await refusalOf('olivias-laptop')).toBe('hostUnsupported')
+    vi.mocked(host.deps.store.getRecord).mockReturnValue(agentSessionRecordFixture())
+    expect(await refusalOf('mia-laptop')).toBe('hostUnsupported')
+  }
+)

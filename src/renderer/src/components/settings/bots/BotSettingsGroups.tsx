@@ -1,6 +1,7 @@
 // Settings › Bots below the switches: each Orca account's Slack, Linear and GitHub once, then each
 // computer's own group (its Enable switch, connectors, Google and Composio key).
-import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
+import { TeamAdminOnly, TeamLocked } from '@/components/settings/team/TeamAdminOnly'
+import { useTeamAdminsOnly, useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import React, { useSyncExternalStore } from 'react'
 import { ChevronRight, Laptop, Server, UserRound } from 'lucide-react'
 import { ACCOUNT_CONNECTORS, useBotConnectorAvailable } from '@/components/bots/bot-connectors'
@@ -60,11 +61,14 @@ function BotHostGroup({
   icon: Icon,
   title,
   detail,
+  adminsOnlyOn,
   children
 }: {
   icon: React.ComponentType<{ className?: string }>
   title: string
   detail: string | null
+  /** Orca Team: a team server's own accounts, which only its admins change. */
+  adminsOnlyOn?: ExecutionHostId
   children?: React.ReactNode
 }): React.JSX.Element {
   const heading = (
@@ -92,7 +96,14 @@ function BotHostGroup({
         </CollapsibleTrigger>
       </h3>
       <CollapsibleContent className="mt-1">
-        <SettingsGroup>{children}</SettingsGroup>
+        <SettingsGroup>
+          <TeamAdminOnly
+            target={adminsOnlyOn && botHostTarget(adminsOnlyOn)}
+            onServer={!!adminsOnlyOn}
+          >
+            {children}
+          </TeamAdminOnly>
+        </SettingsGroup>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -104,6 +115,7 @@ export function BotAccountGroup({ account }: { account: BotSettingsAccount }): R
   const computers = account.computers.join(', ')
   return (
     <BotHostGroup
+      adminsOnlyOn={account.hostId}
       icon={UserRound}
       title={account.email ?? t('settings.bots.group.noAccount', 'Orca account')}
       detail={
@@ -288,6 +300,7 @@ function ServerGroup({ computer }: { computer: BotSettingsComputer }): React.JSX
 function LiveServerGroup({ computer }: { computer: BotSettingsComputer }): React.JSX.Element {
   const host = computer.name
   const needsBot = useBotHostNeedsBot(computer.hostId)
+  const adminsOnly = useTeamAdminsOnly({ target: botHostTarget(computer.hostId) })
   return (
     <BotHostGroup icon={Server} title={host} detail={useServerAccountLine(computer)}>
       {needsBot ? (
@@ -297,9 +310,13 @@ function LiveServerGroup({ computer }: { computer: BotSettingsComputer }): React
       ) : null}
       <ServerEnableRow hostId={computer.hostId} host={host} />
       <ComputerBots computer={computer} />
-      <PairedHostServerAccessSwitches hostId={computer.hostId} />
+      <TeamLocked locked={adminsOnly}>
+        <PairedHostServerAccessSwitches hostId={computer.hostId} />
+      </TeamLocked>
       <ComputerConnectors computer={computer} />
-      <GoogleAccountSettings target={botHostTarget(computer.hostId)} />
+      <TeamAdminOnly target={botHostTarget(computer.hostId)} onServer>
+        <GoogleAccountSettings target={botHostTarget(computer.hostId)} />
+      </TeamAdminOnly>
       <ComposioKeySection computer={computer} />
     </BotHostGroup>
   )
@@ -381,7 +398,9 @@ function LocalGroup({ computer }: { computer: BotSettingsComputer }): React.JSX.
       <ComputerBots computer={computer} />
       <LocalPairedServers />
       <ComputerConnectors computer={computer} />
-      <GoogleAccountSettings target={botHostTarget(computer.hostId)} />
+      <TeamAdminOnly target={botHostTarget(computer.hostId)} onServer>
+        <GoogleAccountSettings target={botHostTarget(computer.hostId)} />
+      </TeamAdminOnly>
       <ComposioKeySection computer={computer} />
     </BotHostGroup>
   )

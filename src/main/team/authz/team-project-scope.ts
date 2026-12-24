@@ -21,9 +21,11 @@ import { withTeamMcpServers } from './team-mcp-servers'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
+import { checkingFirst } from './team-first-checks'
 import { withTeamRestartOffers } from './team-restart-offers'
 import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
+import { withServerWideCalls } from './team-server-wide'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
   admitSessionContent,
@@ -77,6 +79,15 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
       directory.terminalOwner(handle) !== undefined &&
       !['owner', 'control'].includes(directory.terminalAccess(userId, handle) ?? '')
   }
+}
+
+/** The repositories a call may look through: a member's own projects, everything for others. */
+export function reposOpenTo<T extends { id: string }>(
+  scope: RpcCallerScope | undefined,
+  repos: readonly T[]
+): T[] {
+  const member = teamProjectMembership(scope)
+  return repos.filter(({ id }) => !member || member.has(id))
 }
 
 type Filter = (result: unknown, member: Membership) => unknown
@@ -164,13 +175,7 @@ function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
       throw new TeamAdminError('forbidden', TEAM_OTHERS_SESSION)
     }
   }
-  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
-    await check(context.runtime)
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
-    return (method.handler as RpcStreamingMethod['handler'])(params, context, emit)
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
-  return { ...method, handler } as M
+  return checkingFirst(method, (_params, { runtime }) => check(runtime))
 }
 
 /** Runs the call with only the session content the member may read, going in and coming out. */
@@ -233,11 +238,11 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
     return { refusal: REFUSAL }
   }
   if (namesNoPage(called.name, named)) {
-    return { refusal: 'Name the page or the workspace it is in.' }
+    return { refusal: 'Name the workspace or the page this is for.' }
   }
   const answered = withChatRecords(withTeamRestartOffers(called, member), scope)
   const content = withSessionContent(answered, member)
-  const scoped = withTeamPathScope(content, member)
+  const scoped = withServerWideCalls(withTeamPathScope(content, member), member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
   if (handle !== undefined) {

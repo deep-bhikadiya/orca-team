@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
+import { inFolderAccount } from '@orca/process-host/native-process-spawn'
 import { recordSubprocessSpawn } from '../../../diagnostics/main-thread-churn-probe'
 import {
   commandLineLength,
@@ -43,11 +44,13 @@ export function wslAwareSpawn(
     }
   }
   const spawnStartedAt = performance.now()
-  const child = spawn(resolved.binary, resolved.args, {
+  // Orca Team: only on Linux, and only in a folder with an account of its own, is this another launch.
+  const own = inFolderAccount(resolved.binary, resolved.args, {
     ...spawnOptions,
     windowsHide: true,
     cwd: resolved.cwd
   })
+  const child = spawn(own.program, own.args, own.options)
   recordSubprocessSpawn(resolved.binary, resolved.args, performance.now() - spawnStartedAt)
   return child
 }

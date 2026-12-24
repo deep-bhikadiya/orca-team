@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { teamAccessEndedIn } from '../../../shared/team/team-access'
+import { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { setTeamDeviceLookup } from './team-device-ids'
+import { EVERY_METHOD } from './team-method-census.test-support'
 import { denyTeamPhone } from './team-phone-gate'
 import { denyTeamRpcCall } from './team-rpc-gate'
 
@@ -120,5 +124,51 @@ describe('team RPC gate', () => {
     expect(reasonFor('sus-device')).toBe('suspended')
     expect(reasonFor('gone-device')).toBe('removed')
     expect(reasonFor('old-device')).toBe('signed-out')
+  })
+
+  // One of each kind of call that is for the whole server, by the names Orca gives them. Where the app asks
+  // on its own, members get an answer, so that no error comes up by itself.
+  it("keeps the server's accounts, clean-up and terminal service to the owner and admins", async () => {
+    signInTeam()
+    // The names and permissions are Orca's own; what the calls do is left out, so that nothing really happens.
+    const methods = EVERY_METHOD.filter(({ name }) => !name.startsWith('orchestration.')).map(
+      (method) => ({ ...method, params: null, handler: async () => {} })
+    )
+    const names = methods.map(({ name }) => name)
+    const dispatcher = new RpcDispatcher({ runtime: new OrcaRuntimeService(), methods })
+    const answerTo = async (person: Person, method: string): Promise<string> => {
+      expect(names, `Orca no longer has ${method}: see what does its work now`).toContain(method)
+      const answer = await dispatcher.dispatch({ id: '1', authToken: '', method }, callFrom(person))
+      return answer.ok ? 'done' : answer.error.message
+    }
+    for (const method of [
+      'orcaAccount.signIn.start',
+      'orcaAccount.signOut',
+      'orcaAccount.selectOrg',
+      'workspaceCleanup.runNow',
+      'workspaceCleanup.deleteOldOrcaChats',
+      'pairedServerAsks.decide',
+      'pairedServerAsks.setServerAccess',
+      'layout.reopenHeldPanes',
+      'layout.startWslHeldPanes',
+      'google.gmail.search',
+      'sidebarInputs.read',
+      'agentTeams.prepareLaunch',
+      'connector.reply',
+      'mobileRelay.hosts.list'
+    ]) {
+      expect(await answerTo('mia', method)).toBe(`Only team admins can do this (${method}).`)
+      expect(await answerTo('sam', method)).toBe('done')
+    }
+    for (const method of [
+      'orcaAccount.status',
+      'google.status',
+      'pairedServerAsks.list',
+      'workspaceCleanup.oldOrcaChats',
+      'sidebarInputs.repoIcons',
+      'connector.slackMirror.status'
+    ]) {
+      expect(await answerTo('mia', method), method).toBe('done')
+    }
   })
 })

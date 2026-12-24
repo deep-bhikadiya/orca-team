@@ -1,0 +1,156 @@
+name: orca-team journeys
+
+# Starts a real team server from this commit and uses it as an owner and as members do: over their own
+# connections, in the browser, and in Docker with separate accounts. An upstream sync that takes a team
+# feature out of a running server fails here, even when every unit test still passes.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-team-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Team server and browser
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_TEAM_E2E_LOGS: ${{ github.workspace }}/test-results/server-logs
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Install Chromium
+        background: true
+        id: chromium
+        run: |
+          bash .github/scripts/prepare-ubuntu-apt.sh
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Build the browser client
+        run: pnpm run build:web
+
+      - name: Build the server
+        run: |
+          node config/scripts/build/mobile-web-app/write-placeholder-mobile-web-bundle.mjs
+          pnpm run build:orcad
+
+      - wait: chromium
+
+      - name: Use the server as its people do
+        run: pnpm exec playwright test --config tests/orca-team-playwright.config.ts
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: orca-team-journeys-server
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker:
+    name: Docker image with separate accounts
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    # The image is for arm64 only.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      TARGET: linux-arm64-glibc
+      ORCA_TEAM_E2E_CONTAINER: orca-team-orca-1
+      ORCA_TEAM_E2E_URL: http://127.0.0.1:6768
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Install Chromium
+        background: true
+        id: chromium
+        run: |
+          bash .github/scripts/prepare-ubuntu-apt.sh
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Build the browser client
+        run: pnpm run build:web
+
+      - name: Build and pack the server as a release does
+        run: |
+          set -euo pipefail
+          node config/scripts/build/mobile-web-app/write-placeholder-mobile-web-bundle.mjs
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+            config/scripts/orcad-distribution/prebuilds/build-orcad-prebuilds.mjs --slot="$TARGET"
+          pnpm build:orcad-template --targets "$TARGET"
+          node config/scripts/orcad-distribution/server-artifact/pack-orcad-server-artifact.mjs \
+            --template out/orcad-template --target "$TARGET" --expected-runtime node --out-dir out/orca-server
+          ORCA_TEAM_RELEASE_BASE_URL=http://127.0.0.1:8099 bash config/scripts/orca-team/pack-linux-server.sh \
+            out/orca-server/orca-server-linux-arm64.tar.gz out/web journey "$RUNNER_TEMP/release"
+
+      - name: Build the image from the packed files and start it
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory "$RUNNER_TEMP/release" &
+          tar -xzf "$RUNNER_TEMP/release/orca-team-docker.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/orca-team-docker"
+          # Ubuntu's AppArmor blocks the view that hides other projects; docs/orca-team/separate-accounts.md
+          # says so. The model below answers for Claude, so no account or key is needed.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cat > compose.journey.yaml <<'YAML'
+          services:
+            orca:
+              restart: 'no'
+              security_opt: !override
+                ['seccomp=seccomp-own-view.json', 'systempaths=unconfined', 'apparmor=unconfined']
+              environment:
+                ANTHROPIC_BASE_URL: http://127.0.0.1:9911
+                ANTHROPIC_API_KEY: made-up-for-this-test
+                # The server's own, which no chat may see.
+                GH_TOKEN: made-up-for-this-test
+                GITHUB_TOKEN: made-up-for-this-test
+          YAML
+          sed -e "s|^ORCA_TEAM_PUBLIC_ADDRESS=.*|ORCA_TEAM_PUBLIC_ADDRESS=$ORCA_TEAM_E2E_URL|" \
+            -e 's|^COMPOSE_FILE=.*|COMPOSE_FILE=compose.yaml:compose.accounts.yaml:compose.own-view.yaml:compose.journey.yaml|' \
+            .env.example > .env
+          docker compose build
+          docker compose up -d --wait --wait-timeout 180
+
+      - name: Make the owner
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
+          echo "ORCA_TEAM_E2E_OWNER_PASSWORD=$password" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | docker exec -i -u orca "$ORCA_TEAM_E2E_CONTAINER" \
+            orca-team setup-owner --email owner@example.com --name 'Olivia Owner' --password-stdin
+
+      - wait: chromium
+
+      - name: Use the server as its people do
+        run: pnpm exec playwright test --config tests/orca-team-playwright.config.ts
+
+      - name: Show the server's log
+        if: failure()
+        run: docker logs --tail 300 "$ORCA_TEAM_E2E_CONTAINER" || true
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: orca-team-journeys-docker
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
