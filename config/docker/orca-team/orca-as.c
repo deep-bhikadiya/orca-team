@@ -7,8 +7,13 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <grp.h>
+#include <linux/audit.h>
 #include <linux/capability.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <sched.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,6 +57,37 @@ static void become(unsigned int id) {
   }
 }
 
+#if defined(__aarch64__)
+#define THIS_ARCH AUDIT_ARCH_AARCH64
+#elif defined(__x86_64__)
+#define THIS_ARCH AUDIT_ARCH_X86_64
+#else
+#error "Name this processor's AUDIT_ARCH here"
+#endif
+
+// Only bubblewrap may make new namespaces and mounts; compose.own-view.yaml opens the calls for it. All
+// other programs keep what Docker allows without that file. Programs in a view can't make another.
+static void close_namespaces(void) {
+  const unsigned int spaces = CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWPID | CLONE_NEWNET | CLONE_NEWIPC |
+                              CLONE_NEWUTS | CLONE_NEWCGROUP;
+  struct sock_filter rules[] = {
+      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, THIS_ARCH, 0, 9),
+      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_unshare, 7, 0),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_mount, 6, 0),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_umount2, 5, 0),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_pivot_root, 4, 0),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_clone, 0, 2),
+      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+      BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, spaces, 1, 0),
+      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
+  };
+  struct sock_fprog program = {sizeof rules / sizeof *rules, rules};
+  if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program, 0, 0)) refuse("could not limit its system calls");
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[2], "--stop") == 0) {
     become(account_of(argv[1]));
@@ -70,6 +106,7 @@ int main(int argc, char **argv) {
   if (syscall(SYS_close_range, 3U, ~0U, 0U)) refuse("could not close the server's files");
   // The server's umask hides files from everyone; the project folder decides who gets in.
   umask(022);
+  if (strcmp(argv[3], "/usr/bin/bwrap") != 0) close_namespaces();
   execvp(argv[3], argv + 3);
   int error = errno;
   fprintf(stderr, "orca-as: %s: %s\n", argv[3], strerror(error));

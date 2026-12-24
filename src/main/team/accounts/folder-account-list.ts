@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { folderAccountsFile, type FolderAccounts } from '@orca/process-host/folder-accounts'
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { ORCA_AS, personHome, personTmp } from './account-launch'
+import { gitView } from './own-view'
+import { areOwnViewsOn, type OwnViews } from './own-view-launch'
 import { replaceFile } from './kept-folders'
 
 export type FolderAccount = { path: string; account: number }
@@ -36,7 +38,8 @@ export async function writeFolderAccounts(
   userDataPath: string,
   folders: readonly FolderAccount[],
   /** What the programs of an account get besides, by account. */
-  extraEnv: ReadonlyMap<number, Record<string, string>> = new Map()
+  extraEnv: ReadonlyMap<number, Record<string, string>> = new Map(),
+  views?: OwnViews
 ): Promise<void> {
   const file = listFile(userDataPath)
   if (!file) {
@@ -44,12 +47,14 @@ export async function writeFolderAccounts(
   }
   const list: FolderAccounts = {
     helper: ORCA_AS,
+    ...(views ? { views } : {}),
     folders: folders.map(({ path, account }) => {
       const home = personHome(account)
       const name = `p${account}`
       return {
         path,
         account,
+        ...(areOwnViewsOn() ? { view: gitView(account) } : {}),
         env: {
           HOME: home,
           USER: name,

@@ -4,6 +4,8 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { readFolderAccounts } from '@orca/process-host/folder-accounts'
+import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
@@ -112,11 +114,12 @@ export function personLaunch(launch: Launch, userDataPath: string): Launch {
   }
   const published = (text: string): string =>
     userDataPath ? withPublishedTools(text, userDataPath, PEOPLE_TOOLS) : text
+  const own = [launch.file, ...launch.args].map((arg) =>
+    withPersonHookFile(published(arg), personHome(uid), userDataPath)
+  )
   return {
     file: ORCA_AS,
-    args: [uid, '--', launch.file, ...launch.args].map((arg) =>
-      withPersonHookFile(published(arg), personHome(uid), userDataPath)
-    ),
+    args: [uid, '--', ...viewFor(uid, () => readFolderAccounts()?.views), ...own],
     env: Object.fromEntries(
       Object.entries(personEnv(launch.env, uid, userDataPath)).map(([key, value]) => [
         key,

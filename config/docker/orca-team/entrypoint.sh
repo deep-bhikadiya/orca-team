@@ -46,6 +46,12 @@ if [ "${ORCA_TEAM_ACCOUNTS:-0}" = 1 ]; then
   [ "$(cd / && /usr/local/lib/orca-team/orca-as 20001 -- /usr/bin/id -u 2>/dev/null)" = 20001 ] ||
     refuse "people's own accounts don't work in this container, so the server was not started. Start it with compose.accounts.yaml."
 fi
+if [ "${ORCA_TEAM_OWN_VIEW:-0}" = 1 ]; then
+  [ "${ORCA_TEAM_ACCOUNTS:-0}" = 1 ] || refuse "ORCA_TEAM_OWN_VIEW=1 needs compose.accounts.yaml as well."
+  [ "$(cd / && /usr/local/lib/orca-team/orca-as 20001 -- /usr/bin/bwrap --unshare-user --unshare-pid \
+    --disable-userns --ro-bind / / --proc /proc -- /usr/bin/id -u 2>/dev/null)" = 20001 ] ||
+    refuse "this computer's Docker doesn't allow a view of their own for people's programs, so the server was not started. Start it with compose.own-view.yaml, or take that out of COMPOSE_FILE."
+fi
 
 if [ "${1:-} ${2:-}" = "orca-ide serve" ]; then
   # Held until this container ends, so no second server can use the same data.

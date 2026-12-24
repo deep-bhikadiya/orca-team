@@ -10,9 +10,9 @@ import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { EndedProjects } from './ended-projects'
 import { TeamProjectFolders } from './team-project-folders'
 import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
-import { listedFolderAccounts, writeFolderAccounts } from './folder-account-list'
+import { listedFolderAccounts } from './folder-account-list'
 import { KeptFolders, type KeptFolder } from './kept-folders'
-import { packageStores } from './package-stores'
+import { ProgramAccounts } from './program-accounts'
 import { FolderPeople, ProjectPeople } from './project-people'
 import { RetryWait } from './retry-wait'
 import { AddedAccounts } from './added-accounts'
@@ -40,6 +40,7 @@ export class TeamAccounts {
   private readonly folderPeople: FolderPeople
   private readonly endedProjects: EndedProjects
   private readonly added: AddedAccounts
+  private readonly programs: ProgramAccounts
   private shared: Promise<void> | null = null
   private listed: readonly TeamProjectFolder[] = []
   private readonly retry = new RetryWait(() => void this.sync())
@@ -95,6 +96,9 @@ export class TeamAccounts {
       openFolders: (project) => this.folders.openFor(project),
       codexAccounts: () => this.added.codexIds()
     })
+    this.programs = new ProgramAccounts(deps, this.uids, this.savedProjectUids, (project) =>
+      this.folders.openFor(project)
+    )
     this.folders = new TeamProjectFolders({
       folders: () => this.listFolders(),
       accountsFor: (project) => this.accountsFor(project),
@@ -111,10 +115,7 @@ export class TeamAccounts {
         return this.projectAccount(project)
       },
       list: async (folders) => {
-        const stores = await packageStores(this.listed, (project) =>
-          this.savedProjectUids.get(project)
-        )
-        await writeFolderAccounts(deps.userDataPath, folders, stores)
+        await this.programs.list(folders, this.listed)
         await this.saved(FOLDER_PEOPLE, this.folderPeople.noteFolders(folders))
       },
       ended: async (folders, projects) => {
@@ -322,7 +323,7 @@ export class TeamAccounts {
       }
     }
     await this.endedAccess.stopInactive()
-    await this.folders.sync()
+    await this.folders.sync().finally(() => this.programs.updateViews())
   }
 
   private async prepareCodex(): Promise<void> {

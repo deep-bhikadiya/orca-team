@@ -12,7 +12,11 @@ export type FolderAccounts = {
     env: Record<string, string>
     /** Used only where the program would get the variable anyway. */
     replacedEnv: Record<string, string>
+    /** What goes before a program that Orca runs there, after the helper's own arguments. */
+    view?: string[]
   }[]
+  /** The same for people's terminals and for chats, by account; null for those who see everything. */
+  views?: Record<string, string[] | null>
 }
 
 /** Where the server lists them. Every process and thread that starts programs reads the same file. */
@@ -88,7 +92,14 @@ function asAccount(spec: ProcessSpec, folder: FolderEntry, helper: string): Proc
   return {
     ...spec,
     program: helper,
-    args: [String(folder.account), '--', spec.program, ...(spec.args ?? [])],
+    args: [
+      String(folder.account),
+      '--',
+      // With the server's own process gone, nothing else could end what is in the view.
+      ...(folder.view ? [...folder.view, '--die-with-parent', '--'] : []),
+      spec.program,
+      ...(spec.args ?? [])
+    ],
     env
   }
 }

@@ -1,0 +1,9 @@
+# Members' terminals, and all chats, see only their own projects. Add it after compose.accounts.yaml.
+# Docker blocks what bubblewrap needs to make such a view, so this allows five more system calls and a
+# /proc of its own. No program gets more rights, and orca-as closes the calls again for everything that
+# runs outside a view, except the server itself.
+services:
+  orca:
+    security_opt: !override ['seccomp=seccomp-own-view.json', 'systempaths=unconfined']
+    environment:
+      ORCA_TEAM_OWN_VIEW: '1'

@@ -1,5 +1,11 @@
 # Orca Team changelog
 
+## Next version
+
+- New, with separate accounts on: `compose.own-view.yaml` gives members' terminals and all chats a view of their
+  own, with only their projects in it. Off unless you add it.
+  [Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server).
+
 ## v0.1.11
 
 **Chats now belong to their project.** Everyone who has a project can read, write, answer, approve, stop,
