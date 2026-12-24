@@ -39,7 +39,7 @@ export function TeamAccessEndedPage({ reason }: { reason: TeamAccessEnded }): Re
   const signIn = (): void => {
     if (reason === 'signed-out') {
       // Most likely the same person: the sign-in page clears this browser if someone else signs in.
-      window.location.assign('/team/sign-in')
+      window.location.assign('/team/sign-in?again')
       return
     }
     void leaveToTeamSignIn()

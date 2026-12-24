@@ -20,7 +20,8 @@ type HookReviewTerminalHost = Pick<AutomationRunTerminalHost, 'waitForTerminal'>
 /** Questions an agent asks before it starts, by the error their runs end with. */
 const STARTUP_QUESTIONS: ReadonlyMap<string | null | undefined, string> = new Map([
   [AGENT_HOOKS_REVIEW_BLOCKED_ERROR, 'agent-hooks-review-prompt'],
-  [blockedRunError('agent-trust-workspace'), 'agent-trust-workspace']
+  [blockedRunError('agent-trust-workspace'), 'agent-trust-workspace'],
+  [blockedRunError('agent-startup-menu-prompt'), 'agent-startup-menu-prompt']
 ])
 
 async function isStillAsking(
