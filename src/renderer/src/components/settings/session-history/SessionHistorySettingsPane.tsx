@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTeamMemberHosts } from '@/runtime/team/team-admins-only'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   AiVaultSearchSettingsSchema,
@@ -92,8 +93,11 @@ export function SessionHistorySettingsPane({
     environment
   }))
   const orderedServers = orderSessionSearchServers(serverEntries)
-  const enableableServers = serverEntries.filter((entry) =>
-    isTurnOnableSessionSearchState(entry.state)
+  const isMemberOn = useTeamMemberHosts()
+  const enableableServers = serverEntries.filter(
+    (entry) =>
+      isTurnOnableSessionSearchState(entry.state) &&
+      !isMemberOn({ kind: 'environment', environmentId: entry.id })
   )
 
   const handleServerState = useCallback(

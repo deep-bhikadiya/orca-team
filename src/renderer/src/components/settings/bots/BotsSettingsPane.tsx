@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { botQueueFollowUps } from '../../../../../shared/bots/bot-follow-up-behavior'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -107,13 +108,15 @@ export function BotsSettingsPane({
             action={cleanupHostPicker}
             wrapAction
           />
-          <WorkspaceCleanupSettingsPane
-            key={runtimeTargetEnvironmentId(cleanupHostScope.target) ?? 'local'}
-            hostScope={cleanupHostScope}
-            settings={settings}
-            updateSettings={updateCleanupSettings}
-            botRuleOnly
-          />
+          <TeamAdminOnly target={cleanupHostScope.target}>
+            <WorkspaceCleanupSettingsPane
+              key={runtimeTargetEnvironmentId(cleanupHostScope.target) ?? 'local'}
+              hostScope={cleanupHostScope}
+              settings={settings}
+              updateSettings={updateCleanupSettings}
+              botRuleOnly
+            />
+          </TeamAdminOnly>
         </div>
       ) : null}
       {enabled
