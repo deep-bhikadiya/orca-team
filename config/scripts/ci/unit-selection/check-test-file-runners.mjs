@@ -29,6 +29,12 @@ const NON_UNIT_TEST_RUNNERS = [
     mirrors: ["testDir: './layout-owner-e2e'", "testMatch: '**/*.spec.ts'"]
   },
   {
+    name: 'Orca Team journeys Playwright',
+    include: ['tests/orca-team-e2e/**/*.spec.ts'],
+    sources: ['tests/orca-team-playwright.config.ts'],
+    mirrors: ["testDir: './orca-team-e2e'", "testMatch: '**/*.spec.ts'"]
+  },
+  {
     name: 'component fixtures Playwright',
     include: ['tests/component-fixtures/**/*.spec.ts'],
     sources: ['tests/component-fixtures/playwright.config.ts'],

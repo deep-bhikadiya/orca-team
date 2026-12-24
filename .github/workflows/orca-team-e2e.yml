@@ -1,0 +1,64 @@
+name: orca-team journeys
+
+# Starts a real team server from this commit and uses it as an owner and as members do: over their own
+# connections, in the browser, and in Docker with separate accounts. An upstream sync that takes a team
+# feature out of a running server fails here, even when every unit test still passes.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: ['orca-team/journeys-trial*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-team-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Team server and browser
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_TEAM_E2E_LOGS: ${{ github.workspace }}/test-results/server-logs
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Install Chromium
+        background: true
+        id: chromium
+        run: |
+          bash .github/scripts/prepare-ubuntu-apt.sh
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Build the browser client
+        run: pnpm run build:web
+
+      - name: Build the server
+        run: |
+          node config/scripts/build/mobile-web-app/write-placeholder-mobile-web-bundle.mjs
+          pnpm run build:orcad
+
+      - wait: chromium
+
+      - name: Use the server as its people do
+        run: pnpm exec playwright test --config tests/orca-team-playwright.config.ts
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: orca-team-journeys-server
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
