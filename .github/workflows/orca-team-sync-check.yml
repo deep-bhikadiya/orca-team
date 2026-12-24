@@ -1,0 +1,67 @@
+name: orca-team sync check
+
+# Stops a pull request that brings in upstream commits and loses one of this fork's own changes: a
+# hook in an upstream file, a team file or a team test. Other pull requests finish in seconds.
+# Run the same check locally with config/scripts/orca-team/check-fork-changes.mjs.
+# See docs/orca-team/upstream-sync.md.
+
+on:
+  pull_request:
+    # `edited`, because the description says why a change of ours had to differ.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-team-sync-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  team-changes:
+    name: Team changes survive the sync
+    if: github.repository == 'deep-bhikadiya/orca-team'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Look for new upstream commits
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          upstream_in() {
+            gh api "repos/$GITHUB_REPOSITORY/compare/$1...stablyai:orca:main?per_page=1" \
+              --jq .merge_base_commit.sha
+          }
+          before="$(upstream_in "$BASE_SHA")"
+          after="$(upstream_in "$HEAD_SHA")"
+          echo "Upstream commit in the base: $before, in this pull request: $after"
+          if [ "$before" != "$after" ]; then echo 'moved=true' >> "$GITHUB_OUTPUT"; fi
+
+      - name: Checkout
+        if: steps.upstream.outputs.moved == 'true'
+        uses: actions/checkout@v6
+        with:
+          # The history finds the upstream commits; file contents are fetched only for our own changes.
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: config/scripts/orca-team
+          persist-credentials: false
+
+      - name: Compare our changes before and after
+        if: steps.upstream.outputs.moved == 'true'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/stablyai/orca.git
+          git config remote.upstream.promisor true
+          git config remote.upstream.partialclonefilter blob:none
+          git fetch --filter=blob:none --no-tags upstream main
+          # From main, so a sync can't loosen its own check.
+          script=config/scripts/orca-team/check-fork-changes.mjs
+          git show "HEAD^1:$script" > "$RUNNER_TEMP/check-fork-changes.mjs"
+          node "$RUNNER_TEMP/check-fork-changes.mjs" --base HEAD^1 --head HEAD
