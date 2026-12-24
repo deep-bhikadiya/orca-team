@@ -113,6 +113,15 @@ export async function launchAsPerson(launch: Launch): Promise<Launch> {
   return personLaunch(launch, userDataPath)
 }
 
+/** A tool's path as people reach it, for commands that are typed into a person's shell. */
+export const peopleToolPath = (
+  path: string,
+  userDataPath = process.env.ORCA_USER_DATA_PATH
+): string =>
+  userDataPath && areTeamAccountsEnabled()
+    ? withPublishedTools(path, userDataPath, PEOPLE_TOOLS)
+    : path
+
 export function personLaunch(launch: Launch, userDataPath: string): Launch {
   const uid = launch.env[TEAM_ACCOUNT_ENV]
   if (!uid || !/^[2-5]\d{4}$/.test(uid)) {

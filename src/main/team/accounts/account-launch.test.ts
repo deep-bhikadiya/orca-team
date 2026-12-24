@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { givenFiles, launchAsPerson, personLaunch } from './account-launch'
+import { givenFiles, launchAsPerson, peopleToolPath, personLaunch } from './account-launch'
 
 const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
 
@@ -124,5 +124,16 @@ describe('files that people hand to agents', () => {
       fileMode: 0o600,
       folderMode: 0o700
     })
+  })
+
+  it("name the server's tools by the copy that people can open", () => {
+    const plugin = '/data/profile/claude-agent-view/ab12/orca-agent-view'
+    vi.stubGlobal('process', { ...process, platform: 'linux' })
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
+    expect(peopleToolPath(plugin, '/data/profile')).toBe(
+      '/home/orca/people/.tools/claude-agent-view/ab12/orca-agent-view'
+    )
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '')
+    expect(peopleToolPath(plugin, '/data/profile')).toBe(plugin)
   })
 })
