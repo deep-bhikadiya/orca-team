@@ -79,6 +79,16 @@ function clonedFolder(params: Row): string | undefined {
 
 const CHECK_CLONE = 'repo.checkCloneTarget'
 
+const AGENT_LAUNCH: Creation = {
+  opens: (params, runtime) => {
+    const target = row(params.target)
+    return target.kind === 'create-folder-workspace'
+      ? folderWorkspaceFolders(row(target.create), runtime)
+      : []
+  },
+  answers: (result) => [projectOfWorktree(text(result.worktreeId))]
+}
+
 const CREATIONS: Readonly<Record<string, Creation>> = {
   'repo.add': { opens: (params) => texts([params.path]), findsOwn: true, answers: repoAnswer },
   'repo.create': {
@@ -118,15 +128,9 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
     opens: (params) => texts([row(params.updates).folderPath]),
     changes: (params) => `folder:${text(params.folderWorkspaceId) ?? ''}`
   },
-  'agent.launch': {
-    opens: (params, runtime) => {
-      const target = row(params.target)
-      return target.kind === 'create-folder-workspace'
-        ? folderWorkspaceFolders(row(target.create), runtime)
-        : []
-    },
-    answers: (result) => [projectOfWorktree(text(result.worktreeId))]
-  }
+  'agent.launch': AGENT_LAUNCH,
+  // The same launch, sent again when its answer was lost.
+  'agent.launchReplay': AGENT_LAUNCH
 }
 
 const REFUSAL =

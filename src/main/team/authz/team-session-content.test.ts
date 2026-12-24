@@ -93,5 +93,25 @@ describe('session content a member may read', () => {
         }
       })
     ).toEqual({ kind: 'result', analysis: { repos: [{ repoId: 'repo-a' }], worktrees: [] } })
+    // While it runs it says what it measures by name only.
+    expect(
+      narrow('workspaceSpace.analyzeStream', {
+        kind: 'progress',
+        progress: {
+          scannedRepoCount: 1,
+          currentRepoDisplayName: 'Beta',
+          currentWorktreeDisplayName: 'fix-beta',
+          completedMeasurements: [{ worktreeId: 'repo-a::/a' }, { worktreeId: 'repo-b::/b' }]
+        }
+      })
+    ).toEqual({
+      kind: 'progress',
+      progress: {
+        scannedRepoCount: 1,
+        currentRepoDisplayName: null,
+        currentWorktreeDisplayName: null,
+        completedMeasurements: [{ worktreeId: 'repo-a::/a' }]
+      }
+    })
   })
 })

@@ -4,11 +4,17 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import type { OrchestrationSubjectKind } from '../../runtime/rpc/methods/orchestration/access/orchestration-method-access'
 import { subjectsOf } from '../../runtime/rpc/methods/orchestration/access/peer-run-access'
+import { orchestrationDbClassLoading } from '../../runtime/orchestration/db/orchestration-db-class'
+import {
+  getRemoteDispatch,
+  getRemoteOwnedQuestion
+} from '../../runtime/orchestration/db/remote-owned/remote-dispatch-records'
 import { WORKER_SETTLED_STATES } from '../../runtime/orchestration/terminal-authority/release/worker-terminal-ownership'
 import { parseOrcaSessionAddress } from '../../../shared/agent-session/identity/orca-session-address'
 import { isStructuredWorkerHandle } from '../../../shared/orchestration/workers/structured-worker-handle'
 import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
 import { TeamAdminError } from '../admin/team-admin-service'
+import { checkingFirst } from './team-first-checks'
 import { agentReach } from './team-named-projects'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import type { SessionReach } from './team-session-content'
@@ -43,6 +49,11 @@ const LOCAL_READS: ReadonlySet<string> = new Set([
   'orchestration.workerTranscript'
 ])
 const OTHERS_WORK = "This belongs to another person's session. Ask a team admin for access."
+/** What a member may still ask of a paired server (`--on`): their own Run's workers, their own request. */
+const ON_ANOTHER_SERVER: ReadonlySet<string> = new Set([
+  'orchestration.workerList',
+  'orchestration.requestShow'
+])
 
 type Subject = readonly [kind: OrchestrationSubjectKind, id: string]
 
@@ -101,10 +112,28 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
       ))
     )
   }
+  const leads = async (id: string): Promise<boolean> =>
+    db?.getRun(id) !== undefined && (await run(id))
+  const message = async (id: string): Promise<boolean> => {
+    // One that a worker on a paired server asked.
+    const asked = db && getRemoteOwnedQuestion(db, id)
+    return asked ? leads(asked.run_id) : run(db?.getMessageById(id)?.run_id)
+  }
   const inTheirProject = (worktreeId: string | null | undefined): boolean =>
     !worktreeId || member.has(projectOfWorkspaceKey(worktreeId) ?? projectOfWorktree(worktreeId))
   const dispatch = async (id: string): Promise<boolean> => {
     const row = db?.getDispatchContextById(id)
+    const placed = !row && db ? getRemoteDispatch(db, id) : undefined
+    if (placed) {
+      // Its worker runs on a paired server, in a workspace there: whose it is, only who started it says.
+      return (
+        (await agent(
+          placed.creator_handle,
+          placed.creator_pane_key,
+          placed.creator_orca_session_id
+        )) || (await leads(placed.run_id))
+      )
+    }
     if (!row) {
       return inTheirProject(db?.getRemoteDispatchAttachment(id)?.worktree_id)
     }
@@ -152,7 +181,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
       case 'task':
         return run(db?.getTask(id)?.run_id)
       case 'message':
-        return run(db?.getMessageById(id)?.run_id)
+        return message(id)
       case 'gate':
         return run(db?.getGate(id)?.run_id)
       case 'worker':
@@ -175,18 +204,31 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
   if (!method.name.startsWith('orchestration.')) {
     return method
   }
-  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
-    const { runtime } = context
+  const lists = method.name === 'orchestration.runList'
+  const access = method.orchestrationAccess
+  const drives =
+    access?.kind === 'writes' || (access?.kind === 'localOnly' && !LOCAL_READS.has(method.name))
+  const checked = checkingFirst(method, async (params, { runtime }) => {
     if (WHOLE_SERVER.has(method.name)) {
       throw new TeamAdminError('forbidden', 'Only the owner and admins can do this.')
     }
     const named = subjectsNamed(method, params)
-    const lists = method.name === 'orchestration.runList'
-    if (method.orchestrationAccess?.collection && named.length === 0 && !lists) {
+    if (access?.collection && named.length === 0 && !lists) {
       throw new TeamAdminError('forbidden', 'Name one of your own runs or sessions.')
     }
-    const kind = method.orchestrationAccess?.kind
-    const drives = kind === 'writes' || (kind === 'localOnly' && !LOCAL_READS.has(method.name))
+    if (
+      access?.server &&
+      isRow(params) &&
+      params[access.server] &&
+      !ON_ANOTHER_SERVER.has(method.name)
+    ) {
+      throw new TeamAdminError(
+        'forbidden',
+        'Only the owner and admins can use another server from here.'
+      )
+    }
+    // Until its code is loaded the database reads as empty, and then every id would seem to name nothing.
+    await orchestrationDbClassLoading()
     const reaches = workReach(runtime, member, drives)
     const db = STOPS_HELPERS.has(method.name) ? runtime.getExistingOrchestrationDb() : null
     const stopped = named.flatMap(([kind, id]) =>
@@ -197,16 +239,19 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
         throw new TeamAdminError('forbidden', OTHERS_WORK)
       }
     }
+  })
+  if (!lists) {
+    return checked
+  }
+  const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
-    const result: unknown = await (method.handler as RpcStreamingMethod['handler'])(
-      params,
-      context,
-      emit
-    )
-    if (!lists || !isRow(result) || !Array.isArray(result.runs)) {
+    const list = checked.handler as RpcStreamingMethod['handler']
+    const result: unknown = await list(params, context, emit)
+    if (!isRow(result) || !Array.isArray(result.runs)) {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own result.
       return result as undefined
     }
+    const reaches = workReach(context.runtime, member, drives)
     const runs: unknown[] = []
     for (const run of result.runs) {
       if (isRow(run) && typeof run.id === 'string' && (await reaches(['run', run.id]))) {
@@ -217,5 +262,5 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
     return { ...result, runs } as unknown as undefined
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
-  return { ...method, handler } as M
+  return { ...checked, handler } as M
 }

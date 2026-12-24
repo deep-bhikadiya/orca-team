@@ -1,6 +1,6 @@
-// Orca Team: remote hosts, and what MCP servers do for the whole server, are set up once for everyone. Orca
-// lets every paired device change them; here members use what is there, and the owner and admins change it.
-// What members may do with single MCP servers is settled in team-mcp-servers.ts.
+// Orca Team: remote hosts, the server's own accounts and what MCP servers do for the whole server are set up
+// once for everyone. Orca lets every paired device change them; here members use what is there, and the owner
+// and admins change it. What members may do with single MCP servers is settled in team-mcp-servers.ts.
 const SHARED_SETUP: ReadonlySet<string> = new Set([
   'mcpServers.setSharedProcess',
   'mcpServers.move',
@@ -13,9 +13,36 @@ const SHARED_SETUP: ReadonlySet<string> = new Set([
   'mcpServers.sessions.restart',
   'ssh.addTarget',
   'ssh.updateTarget',
-  'ssh.removeTarget'
+  'ssh.removeTarget',
+  // Who the server is to Orca's cloud. Its state stays readable: the app looks at it on its own.
+  'orcaAccount.selectOrg',
+  'orcaAccount.signOut',
+  // These delete workspaces and chats of every project.
+  'workspaceCleanup.runNow',
+  'workspaceCleanup.deleteOldOrcaChats',
+  // Which other servers' agents may write to the agents here.
+  'pairedServerAsks.decide',
+  'pairedServerAsks.setServerAccess',
+  // Stops the terminal service everyone's held terminals run in, then starts those.
+  'layout.reopenHeldPanes',
+  'layout.startWslHeldPanes'
 ])
 
+/** Whole groups, so that a new call in one is an admin's until someone decides otherwise. */
+const SHARED_GROUPS = [
+  /^orcaAccount\.signIn\./,
+  // The mail, calendar and files of the Google accounts on this server. Bots use them on the server itself.
+  /^google\.(?!status$)/,
+  // Everything the owner's own sidebar shows; members' windows build theirs from their own lists.
+  /^sidebarInputs\.(?!repoIcons$|reportView$)/,
+  // Only for `orca` on the server: it hands out control of the terminal it names.
+  /^agentTeams\./,
+  // Speaks as one of the server's agents, to its owner and in the chat apps it is in: only for `orca` here.
+  /^connector\.(?!slackMirror\.)/,
+  // The owner's other computers, for the owner's phone.
+  /^mobileRelay\./
+]
+
 export function changesSharedSetup(methodName: string): boolean {
-  return SHARED_SETUP.has(methodName)
+  return SHARED_SETUP.has(methodName) || SHARED_GROUPS.some((group) => group.test(methodName))
 }

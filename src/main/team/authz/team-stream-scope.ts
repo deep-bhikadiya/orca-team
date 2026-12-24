@@ -1,5 +1,6 @@
 // Orca Team: the live streams a restricted member's app builds its sidebar from, kept to their
 // projects. Frames are narrowed before they leave, never dropped, so stream positions stay intact.
+import type { RuntimeClientEvent } from '../../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { RpcStreamingMethod } from '../../runtime/rpc/core'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import { projectOfChat } from './team-named-projects'
@@ -34,17 +35,84 @@ export function narrowLayoutFrame(frame: unknown, has: Has): unknown {
   return frame
 }
 
+type EventOf<T extends RuntimeClientEvent['type']> = Extract<RuntimeClientEvent, { type: T }>
+/** What a member hears of an event: always, never, only about sessions they may see (settled in
+ *  team-session-status.ts), or only about their projects. `undefined` is an event that names none. */
+type EventScope<T extends RuntimeClientEvent['type']> =
+  | 'everyone'
+  | 'withheld'
+  | 'their sessions'
+  | ((event: EventOf<T>) => string | undefined)
+const ofWorktree = (event: { worktreeId: string }): string | undefined =>
+  projectOfWorktree(event.worktreeId)
+const ofRepo = (event: { repoId: string }): string => event.repoId
+
+/** One decision for every live event. The type asks for all of them, so that a new one can't come without. */
+export const TEAM_CLIENT_EVENTS: { [T in RuntimeClientEvent['type']]: EventScope<T> } = {
+  // Only say that something changed: what the app then reads again is kept to the member's projects.
+  reposChanged: 'everyone',
+  agentListChanged: 'everyone',
+  worktreeRowsChanged: 'everyone',
+  automationsChanged: 'everyone',
+  agentOrchestrationChanged: 'everyone',
+  botsChanged: 'everyone',
+  peerMailReturned: 'everyone',
+  activityMarksChanged: 'everyone',
+  // Settings and tools that all who use the server share.
+  settingsChanged: 'everyone',
+  workspaceViewChanged: 'everyone',
+  botQueueFollowUpsChanged: 'everyone',
+  nativeChatQueueFollowUpsChanged: 'everyone',
+  nativeChatCiResultLinesChanged: 'everyone',
+  agentCliUpdateFinished: 'everyone',
+  browserProfilesChanged: 'everyone',
+  mcpServersChanged: 'everyone',
+  sshStateChanged: 'everyone',
+  gitStatusChanged: ofRepo,
+  worktreesChanged: ofRepo,
+  activateWorktree: ofRepo,
+  workspaceMetadataSet: ofRepo,
+  pullRequestChanged: ofRepo,
+  terminalAgentAttention: ofWorktree,
+  worktreeTerminalSleepState: ofWorktree,
+  linearLinkedIssueUpdated: ofWorktree,
+  orchestrationSessionWorkersChanged: (event) => projectOfChat(event.sessionId),
+  notificationAttentionAcknowledged: ({ acknowledgement }) => {
+    const workspace = acknowledgement.worktree?.workspaceId
+    return projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
+  },
+  terminalSideEffects: 'their sessions',
+  // Quotes a prompt and names only a tab.
+  nativeChatLaunchDraftResolved: 'withheld',
+  // The clean-up of the whole server, its owner's own sidebar, and the owner's phone.
+  workspaceCleanupRunFinished: 'withheld',
+  sidebarInputsChanged: 'withheld',
+  relayHostsChanged: 'withheld',
+  relayHostRowsChanged: 'withheld'
+}
+
 /** runtime.clientEvents.subscribe: an event about another project's repo or worktree is withheld. */
 export function narrowClientEvent(event: unknown, has: Has): unknown {
   if (!isRow(event)) {
     return event
   }
+  // Also for a message to this one app, which is none of the events below.
   const worktreeId = text(event.worktreeId)
   if (worktreeId && !has(projectOfWorktree(worktreeId))) {
     return null
   }
   const repoId = text(event.repoId)
-  return repoId && !has(repoId) ? null : event
+  if (repoId && !has(repoId)) {
+    return null
+  }
+  const scopes: Readonly<Record<string, EventScope<never> | undefined>> = TEAM_CLIENT_EVENTS
+  const scope = scopes[text(event.type) ?? '']
+  if (typeof scope !== 'function') {
+    return scope === 'withheld' ? null : event
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the table's entry for this event's own type.
+  const project = scope(event as never)
+  return project && !has(project) ? null : event
 }
 
 /** session.tabs.subscribeAll: another project's tabs are left out. Its deltas are per workspace, so

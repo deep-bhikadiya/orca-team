@@ -6,6 +6,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-h
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runWithActiveRpcCaller } from '../runtime/rpc/callers/active-call'
 import { STATUS_METHODS } from '../runtime/rpc/methods/host-management/status'
+import { PushDispatcher } from '../runtime/push/push-dispatcher'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { teamPairingCreator } from './authz/team-pairing-creator'
 import { denyTeamPhone, isRefusedTeamPhone } from './authz/team-phone-gate'
@@ -118,4 +119,45 @@ it("refuses the phone of a member's computer, also for calls to another host, an
   expect(await answerTo(person('mem', 'member'), LOCAL_EXECUTION_HOST_ID)).toContain(
     'Phones of team members'
   )
+})
+
+it("sends no notification to a member's phone, while an admin's still gets all of them", () => {
+  const [mia, sam] = [person('mia', 'member'), person('sam', 'admin')]
+  const { server, directory, registry } = teamServer([mia, sam])
+  for (const user of [mia, sam]) {
+    const computer = registry.addDevice(`${user.id} computer`, 'runtime')
+    directory.noteLink(computer.deviceId, user)
+    const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
+      { phoneKey: 'phone', name: 'Phone' }
+    ])
+    registry.setPushRegistration(devices[0]!.deviceId, {
+      registrationId: `${user.id}'s phone`,
+      filter: { onlyWhenDesktopAway: false },
+      expiresAt: Date.now() + 60_000
+    })
+  }
+  const sent: string[] = []
+  const dispatcher = new PushDispatcher({
+    client: {
+      send: async ({ registrationIds, notification }) => {
+        sent.push(...registrationIds.map((phone) => `${notification.kind ?? 'alert'} to ${phone}`))
+        return {
+          ok: true,
+          results: registrationIds.map((registrationId) => ({ registrationId, status: 'queued' }))
+        }
+      }
+    },
+    registry
+  })
+  dispatcher.start()
+  const numbered = { notificationSeq: 1, notificationEpoch: 'epoch' }
+  dispatcher.enqueue({
+    type: 'notification',
+    source: 'agent-task-complete',
+    title: 'Finished',
+    body: 'What the agent said',
+    ...numbered
+  })
+  dispatcher.enqueue({ type: 'dismiss', notificationId: 'n', ...numbered })
+  expect(sent).toEqual(["alert to sam's phone", "dismiss to sam's phone"])
 })

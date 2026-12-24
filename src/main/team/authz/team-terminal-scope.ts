@@ -154,7 +154,8 @@ export function terminalsEndedBy(method: string, params: unknown): NamedTerminal
     return { tabs: [text(params.tabId) ?? ''], panes: [] }
   }
   const command = method === 'layout.apply' && isRow(params.command) ? params.command : null
-  if (!command || !ENDS_PANE.has(String(command.type)) || command.recordOnly === true) {
+  // Also when it only records how a pane resumes: that says what runs there, as whoever has the pane.
+  if (!command || !ENDS_PANE.has(String(command.type))) {
     return null
   }
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])

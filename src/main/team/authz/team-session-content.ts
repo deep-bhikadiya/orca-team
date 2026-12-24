@@ -146,7 +146,17 @@ const readableRows =
       return readable(text(chat) ?? text(row.sessionId), runtime, member) !== null
     })
 
-const WORKSPACE_REPORT: Narrow = (result, _runtime, member) => withoutOtherProjects(result, member)
+const WORKSPACE_REPORT: Narrow = (result, _runtime, member) => {
+  const report = withoutOtherProjects(result, member)
+  const progress = isRow(report) && isRow(report.progress) ? report.progress : undefined
+  // What is being measured right now, without saying whose it is.
+  return isRow(report) && progress && 'currentRepoDisplayName' in progress
+    ? {
+        ...report,
+        progress: { ...progress, currentRepoDisplayName: null, currentWorktreeDisplayName: null }
+      }
+    : report
+}
 
 /** Answers and stream frames that carry other people's sessions or projects; null withholds a frame. */
 const NARROWED: Readonly<Record<string, Narrow>> = {
