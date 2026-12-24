@@ -26948,7 +26948,10 @@
       "chat": "Chat",
       "terminal": "Terminal",
       "runChatUnavailable": "Run chat is unavailable. Showing its workspace; any saved output remains in Run Details.",
-      "runTerminalUnavailable": "Run terminal is unavailable."
+      "runTerminalUnavailable": "Run terminal is unavailable.",
+      "workspaceField": {
+        "newRunKeepsWorktree": "Each run makes a worktree and keeps it. Settings > Workspace Cleanup can delete finished ones automatically."
+      }
     },
     "agentCombobox": {
       "clearSelection": "Clear agent selection",

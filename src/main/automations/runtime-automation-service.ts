@@ -11,10 +11,7 @@ import {
   isTuiAgent,
   TUI_AGENT_CONFIG
 } from '../../shared/agent-launch/catalog/tui-agent-config'
-import {
-  AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
-  createRuntimeAutomationRunTerminalObserver
-} from './observation/runtime-terminal-run-observer'
+import { createRuntimeAutomationRunTerminalObserver } from './observation/runtime-terminal-run-observer'
 import { createRuntimeTerminalBlockedNotifier } from './observation/automation-run-owner-notice'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
 import { runtimeBotRunsNotLaunched } from '../bots/bot-could-not-finish'
@@ -250,15 +247,15 @@ export function createRuntimeAutomationService(input: {
           }
         }
         const observation = await observer.observeCompletion(handle, { ...options, run })
-        if (options.run && observation.error === AGENT_HOOKS_REVIEW_BLOCKED_ERROR) {
+        if (options.run && observation.blockedReason) {
           const markDispatchResult = service.markDispatchResult.bind(service)
           const blockedRun = options.run
           void import('./terminal-retention/hook-review-blocked-run-terminals')
-            .then(({ closeEarlierHookReviewRunTerminals }) =>
-              closeEarlierHookReviewRunTerminals({ store, runtime, markDispatchResult }, blockedRun)
+            .then(({ closeEarlierStuckRunTerminals }) =>
+              closeEarlierStuckRunTerminals({ store, runtime, markDispatchResult }, blockedRun)
             )
             .catch((error: unknown) => {
-              console.warn('[automations] hook-review tab cleanup failed:', error)
+              console.warn('[automations] stuck tab cleanup failed:', error)
             })
         }
         return observation

@@ -69,13 +69,19 @@ const JOIN_BODY = `
 
 // One script for signing in, joining and first setup: the invite token is read from the fragment, which browsers never send.
 const SCRIPT = `
+// Signed in already: the address opens Orca. If that sign-in has ended, Orca comes back with 'again'.
+const query = new URLSearchParams(location.search);
+if (document.body.dataset.page === 'sign-in' && !location.search &&
+  localStorage.getItem('orca.web.runtimeEnvironment.v1')) {
+  location.replace('/web-index.html');
+}
 const form = document.getElementById('form');
 const error = document.getElementById('error');
 const submit = document.getElementById('submit');
 const setup = document.body.dataset.page === 'setup';
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 // The desktop app and CLI pair with a code; the browser opens Orca Web directly.
-const forApp = new URLSearchParams(location.search).get('for') === 'app';
+const forApp = query.get('for') === 'app';
 const modeLink = document.getElementById('mode-link');
 // Orca keeps the signed-in person's data in this browser's storage. It goes when they log out, and
 // before someone else signs in.
@@ -92,14 +98,14 @@ async function forgetPerson() {
 }
 let forgotten = Promise.resolve();
 // The stored connection is checked too: a link from elsewhere must not log anyone out.
-if (new URLSearchParams(location.search).has('signed-out') &&
+if (query.has('signed-out') &&
   !localStorage.getItem('orca.web.runtimeEnvironment.v1')) {
   document.querySelector('p.lead').textContent = 'You are logged out.';
   forgotten = forgetPerson();
 }
 if (modeLink && forApp) {
   modeLink.textContent = 'Signing in from this browser?';
-  modeLink.href = '/team/sign-in';
+  modeLink.href = '/team/sign-in?again';
   document.querySelector('p.lead').textContent = 'Get a one-time code to connect the Orca desktop app or CLI as you.';
 }
 if (document.body.dataset.page === 'join' && !invite) {
