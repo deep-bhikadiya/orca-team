@@ -130,6 +130,8 @@ export type McpServer = {
   sharedProcess: boolean
   /** Present on a server a plugin adds: its settings are the plugin's, and it goes with the plugin. */
   plugin?: { key: string; name: string }
+  /** Orca Team: this member may change it, since only their projects use it. */
+  memberMayChange?: true
 }
 
 /**

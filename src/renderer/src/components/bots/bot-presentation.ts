@@ -76,10 +76,13 @@ export function botErrorText(error: unknown): string {
 const HOST_SENTENCE = /^[A-Z][^\n]*\s[^\n]*[.!?]$/
 const CODE_TOKEN = /\b[a-z0-9]+_[a-z0-9_]+\b/
 
-/** An invalid_argument refusal the host worded for people: its reason beats a generic retry, which
+/** A refusal the host worded for people: its reason beats a generic retry, which
  *  would fail the same way. Codes and schema errors stay behind the generic copy. */
 function hostSentenceOf(error: unknown): string | null {
-  if (!(error instanceof RuntimeRpcCallError) || error.code !== 'invalid_argument') {
+  if (
+    !(error instanceof RuntimeRpcCallError) ||
+    !['invalid_argument', 'forbidden'].includes(error.code)
+  ) {
     return null
   }
   const text = error.message.trim()

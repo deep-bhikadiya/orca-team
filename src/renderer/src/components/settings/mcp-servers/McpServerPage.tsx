@@ -37,7 +37,7 @@ import {
 } from './mcp-server-words'
 import { McpKeyMissingRow, McpStatusLine } from './McpServerRows'
 import { McpServerPageHeading } from './McpServerPageHeading'
-import { McpServerControls } from './McpServersLock'
+import { McpServerControls, McpServersLockNote } from './McpServersLock'
 import { McpServerLaunchGroup } from './McpServerLaunchGroup'
 import { McpServerAgentsGroup } from './McpServerAgentsGroup'
 import { McpServerWorkspacesGroup } from './McpServerWorkspacesGroup'
@@ -315,22 +315,22 @@ export function McpServerPage({
         </div>
       ) : null}
       <McpServerPageHeading
-        name={server.name}
-        detail={server.detail}
+        server={server}
         title={title}
         subtitle={subtitle}
         subtitleTooltip={plugin ? subtitle : server.detail}
         backLabel={backLabel}
         onBack={onBack}
       />
+      <McpServersLockNote server={server} />
       {keyMissing ? (
-        <McpServerControls>
+        <McpServerControls server={server}>
           <McpKeyMissingRow
             onEnterKey={!plugin ? () => setHeaderPromptCount((count) => count + 1) : undefined}
           />
         </McpServerControls>
       ) : server.signIn ? (
-        <McpServerControls>
+        <McpServerControls server={server}>
           <SignInRow
             target={target}
             hostName={hostName}
@@ -356,7 +356,7 @@ export function McpServerPage({
           }}
         />
       )}
-      <McpServerControls>
+      <McpServerControls server={server}>
         <McpServerLaunchGroup
           target={target}
           server={server}

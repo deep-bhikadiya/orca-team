@@ -16,6 +16,7 @@ import {
   mcpMoveRemovesFrom,
   type DiscoveredMcpServer
 } from '../../../../../shared/mcp-servers/mcp-servers'
+import type { McpServerView } from '@/runtime/mcp-servers/mcp-servers-client'
 import { useMcpServersLocked } from './McpServersLock'
 import type { McpRowStatus } from './mcp-server-words'
 import { mcpAgentLabel, mcpServerTitle } from './mcp-server-words'
@@ -68,6 +69,7 @@ export function McpServerListRow({
   line,
   status,
   summary,
+  server,
   onOpen,
   onSignIn,
   onEnterKey
@@ -77,13 +79,15 @@ export function McpServerListRow({
   line: string
   status: McpRowStatus | null
   summary: string
+  /** Orca Team: whose rights decide if the row offers its action. */
+  server?: McpServerView
   onOpen: () => void
   onSignIn?: () => void
   onEnterKey?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const title = mcpServerTitle(name)
-  const locked = useMcpServersLocked()
+  const locked = useMcpServersLocked(server)
   const action = locked
     ? null
     : onSignIn

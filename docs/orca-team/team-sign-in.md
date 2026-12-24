@@ -137,8 +137,22 @@ Devices paired the old way (`orca pair`, or the desktop's Remote Orca Servers pa
 are not linked to anyone and keep full owner access. That is the bootstrap and recovery path, so
 keep pairing links to yourself.
 
-Tool servers (**Settings › MCP servers**) and SSH hosts are set up once for everyone on the server.
-Members see and use them; only the owner and admins add, change, sign in to or remove them.
+SSH hosts are set up once for everyone on the server. Members see and use them; only the owner and
+admins add, change or remove them.
+
+### MCP servers
+
+- **The owner and admins** add any MCP server, for every project or for some.
+- **Members** add MCP servers that have a web address to projects they have, under **Project Settings ›
+  MCP servers**. They can also change, sign in to and remove servers that only their projects use. A
+  server that is a command runs with the server's own rights, so the owner and admins add those.
+- **Everyone with the project** uses its MCP servers through their agents, with the account that signed
+  in or the key that was saved. Orca keeps the sign-in and the key; agents get only Orca's own address
+  for the server.
+- Members see only the MCP servers that their projects get.
+- Orca can't sign in to a server that doesn't let apps register themselves. It says "This app isn't supported yet".
+- `claude mcp login` in a terminal is not private: with separate accounts on, Claude keeps that sign-in in the file
+  that everyone's Claude uses. Add the server in Orca instead.
 
 ## Rolling back
 

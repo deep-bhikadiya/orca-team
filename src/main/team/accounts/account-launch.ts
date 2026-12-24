@@ -51,7 +51,8 @@ export const GIVEN_FILES = {
   attachments: join(PEOPLE_CHATS, 'agent-session-attachments'),
   drafts: join(PEOPLE_CHATS, 'drafts'),
   pastes: join(PEOPLE_CHATS, 'pastes'),
-  handoffs: join(PEOPLE_CHATS, 'handoffs')
+  handoffs: join(PEOPLE_CHATS, 'handoffs'),
+  launches: join(PEOPLE_CHATS, 'launches')
 }
 
 /** Where such files go, and the modes for ones that are otherwise private to the server. */

@@ -2750,6 +2750,9 @@
       }
     },
     "mcpServers": {
+      "team": {
+        "membersNote": "To add an MCP server, open the settings of a project you have. Only team admins can add one for every project."
+      },
       "custom": {
         "noneChecked": "Check a server to add.",
         "addMany": "Add {{count}} servers",

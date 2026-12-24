@@ -120,6 +120,7 @@ export function McpServersPane({
         line={line}
         status={mcpServerStatus(server, problems[server.id], hostName, t)}
         summary={summary(server)}
+        server={server}
         onOpen={() => onOpenServer(server.id, title)}
         onSignIn={
           mcpServerNeedsSignIn(server)

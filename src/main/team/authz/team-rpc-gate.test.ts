@@ -99,7 +99,7 @@ describe('team RPC gate', () => {
       [link('mem-device', 'mem'), link('adm-device', 'adm')]
     )
     setActiveTeamDirectory(directory)
-    for (const method of ['mcpServers.add', 'mcpServers.signOut', 'ssh.updateTarget']) {
+    for (const method of ['mcpServers.move', 'mcpServers.setSharedProcess', 'ssh.updateTarget']) {
       expect(denyTeamRpcCall(['mem-device'], method, 'workspace')).toContain('admins')
       expect(denyTeamRpcCall(['adm-device'], method, 'workspace')).toBeNull()
     }

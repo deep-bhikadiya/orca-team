@@ -19,6 +19,7 @@ import {
   keptProviderRelay,
   keptRunningProviderRelayPid
 } from '../../provider-relay/provider-relay-launch-inventory'
+import { areTeamAccountsEnabled } from '../../team/accounts/account-launch'
 import { daemonMayRelayIn } from '../../provider-relay/provider-relay-spawn-request'
 import { isNewerDaemonRelayClient } from '../../daemon/providers/routing/daemon-newer-protocol-relay-clients'
 
@@ -84,7 +85,8 @@ export class ToolRelayFronts {
    * or where that start couldn't keep the agent, so the launch wouldn't run under it.
    */
   async current({ chatKey, cwd }: ToolRelayKeep): Promise<ToolRelayFront | null> {
-    const route = providerRelayRoute()
+    // With an account for each project, chats never run under the daemon: it can't change accounts.
+    const route = areTeamAccountsEnabled() ? null : providerRelayRoute()
     if (!route || this.closed) {
       return traceRelayFallback(route ? 'tool front: relay closed' : 'tool front: no route')
     }

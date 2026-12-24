@@ -12,6 +12,14 @@
 - Fixed, with separate accounts on: a person who deleted their own home or temporary folder couldn't open a
   terminal any more. Orca now sets both up again before a terminal or chat starts. It can't bring back the files that
   were in them.
+- New: members can add MCP servers that have a web address to projects they have, and change, sign in to and
+  remove the ones only their projects use. Servers that run a command stay with the owner and admins.
+  [Who can do what](team-sign-in.md#mcp-servers).
+- When Orca doesn't let someone change an MCP server, it now says why, instead of "Something went wrong".
+- Fixed, with separate accounts on: once a project had an MCP server with a saved key or a sign-in, its chats, and
+  Claude in terminals, no longer started. **Check connection** in the MCP servers' settings failed as well.
+- Correction to v0.1.11: chats don't use the MCP servers of your own Claude settings, but they do get the
+  connectors of the Claude account that the server is signed in to, as terminals do.
 
 ## v0.1.12
 
