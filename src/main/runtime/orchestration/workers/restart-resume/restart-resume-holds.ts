@@ -10,6 +10,7 @@ import {
   type WorkerRestartResumeClaim
 } from '../../db/worker-dispatch/worker-restart-resume'
 import type { WorkerResumeSession } from '../../db/dispatch-context/worker-follow-up-lineage'
+import { startWorkerAgain } from '../../../../team/attribution/team-saved-panes'
 
 /** A reopen that never answers is a lost worker, not a coordinator left waiting. */
 export const RESTART_RESUME_REOPEN_WAIT_MS = 90_000
@@ -200,7 +201,10 @@ export abstract class RestartResumeHolds {
       return Promise.resolve(false)
     }
     const { worktreeId, session } = worker.claim
-    const reopened = this.deps.reopen(worktreeId, session, `${dispatchId}:restart-resume`)
+    const lost = db.getWorkerTerminalResourceByOwner(dispatchId)
+    const reopened = startWorkerAgain(session, lost, (saved) =>
+      this.deps.reopen(worktreeId, saved, `${dispatchId}:restart-resume`)
+    )
     let timedOut: (() => void) | undefined
     const timer = this.deps.setTimer(() => {
       console.warn('[orchestration] resuming a terminal worker after a restart timed out', {

@@ -15,9 +15,17 @@ import { folderPackageStore } from '../accounts/package-stores'
 import { projectChatEnv } from '../accounts/project-chats'
 import {
   activeTeamDirectory,
+  teamDirectoryOnceStarted,
   type TeamDirectory,
   type TeamDirectoryUser
 } from '../authz/team-directory'
+import {
+  isSomeonesPane,
+  personOfPane,
+  personStartingIn,
+  type TeamPane
+} from '../authz/team-pane-person'
+import { projectOfWorktree } from '../authz/team-project-ids'
 
 export function teamPersonForCaller(
   directory: TeamDirectory,
@@ -50,7 +58,12 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
   }
 }
 
-const acting = new AsyncLocalStorage<{ userId?: string; automation?: true }>()
+const acting = new AsyncLocalStorage<{
+  userId?: string
+  automation?: true
+  /** Whoever opened the person's saved pane; null when the server did, or someone who may not use it. */
+  openedBy?: string | null
+}>()
 
 /** Runs work nobody is calling for right now, such as a scheduled run, as the person it belongs to. */
 export function runAsTeamPerson<T>(userId: string, run: () => T): T {
@@ -61,6 +74,12 @@ export function runAsTeamPerson<T>(userId: string, run: () => T): T {
  *  what it writes. */
 export function runAsAutomation<T>(userId: string | undefined, run: () => T): T {
   return acting.run({ ...(userId ? { userId } : {}), automation: true }, run)
+}
+
+/** The same for a saved pane that starts again as its person. The activity log says what people did: whoever
+ *  opened it, but not someone who may not use it and only got what was saved there. */
+export function runForPanePerson<T>(userId: string, openedBy: string | null, run: () => T): T {
+  return acting.run({ userId, openedBy }, run)
 }
 
 /** Whether an automation is doing this work, with or without a person. */
@@ -124,20 +143,33 @@ export function teamPersonEnv(person: TeamDirectoryUser): Record<string, string>
   return { ...extraEnvFor?.(person), ...teamAttributionEnv(person) }
 }
 
-let recordStart: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null = null
+export type TeamStart = {
+  /** Undefined for a start that Orca gave no handle. */
+  handle: string | undefined
+  /** The pane it runs in, for one that is this person's from now on. */
+  leafId?: string
+  projectId?: string
+  /** Whoever started it for them, or null when nobody did. Without it they did themselves. */
+  askedBy?: string | null
+}
+
+/** Names a pane where nothing has started yet, in place of its terminal. */
+const waitingPane = (leafId: string): string => `pane:${leafId}`
+
+let recordStart: ((person: TeamDirectoryUser, start: TeamStart) => void) | null = null
 
 /** Team mode records each terminal or agent start in the audit log. */
 export function setTeamStartRecorder(
-  next: ((person: TeamDirectoryUser, handle: string | undefined) => void) | null
+  next: ((person: TeamDirectoryUser, start: TeamStart) => void) | null
 ): void {
   recordStart = next
 }
 
-/** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. */
+/** Spawn arguments with the calling person's identity added last, so a client cannot claim another's. A pane
+ *  that is somebody's stays theirs. */
 export function withTeamAttribution<
-  T extends {
+  T extends TeamPane & {
     env?: Record<string, string>
-    preAllocatedHandle?: string
     cwd?: string
     connectionId?: string | null
   }
@@ -146,12 +178,22 @@ export function withTeamAttribution<
   if (!directory) {
     return args
   }
-  const person = currentTeamPerson(directory)
-  if (!person) {
+  const caller = currentTeamPerson(directory)
+  if (!caller) {
     refuseWithoutPerson()
     return args
   }
-  recordStart?.(person, args.preAllocatedHandle)
+  const { openedBy = caller.id } = acting.getStore() ?? {}
+  // A saved tab without a person that the server starts by itself is left to whoever opens it.
+  const isSomeones = isSomeoneActing() || personOfPane(directory, args) !== undefined
+  refuseWithoutItsPerson(directory, args)
+  const person = personStartingIn(directory, caller, args)
+  recordStart?.(person, {
+    handle: args.preAllocatedHandle,
+    leafId: isSomeones ? args.leafId : undefined,
+    projectId: projectOfWorktree(args.worktreeId),
+    askedBy: openedBy
+  })
   return {
     ...args,
     env: {
@@ -159,6 +201,24 @@ export function withTeamAttribution<
       ...args.env,
       ...teamPersonEnv(person)
     }
+  }
+}
+
+/** The server doesn't start by itself what was someone's who can't work there any more: it would be the owner's. */
+export function refuseWithoutItsPerson(directory: TeamDirectory, pane: TeamPane): void {
+  if (!isSomeoneActing() && !personOfPane(directory, pane) && isSomeonesPane(directory, pane)) {
+    throw new Error("This tab's person can't work here any more. It starts when an admin opens it.")
+  }
+}
+
+/** Notes a pane as the caller's before anything has started in it: they chose what will. */
+export function notePaneMaker(leafId: string, projectId: string | undefined): void {
+  const directory = activeTeamDirectory()
+  const maker = directory && currentTeamPerson(directory)
+  if (maker) {
+    recordStart?.(maker, { handle: waitingPane(leafId), leafId, projectId, askedBy: null })
+  } else if (directory) {
+    refuseWithoutPerson()
   }
 }
 
@@ -173,7 +233,7 @@ export function noteTeamChatStarter(sessionId: string): void {
       ? (currentTeamPerson(directory) ?? (parent ? directory.terminalOwner(parent) : undefined))
       : undefined
   if (person) {
-    recordStart?.(person, sessionId)
+    recordStart?.(person, { handle: sessionId })
   }
 }
 
@@ -192,7 +252,8 @@ function refuseWithoutPerson(): void {
 /** What a chat's agent runs with: with accounts on its project's account, else the identity of the person
  *  who started the chat, whoever wakes it later. */
 export async function teamChatEnv(sessionId: string): Promise<Record<string, string>> {
-  const directory = activeTeamDirectory()
+  // The server goes on with chats by itself when it starts, before it knows its team.
+  const directory = await teamDirectoryOnceStarted()
   if (!directory) {
     return {}
   }
@@ -209,7 +270,7 @@ export async function teamChatEnv(sessionId: string): Promise<Record<string, str
     return {}
   }
   if (!starter) {
-    recordStart?.(person, sessionId)
+    recordStart?.(person, { handle: sessionId })
   }
   return teamPersonEnv(person)
 }

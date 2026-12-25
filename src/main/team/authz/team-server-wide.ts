@@ -6,8 +6,11 @@ import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
+import { endsAnothersSession, workspacesInUse } from './team-ended-sessions'
+import { terminalOfPane } from './team-pane-person'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import { withoutOtherProjects, type SessionReach } from './team-session-content'
+import type { TerminalReach } from './team-terminal-scope'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row =>
@@ -16,12 +19,16 @@ const row = (value: unknown): Row => (isRow(value) ? value : {})
 const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(isRow) : [])
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
+type Reach = SessionReach & Pick<TerminalReach, 'isAnothers'>
+
 type Rule = {
+  /** The call with only that in it which the server can check. */
+  asks?: (params: Row, runtime: OrcaRuntimeService) => Row | Promise<Row>
   /** Why the member may not make this call. */
   refuses?: (
     params: Row,
     runtime: OrcaRuntimeService,
-    member: SessionReach
+    member: Reach
   ) => string | undefined | Promise<string | undefined>
   /** The part of the answer that is about their projects. */
   keeps?: (result: Row, runtime: OrcaRuntimeService, member: SessionReach) => unknown
@@ -62,16 +69,21 @@ function groupHolders(runtime: OrcaRuntimeService, member: SessionReach) {
   }
   const theirs = new Set<string>()
   const others = new Set<string>()
+  const folders: { project: string; groups: Set<string> }[] = []
   for (const [project, group] of [
     ...runtime.listRepos().map((repo) => [repo.id, repo.projectGroupId] as const),
     ...runtime
       .listFolderWorkspaces()
       .map((workspace) => [`folder:${workspace.id}`, workspace.projectGroupId] as const)
   ]) {
-    withParents(group ?? '').forEach((id) => (member.has(project) ? theirs : others).add(id))
+    const groups = withParents(group ?? '')
+    groups.forEach((id) => (member.has(project) ? theirs : others).add(id))
+    folders.push(...(project.startsWith('folder:') ? [{ project, groups }] : []))
   }
   return {
     others,
+    foldersIn: (id: string): string[] =>
+      folders.filter(({ groups }) => groups.has(id)).map(({ project }) => project),
     /** Empty ones and the shared home of chats without a project are everyone's. */
     isClosed: (id: string): boolean =>
       !theirs.has(id) &&
@@ -91,16 +103,37 @@ const GROUP: Rule = {
   }
 }
 
+const setupsNamed = ({ setupId, hostId }: Row, runtime: OrcaRuntimeService) =>
+  runtime
+    .listVisibleProjectHostSetups()
+    .filter((setup) => setup.id === setupId && (!hostId || setup.hostId === hostId))
+
 const SETUP: Rule = {
-  refuses: ({ setupId, hostId }, runtime, member) => {
-    const named = runtime
-      .listVisibleProjectHostSetups()
-      .filter((setup) => setup.id === setupId && (!hostId || setup.hostId === hostId))
+  refuses: (params, runtime, member) => {
+    const named = setupsNamed(params, runtime)
     return named.length > 0 && named.every((setup) => member.has(setup.repoId))
       ? undefined
       : NOT_YOURS
   }
 }
+
+/** Calls that delete these projects, with the sessions in them, by another name than the project's. */
+const deleting = (
+  first: Rule,
+  projectsIn: (params: Row, runtime: OrcaRuntimeService, member: SessionReach) => string[]
+): Rule => ({
+  refuses: async (params, runtime, member) => {
+    const refusal = await first.refuses?.(params, runtime, member)
+    if (refusal) {
+      return refusal
+    }
+    const projects = projectsIn(params, runtime, member)
+    return projects.length > 0 &&
+      (await endsAnothersSession({ tabs: [], panes: [], projects }, runtime, member))
+      ? TEAM_OTHERS_SESSION
+      : undefined
+  }
+})
 
 /** A call that types into a session, splits or restarts it, named by its terminal or pane. */
 const driving = (handleOf: (params: Row, runtime: OrcaRuntimeService) => unknown): Rule => ({
@@ -115,7 +148,7 @@ const REUSES_TERMINAL = driving((params) => row(params.reuseTerminal).handle)
 const drivingPane = (paneOf: (params: Row) => unknown): Rule =>
   driving((params, runtime) => {
     const paneKey = text(paneOf(params))
-    return paneKey && runtime.getTerminalHandleForPaneKey(paneKey)
+    return paneKey && terminalOfPane(paneKey, runtime)
   })
 
 /** The entries whose workspace, and the one it was started from, are the member's. */
@@ -155,13 +188,28 @@ const RULES: Readonly<Record<string, Rule>> = {
       return { ...result, groups: rows(result.groups).filter(({ id }) => !isClosed(String(id))) }
     }
   },
-  'projectGroup.delete': {
-    // Its folder workspaces are deleted with it, so one that also holds other people's projects stays.
-    refuses: ({ groupId }, runtime, member) =>
-      groupHolders(runtime, member).others.has(String(groupId)) ? NOT_YOUR_GROUP : undefined
-  },
+  // Its folder workspaces are deleted with it. The projects in it stay.
+  'projectGroup.delete': deleting(
+    {
+      refuses: ({ groupId }, runtime, member) =>
+        groupHolders(runtime, member).others.has(String(groupId)) ? NOT_YOUR_GROUP : undefined
+    },
+    ({ groupId }, runtime, member) => groupHolders(runtime, member).foldersIn(String(groupId))
+  ),
   'projectHostSetup.update': SETUP,
-  'projectHostSetup.delete': SETUP,
+  // A project's set-up on this server is the project itself.
+  'projectHostSetup.delete': deleting(SETUP, (params, runtime) =>
+    setupsNamed(params, runtime).map(({ repoId }) => repoId)
+  ),
+  // For workspaces that are gone from the disk. Orca takes the caller's word for which, and stops everything below
+  // their paths.
+  'worktree.teardownMissingTerminals': {
+    asks: async ({ worktreeIds, ...params }, runtime) => {
+      const inUse = await workspacesInUse(runtime)
+      const known = Array.isArray(worktreeIds) ? worktreeIds.filter((id) => inUse.has(id)) : []
+      return { ...params, worktreeIds: known }
+    }
+  },
   'worktree.lineageList': {
     keeps: ({ lineage, workspaceLineage, crossStoreLineage, ...result }, _runtime, member) => ({
       ...result,
@@ -223,7 +271,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   ),
   'terminal.agentId': {
     refuses: ({ paneKey }, runtime, member) => {
-      const handle = runtime.getTerminalHandleForPaneKey(String(paneKey))
+      const handle = terminalOfPane(String(paneKey), runtime)
       return handle && member.terminal(handle) === null ? TEAM_OTHERS_SESSION : undefined
     }
   },
@@ -253,7 +301,7 @@ function ruleFor(method: string): Rule | undefined {
 /** The call as a member runs it; one without a rule here is unchanged. */
 export function withServerWideCalls<M extends RpcMethod | RpcStreamingMethod>(
   method: M,
-  member: SessionReach
+  member: Reach
 ): M {
   const rule = ruleFor(method.name)
   if (!rule) {
@@ -267,7 +315,8 @@ export function withServerWideCalls<M extends RpcMethod | RpcStreamingMethod>(
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a unary handler ignores the extra argument.
     const run = method.handler as RpcStreamingMethod['handler']
-    const result: unknown = await run(params, context, emit)
+    const asked = rule.asks ? await rule.asks(row(params), runtime) : params
+    const result: unknown = await run(asked, context, emit)
     const kept = rule.keeps && isRow(result) ? rule.keeps(result, runtime, member) : result
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own result with less in it.
     return kept as undefined

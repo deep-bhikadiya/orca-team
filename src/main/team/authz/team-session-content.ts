@@ -5,6 +5,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { projectOfChat } from './team-named-projects'
+import { terminalOfPane } from './team-pane-person'
 import { projectOfWorktree } from './team-project-ids'
 import type { TerminalReach } from './team-terminal-scope'
 
@@ -24,7 +25,7 @@ const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|cancelRun|runs
 const HISTORY_BY_FILE = /^aiVault\.(prepareSession\w*|deleteSession)$/
 
 const seesPane = (paneKey: string, runtime: SessionRuntime, member: SessionReach): boolean =>
-  member.terminal(runtime.getTerminalHandleForPaneKey(paneKey) ?? undefined) !== null
+  member.terminal(terminalOfPane(paneKey, runtime)) !== null
 
 /** A session the member may read, with the transcript the server knows for it; null for any other. */
 function readable(

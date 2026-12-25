@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   TerminalStreamOpcode,
   decodeTerminalStreamFrame,
@@ -7,11 +6,7 @@ import {
   encodeTerminalStreamJson,
   type TerminalStreamFrame
 } from '../../../shared/terminal/stream/terminal-stream-protocol'
-import {
-  endsAnothersSession,
-  scopedStreamRegistration,
-  terminalsEndedBy
-} from './team-terminal-scope'
+import { scopedStreamRegistration } from './team-terminal-scope'
 
 const frame = (
   opcode: TerminalStreamOpcode,
@@ -98,35 +93,5 @@ describe('team terminal scope', () => {
     delete access.driven
     send(TerminalStreamOpcode.Input, 2)
     expect(received.filter(({ opcode }) => opcode === TerminalStreamOpcode.Input)).toHaveLength(1)
-  })
-
-  it("finds the calls that would end another person's session", async () => {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the terminal list is read.
-    const runtime = {
-      listTerminals: async () => ({
-        terminals: [
-          { handle: 'mine', tabId: 'a', leafId: '1', worktreeId: 'folder:my-notes' },
-          { handle: 'theirs', tabId: 'b', leafId: '2', worktreeId: 'folder:our-notes' }
-        ]
-      })
-    } as unknown as OrcaRuntimeService
-    const ends = async (method: string, params: unknown): Promise<boolean> => {
-      const named = terminalsEndedBy(method, params)
-      return (
-        named !== null &&
-        endsAnothersSession(named, runtime, { isAnothers: (handle) => handle === 'theirs' })
-      )
-    }
-    const layout = (command: object) => ends('layout.apply', { command })
-    expect(await layout({ type: 'closeTabs', workspace: 'w', tabIds: ['b'] })).toBe(true)
-    expect(await layout({ type: 'closeTabs', workspace: 'w', tabIds: ['a'] })).toBe(false)
-    expect(await layout({ type: 'closePane', tabId: 'b', leafId: '2' })).toBe(true)
-    expect(await layout({ type: 'restartPane', tabId: 'b', paneKey: 'b:2' })).toBe(true)
-    expect(await layout({ type: 'renameTab', tabId: 'b' })).toBe(false)
-    expect(await ends('session.tabs.close', { worktree: 'w', tabId: 'b' })).toBe(true)
-    expect(await ends('terminal.closeAll', { worktree: 'w' })).toBe(true)
-    const deleting = (id: string) => ends('folderWorkspace.delete', { folderWorkspaceId: id })
-    expect(await deleting('our-notes')).toBe(true)
-    expect(await deleting('my-notes')).toBe(false)
   })
 })

@@ -31,6 +31,7 @@ import { reopenNewerDaemonTerminals } from '../../../daemon/providers/routing/da
 import type { NewerDaemonReopenResult } from '../../../../shared/terminal/daemon/newer-daemon-hold'
 import type { WorkspaceLayoutStream } from '../../terminal/surface/workspace-layout-stream'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { startSavedPane } from '../../../team/attribution/team-saved-panes'
 
 export abstract class OrcaRuntimeWithRestoredPaneStart extends OrcaRuntimeWithBuildHeadlessMobileSessionBrowserTabs {
   protected abstract resolveAgentLaunchRuntime(
@@ -140,12 +141,15 @@ export abstract class OrcaRuntimeWithRestoredPaneStart extends OrcaRuntimeWithBu
     if (!tab) {
       throw new Error('tab_not_found')
     }
-    const started = await this.materializePendingMobileSessionTerminal(target.worktreeId, tab, {
-      ...startTrigger,
-      sessionId: plan.sessionId,
-      // Main's frames draw its pane; a reveal could reach the window after the user closed the tab.
-      presentation: 'background' as const
-    })
+    const started = await startSavedPane(target, ({ mayUse }) =>
+      this.materializePendingMobileSessionTerminal(target.worktreeId, tab, {
+        ...startTrigger,
+        resumeHint: mayUse ? startTrigger.resumeHint : undefined,
+        sessionId: plan.sessionId,
+        // Main's frames draw its pane; a reveal could reach the window after the user closed the tab.
+        presentation: 'background' as const
+      })
+    )
     // Use the registered start id; its durable bind may still be in flight, but delivery must already resolve its handle.
     if (!started.tab.ptyId || !this.ptysById.has(started.tab.ptyId)) {
       throw new Error('terminal_not_started')

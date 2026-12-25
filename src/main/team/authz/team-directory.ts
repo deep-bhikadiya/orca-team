@@ -7,6 +7,12 @@ import type {
   TeamRole,
   TeamUser
 } from '../store/team-store-types'
+import {
+  TeamTerminalOwners,
+  type OwnedTerminal,
+  type StartedTerminal,
+  type TerminalLevel
+} from './team-terminal-owners'
 
 export type TeamDevicePrincipal =
   | { kind: 'owner-pairing' }
@@ -14,7 +20,7 @@ export type TeamDevicePrincipal =
   /** Team mode is on but the directory has not loaded yet: refuse rather than guess. */
   | { kind: 'unknown' }
 
-type TerminalGrant = { userId: string; agentSessionId: string; level: 'view' | 'control' }
+type TerminalGrant = { userId: string; agentSessionId: string; level: TerminalLevel }
 
 type RolePermissions = Partial<Record<TeamRole, readonly string[]>>
 
@@ -33,9 +39,7 @@ export class TeamDirectory {
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
   private readonly aliases = new Map<string, readonly (string | undefined)[]>()
   private readonly projects = new Map<string, Set<string>>()
-  private readonly terminalOwners = new Map<string, string>()
-  /** `${userId}\n${handle}` → the access an admin granted to someone else's terminal. */
-  private readonly terminalGrants = new Map<string, 'view' | 'control'>()
+  private readonly terminals = new TeamTerminalOwners()
 
   private rolePermissions: RolePermissions = {}
 
@@ -50,7 +54,7 @@ export class TeamDirectory {
     links: readonly TeamDeviceLink[],
     projectAccess: readonly Pick<TeamProjectAccess, 'userId' | 'projectId'>[] = [],
     terminals: {
-      owners?: readonly { handle: string; userId: string }[]
+      owners?: readonly OwnedTerminal[]
       grants?: readonly TerminalGrant[]
     } = {},
     rolePermissions: RolePermissions = {}
@@ -60,14 +64,7 @@ export class TeamDirectory {
     this.users.clear()
     this.links.clear()
     this.projects.clear()
-    this.terminalOwners.clear()
-    this.terminalGrants.clear()
-    for (const owner of terminals.owners ?? []) {
-      this.terminalOwners.set(owner.handle, owner.userId)
-    }
-    for (const grant of terminals.grants ?? []) {
-      this.terminalGrants.set(`${grant.userId}\n${grant.agentSessionId}`, grant.level)
-    }
+    this.terminals.load(terminals.owners ?? [], terminals.grants ?? [])
     for (const grant of projectAccess) {
       const granted = this.projects.get(grant.userId) ?? new Set<string>()
       granted.add(grant.projectId)
@@ -87,15 +84,12 @@ export class TeamDirectory {
   /** Everything that decides what a person may see or do, as one comparable value. */
   private accessOf(userId: string): string {
     const user = this.users.get(userId)
-    const grants = [...this.terminalGrants]
-      .filter(([key]) => key.startsWith(`${userId}\n`))
-      .map(([key, level]) => `${key} ${level}`)
     return JSON.stringify([
       user?.role,
       user?.status,
       user && this.rolePermissions[user.role]?.toSorted(),
       [...this.projectsOf(userId)].toSorted(),
-      grants.toSorted()
+      this.terminals.grantsOf(userId).toSorted()
     ])
   }
 
@@ -145,31 +139,54 @@ export class TeamDirectory {
     this.projects.set(userId, new Set([...this.projectsOf(userId), ...projectIds]))
   }
 
-  noteTerminalOwner(handle: string, userId: string, replace = false): void {
-    if (replace || !this.terminalOwners.has(handle)) {
-      this.terminalOwners.set(handle, userId)
-    }
+  noteTerminalOwner(
+    handle: string,
+    userId: string,
+    started: Pick<StartedTerminal, 'replace' | 'leafId' | 'projectId'> = {}
+  ): StartedTerminal {
+    return this.terminals.note({ ...started, handle, userId })
+  }
+
+  /** The starts that the team's file may not have yet. */
+  unsavedStarts(): StartedTerminal[] {
+    return this.terminals.unsavedStarts()
   }
 
   /** Who started a terminal; undefined for one nobody recorded. */
   terminalOwner(handle: string): TeamDirectoryUser | undefined {
-    const userId = this.terminalOwners.get(handle)
+    const userId = this.terminals.ownerOf(handle)
     return userId === undefined ? undefined : this.users.get(userId)
+  }
+
+  /** The terminal a pane has, or had before the server started again; undefined when nobody recorded it. */
+  terminalInPane(leafId: string): string | undefined {
+    return this.terminals.inPane(leafId)
+  }
+
+  /** Whether a pane was another person's before the one who has it now. */
+  wasAnothersPane(leafId: string): boolean {
+    const terminal = this.terminals.inPane(leafId)
+    return terminal !== undefined && this.terminals.placeOf(terminal).wasAnothers === true
+  }
+
+  /** The pane a terminal was started in. */
+  paneOf(handle: string): string | undefined {
+    return this.terminals.placeOf(handle).leafId ?? undefined
   }
 
   /** What a person may do with a terminal: theirs, granted, or nothing (unknown terminals included).
    *  A member's grant counts only while they have the terminal's project. */
   terminalAccess(userId: string, handle: string): 'owner' | 'view' | 'control' | null {
-    if (this.terminalOwners.get(handle) === userId) {
+    if (this.terminals.ownerOf(handle) === userId) {
       return 'owner'
     }
-    const granted = this.terminalGrants.get(`${userId}\n${handle}`)
+    const granted = this.terminals.granted(userId, handle)
     if (!granted) {
       return null
     }
-    const project = this.projectOfTerminal(handle)
+    const project = this.projectOfTerminal(handle) ?? this.terminals.placeOf(handle).projectId
     const lost =
-      project !== undefined &&
+      typeof project === 'string' &&
       this.users.get(userId)?.role === 'member' &&
       !this.projectsOf(userId).has(project)
     return lost ? null : granted
@@ -216,6 +233,7 @@ function directoryUser(user: TeamUser): TeamDirectoryUser {
 }
 
 let directory: TeamDirectory | null = null
+let expected: PromiseWithResolvers<void> | undefined
 
 /** Present only while team mode runs; stock Orca never creates it. */
 export function activeTeamDirectory(): TeamDirectory | null {
@@ -224,4 +242,17 @@ export function activeTeamDirectory(): TeamDirectory | null {
 
 export function setActiveTeamDirectory(next: TeamDirectory | null): void {
   directory = next
+  expected?.resolve()
+  expected = undefined
+}
+
+/** From a server that will run in team mode, before it brings back what its last stop cut off. */
+export function expectTeamDirectory(): void {
+  expected ??= Promise.withResolvers()
+}
+
+/** The same as `activeTeamDirectory`, once a server that is still starting has it. */
+export async function teamDirectoryOnceStarted(): Promise<TeamDirectory | null> {
+  await expected?.promise
+  return directory
 }

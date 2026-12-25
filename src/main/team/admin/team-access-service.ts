@@ -8,6 +8,7 @@ import type {
   TeamUser
 } from '../store/team-store-types'
 import type { TeamPermission } from '../store/team-permissions'
+import type { TeamTerminalStart } from '../store/team-store-terminals'
 import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
 import { TeamAdminError } from './team-admin-service'
 
@@ -17,6 +18,7 @@ export class TeamAccessService {
       store: TeamStoreRemote
       reloadDirectory: () => void
       noteProjects: (userId: string, projectIds: readonly string[]) => void
+      unsavedStarts: () => TeamTerminalStart[]
     }
   ) {}
 
@@ -83,6 +85,7 @@ export class TeamAccessService {
         'Only terminals are shared. Everyone with the project can already use its chats.'
       )
     }
+    await this.writeStarts()
     const grant = await this.deps.store.grantSessionAccess({
       userId: input.userId,
       agentSessionId: input.terminal,
@@ -99,6 +102,7 @@ export class TeamAccessService {
 
   async revokeSessionAccess(actor: TeamUser, userId: string, terminal: string): Promise<void> {
     await this.require(actor, 'access.sessions.manage')
+    await this.writeStarts()
     await this.deps.store.revokeSessionAccess(userId, terminal)
     await this.audit(actor, 'access.session.revoked', 'user', userId, { terminal })
     this.deps.reloadDirectory()
@@ -106,7 +110,20 @@ export class TeamAccessService {
 
   async listSessionAccess(actor: TeamUser): Promise<TeamSessionAccess[]> {
     await this.require(actor, 'access.sessions.manage')
+    await this.writeStarts()
     return this.deps.store.listSessionAccess()
+  }
+
+  /** A terminal that started again takes its pane's shares along when it is written down. While that has yet to
+   *  succeed, it goes first: until then the file doesn't show them, and afterwards it would undo a change. */
+  private async writeStarts(): Promise<void> {
+    for (const { handle } of this.deps.unsavedStarts()) {
+      // Its pane may have got a later one since the last write, which it must not come back over.
+      const start = this.deps.unsavedStarts().find((terminal) => terminal.handle === handle)
+      if (start) {
+        await this.deps.store.recordTerminalOwner(start)
+      }
+    }
   }
 
   private async require(actor: TeamUser, permission: TeamPermission): Promise<void> {

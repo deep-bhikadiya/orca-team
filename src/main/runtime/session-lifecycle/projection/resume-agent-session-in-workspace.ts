@@ -21,6 +21,7 @@ import { isUnclaimedRunningSleepRecord } from './sleep-record-pane-claim'
 import type { ResumedAgentSession } from './agent-session-resume-claims'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 import { WslHostWindowsOnlyAgentError } from '../../terminal/launch/wsl-host-agent-terminal-launch'
+import { savedForCaller } from '../../../team/attribution/team-saved-panes'
 
 export type AgentSessionResumeRefusal =
   | 'window_owns_wake'
@@ -160,7 +161,8 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
     try {
       resume = this.resolveMobileSessionResumeCommand(workspace, {
         ...session,
-        launchConfig: request.launchConfig ?? record?.launchConfig,
+        launchConfig:
+          request.launchConfig ?? (record && savedForCaller(record, record).launchConfig),
         ...(request.launchPreferences ? { launchPreferences: request.launchPreferences } : {})
       })
     } catch (error) {

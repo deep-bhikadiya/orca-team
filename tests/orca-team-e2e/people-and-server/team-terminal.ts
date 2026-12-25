@@ -9,6 +9,38 @@ export async function openTerminal(person: Person, project: Project): Promise<st
   return terminal.handle
 }
 
+type Tab = { tabId: string; leafId: string }
+
+const terminalsOf = async (person: Person): Promise<(Tab & { handle: string })[]> =>
+  (await person.call<{ terminals: (Tab & { handle: string })[] }>('terminal.list', {})).terminals
+
+/** The tab and pane a terminal is in. They stay when the terminal has to start again and gets a new name. */
+export async function tabOf(person: Person, terminal: string): Promise<Tab> {
+  const found = (await terminalsOf(person)).find(({ handle }) => handle === terminal)
+  if (!found) {
+    throw new Error(`No terminal ${terminal}`)
+  }
+  return { tabId: found.tabId, leafId: found.leafId }
+}
+
+/** The terminal that runs in a pane, once it does. */
+export async function terminalOf(person: Person, { tabId, leafId }: Tab): Promise<string> {
+  let terminal: string | undefined
+  await expect
+    .poll(
+      async () => {
+        const inPane = (await terminalsOf(person)).find(
+          (one) => one.tabId === tabId && one.leafId === leafId
+        )
+        terminal = inPane?.handle
+        return Boolean(terminal)
+      },
+      { timeout: 60_000, message: 'No terminal started in the tab' }
+    )
+    .toBe(true)
+  return terminal!
+}
+
 export async function screenOf(person: Person, terminal: string): Promise<string> {
   const read = await person.call<{ terminal: { tail: string[] } }>('terminal.read', { terminal })
   return read.terminal.tail.join('\n')

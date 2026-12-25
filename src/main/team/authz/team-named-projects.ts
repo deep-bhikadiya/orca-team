@@ -6,6 +6,7 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import { runtimeBrowserEngineWorktreeIdForTab } from '../../runtime/browser/installation/runtime-browser-commands-factory'
 import { chatOfScratchFolder, scratchFolderNamed } from './team-chat-scratch'
+import { terminalOfPane } from './team-pane-person'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 
 type Row = Record<string, unknown>
@@ -142,7 +143,7 @@ export async function agentReach(
   }
   const places = await agentConversationPlaces(runtime, agent)
   const seen = places.some((place) => {
-    const access = member.terminal(runtime.getTerminalHandleForPaneKey(place.paneKey) ?? undefined)
+    const access = member.terminal(terminalOfPane(place.paneKey, runtime))
     return (
       member.has(projectOfWorktree(place.worktreeId)) &&
       access !== null &&

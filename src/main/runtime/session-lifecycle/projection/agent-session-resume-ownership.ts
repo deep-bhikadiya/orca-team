@@ -20,6 +20,7 @@ import type {
 import type { OrcaRuntimeWithMarkPtyLivenessUnverifiable as PtyExitFloor } from '../../terminal/layout/terminal-input-floor'
 import type { OrcaRuntimeWithStopTerminalsForWorktree as SessionEditHost } from '../../terminal/stop/worktree-terminal-stop'
 import { claimSleepRecordForPane, isUnclaimedRunningSleepRecord } from './sleep-record-pane-claim'
+import { savedForPane } from '../../../team/attribution/team-saved-panes'
 import {
   AgentSessionResumeClaims,
   type AgentSessionResumeClaim,
@@ -170,7 +171,7 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
       return null
     }
     const workspace = await this.resolveTerminalWorkspaceLaunchScope(`id:${worktreeId}`)
-    const resume = this.resolveMobileSessionResumeCommand(workspace, record)
+    const resume = this.resolveMobileSessionResumeCommand(workspace, savedForPane(record, record))
     if (!resume) {
       return null
     }

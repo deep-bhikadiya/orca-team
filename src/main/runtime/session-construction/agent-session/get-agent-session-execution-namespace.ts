@@ -25,6 +25,7 @@ import { resolveWslHostAgentResumeInputs } from '../../terminal/launch/wsl-host-
 import type { SleepingAgentLaunchConfig } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { resolveSavedRestoreLaunchRecipe } from './saved-restore-launch-recipe'
+import { paneWithSettings } from '../../../team/attribution/team-saved-panes'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 import {
   resolveTuiAgentLaunchRawArgs,
@@ -101,12 +102,13 @@ export abstract class OrcaRuntimeWithGetAgentSessionExecutionNamespace extends O
   ): SleepingAgentLaunchConfig {
     // Why the source pane: a Wake opens a new tab, so `placement` names a pane that never ran it.
     const { tabId, leafId } = request.placement ?? {}
-    const sourcePaneKey =
+    const namedPaneKey =
       request.restoreSourcePaneKey ??
       // A legacy non-UUID leaf names no saved record, so it gets the no-note rule instead of throwing.
       (tabId && !tabId.includes(':') && leafId && isTerminalLeafId(leafId)
         ? makePaneKey(tabId, leafId)
         : null)
+    const sourcePaneKey = paneWithSettings(namedPaneKey)
     const record = sourcePaneKey
       ? this.getWorkspaceSessionForWorktree(worktreeId)?.sleepingAgentSessionsByPaneKey?.[
           sourcePaneKey
