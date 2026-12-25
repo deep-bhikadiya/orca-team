@@ -114,7 +114,7 @@ it('lets an `orca` command stand for nobody, whichever chat or terminal it names
     appendAudit: async () => 0
   })
   directory.noteTerminalOwner('term', 'owner')
-  directory.noteTerminalOwner(CHAT, 'owner', true)
+  directory.noteTerminalOwner(CHAT, 'owner', { replace: true })
   const cli = { kind: 'local-cli' } as const
   const person = () => currentTeamPerson(directory)
   expect(runWithActiveRpcCaller(cli, person, CHAT)).toBeUndefined()

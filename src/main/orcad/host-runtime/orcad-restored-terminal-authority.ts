@@ -3,6 +3,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadFeatureReadiness } from '../../runtime/rpc/startup/orcad-readiness'
 import { placeUnshownLiveTerminalsBestEffort } from '../../runtime/terminal/adoption/unshown-live-terminal-placement'
 import type { createOrcadStartupTiming } from '../diagnostics/orcad-startup-timing'
+import { expectTeamMode } from '../../team/team-mode'
 
 /** Restored orchestration authority, the legacy terminal reconcile and unshown placement, in order. */
 export async function restoreOrcadTerminalAuthority(
@@ -11,6 +12,8 @@ export async function restoreOrcadTerminalAuthority(
   readiness: OrcadFeatureReadiness,
   localProvider: typeof getLocalPtyProvider
 ): Promise<void> {
+  // orca-team: chats and workers go on from here, before the server knows its team.
+  expectTeamMode()
   await timed('orchestration', () => runtime.refreshRestoredOrchestrationAuthority())
   readiness.open('orchestration')
   // Terminal inventory stays on the critical path: no latch, every client needs it at connect.

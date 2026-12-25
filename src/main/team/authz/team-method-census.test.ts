@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { teammateMethodClass } from '../../bots/team-share/teammate-rules'
 import { CALL_DECISIONS, KEY_DECISIONS } from './team-method-decisions.test-support'
+import { terminalsEndedBy } from './team-ended-sessions'
+import { panesPlacedBy } from './team-placed-panes'
 import {
   EVERY_METHOD,
   alwaysChecked,
@@ -122,3 +124,65 @@ it(
   },
   /* It makes every call the server has, many times. */ 60_000
 )
+
+const ENDS_SOMETHING =
+  /^(archive|cancel|clear|close|delete|destroy|disconnect|end|kill|leave|purge|remove|reset|restart|rm|sleep|stop|teardown|terminate)$/i
+
+/** By hand as well. What these end are chats, bots, runs, open pages and records, which belong to a project and not
+ *  to one person. The last line names the calls with a rule of their own, or that name the terminal. */
+const ENDS_NO_TERMINAL_OF_OTHERS = names(
+  `agentActivity.clear agentSession.* aiVault.deleteSession artifacts.delete automation.* bots.* browser.*
+  emulator.kill files.delete git.cancelGenerate* github.* jira.cancelGenerateIssueSummary linear.commentDelete
+  mcpServers.* project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
+  speech.dictation.cancel speech.models.delete team.* updater.restartImpact webhooks.delete workspaceSpace.cancel
+  worktree.forceDeleteBranch
+  projectGroup.delete projectHostSetup.delete terminal.* workspacePorts.*`
+)
+
+it("every call of a member that sounds as if it ends something is known to leave colleagues' terminals running", () => {
+  const unknown = EVERY_METHOD.filter((method) => {
+    const words = (method.name.split('.').at(-1) ?? '').split(/(?=[A-Z])/)
+    return (
+      words.some((word) => ENDS_SOMETHING.test(word)) &&
+      !isAdminOnly(method) &&
+      !isOrchestration(method) &&
+      !terminalsEndedBy(method.name, {})
+    )
+  }).filter(({ name }) => {
+    ENDS_NO_TERMINAL_OF_OTHERS.use(name)
+    return !ENDS_NO_TERMINAL_OF_OTHERS.has(name)
+  })
+  expect(
+    unknown.map(({ name }) => name),
+    `Can one of these end or restart a terminal without naming it? Then let terminalsEndedBy in
+  team-ended-sessions.ts say which, otherwise add it to the list here.`
+  ).toEqual([])
+  expect([...ENDS_NO_TERMINAL_OF_OTHERS.unused], 'Nothing needs these any more.').toEqual([])
+})
+
+/** By hand as well: a call that names a pane must fail here until somebody has looked whether it makes one. */
+const MAKES_NO_PANE = names(
+  `agentActivity.clear agentActivity.mark agentActivity.setRead agentSession.create agentSession.createSupport
+  layout.apply markdown.readTab markdown.saveTab session.tabs.activate session.tabs.close
+  session.tabs.closeLifecycle session.tabs.movePaneToNewTab terminal.agentId terminal.recoverPane
+  terminal.resolvePane terminal.reveal ui.set`
+)
+
+it('every call of a member that names a pane is known to make none, or is checked', () => {
+  const unknown = EVERY_METHOD.filter(
+    (method) =>
+      !isAdminOnly(method) &&
+      !isOrchestration(method) &&
+      panesPlacedBy(method.name, { leafId: 'leaf', root: {} }) === null &&
+      textFields(method.params).some((field) => /leafId|paneKey/i.test(field))
+  ).filter(({ name }) => {
+    MAKES_NO_PANE.use(name)
+    return !MAKES_NO_PANE.has(name)
+  })
+  expect(
+    unknown.map(({ name }) => name),
+    `Can one of these make a pane under an id that its caller picks? Then add it to MAKES_PANE in
+  team-placed-panes.ts, otherwise to the list here. The commands of layout.apply have a test of their own.`
+  ).toEqual([])
+  expect([...MAKES_NO_PANE.unused], 'Nothing needs these any more.').toEqual([])
+})

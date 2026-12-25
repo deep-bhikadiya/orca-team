@@ -83,6 +83,7 @@ const runtime = {
       ? []
       : [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF, worktreeId: SAMS_WORKSPACE.id }]
   }),
+  subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }),
   showAutomation: () => samsAutomation,
   getWebhooks: () => ({
     automationOf: (hook: string) =>

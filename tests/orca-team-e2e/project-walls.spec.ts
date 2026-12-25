@@ -16,7 +16,13 @@ import {
   type Person,
   type Project
 } from './people-and-server/team-people'
-import { openTerminal, runInTerminal, screenOf } from './people-and-server/team-terminal'
+import {
+  openTerminal,
+  runInTerminal,
+  screenOf,
+  tabOf,
+  terminalOf
+} from './people-and-server/team-terminal'
 import { startTeamServer, type TeamServer } from './people-and-server/team-server'
 
 const NOT_YOUR_PROJECT = 'You do not have access to that project'
@@ -122,15 +128,28 @@ test("a terminal belongs to its person until it's shared", async () => {
     .poll(() => screenOf(ben, terminal).then(() => 'reads it', String))
     .toContain(SOMEONE_ELSES)
 
-  // The server restarts for every update; the terminal lives on and must still be Mia's. In Docker it ends
-  // with the container.
+  // The server restarts for every update. In Docker the terminal ends with the container, and starts again when
+  // somebody opens its tab. It must still be Mia's then, and shared as it was, also when that is Ben.
+  await owner.call('team.sessionAccess.grant', { userId: ben.id, terminal, level: 'view' })
+  const tab = await tabOf(mia, terminal)
   await server.restart()
-  if (server.keepsTerminals) {
-    await expect
-      .poll(() => screenOf(mia, terminal).catch(String), { timeout: 60_000 })
-      .toContain('typed')
-    expect(await ben.refusal('terminal.read', { terminal })).toContain(SOMEONE_ELSES)
-  }
+  const open = { worktree: shared.worktree, ...tab, notifyClients: false }
+  await expect
+    .poll(() => ben.call('session.tabs.activate', open).then(() => 'open', String), {
+      timeout: 60_000
+    })
+    .toBe('open')
+  const again = await terminalOf(mia, tab)
+  expect(again === terminal).toBe(server.keepsTerminals)
+  expect(await runInTerminal(mia, again, 'echo "$ORCA_TEAM_USER_ID"')).toBe(mia.id)
+  await expect.poll(() => screenOf(ben, again).catch(String)).toContain(mia.id)
+  expect(await ben.refusal('terminal.send', { ...send, terminal: again })).toContain(
+    'You can watch this session'
+  )
+  await owner.call('team.sessionAccess.revoke', { userId: ben.id, terminal: again })
+  await expect
+    .poll(() => screenOf(ben, again).then(() => 'reads it', String))
+    .toContain(SOMEONE_ELSES)
 })
 
 test('taking a project away counts at once, and giving it back needs no new sign-in', async () => {

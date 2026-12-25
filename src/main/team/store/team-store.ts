@@ -15,6 +15,7 @@ import {
   listProjectAccounts
 } from './team-store-accounts'
 import * as grants from './team-store-grants'
+import * as terminals from './team-store-terminals'
 import * as projectGithub from './team-store-project-github'
 import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
 import type {
@@ -209,11 +210,11 @@ export class TeamStore {
   listSessionAccess(filter: { userId?: string; agentSessionId?: string } = {}) {
     return grants.listSessionAccess(this.db, filter)
   }
-  recordTerminalOwner(input: { handle: string; userId: string; replace?: boolean }) {
-    return grants.recordTerminalOwner(this.db, input, this.clock())
+  recordTerminalOwner(input: terminals.TeamTerminalStart) {
+    return terminals.recordTerminalOwner(this.db, input, this.clock())
   }
   listTerminalOwners() {
-    return grants.listTerminalOwners(this.db)
+    return terminals.listTerminalOwners(this.db)
   }
   recordChatWriter(input: TeamChatWriter) {
     recordChatWriter(this.db, input, this.clock())

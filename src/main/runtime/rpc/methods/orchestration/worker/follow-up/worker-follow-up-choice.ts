@@ -28,6 +28,7 @@ import {
   workerChatTabVisible,
   type WorkerFollowUp
 } from './worker-follow-up-placement'
+import { savedForCaller } from '../../../../../../team/attribution/team-saved-panes'
 import { inspectWorkerTerminal } from '../observation/worker-observation'
 import {
   chatAssigneeSessionId,
@@ -138,7 +139,13 @@ export async function chooseWorkerFollowUpPlacement(
           reopensTerminal: true,
           earlierWork: earlierWork(db, latest),
           reopen: (dispatchId, launchPreferences) =>
-            reopenWorkerTerminal(runtime, worktreeId, session, dispatchId, launchPreferences)
+            reopenWorkerTerminal(
+              runtime,
+              worktreeId,
+              savedForCaller(session, { paneKey: resource?.pane_key ?? null, worktreeId }),
+              dispatchId,
+              launchPreferences
+            )
         }
   }
   if (!options.agent) {

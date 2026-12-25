@@ -217,8 +217,9 @@ either. Scripts can use `team.sessionAccess.grant`, `team.sessionAccess.revoke` 
 
 The same goes for what a session leaves behind. A member's session history, notifications and transcripts
 cover only sessions they can see: terminals that are theirs or shared with them, and chats in their
-projects. Older sessions with no open terminal can't be tied to a person, so only the owner and admins
-find them in the session history.
+projects. A session whose terminal ended with the server is still its person's, and shared as it was. Only a
+tab from before v0.1.14 that has no running terminal has no person. Whoever opens it next becomes its person;
+until then only the owner and admins find its session in the history.
 
 Work that agents hand to each other follows the sessions too: a member reaches a run, task or worker
 through a session they can see, and changes it only with a session they can type in. Only the owner and

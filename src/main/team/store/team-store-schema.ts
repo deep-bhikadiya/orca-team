@@ -196,6 +196,14 @@ const TEAM_STORE_V7 = `
   );
 `
 
+/** The pane and project each terminal ran in, so that one which has to start again there stays its person's. */
+const TEAM_STORE_V8 = `
+  ALTER TABLE terminal_owners ADD COLUMN leaf_id TEXT;
+  ALTER TABLE terminal_owners ADD COLUMN project_id TEXT;
+  ALTER TABLE terminal_owners ADD COLUMN was_anothers INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX terminal_owners_leaf ON terminal_owners(leaf_id) WHERE leaf_id IS NOT NULL;
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
@@ -203,5 +211,6 @@ export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: false, sql: TEAM_STORE_V4, apply: (db) => db.exec(TEAM_STORE_V4) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V5, apply: (db) => db.exec(TEAM_STORE_V5) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V6, apply: (db) => db.exec(TEAM_STORE_V6) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) }
 ]

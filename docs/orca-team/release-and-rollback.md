@@ -87,6 +87,10 @@ This swaps `/Applications/Orca.previous.app` back into place and restarts the se
 stock Orca entirely, reinstall the cask with `brew reinstall --cask stablyai/orca/orca` and restart
 the service; the data folder is shared, so pairings carry over.
 
+A version before v0.1.14 doesn't note which person's terminal runs in which tab. If you go back to one and
+update again later, a saved tab that changed hands in between can count as its earlier person's. An admin can
+then open it and share it, or close it.
+
 ## Checking a release by hand
 
 - `https://team.example.com/web-index.html` loads.

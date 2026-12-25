@@ -1,7 +1,6 @@
 // Orca Team: a member's live terminals. `terminal.multiplex` names its terminals inside stream frames and
 // tab commands name panes, so neither is covered by the check on a call's own `terminal` param.
 import type { RpcContext, RpcStreamingMethod } from '../../runtime/rpc/core'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   TerminalStreamOpcode,
   decodeTerminalStreamJson,
@@ -11,7 +10,6 @@ import {
   type TerminalStreamFrame
 } from '../../../shared/terminal/stream/terminal-stream-protocol'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
-import { projectOfWorktree } from './team-project-ids'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -126,98 +124,4 @@ export function withTeamTerminalStreams(
       )
     }
   }
-}
-
-type NamedTerminals = {
-  tabs: string[]
-  panes: string[]
-  /** Everything in these workspaces, or in this whole project. */
-  worktrees?: string[]
-  project?: string
-}
-
-const CLOSES_WORKSPACE: ReadonlySet<string> = new Set([
-  'terminal.stop',
-  'terminal.stopExact',
-  'terminal.closeAll',
-  'terminal.sleep',
-  'worktree.sleep'
-])
-const CLOSES_TAB: ReadonlySet<string> = new Set([
-  'session.tabs.close',
-  'session.tabs.closeLifecycle'
-])
-const ENDS_PANE: ReadonlySet<string> = new Set(['closeTabs', 'closePane', 'restartPane', 'sleep'])
-
-/** The sessions a call would end without naming a terminal; null when it ends none that way. */
-export function terminalsEndedBy(method: string, params: unknown): NamedTerminals | null {
-  if (!isRow(params)) {
-    return null
-  }
-  const worktree = text(params.worktree)
-  if (CLOSES_WORKSPACE.has(method)) {
-    return { tabs: [], panes: [], worktrees: worktree ? [worktree] : [] }
-  }
-  if (method === 'worktree.rm') {
-    // The worktrees inside this one, named by their folder, go with it.
-    const inside = Array.isArray(params.approvedNestedWorktrees)
-      ? params.approvedNestedWorktrees.flatMap((nested) => (isRow(nested) ? nested.path : []))
-      : []
-    const project = projectOfWorktree(worktree)
-    const nested = inside.map((path) => `id:${project}::${String(path)}`)
-    return { tabs: [], panes: [], worktrees: worktree ? [worktree, ...nested] : [] }
-  }
-  if (method === 'folderWorkspace.delete') {
-    return { tabs: [], panes: [], project: `folder:${text(params.folderWorkspaceId)}` }
-  }
-  if (method === 'repo.rm') {
-    return { tabs: [], panes: [], project: text(params.repo)?.replace(/^id:/, '') }
-  }
-  if (CLOSES_TAB.has(method)) {
-    return { tabs: [text(params.tabId) ?? ''], panes: [] }
-  }
-  const command = method === 'layout.apply' && isRow(params.command) ? params.command : null
-  // Also when it only records how a pane resumes: that says what runs there, as whoever has the pane.
-  if (!command || !ENDS_PANE.has(String(command.type))) {
-    return null
-  }
-  const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])
-  const [tabId, leafId, paneKey] = [
-    text(command.tabId),
-    text(command.leafId),
-    text(command.paneKey)
-  ]
-  const panes = [
-    ...list(command.paneKeys),
-    ...(paneKey ? [paneKey] : []),
-    ...(tabId && leafId ? [`${tabId}:${leafId}`] : [])
-  ]
-  return {
-    panes,
-    tabs: panes.length > 0 ? [] : [...list(command.tabIds), ...(tabId ? [tabId] : [])]
-  }
-}
-
-const MAX_TERMINALS = 10_000
-
-export async function endsAnothersSession(
-  named: NamedTerminals,
-  runtime: OrcaRuntimeService,
-  reach: Pick<TerminalReach, 'isAnothers'>
-): Promise<boolean> {
-  const lists = await Promise.all(
-    (named.worktrees ?? [undefined]).map((worktree) =>
-      runtime.listTerminals(worktree, MAX_TERMINALS, { includeVisualLayouts: false })
-    )
-  )
-  return lists
-    .flatMap(({ terminals }) => terminals)
-    .some(
-      ({ handle, tabId, leafId, worktreeId }) =>
-        (named.worktrees !== undefined ||
-          (named.project !== undefined && projectOfWorktree(worktreeId) === named.project) ||
-          named.tabs.includes(tabId) ||
-          named.panes.includes(`${tabId}:${leafId}`)) &&
-        reach.isAnothers(handle)
-    )
 }

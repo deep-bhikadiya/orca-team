@@ -45,12 +45,15 @@ function serverOf() {
     getWebhooks: () => webhooks,
     listRepos: () => [
       { id: 'login', projectGroupId: 'web' },
-      { id: 'billing', projectGroupId: 'finance' }
+      { id: 'billing', projectGroupId: 'finance' },
+      { id: 'ideas', projectGroupId: 'both' }
     ],
     listFolderWorkspaces: () => [
       { id: 'notes', projectGroupId: 'both' },
       { id: 'taxes', projectGroupId: 'both' }
     ],
+    subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }),
+    listTerminals: async () => ({ terminals: running }),
     listProjectGroups: () => groups,
     listVisibleProjectGroups: () => groups,
     updateProjectGroup: doing('rename group'),
@@ -120,8 +123,10 @@ const PREPARED: Record<string, unknown> = {
 }
 
 let dispatcher: RpcDispatcher
+let running: { handle: string; worktreeId: string }[]
 beforeEach(() => {
   done = []
+  running = []
   signInTeam({ projects: { mia: ['login', 'folder:notes'], ben: ['billing', 'folder:taxes'] } })
   dispatcher = new RpcDispatcher({
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what these calls read of the server.
@@ -185,11 +190,36 @@ it('a member sees and changes only project groups that hold their own projects o
   expect(done).toEqual(['rename group both', 'delete group web'])
 })
 
+it("a member can not delete a group whose folder has a colleague's session in it", async () => {
+  signInTeam({
+    projects: { mia: ['folder:notes', 'folder:taxes', 'ideas'], ben: ['folder:notes', 'ideas'] },
+    terminals: { term_ben: 'ben', term_mia: 'mia' }
+  })
+  const drop = () => mia('projectGroup.delete', { groupId: 'both' })
+  running = [{ handle: 'term_ben', worktreeId: 'folder:notes' }]
+  expect(await drop()).toBe("This is another person's session. Ask a team admin for access.")
+  expect(done).toEqual([])
+  // A project in a group stays when the group goes, and so do the sessions in it.
+  running = [
+    { handle: 'term_mia', worktreeId: 'folder:notes' },
+    { handle: 'term_ben', worktreeId: 'ideas::/work/ideas' }
+  ]
+  await drop()
+  expect(done).toEqual(['delete group both'])
+})
+
 it('a member can remove only the set-ups of their projects on other computers', async () => {
   expect(await mia('projectHostSetup.delete', { setupId: 'setup-billing' })).toBe(NOT_HERS)
   expect(await mia('projectHostSetup.delete', { setupId: 'unknown' })).toBe(NOT_HERS)
   expect(done).toEqual([])
-  await mia('projectHostSetup.delete', { setupId: 'setup-login' })
+  // Her project goes with it, and so would a colleague's session there.
+  signInTeam({ projects: { mia: ['login'] }, terminals: { term_ben: 'ben' } })
+  const drop = () => mia('projectHostSetup.delete', { setupId: 'setup-login' })
+  running = [{ handle: 'term_ben', worktreeId: LOGIN }]
+  expect(await drop()).toBe("This is another person's session. Ask a team admin for access.")
+  expect(done).toEqual([])
+  running = [{ handle: 'term_ben', worktreeId: BILLING }]
+  await drop()
   expect(done).toEqual(['delete setup {"setupId":"setup-login"}'])
 })
 

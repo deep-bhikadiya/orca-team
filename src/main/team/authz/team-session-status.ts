@@ -11,6 +11,7 @@ import {
 } from '../../../shared/worktree/row-display/worktree-status-rollup'
 import type { RuntimeWorktreeAgentRow } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
 import { projectOfChat } from './team-named-projects'
+import { terminalOfPane } from './team-pane-person'
 import type { SessionReach } from './team-session-content'
 
 type Row = Record<string, unknown>
@@ -30,7 +31,7 @@ const reachOf = (runtime: StatusRuntime, member: SessionReach): Sees => {
       const chat = chatPaneKeySessionId(paneKey)
       return chat !== null
         ? member.has(projectOfChat(chat))
-        : handle(runtime.getTerminalHandleForPaneKey(paneKey) ?? '')
+        : handle(terminalOfPane(paneKey, runtime) ?? '')
     }
   }
 }

@@ -15,6 +15,7 @@ import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-te
 import type { ClaudeResumeFolder } from '../../../../shared/agent-launch/startup/claude-resume-folder'
 import type { PtyHistorySeed } from '../../../providers/pty/provider-contract'
 import type { AgentPaneRestartRefusal, AgentPaneRestartResult } from './restart-agent-pane-types'
+import { savedForPane } from '../../../team/attribution/team-saved-panes'
 
 export type { AgentPaneRestartRefusal, AgentPaneRestartResult }
 
@@ -89,11 +90,13 @@ export abstract class OrcaRuntimeWithRestartAgentPaneInPlace extends OrcaRuntime
       )
         .then((workspace) =>
           providerSession
-            ? this.resolveMobileSessionResumeCommand(workspace, {
-                ...session,
-                providerSession,
-                launchConfig: pty.launchConfig ?? undefined
-              })
+            ? this.resolveMobileSessionResumeCommand(
+                workspace,
+                savedForPane(
+                  { ...session, providerSession, launchConfig: pty.launchConfig ?? undefined },
+                  { paneKey: ownPaneKey, worktreeId: physicalWorkspaceOf(pty.worktreeId) }
+                )
+              )
             : this.resolveMobileSessionTerminalCommand(workspace, { agent: session.agent })
         )
         .catch(() => null)

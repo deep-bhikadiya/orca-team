@@ -18,6 +18,15 @@
 - Lists of skills, runs of automations and ports, the disk space report, the chats an update would stop and rewinding a
   chat keep to the member's own projects.
 - A member can't delete a workspace or project while a teammate has a private terminal in it. The owner and admins can.
+- A private terminal that starts again after an update of the server stays its person's, and shared as it was, whoever
+  opens its tab first. Members can't close such a tab of a teammate either, nor delete a project group whose folder has
+  a teammate's session in it. The server notes from now on which tab is whose, also before anything runs in it. A tab
+  from before this update that has no running terminal belongs to the person who opens it next.
+- An agent that worked for another one in a member's terminal comes back as that member's after a restart of the server.
+  An agent only runs with the command and settings that a person chose for it while it runs as that person.
+- Fixed: a chat or an agent that the Docker server went on with by itself right after a restart could start before the
+  server knew its team, and then ran as nobody or not at all. It now waits for that.
+- The activity log says who started a terminal for someone else, for example an admin who opened a member's saved tab.
 - Only the owner and admins can approve set-up scripts that run without asking.
 - Fixed, with separate accounts on: writing a commit message or a pull request text failed with some agents, because
   the agent couldn't open the file with its instructions.

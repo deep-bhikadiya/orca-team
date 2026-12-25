@@ -16,6 +16,7 @@ import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefi
 import { TeamAdminError } from '../admin/team-admin-service'
 import { checkingFirst } from './team-first-checks'
 import { agentReach } from './team-named-projects'
+import { terminalOfPane } from './team-pane-person'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import type { SessionReach } from './team-session-content'
 
@@ -99,7 +100,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     sessionId: string | null
   ): Promise<boolean> =>
     terminal(handle) ||
-    (paneKey !== null && terminal(runtime.getTerminalHandleForPaneKey(paneKey))) ||
+    (paneKey !== null && terminal(terminalOfPane(paneKey, runtime))) ||
     (sessionId !== null && (await agentReach(sessionId, runtime, member, drives)) === 'theirs')
   const run = async (id: string | undefined): Promise<boolean> => {
     const row = id === undefined ? undefined : db?.getRun(id)
@@ -166,7 +167,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     if (isTerminalHandle(address)) {
       return terminal(address)
     }
-    const pane = runtime.getTerminalHandleForPaneKey(address)
+    const pane = terminalOfPane(address, runtime)
     return pane
       ? terminal(pane)
       : (await agentReach(parseOrcaSessionAddress(address) ?? address, runtime, member, drives)) !==

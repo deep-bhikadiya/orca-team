@@ -162,7 +162,8 @@ it('shares terminals but no chats', async () => {
       appendAudit: audit
     } as unknown as TeamStoreRemote,
     reloadDirectory: () => {},
-    noteProjects: () => {}
+    noteProjects: () => {},
+    unsavedStarts: () => []
   })
   const grant = (terminal: string) =>
     access.grantSessionAccess(user('ben', 'owner'), { userId: 'mia', terminal, level: 'control' })

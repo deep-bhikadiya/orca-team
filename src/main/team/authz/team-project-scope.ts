@@ -23,6 +23,7 @@ import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
 import { checkingFirst } from './team-first-checks'
 import { withTeamRestartOffers } from './team-restart-offers'
+import { withPaneMakers } from '../attribution/team-made-panes'
 import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
 import { withServerWideCalls } from './team-server-wide'
@@ -33,12 +34,9 @@ import {
   narrowSessionContent
 } from './team-session-content'
 import { carriesSessionStatus, layoutNarrower, narrowSessionStatus } from './team-session-status'
-import {
-  endsAnothersSession,
-  terminalsEndedBy,
-  withTeamTerminalStreams,
-  type TerminalReach
-} from './team-terminal-scope'
+import { endsAnothersSession, terminalsEndedBy } from './team-ended-sessions'
+import { panesPlacedBy, placesAnothersPane } from './team-placed-panes'
+import { withTeamTerminalStreams, type TerminalReach } from './team-terminal-scope'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -161,8 +159,10 @@ function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
   member: Membership
 ): M {
   const ended = terminalsEndedBy(method.name, params)
+  const placed = panesPlacedBy(method.name, params)
   if (
     !ended &&
+    !placed &&
     named.selectors.length + named.chats.length + named.pages.length + named.agents.length === 0
   ) {
     return method
@@ -171,7 +171,10 @@ function checkedFirst<M extends RpcMethod | RpcStreamingMethod>(
     if (await namesOtherProject(named, runtime, member)) {
       throw new TeamAdminError('forbidden', REFUSAL)
     }
-    if (ended && (await endsAnothersSession(ended, runtime, member))) {
+    if (
+      (placed && placesAnothersPane(placed, runtime, member)) ||
+      (ended && (await endsAnothersSession(ended, runtime, member)))
+    ) {
       throw new TeamAdminError('forbidden', TEAM_OTHERS_SESSION)
     }
   }
@@ -231,7 +234,9 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
 ): TeamProjectAdmission<M> {
   const member = teamProjectMembership(scope)
   if (!member) {
-    return { method: withClonedRepositoryLink(withChatRecords(called, scope), scope) }
+    return {
+      method: withClonedRepositoryLink(withChatRecords(withPaneMakers(called), scope), scope)
+    }
   }
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
@@ -240,7 +245,7 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   if (namesNoPage(called.name, named)) {
     return { refusal: 'Name the workspace or the page this is for.' }
   }
-  const answered = withChatRecords(withTeamRestartOffers(called, member), scope)
+  const answered = withChatRecords(withTeamRestartOffers(withPaneMakers(called), member), scope)
   const content = withSessionContent(answered, member)
   const scoped = withServerWideCalls(withTeamPathScope(content, member), member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)

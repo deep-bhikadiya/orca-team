@@ -8,6 +8,7 @@ import type { OrchestrationDb } from '../../../../../orchestration/db/orchestrat
 import { readWorkerResumeSession } from '../../../../../orchestration/db/dispatch-context/worker-follow-up-lineage'
 import { userTabHoldingSession } from './worker-follow-up-choice'
 import { reopenWorkerTerminal } from './worker-follow-up-placement'
+import { savedForCaller } from '../../../../../../team/attribution/team-saved-panes'
 
 // A resume that failed may still have spawned; its retry keeps the request id so it reconciles that pane.
 // Taken before any await, so opens that overlap (desktop and phone) share one request and get one terminal.
@@ -39,7 +40,11 @@ export async function openClosedWorkerTerminal(
     uncertain.delete(resource.id)
     return { kind: 'terminal', handle: held }
   }
-  const reopened = await reopenWorkerTerminal(runtime, resource.worktree_id, session, mutationId)
+  const saved = savedForCaller(session, {
+    paneKey: resource.pane_key,
+    worktreeId: resource.worktree_id
+  })
+  const reopened = await reopenWorkerTerminal(runtime, resource.worktree_id, saved, mutationId)
   uncertain.delete(resource.id)
   return reopened ? { kind: 'terminal', handle: reopened.handle } : null
 }
