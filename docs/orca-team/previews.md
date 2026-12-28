@@ -1,7 +1,7 @@
 # Previews of running apps
 
 A member who starts an app in a project, such as `npm run dev`, can open it in a browser tab and choose who else
-sees it. Live reload works. Previews need the Docker server with [separate accounts](separate-accounts.md) on: the
+sees it. Live reload works with Vite and most others ([exceptions](#live-reload)). Previews need the Docker server with [separate accounts](separate-accounts.md) on: the
 account an app runs under tells the server whose app it is.
 
 ## Showing an app
@@ -31,8 +31,17 @@ Good to know:
 - The activity log says who started, changed and stopped a preview.
 - Some dev servers answer only to names they know. Orca passes requests on as `localhost`, so they need no setting
   for this. An app that builds full links to `http://localhost:3000` in its pages has to use relative links instead.
-- Signing in to the previewed app with Google, GitHub and the like works only if that service knows the preview's
-  address.
+- Signing in to the previewed app with Google, GitHub and the like works only if both that service and the app are
+  told the preview's address. The app has a setting for it, often called something like `AUTH_URL`.
+
+### Live reload
+
+A page reloads itself through a connection to the dev server. Some dev servers tell the page to use their own port for
+it, which can't be reached from outside. The app then shows, but changes appear only after a reload by hand.
+
+- **Create React App:** start it with `WDS_SOCKET_PORT=0 npm start`.
+- **webpack-dev-server:** set `devServer.client.webSocketURL` to `'auto://0.0.0.0:0/ws'`.
+- **A second port only for live reload**, as some versions of Nuxt use: this can't work in a preview.
 
 ## The web address
 

@@ -11,7 +11,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import { signInTeam, type Person } from '../attribution/signed-in-team.test-support'
-import { setActiveTeamDirectory, type TeamDirectory } from '../authz/team-directory'
+import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import {
   setTeamPreviewSite,
   takeTeamUpgrades,
@@ -81,6 +81,9 @@ beforeEach(async () => {
     seen.push(asked.headers)
     answer.setHeader('set-cookie', ['app=1; Domain=localhost; Path=/', 'orca-preview=stolen'])
     answer.setHeader('cache-control', 'public, max-age=60')
+    answer.setHeader('cloudflare-cdn-cache-control', 'max-age=60')
+    answer.setHeader('x-accel-expires', '60')
+    answer.setHeader('clear-site-data', '"*"')
     answer.setHeader('location', `http://localhost:${appPort}/next?a=1`)
     answer.end(`the shop at ${asked.url}`)
   })
@@ -120,7 +123,10 @@ beforeEach(async () => {
         activeUserIdsFor: (project) => directory.activeUserIdsFor(project),
         principalForDevice: (id) => directory.principalForDevice(id),
         user: (id) => directory.user(id),
-        owner: () => directory.owner()
+        owner: () => directory.owner(),
+        get isLoaded() {
+          return directory.isLoaded
+        }
       },
       projectName: (project) => (project in FOLDERS ? project : null),
       isPaired: (device) => !signedOut.includes(device),
@@ -134,7 +140,10 @@ beforeEach(async () => {
   restart()
   const wss = new WebSocketServer({ server: orca })
   wss.on('connection', (socket) => socket.send("Orca's own socket"))
-  takeTeamUpgrades(orca, wss, (socket) => uncounted.push(socket))
+  takeTeamUpgrades(orca, wss, {
+    forget: (socket) => void uncounted.push(socket),
+    recount: () => true
+  })
   orcaPort = await listen(orca)
 })
 
@@ -269,6 +278,19 @@ it('does not bring a link back that ended after a restart, before anyone opened 
   expect((await visit(url)).status).toBe(404)
 })
 
+it('keeps a preview while the server is still finding out who has which project', async () => {
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  restart()
+  directory = new TeamDirectory()
+  directory.noteLink('mia-laptop', actor('mia'))
+  previews.recheck()
+  const early = await visit(url)
+  expect([early.status, early.headers.refresh]).toEqual([503, '3'])
+  signIn({ mia: ['shop'] })
+  previews.recheck()
+  expect((await visit(url)).status).toBe(200)
+})
+
 it('asks for a new sign-in once the one that opened it has ended', async () => {
   const { id, url } = await previews.start(actor('mia'), 'shop', appPort, 'project')
   const { cookie } = await enter('mia', id)
@@ -294,6 +316,16 @@ it("keeps other pages out of a preview and a preview's pages out of Orca", async
   }
   expect((await visit(url, { ...script, cookie })).status).toBe(403)
   expect((await visit(url, { origin: other, cookie })).status).toBe(403)
+
+  // The app's own service worker, which asks for the page that somebody opens from elsewhere.
+  const worker = {
+    'sec-fetch-site': 'cross-site',
+    'sec-fetch-mode': 'navigate',
+    'sec-fetch-dest': 'empty'
+  }
+  expect((await visit(url, { ...worker, cookie })).status).toBe(200)
+  expect((await visit(url, worker)).status).toBe(302)
+  expect((await visit(url, { ...worker, 'sec-fetch-dest': 'iframe', cookie })).status).toBe(403)
 
   expect((await connect('127.0.0.1:6768', { origin: url })).first).toContain('403')
   expect((await connect('127.0.0.1:6768', {})).first).toBe("Orca's own socket")
@@ -349,11 +381,11 @@ it('outlives an app that answers nonsense, and passes on every kind of request',
   listeners = [{ host: '127.0.0.1', port, uid: ACCOUNTS.mia, inode: 7 }]
   const { url } = await previews.start(actor('mia'), 'shop', port, 'everyone')
   for (const [line, status] of [
-    ['000 No', 502],
-    ['099 Low', 502],
-    ['101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket', 502],
-    ['101 Switching Protocols', 502],
-    ['200 OK\r\nx: \x01', 502],
+    ['000 No', 503],
+    ['099 Low', 503],
+    ['101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket', 503],
+    ['101 Switching Protocols', 503],
+    ['200 OK\r\nx: \x01', 503],
     ['204 No Content', 204]
   ] as const) {
     answer = `HTTP/1.1 ${line}\r\n\r\n`
@@ -372,6 +404,29 @@ it('outlives an app that answers nonsense, and passes on every kind of request',
   )
   await vi.waitFor(() => expect(sent).toMatch(/^DELETE \/cart [^]*\r\n\r\n2\r\nid\r\n0\r\n\r\n$/))
   visitor.destroy()
+})
+
+it('takes in the rest of an upload that the app has answered early', async () => {
+  const port = await listen(
+    createRawServer((socket) =>
+      socket.once('data', () => {
+        socket.pause()
+        socket.write('HTTP/1.1 413 Too Big\r\ncontent-length: 7\r\n\r\ntoo big')
+      })
+    )
+  )
+  listeners = [{ host: '127.0.0.1', port, uid: ACCOUNTS.mia, inode: 7 }]
+  const { url } = await previews.start(actor('mia'), 'shop', port, 'everyone')
+  const proxy = dial(orcaPort, '127.0.0.1')
+  let answers = ''
+  proxy.on('data', (chunk) => (answers += String(chunk)))
+  const size = 3_000_000
+  proxy.write(`POST / HTTP/1.1\r\nhost: ${hostOf(url)}\r\ncontent-length: ${size}\r\n\r\n`)
+  proxy.write(Buffer.alloc(size))
+  proxy.write('GET /team/sign-in HTTP/1.1\r\nhost: 127.0.0.1:6768\r\n\r\n')
+  await vi.waitFor(() => expect(answers).toContain("Orca's own page"), 3000)
+  expect(answers).toMatch(/^HTTP\/1\.1 413 /)
+  proxy.destroy()
 })
 
 it('gives up on an app that never agrees to live reload, and when the visitor leaves', async () => {
@@ -410,7 +465,7 @@ it('reaches an app on all addresses where the computer has no ::1, but not whoev
   expect((await visit(url)).status).toBe(200)
   for (const host of ['127.0.0.1', '0.0.0.0', '::ffff:127.0.0.1']) {
     listeners = [everywhere, { host, port: appPort, uid: ACCOUNTS.ben, inode: 8 }]
-    expect((await visit(url)).status, host).toBe(502)
+    expect((await visit(url)).status, host).toBe(503)
   }
 })
 
@@ -443,13 +498,16 @@ it('tells the app nothing about the sign-in, and lets it set none', async () => 
       host: `localhost:${appPort}`,
       origin: app,
       referer: `${app}/before`,
-      connection: 'close'
+      connection: 'keep-alive'
     }
   ])
   expect(headers['set-cookie']).toEqual(['app=1; Path=/'])
   expect(headers.location).toBe(`${url}/next?a=1`)
   expect(headers['cache-control']).toBe('private, max-age=60')
   expect(headers['cdn-cache-control']).toBe('no-store')
+  for (const name of ['cloudflare-cdn-cache-control', 'x-accel-expires', 'clear-site-data']) {
+    expect(headers, name).not.toHaveProperty(name)
+  }
 })
 
 it("never shows a teammate's app, another project's, or whatever took the port since", async () => {
@@ -469,7 +527,7 @@ it("never shows a teammate's app, another project's, or whatever took the port s
   ]) {
     listeners = [{ host: '127.0.0.1', port: appPort, uid, inode }]
     folderOf[inode] = '/work/shop'
-    expect((await visit(url)).status, String(uid)).toBe(502)
+    expect((await visit(url)).status, String(uid)).toBe(503)
   }
   expect(seen).toHaveLength(1)
 })

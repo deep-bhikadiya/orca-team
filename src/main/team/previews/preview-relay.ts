@@ -7,8 +7,9 @@ import type { PreviewGate } from './preview-gate'
 import { headersForApp, headersForBrowser } from './preview-headers'
 import { sendPreviewPage } from './preview-page'
 
-/** How long an app may take to agree to live reload. Some never answer a connection they don't know. */
-const AGREE_MS = 30_000
+/** How long an app may take to agree to live reload, as some never answer a connection they don't know, and a
+ *  visitor to take in the end of one. */
+const WAIT_MS = 30_000
 /** How long an app may take to say goodbye to a visitor who left. */
 const LEAVE_MS = 1_000
 
@@ -24,9 +25,16 @@ export function passRequest(
     createConnection: () => app,
     method: request.method,
     path: request.url,
-    headers: headersForApp(request.headers, port, gate)
+    // As a browser asks. An app told to close would drop its answer to an upload that it doesn't read to the end.
+    headers: { ...headersForApp(request.headers, port, gate), connection: 'keep-alive' }
   })
-  response.once('close', () => asked.destroy())
+  response.once('close', () => {
+    // An app may answer before it has read all of an upload. What is left would block the visitor's connection
+    // for the next request, which a proxy may send over it for somebody else.
+    request.unpipe(asked)
+    request.resume()
+    app.destroy()
+  })
   const giveUp = (): void => {
     sendPreviewPage(response, 'not-running')
     app.destroy()
@@ -50,7 +58,7 @@ export function passRequest(
     response.flushHeaders()
     pipeline(answered, response, () => {})
   })
-  request.on('error', () => asked.destroy())
+  request.on('error', () => app.destroy())
   request.pipe(asked)
 }
 
@@ -59,7 +67,7 @@ export function joinSockets(
   app: Socket,
   { port, url, gate }: RelayedApp,
   request: IncomingMessage,
-  socket: Duplex,
+  socket: Socket,
   head: Buffer
 ): void {
   const asked = askApp({
@@ -74,7 +82,7 @@ export function joinSockets(
   const late = setTimeout(() => {
     refuse(socket, 504)
     app.destroy()
-  }, AGREE_MS)
+  }, WAIT_MS)
   socket.once('close', () => {
     clearTimeout(late)
     app.destroy()
@@ -94,7 +102,11 @@ export function joinSockets(
       [value].flat().map((one) => `${name}: ${one}\r\n`)
     )
     clearTimeout(late)
-    app.once('close', () => socket.destroy())
+    // What the app said last may still be on its way to a slow visitor.
+    app.once('close', () => {
+      socket.destroySoon()
+      setTimeout(() => socket.destroy(), WAIT_MS).unref()
+    })
     app.setNoDelay(true)
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket\r\n${lines.join('')}\r\n`,

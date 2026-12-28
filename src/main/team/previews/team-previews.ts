@@ -18,7 +18,10 @@ export const PREVIEW_ENTER_PATH = '/.orca-preview/enter'
 
 type Deps = {
   store: Pick<TeamStoreRemote, 'listPreviews' | 'savePreview' | 'removePreview' | 'appendAudit'>
-  directory: Pick<TeamDirectory, 'activeUserIdsFor' | 'principalForDevice' | 'user' | 'owner'>
+  directory: Pick<
+    TeamDirectory,
+    'activeUserIdsFor' | 'principalForDevice' | 'user' | 'owner' | 'isLoaded'
+  >
   /** Null for a project that is gone. */
   projectName: (projectId: string) => string | null
   isPaired: (deviceId: string) => boolean
@@ -49,6 +52,11 @@ export class TeamPreviews {
       }
     )
     return this.loading
+  }
+
+  /** Until the server knows who has which project, nobody sees a preview. */
+  get isStarting(): boolean {
+    return !this.deps.directory.isLoaded
   }
 
   /** Called whenever someone may have lost sight of a preview. */
@@ -260,6 +268,7 @@ export class TeamPreviews {
    *  the server is still starting and knows no people or projects. */
   private isOrphaned({ createdBy, projectId }: StoredPreview): boolean {
     return (
+      !this.isStarting &&
       this.deps.directory.user(createdBy) !== undefined &&
       this.deps.projectName(projectId) !== null &&
       !this.hasProject(createdBy, projectId)

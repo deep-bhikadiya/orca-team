@@ -8,8 +8,9 @@ const PAGES = {
     title: 'This preview has ended',
     text: 'Ask whoever sent you the link for a new one.'
   },
+  // 503, because Cloudflare puts a page of its own in the place of a 502 or 504.
   'not-running': {
-    status: 502,
+    status: 503,
     title: "The app isn't running",
     text: 'This page tries again by itself. It opens as soon as the app has started.'
   },
@@ -48,7 +49,7 @@ p { margin: 0; opacity: .7; }
 `
 
 export function sendPreviewPage(response: ServerResponse, page: PreviewPage): void {
-  if (response.headersSent) {
+  if (response.headersSent || response.destroyed) {
     response.destroy()
     return
   }

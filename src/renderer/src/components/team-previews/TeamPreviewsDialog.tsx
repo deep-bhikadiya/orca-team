@@ -56,7 +56,7 @@ export function TeamPreviewsDialog({
     shown && link && ![...shown.apps, ...shown.previews].some(({ port }) => port === link.port)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[520px]">
+      <DialogContent scrollable className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>
             <span className="block truncate">
@@ -116,7 +116,7 @@ export function TeamPreviewsDialog({
         {shown && shown.previews.length > 0 ? (
           <ul
             aria-label={t('team.previews.list', 'Previews')}
-            className="scrollbar-sleek max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border"
+            className="divide-y divide-border rounded-lg border border-border"
           >
             {shown.previews.map((preview) => (
               <TeamPreviewRow

@@ -59,6 +59,21 @@ export class UnauthenticatedSourceCap {
     }
   }
 
+  /** Orca Team: takes back `forget`. False when the caller must drop the socket, as in `admit`. */
+  recount(socket: Socket): boolean {
+    const entry = this.tracked.get(socket)
+    if (!entry?.forgotten || entry.authenticated) {
+      return true
+    }
+    const pending = this.pending.get(entry.key) ?? 0
+    if (pending >= this.maxPerSource && !this.authenticated.has(entry.key)) {
+      return false
+    }
+    entry.forgotten = false
+    this.pending.set(entry.key, pending + 1)
+    return true
+  }
+
   private release(entry: TrackedSocket): void {
     if (entry.authenticated) {
       decrement(this.authenticated, entry.key)

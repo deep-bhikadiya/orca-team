@@ -37,8 +37,8 @@ export function TeamPreviewRow({
   const { name, note } = teamPreviewAudienceText(audience, t)
   return (
     <li className="flex flex-col gap-2 px-3 py-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="min-w-48 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">
               {t('team.previews.port', 'Port {{port}}', { port })}

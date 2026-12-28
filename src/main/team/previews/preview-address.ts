@@ -2,7 +2,7 @@
 // previewed app can't read what the browser keeps for Orca or for another preview.
 import { randomBytes } from 'node:crypto'
 
-/** Such as `https://*.previews.example.com`, where `*` stands for the preview. */
+/** Such as `https://*.example.net`, where `*` stands for the preview. */
 export const TEAM_PREVIEW_ADDRESS_ENV = 'ORCA_TEAM_PREVIEW_ADDRESS'
 
 const ID_START = 'p-'
@@ -35,7 +35,7 @@ export function previewAddress(
     const address = fromPattern(chosen, own?.hostname)
     if (!address) {
       throw new Error(
-        `${TEAM_PREVIEW_ADDRESS_ENV} must look like https://*.previews.example.com, not "${chosen}".`
+        `${TEAM_PREVIEW_ADDRESS_ENV} must look like https://*.example.net, not "${chosen}".`
       )
     }
     return own && address

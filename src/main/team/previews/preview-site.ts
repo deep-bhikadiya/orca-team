@@ -17,7 +17,10 @@ export const PREVIEW_CONNECTIONS = 512
 const MOST_PER_PREVIEW = 256
 
 type Deps = {
-  previews: Pick<TeamPreviews, 'load' | 'live' | 'maySee' | 'isSignedIn' | 'onChanged'>
+  previews: Pick<
+    TeamPreviews,
+    'load' | 'live' | 'maySee' | 'isSignedIn' | 'isStarting' | 'onChanged'
+  >
   address: PreviewAddress
   /** Orca's web app, which gives signed-in people a ticket. */
   orcaUrl: string
@@ -79,7 +82,7 @@ export class PreviewSite {
     const preview = this.deps.previews.live(id)
     const path = request.url ?? ''
     if (!preview || !path.startsWith('/')) {
-      return sendPreviewPage(response, 'ended')
+      return sendPreviewPage(response, this.deps.previews.isStarting ? 'not-running' : 'ended')
     }
     if (path.startsWith(`${PREVIEW_ENTER_PATH}?`)) {
       return this.enter(id, path, response)
@@ -137,7 +140,7 @@ export class PreviewSite {
       app?.destroy()
       return refuse(socket, 502)
     }
-    joinSockets(app, this.siteOf(preview), request, socket, head)
+    joinSockets(app, this.siteOf(preview), request, request.socket, head)
   }
 
   /** Changes a ticket for the cookie, then shows the page the visitor came for. */
@@ -225,7 +228,9 @@ const placeOf = ({ projectId, port, createdBy }: StoredPreview) => ({
 function isPageVisit({ headers }: IncomingMessage): boolean {
   return headers['sec-fetch-mode'] === undefined
     ? /\btext\/html\b/.test(headers.accept ?? '')
-    : headers['sec-fetch-mode'] === 'navigate' && headers['sec-fetch-dest'] === 'document'
+    : headers['sec-fetch-mode'] === 'navigate' &&
+        // Empty when the app's own service worker asks for the page on the visitor's behalf.
+        ['document', 'empty'].includes(String(headers['sec-fetch-dest']))
 }
 
 function isAskedByItself(request: IncomingMessage): boolean {

@@ -16,6 +16,9 @@ const HOP_BY_HOP = new Set([
 ])
 /** Who the visitor is and which way they came: not the app's business, and easy to make up. */
 const FROM_PROXIES = /^(cf-|cdn-|x-forwarded-|x-real-ip$|forwarded$|true-client-ip$)/
+/** For the proxy in front of Orca: to keep an answer for others, or to send a file of its own. */
+const TO_PROXIES =
+  /cdn-cache-control$|^(surrogate-control|edge-control|x-sendfile|x-accel-(?!buffering$).*)$/
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '[::]'])
 
 /** Whether a page of the preview itself sent this, going by an Origin or Referer header. */
@@ -65,12 +68,13 @@ export function headersForBrowser(
   const named = namedIn(answered.connection)
   const kept: OutgoingHttpHeaders = {}
   for (const [name, value] of Object.entries(answered)) {
-    if (!HOP_BY_HOP.has(name) && !named.has(name)) {
+    if (!HOP_BY_HOP.has(name) && !named.has(name) && !TO_PROXIES.test(name)) {
       kept[name] = value
     }
   }
-  // It would hold for the whole domain, long after the preview.
+  // Both would hold for the whole domain, so for other previews too.
   delete kept['strict-transport-security']
+  delete kept['clear-site-data']
   if (answered.location) {
     kept.location = locationFor(answered.location, port, url)
   }

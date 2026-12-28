@@ -41,12 +41,12 @@ export function withTeamHttpRoutes(fallback: RequestListener): RequestListener {
   }
 }
 
-/** The same for connections that change protocol, such as live reload. `wss` keeps all others. `uncount` takes one
- *  off the few that somebody may have open without signing in. */
+/** The same for connections that change protocol, such as live reload. `wss` keeps all others. `limit` holds the
+ *  few that somebody may have open without signing in, where those to previews don't count. */
 export function takeTeamUpgrades(
   server: Server,
   wss: WebSocketServer,
-  uncount: (socket: Socket) => void
+  limit: { forget: (socket: Socket) => void; recount: (socket: Socket) => boolean }
 ): void {
   const site = previews
   if (!site) {
@@ -54,13 +54,17 @@ export function takeTeamUpgrades(
   }
   const open = new Set<Duplex>()
   server.maxConnections += site.connections
-  site.uncount = uncount
+  site.uncount = (socket) => limit.forget(socket)
   // The one that `wss` added. It would answer these too.
   server.removeAllListeners('upgrade')
   server.on('upgrade', (request, socket, head) => {
     if (site.upgrade(request, socket, head)) {
       open.add(socket)
       socket.once('close', () => open.delete(socket))
+      return
+    }
+    if (!limit.recount(request.socket)) {
+      socket.destroy()
       return
     }
     wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request))
