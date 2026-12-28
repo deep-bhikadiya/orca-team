@@ -69,7 +69,9 @@ const SHOWN_DETAIL = new Set([
   'login',
   'repository',
   'permission',
-  'allowed'
+  'allowed',
+  'port',
+  'audience'
 ])
 
 function detailOf(detail: unknown): Record<string, unknown> {

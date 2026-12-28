@@ -1,0 +1,23 @@
+// Orca Team: previews of running apps as the server sends them and the app shows them.
+
+/** `project`: people who have the project, signed in. `everyone`: whoever has the link. */
+export const TEAM_PREVIEW_AUDIENCES = ['project', 'everyone'] as const
+export type TeamPreviewAudience = (typeof TEAM_PREVIEW_AUDIENCES)[number]
+
+export type TeamPreview = {
+  id: string
+  port: number
+  audience: TeamPreviewAudience
+  url: string
+  /** Null for one the person asking started. */
+  startedBy: string | null
+  canChange: boolean
+}
+
+/** A project's previews, and the running apps the person asking may start one of. */
+export type TeamPreviews = {
+  /** `this-computer`: links open only on the computer the server runs on. `missing`: previews are off. */
+  address: 'web' | 'this-computer' | 'missing'
+  apps: { port: number; startedBy: 'you' | 'project' }[]
+  previews: TeamPreview[]
+}

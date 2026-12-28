@@ -4,7 +4,7 @@ import type { Socket } from 'node:net'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { RpcTransport } from '../../transport'
 import { answerWithoutWebClient, createStaticWebClientHandler } from './static-web-client-handler'
-import { withTeamHttpRoutes } from '../../../../team/http/team-http-registry'
+import { takeTeamUpgrades, withTeamHttpRoutes } from '../../../../team/http/team-http-registry'
 import {
   attachNodeWebSocketLifecycle,
   clearNodeWebSocketPreAuthTimer,
@@ -259,6 +259,7 @@ export class WebSocketTransport implements RpcTransport {
       server: httpServer,
       maxPayload: WEBSOCKET_TRANSPORT_MAX_MESSAGE_BYTES
     })
+    takeTeamUpgrades(httpServer, wss)
 
     wss.on('connection', (ws, request) => {
       const { localAddress, remoteAddress } = request.socket

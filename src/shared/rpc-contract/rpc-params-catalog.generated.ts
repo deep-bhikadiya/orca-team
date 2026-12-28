@@ -1166,6 +1166,13 @@ import {
   TeamUserIdParams
 } from './team/team-admin-params'
 import { TeamAuditListParams } from './team/team-audit-params'
+import {
+  TeamPreviewAudienceParams,
+  TeamPreviewListParams,
+  TeamPreviewOpenParams,
+  TeamPreviewStartParams,
+  TeamPreviewStopParams
+} from './team/team-preview-params'
 import { TeamRolePermissionParams } from './team/team-role-params'
 import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
 import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
@@ -2575,6 +2582,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.members.setStatus': TeamSetStatusParams,
   'team.owner.resetPassword': TeamOwnerPasswordParams,
   'team.owner.setupCode': null,
+  'team.previews.list': TeamPreviewListParams,
+  'team.previews.open': TeamPreviewOpenParams,
+  'team.previews.setAudience': TeamPreviewAudienceParams,
+  'team.previews.start': TeamPreviewStartParams,
+  'team.previews.stop': TeamPreviewStopParams,
   'team.projects.github.add': TeamProjectGithubAddParams,
   'team.projects.github.list': TeamProjectGithubListParams,
   'team.projects.github.remove': TeamProjectGithubRemoveParams,

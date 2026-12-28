@@ -22,6 +22,7 @@ import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts
 import { restoreChatWriters, setChatWriterServer } from './github/chat-writer'
 import { chatGithubEnv, writeChatGitFile } from './github/go-between-config'
 import { startProjectGithub } from './github/start-project-github'
+import { startPreviews } from './previews/start-previews'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
@@ -131,7 +132,14 @@ export function startOrcaTeamMode(
   const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
   setTeamPersonViews(views)
   const syncAccounts = (): void => void serverAccounts?.sync()
-  keepTeamDirectoryFresh(directory, store, views.load(), syncAccounts, (userIds) =>
+  const previews =
+    serverAccounts &&
+    startPreviews({ store, directory, accounts: serverAccounts, rpc, publicAddress: address, env })
+  const onLoaded = (): void => {
+    syncAccounts()
+    previews?.recheck()
+  }
+  keepTeamDirectoryFresh(directory, store, views.load(), onLoaded, (userIds) =>
     rpc.reconnectTeamMembers(userIds)
   )
   if (serverAccounts) {
@@ -209,6 +217,7 @@ export function startOrcaTeamMode(
     roles,
     github,
     serverAccounts,
+    previews,
     repositories:
       serverAccounts &&
       startProjectGithub({

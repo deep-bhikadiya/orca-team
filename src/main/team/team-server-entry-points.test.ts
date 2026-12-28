@@ -70,6 +70,10 @@ it("lets the team's pages answer first on every address that serves the web clie
     without(/withTeamHttpRoutes\([^;]*?\bcreateStaticWebClientHandler\(/, pages),
     'Wrap this listener in withTeamHttpRoutes, or nobody can sign in there.'
   ).toEqual([])
+  expect(
+    without(/new WebSocketServer\(\{[^}]*\}\)\s*takeTeamUpgrades\(/, pages),
+    'Call takeTeamUpgrades right after this listener gets its WebSocketServer, or previews of apps lose live reload.'
+  ).toEqual([])
 })
 
 it('starts servers from the command line only behind the check of the account and its keys', () => {

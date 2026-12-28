@@ -242,7 +242,8 @@ describe('calls that make or open a project', () => {
     'mobileWeb.bundle.brotliRange': 'A file of the web page.',
     'mobileWeb.bundle.chunk': 'A file of the web page.',
     'mobileWeb.bundle.range': 'A file of the web page.',
-    'projectGroup.create': 'A heading that projects are listed under.'
+    'projectGroup.create': 'A heading that projects are listed under.',
+    'team.previews.open': 'A page of an app that is previewed, by its address there.'
   }
   const isFolder = (field: string): boolean =>
     /^(path|parentPath|folderPath|destination|projectPaths)(\.\[\])?$/.test(field)

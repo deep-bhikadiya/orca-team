@@ -204,6 +204,18 @@ const TEAM_STORE_V8 = `
   CREATE INDEX terminal_owners_leaf ON terminal_owners(leaf_id) WHERE leaf_id IS NOT NULL;
 `
 
+/** The previews of running apps. `audience`: 'project', or 'everyone' with the link. */
+const TEAM_STORE_V9 = `
+  CREATE TABLE previews (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    port INTEGER NOT NULL,
+    audience TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users(id),
+    created_at INTEGER NOT NULL
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
@@ -212,5 +224,6 @@ export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: false, sql: TEAM_STORE_V5, apply: (db) => db.exec(TEAM_STORE_V5) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V6, apply: (db) => db.exec(TEAM_STORE_V6) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V9, apply: (db) => db.exec(TEAM_STORE_V9) }
 ]
