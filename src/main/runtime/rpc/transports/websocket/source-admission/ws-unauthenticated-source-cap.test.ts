@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { UnauthenticatedSourceCap } from './ws-unauthenticated-source-cap'
 
 const socketFrom = (remoteAddress: string): Socket =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The cap reads only the address and listens for 'close'.
   Object.assign(new EventEmitter(), { remoteAddress }) as unknown as Socket
 
 it('a forgotten socket makes room for one more, and only once', () => {

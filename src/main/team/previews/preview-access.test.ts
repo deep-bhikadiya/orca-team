@@ -1,10 +1,9 @@
 // Who gets to see a running app, over a real listener as Orca's own: with and without a sign-in, from other
 // pages, and after somebody lost the project.
-import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
+import { createServer, request, Server, type IncomingHttpHeaders } from 'node:http'
 import {
   connect as dial,
   createServer as createRawServer,
-  type AddressInfo,
   type Server as RawServer,
   type Socket
 } from 'node:net'
@@ -44,7 +43,10 @@ let restart: () => void
 let servers: RawServer[]
 const sockets: WebSocket[] = []
 
-const portOf = (server: RawServer): number => (server.address() as AddressInfo).port
+const portOf = (server: RawServer): number => {
+  const address = server.address()
+  return address && typeof address === 'object' ? address.port : 0
+}
 const listen = (server: RawServer): Promise<number> =>
   new Promise((resolve) => {
     servers.push(server)
@@ -150,8 +152,8 @@ beforeEach(async () => {
 afterEach(async () => {
   sockets.splice(0).forEach((socket) => socket.terminate())
   for (const server of servers) {
-    if ('closeAllConnections' in server) {
-      ;(server as Server).closeAllConnections()
+    if (server instanceof Server) {
+      server.closeAllConnections()
     }
     server.close()
   }

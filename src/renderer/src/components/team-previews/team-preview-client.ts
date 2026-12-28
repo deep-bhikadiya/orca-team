@@ -1,6 +1,7 @@
 // Orca Team: previews of the apps that run in a project, over the team server's RPC.
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
+import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
@@ -82,7 +83,7 @@ export async function openTeamPreview(
         )
       )
     } else {
-      await window.api.shell.openUrl(url)
+      await openSystemHttpLink(url)
     }
   } catch (error) {
     tab?.close()

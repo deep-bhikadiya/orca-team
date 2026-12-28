@@ -3,9 +3,9 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { TEAM_PREVIEW_AUDIENCES } from '../../team/team-previews'
 
-const projectId = z.string().min(1).max(256)
-const previewId = z.string().min(1).max(64)
-const audience = z.enum(TEAM_PREVIEW_AUDIENCES)
+const projectId = lazyZodSchema(() => z.string().min(1).max(256))
+const previewId = lazyZodSchema(() => z.string().min(1).max(64))
+const audience = lazyZodSchema(() => z.enum(TEAM_PREVIEW_AUDIENCES))
 
 export const TeamPreviewListParams = lazyZodSchema(() => z.object({ projectId }))
 export const TeamPreviewStartParams = lazyZodSchema(() =>
