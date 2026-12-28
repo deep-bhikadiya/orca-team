@@ -705,13 +705,15 @@ jobs:
           bash config/scripts/orca-team/pack-linux-server.sh out/web "$TAG" release-assets
           linux-server/orca-server-linux-arm64.tar.gz linux-server/orca-server-linux-x64.tar.gz
 
+      # publish-release.sh takes every upload whose name starts with orca-team-, so this one gets such a name
+      # only after both servers passed their checks.
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-team-linux-server
+          name: linux-server-unchecked
           path: release-assets/
           if-no-files-found: error
           compression-level: 0
-          retention-days: 30
+          retention-days: 7
 
   # Starts the server on a runner of each type, which are free for public repositories, and moves it from
   # the first to the second, as in docs/orca-team/move.md.
@@ -728,7 +730,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: orca-team-linux-server
+          name: linux-server-unchecked
           path: release-assets
 
       - name: Verify the server runs in a plain container
@@ -758,7 +760,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: orca-team-linux-server
+          name: linux-server-unchecked
           path: release-assets
 
       - uses: actions/download-artifact@v8
@@ -771,6 +773,14 @@ jobs:
 
       - name: Unpack the Docker server and sign in to it
         run: bash config/scripts/orca-team/verify-docker-move.sh unpack release-assets packed/server.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-team-linux-server
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
 
   publish:
     needs:

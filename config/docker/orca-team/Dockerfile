@@ -19,6 +19,9 @@ ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256_X64} ${ORCA_TEAM_SERVER_URL_X64}
 FROM files-${TARGETARCH} AS files
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS downloads
+# Emulating another processor is slow, and people's own accounts don't work in it.
+ARG BUILDARCH TARGETARCH
+RUN [ "$BUILDARCH" = "$TARGETARCH" ] || { echo "This would build for $TARGETARCH, but this computer has $BUILDARCH. Run: unset DOCKER_DEFAULT_PLATFORM" >&2; exit 1; }
 COPY --from=files /gh.tar.gz /server.tar.gz /tmp/
 RUN mkdir -p /out/bin /out/orca-server \
   && tar -xzf /tmp/gh.tar.gz -C /out --strip-components=1 --wildcards '*/bin/gh' \

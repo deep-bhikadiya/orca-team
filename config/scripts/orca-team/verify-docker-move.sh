@@ -18,6 +18,9 @@ cd "$(mktemp -d)"
 
 case "$STEP" in
   pack)
+    # This server would take the place of a real one, with its data.
+    [ -z "$(docker ps -aq --filter label=com.docker.compose.project=orca-team)$(docker volume ls -q --filter name=orca-team_)" ] ||
+      { echo 'verify-docker-move.sh: this computer already has a team server. Run it on one without.' >&2; exit 1; }
     tar -xzf "$BUNDLE"
     cd orca-team-docker
     sed -E 's|^(ORCA_TEAM_SERVER_URL[^=]*)=.*/|\1=http://127.0.0.1:8099/|' .env.example >.env

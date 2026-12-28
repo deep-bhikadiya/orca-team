@@ -22,7 +22,7 @@ const DOCKER = `#!/usr/bin/env bash
 echo "$*" >>"$STATE/calls"
 case "$1 $2" in
   'info ') ;;
-  'info --format') echo arm64 ;;
+  'info --format') echo "\${PROCESSOR:-aarch64}" ;;
   'image inspect') if [ "$3" = --format ]; then echo arm64; else [ -e "$STATE/built" ]; fi ;;
   'volume inspect') [ -e "$STATE/volumes/$3" ] ;;
   'volume rm') shift 2; cd "$STATE/volumes" && rm "$@" ;;
@@ -53,6 +53,12 @@ case "$1 $2" in
     esac ;;
 esac
 `
+const RELEASE = `ORCA_TEAM_VERSION=test
+ORCA_TEAM_SERVER_URL=https://example.com/arm64
+ORCA_TEAM_SERVER_SHA256=1
+`
+const RELEASE_X64 =
+  'ORCA_TEAM_SERVER_URL_X64=https://example.com/x64\nORCA_TEAM_SERVER_SHA256_X64=2\n'
 const CONFIG = `name: team
 services:
   aaa-tunnel:
@@ -86,7 +92,7 @@ describe.skipIf(process.platform === 'win32')('move.sh', () => {
     }
     cpSync(join(SOURCE, 'move.sh'), join(folder, 'move.sh'))
     cpSync(join(SOURCE, 'move-check.mjs'), join(folder, 'move-check.mjs'))
-    writeFileSync(join(folder, '.env'), 'ORCA_TEAM_VERSION=test\nORCA_TEAM_PORT=6768\n')
+    writeFileSync(join(folder, '.env'), `${RELEASE}ORCA_TEAM_PORT=6768\n`)
     writeFileSync(join(state, 'config'), CONFIG)
     writeFileSync(join(root, 'bin/docker'), DOCKER)
     chmodSync(join(root, 'bin/docker'), 0o755)
@@ -190,6 +196,23 @@ describe.skipIf(process.platform === 'win32')('move.sh', () => {
     preparePacked()
     expect(move(['unpack', '../m.tar.gz', '--port', '67688']).status).toBe(1)
     expect(readFileSync(join(folder, '.env'), 'utf8')).toContain('ORCA_TEAM_PORT=6768\n')
+  })
+
+  it('moves to another type of processor, if the release has a server for it', () => {
+    preparePacked()
+    // As in a server that was updated from a release that had only one type.
+    const env = { PROCESSOR: 'x86_64' }
+    writeFileSync(join(folder, '.env.example'), RELEASE)
+    const refused = move(['unpack', '../m.tar.gz'], env)
+    expect(refused.status).toBe(1)
+    expect(refused.output).toContain("nothing for this computer's processor (amd64)")
+    expect(volumes()).toEqual([])
+
+    writeFileSync(join(folder, '.env.example'), RELEASE + RELEASE_X64)
+    const done = move(['unpack', '../m.tar.gz'], env)
+    expect(done.output).toContain('another type of processor (amd64, not arm64)')
+    expect(done.status).toBe(0)
+    expect(readFileSync(join(folder, '.env'), 'utf8')).toContain(RELEASE_X64)
   })
 
   it('undoes a pack, but does not stop a server that was never packed', () => {

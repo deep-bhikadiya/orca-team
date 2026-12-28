@@ -4,6 +4,8 @@
 set -euo pipefail
 # macOS would add files of its own to the archive.
 export COPYFILE_DISABLE=1
+# The server is always made for this computer's own processor.
+unset DOCKER_DEFAULT_PLATFORM
 
 FROM="$PWD"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
