@@ -460,9 +460,9 @@ with your saved `.env` and run `docker compose build`, then start at step 2. The
    docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/to/home -v orca-team_data:/to/data -v orca-team_workspaces:/to/workspaces -v ~/orca-team-backups:/backup:ro "$IMAGE" --acls --numeric-owner -xpzf /backup/BACKUP_FILE -C /to
    ```
 
-3. Start the server and sign in. Then run `git fetch` in a terminal as a member who connected GitHub. That it
-   works shows the sealing key and the machine ID came back together. The settings show the account as connected
-   even when they didn't:
+3. Start the server and sign in. Then run `gh auth status` in a new terminal as a member who connected GitHub. It
+   shows their account only if the sealing key and the machine ID came back together. The settings show the account
+   as connected even when they didn't:
 
    ```bash
    docker compose up -d --wait
