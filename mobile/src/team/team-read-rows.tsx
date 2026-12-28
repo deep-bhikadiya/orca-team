@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { ListRow } from '../components/list/ListRow'
 import type { Translate } from '../i18n/mobile-i18n'
 import { SettingsEmptyRow } from '../settings/settings-screen-frame'
-import { getUiIntlLocale } from '../i18n/ui-intl-locale'
+import { intlLocaleFor } from '../i18n/ui-intl-locale'
+import { useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { hostRpcErrorText } from '../transport/rpc/rpc-refusal-message'
 
 /** A section's rows once they are read; until then one row that says it loads, or what went wrong. */
@@ -27,5 +28,8 @@ export function teamReadRows<T>(
   )
 }
 
-export const teamDateTime = (at: number): string =>
-  new Date(at).toLocaleString(getUiIntlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+/** Writes a moment in the app's language, and again after that language changes. */
+export function useTeamDateTime(): (at: number) => string {
+  const locale = intlLocaleFor(useMobileUiLocale())
+  return (at) => new Date(at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+}

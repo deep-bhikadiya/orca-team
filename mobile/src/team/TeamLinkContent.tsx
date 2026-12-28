@@ -8,7 +8,7 @@ import { spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useState } from 'react'
 import type { PhoneTeamInviteLink } from './team-operations'
-import { teamDateTime } from './team-read-rows'
+import { useTeamDateTime } from './team-read-rows'
 
 /** The one time a link can be read: the server keeps only its hash. */
 export function TeamLinkContent({
@@ -21,6 +21,7 @@ export function TeamLinkContent({
   onClose: () => void
 }) {
   const t = useMobileTranslation()
+  const dateTime = useTeamDateTime()
   const styles = useThemedStyles(stylesSheet)
   const { copyText, copiedText } = useMobileCopyFeedback()
   const [copyFailed, setCopyFailed] = useState(false)
@@ -33,7 +34,7 @@ export function TeamLinkContent({
           ? t(
               'settings.team.link.description',
               'Send this link to one person. It works once, until {{until}}, and is not shown again.',
-              { until: teamDateTime(link.invite.expiresAt) }
+              { until: dateTime(link.invite.expiresAt) }
             )
           : t(
               'settings.team.link.noAddress',

@@ -3,18 +3,19 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { SettingsSection } from '../settings/settings-screen-frame'
 import { teamDeviceRows } from './team-device-rows'
-import { teamReadRows } from './team-read-rows'
+import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import type { TeamPage } from './use-team-page'
 import { teamDevicesQuery, useTeamQuery } from './use-team'
 
 export function TeamOtherDevicesPage({ page }: { page: TeamPage }) {
   const t = useMobileTranslation()
+  const dateTime = useTeamDateTime()
   const devices = useTeamQuery(teamDevicesQuery, page.server, NO_HOST_LIST_INPUT)
   const others = devices.data?.filter((device) => device.userId !== page.me.user.id)
   if (!others || others.length === 0) {
     return (
       <SettingsSection first>
-        {teamReadRows(devices, t, () => teamDeviceRows([], page, t))}
+        {teamReadRows(devices, t, () => teamDeviceRows([], page, t, dateTime))}
       </SettingsSection>
     )
   }
@@ -36,7 +37,7 @@ export function TeamOtherDevicesPage({ page }: { page: TeamPage }) {
             : undefined
         }
       >
-        {teamDeviceRows(list, page, t)}
+        {teamDeviceRows(list, page, t, dateTime)}
       </SettingsSection>
     )
   })

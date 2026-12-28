@@ -7,13 +7,14 @@ import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { hostRpcErrorText } from '../transport/rpc/rpc-refusal-message'
 import { teamActivityText } from '../../../src/shared/team/words/team-activity-text'
 import { teamActivityRead, type PhoneTeamActivity } from './team-operations'
-import { teamDateTime } from './team-read-rows'
+import { useTeamDateTime } from './team-read-rows'
 import type { TeamPage } from './use-team-page'
 import { useTeamProjects } from './use-team'
 
 export function TeamActivityPage({ page }: { page: TeamPage }) {
   const { client } = page.server
   const t = useMobileTranslation()
+  const dateTime = useTeamDateTime()
   const { projects } = useTeamProjects(page.server)
   const [shown, setShown] = useState<PhoneTeamActivity | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -62,7 +63,7 @@ export function TeamActivityPage({ page }: { page: TeamPage }) {
           key={entry.id}
           title={teamActivityText(entry, names, t)}
           wrapTitle
-          subtitle={teamDateTime(entry.at)}
+          subtitle={dateTime(entry.at)}
         />
       ))}
       {failure !== null ? (

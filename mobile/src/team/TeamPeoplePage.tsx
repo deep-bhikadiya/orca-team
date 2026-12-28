@@ -8,7 +8,7 @@ import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { TeamInviteSheet } from './TeamInviteSheet'
 import { teamInviteRevoke, type PhoneTeamInvite } from './team-operations'
-import { teamDateTime, teamReadRows } from './team-read-rows'
+import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
 import {
   canListTeamPeople,
@@ -27,6 +27,7 @@ export function TeamPeoplePage({
 }) {
   const { me, server } = page
   const t = useMobileTranslation()
+  const dateTime = useTeamDateTime()
   const canList = canListTeamPeople(me)
   const canInvite = teamAllows(me, 'members.invite')
   const members = useTeamQuery(teamMembersQuery, server, NO_HOST_LIST_INPUT, canList)
@@ -104,7 +105,7 @@ export function TeamPeoplePage({
                     title={invite.email ?? t('settings.team.anyone', 'Anyone with the link')}
                     subtitle={t('settings.team.inviteLine', '{{role}} · until {{until}}', {
                       role: teamRoleLabel(invite.role, t),
-                      until: teamDateTime(invite.expiresAt)
+                      until: dateTime(invite.expiresAt)
                     })}
                     value={canWithdraw ? t('settings.team.action.withdraw', 'Withdraw') : undefined}
                     disabled={canWithdraw && !page.canSave}

@@ -9,7 +9,7 @@ import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { teamDeviceRows } from './team-device-rows'
 import { TeamGithubSheet } from './TeamGithubSheet'
 import { teamGithubDisconnect, teamSignOut } from './team-operations'
-import { teamReadRows } from './team-read-rows'
+import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import { TeamPasswordSheet } from './TeamPasswordSheet'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
 import { canManageTeam, teamDevicesQuery, teamGithubQuery, useTeamQuery } from './use-team'
@@ -17,6 +17,7 @@ import { canManageTeam, teamDevicesQuery, teamGithubQuery, useTeamQuery } from '
 export function TeamAccountSections({ page }: { page: TeamPage }) {
   const { me, server } = page
   const t = useMobileTranslation()
+  const dateTime = useTeamDateTime()
   const github = useTeamQuery(teamGithubQuery, server, NO_HOST_LIST_INPUT)
   const devices = useTeamQuery(teamDevicesQuery, server, NO_HOST_LIST_INPUT)
   const [sheet, setSheet] = useState<'password' | 'github' | null>(null)
@@ -131,7 +132,8 @@ export function TeamAccountSections({ page }: { page: TeamPage }) {
           teamDeviceRows(
             list.filter((device) => device.userId === me.user.id),
             page,
-            t
+            t,
+            dateTime
           )
         )}
       </SettingsSection>

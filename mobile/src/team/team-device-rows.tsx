@@ -5,14 +5,14 @@ import { SettingsEmptyRow } from '../settings/settings-screen-frame'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamDeviceName } from '../../../src/shared/team/words/team-device-name'
 import { teamDeviceEnd, type PhoneTeamDevice } from './team-operations'
-import { teamDateTime } from './team-read-rows'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
 
 /** One row for each device; tapping one asks before it is cut off. This phone has Log out instead. */
 export function teamDeviceRows(
   devices: readonly PhoneTeamDevice[],
   page: TeamPage,
-  t: Translate
+  t: Translate,
+  dateTime: (at: number) => string
 ): ReactNode {
   if (devices.length === 0) {
     return (
@@ -58,7 +58,7 @@ export function teamDeviceRows(
         subtitle={
           device.lastSeenAt
             ? t('team.phone.lastConnected', 'Last connected {{when}}', {
-                when: teamDateTime(device.lastSeenAt)
+                when: dateTime(device.lastSeenAt)
               })
             : t('team.phone.neverConnected', 'Never connected')
         }
