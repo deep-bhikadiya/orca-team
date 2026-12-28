@@ -2,26 +2,35 @@
 
 ## Building a release
 
-Releases are built by `.github/workflows/orca-team-mac-build.yml` on the standard `macos-15`
-GitHub-hosted runner (free for public repos; never use the larger `*-xlarge` runners).
+Releases are built by `.github/workflows/orca-team-mac-build.yml` on standard GitHub-hosted runners, which are free for
+public repos. Never use the larger ones, such as `*-xlarge`: they are always billed.
 
-- **Tagged release:** push a tag such as `orca-team-v0.1.4` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds an
-  ad-hoc signed Apple Silicon `Orca.app` and the Linux arm64 server, checks both, and publishes them
+- **Tagged release:** push a tag such as `orca-team-v0.1.4` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds the
+  unsigned desktop apps, the Linux arm64 server and the Docker bundle, checks them, and publishes them
   together as the latest GitHub Release.
-- **Test build:** run the workflow by hand (Actions → "orca-team macOS build" → Run workflow, or
+- **Test build:** run the workflow by hand (Actions → "orca-team release build" → Run workflow, or
   `gh workflow run orca-team-mac-build.yml -f ref=main`). It builds and checks the same files and publishes nothing.
-- **When GitHub has no macOS runner:** build the app on a Mac from the tag, zip it, and wait for the tag
-  run's `pack-linux-arm64` job. Then publish both with
+- **When GitHub has no Apple Silicon runner:** build the app on a Mac from the tag, zip it, and wait for the tag
+  run's other jobs. Then publish everything with
   `config/scripts/orca-team/publish-release.sh <tag> dist/orca-team-macos-arm64.zip`.
+- **When only the Intel Mac job still waits for a runner:** cancel the run, download its `orca-team-macos-arm64` files,
+  and publish the same way. The apps for Intel Macs and Windows on ARM are extras: a release goes out without one that
+  is missing.
 
 Each release carries:
 
-| Asset                                 | Use                                                                                                 |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `orca-team-macos-arm64.zip`           | The app; stable name so `releases/latest/download/...` always works                                 |
-| `orca-team-server-linux-arm64.tar.gz` | The Linux server, with the web client                                                               |
-| `orca-team-docker.tar.gz`             | Dockerfile and Compose files that install exactly this release's server; see [docker.md](docker.md) |
-| `SHA256SUMS.txt`                      | Checksums for all of them                                                                           |
+| Asset                                          | Use                                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `orca-team-macos-arm64.zip`, `.dmg`            | The Mac app, also used by the deploy script; stable name so `releases/latest/download/...` always works |
+| `orca-team-macos-x64.zip`, `.dmg`              | The app for Intel Macs, when it was built                                                               |
+| `orca-team-windows-x64-setup.exe`              | The Windows installer                                                                                   |
+| `orca-team-windows-arm64-setup.exe`            | The installer for Windows on ARM, when it was built                                                     |
+| `orca-team-linux-x64`, `orca-team-linux-arm64` | The Linux app, each as `.AppImage`, `.deb` and `.rpm`                                                   |
+| `orca-team-server-linux-arm64.tar.gz`          | The Linux server, with the web client                                                                   |
+| `orca-team-docker.tar.gz`                      | Dockerfile and Compose files that install exactly this release's server; see [docker.md](docker.md)     |
+| `SHA256SUMS.txt`                               | Checksums for all of them                                                                               |
+
+How people install the apps: [desktop-apps.md](desktop-apps.md).
 
 ## Deploying on the Mac mini
 
