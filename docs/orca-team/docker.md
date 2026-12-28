@@ -411,7 +411,7 @@ When the new version has proved itself, `docker image ls orca-team-server` shows
 ## Backup
 
 The backup holds every sign-in, the sealing key and all repositories in readable form. Keep it as
-carefully as the server itself.
+carefully as the server itself. To move the server to another computer, use [move.md](move.md) instead.
 
 Run all the steps in the same Terminal window, because the second one uses `IMAGE` from the first.
 
@@ -459,8 +459,9 @@ with your saved `.env` and run `docker compose build`, then start at step 2. The
    docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/to/home -v orca-team_data:/to/data -v orca-team_workspaces:/to/workspaces -v ~/orca-team-backups:/backup:ro "$IMAGE" --acls --numeric-owner -xpzf /backup/BACKUP_FILE -C /to
    ```
 
-3. Start the server, sign in, and check that a member's GitHub account is still connected. That shows
-   the sealing key and the machine ID came back together:
+3. Start the server and sign in. Then run `git fetch` in a terminal as a member who connected GitHub. That it
+   works shows the sealing key and the machine ID came back together. The settings show the account as connected
+   even when they didn't:
 
    ```bash
    docker compose up -d --wait

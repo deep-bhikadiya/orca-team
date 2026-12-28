@@ -1,5 +1,11 @@
 # Orca Team changelog
 
+## Unreleased
+
+- New: `./move.sh pack` saves a Docker server with everything in it in one file, and `./move.sh unpack` sets it up from
+  that file on another computer: people, projects, chats, terminals, sign-ins and settings. The old server then stays
+  off, so that two copies never run side by side: [move.md](move.md).
+
 ## v0.1.15
 
 - New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who
