@@ -6,11 +6,12 @@ import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pa
 import { parseHostAccessLink } from '../../shared/remote-runtime/pairing/remote-pairing-address'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { PairingLinkAccount } from '../../shared/team/pairing-link-account'
 import { classifyPairingVerificationError } from '../ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
 import { TEAM_MODE_OFF } from './admin/team-runtime'
 
-const Me = z.object({ user: z.object({ email: z.string() }) })
+const Me = lazyZodSchema(() => z.object({ user: z.object({ email: z.string() }) }))
 
 /** Neither saves the link nor uses it up. Only a server that says it has no accounts gives a null email. */
 export async function pairingLinkAccount(pairingCode: string): Promise<PairingLinkAccount> {

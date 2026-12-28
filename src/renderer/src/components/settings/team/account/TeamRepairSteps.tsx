@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAppStore } from '@/store/index'
 import { teamRefusal, teamSignInPage } from './team-server-sign-in'
@@ -36,7 +37,8 @@ export function useTeamRepairSteps(
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => void window.api.shell.openUrl(page)}
+        // Never a server's own browser: the page hands the code to the app on this computer.
+        onClick={() => openAppHttpLink(page, { destination: 'system', localSource: true })}
       >
         <ExternalLink />
         {t('settings.teamAccount.repair.openPage', 'Open sign-in page')}

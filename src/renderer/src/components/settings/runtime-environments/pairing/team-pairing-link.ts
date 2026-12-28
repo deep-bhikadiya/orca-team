@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { useAppStore } from '@/store'
 import { appStoreActions } from '@/store/actions'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 
 const usePairingLinkStore = create<{ link: string | null }>()(() => ({ link: null }))
 
@@ -19,8 +20,8 @@ export function openPairingLink(link: string): void {
     return
   }
   // The first-run guide covers every dialog, and a dialog behind it would block its buttons.
-  const unsubscribe = useAppStore.subscribe((state) => {
-    if (!state.contextualToursOnboardingVisible) {
+  const unsubscribe = subscribeAppStoreKeys(['contextualToursOnboardingVisible'], () => {
+    if (!useAppStore.getState().contextualToursOnboardingVisible) {
       unsubscribe()
       openAddServerForm(link)
     }
