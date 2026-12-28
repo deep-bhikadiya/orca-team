@@ -23,6 +23,7 @@ services:
     pids_limit: ${ORCA_TEAM_PIDS:-2048}
     environment:
       ORCA_TEAM_PUBLIC_ADDRESS: ${ORCA_TEAM_PUBLIC_ADDRESS:?set it in .env}
+      ORCA_TEAM_PREVIEW_ADDRESS: ${ORCA_TEAM_PREVIEW_ADDRESS:-}
       # Visitors reach the published port through this network's gateway.
       ORCA_TEAM_TRUSTED_PROXIES: ${ORCA_TEAM_GATEWAY:-172.30.68.1}
       ORCA_TEAM_PROVIDER_ENV_FILE: ${ORCA_TEAM_PROVIDER_ENV_FILE:-}

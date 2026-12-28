@@ -1,5 +1,12 @@
 # Orca Team changelog
 
+## v0.1.15
+
+- New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who
+  else can: **People with this project** or **Everyone**. Choose **Preview App** in the project's **…** menu or the
+  **Ports** panel, or click a `localhost` link. For links that open on other computers, the server needs a web address
+  for previews: [previews.md](previews.md).
+
 ## v0.1.14
 
 - Fixed, with separate accounts on: automations no longer stop at the agent's question whether it may trust the

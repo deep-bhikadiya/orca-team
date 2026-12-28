@@ -16,6 +16,6 @@ export const TeamPreviewAudienceParams = lazyZodSchema(() =>
 )
 export const TeamPreviewStopParams = lazyZodSchema(() => z.object({ projectId, previewId }))
 export const TeamPreviewOpenParams = lazyZodSchema(() =>
-  // The page on the preview's own address to show first.
-  z.object({ previewId, path: z.string().startsWith('/').max(8192).default('/') })
+  // Where to start on the preview's own address. Orca checks a `path` as a file and a `page` as a browser tab.
+  z.object({ previewId, startAt: z.string().startsWith('/').max(8192).default('/') })
 )

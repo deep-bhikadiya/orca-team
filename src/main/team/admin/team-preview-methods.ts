@@ -77,10 +77,10 @@ export const TEAM_PREVIEW_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: TeamPreviewOpenParams,
-    handler: async ({ previewId, path }, ctx) =>
+    handler: async ({ previewId, startAt }, ctx) =>
       withActor(ctx, async (team, actor) => {
         const viewer = { userId: actor.id, deviceId: deviceOf(team, ctx.callerScope) }
-        return { url: await previewsOf(team).open(viewer, previewId, path) }
+        return { url: await previewsOf(team).open(viewer, previewId, startAt) }
       })
   })
 ]

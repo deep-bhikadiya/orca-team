@@ -88,6 +88,7 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | Every call the server has, and every field that names a project, chat or terminal     | `src/main/team/authz/team-method-census.test.ts`                                                               |
   | Chats, terminals and orchestration stay with their person                             | the other tests in `src/main/team/authz`                                                                       |
   | Programs run under the account of the person or the project                           | `src/main/team/accounts`, `config/scripts/orca-team/program-starts.test.mjs`                                   |
+  | Who sees a preview of a running app                                                   | `src/main/team/previews`, `tests/orca-team-e2e/project-previews.spec.ts`                                       |
   | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
   | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
   | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |

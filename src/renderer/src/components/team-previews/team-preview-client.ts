@@ -48,7 +48,7 @@ export async function readTeamPreviewUrl(
   const { url } = await callRuntimeRpc<{ url: string }>(
     target,
     'team.previews.open',
-    { previewId, path },
+    { previewId, startAt: path },
     TIMEOUT
   )
   return url
