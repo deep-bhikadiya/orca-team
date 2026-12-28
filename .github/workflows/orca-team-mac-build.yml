@@ -745,7 +745,7 @@ jobs:
           path: packed/
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
 
   verify-linux-x64:
     needs: [identity, pack-linux-server, verify-linux-arm64]
