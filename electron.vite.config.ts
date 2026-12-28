@@ -263,6 +263,8 @@ export const electronViteConfig: UserConfig = {
     // Shared node_modules installs must not share dependency optimization state across worktrees.
     cacheDir: resolve('.cache/vite/renderer'),
     define: {
+      // orca-team fork: hides stock Orca's builds and pages in the update settings.
+      ORCA_TEAM_FORK_BUILD: 'true',
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
       ...DARK_BUILD_DEFINES
     },

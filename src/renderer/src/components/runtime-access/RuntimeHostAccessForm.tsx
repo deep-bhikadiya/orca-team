@@ -23,6 +23,8 @@ const HEADLESS_SERVE_COMMAND = 'orca serve --pairing-address <address>'
 const NO_TAKEN_NAMES: readonly { name: string }[] = []
 
 type RuntimeHostAccessFormProps = {
+  /** orca-team: starts on Cancel, so an Enter typed as the form appears can't add a server nobody chose. */
+  openedFromLink?: boolean
   name: string
   /** Names already in use, so the blank-name default shown matches what will be saved. */
   takenNames?: readonly { name: string }[]
@@ -36,6 +38,7 @@ type RuntimeHostAccessFormProps = {
 }
 
 export function RuntimeHostAccessForm({
+  openedFromLink = false,
   name,
   takenNames = NO_TAKEN_NAMES,
   accessLink,
@@ -95,7 +98,7 @@ export function RuntimeHostAccessForm({
             'orca://pair?code=...'
           )}
           className="min-w-0 font-mono"
-          autoFocus
+          autoFocus={!openedFromLink}
         />
         <p id="runtime-server-access-link-help" className="text-xs text-muted-foreground">
           {t(
@@ -219,7 +222,14 @@ export function RuntimeHostAccessForm({
       </p>
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+          disabled={busy}
+          autoFocus={openedFromLink}
+        >
           {t('auto.components.settings.RuntimeHostAccessForm.cancel', 'Cancel')}
         </Button>
         <Button type="submit" size="sm" disabled={busy || loopbackBlocked}>

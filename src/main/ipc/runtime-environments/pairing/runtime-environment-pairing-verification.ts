@@ -199,7 +199,10 @@ function pairingSaveFailure(
   }
 }
 
-function classifyPairingVerificationError(error: unknown, endpoint: string): RemotePairingFailure {
+export function classifyPairingVerificationError(
+  error: unknown,
+  endpoint: string
+): RemotePairingFailure {
   if (error instanceof RemoteRuntimeClientError) {
     if (error.code === 'invalid_argument') {
       return invalidAccessLinkResult()

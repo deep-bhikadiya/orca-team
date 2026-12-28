@@ -31,12 +31,25 @@ const library = Object.assign(new EventEmitter(), {
   }
 })
 let profile = ''
+let appVersion = ''
+/** Where GitHub sends who asks for the latest release; null when nobody answers. */
+let latestRelease: string | null = null
 const MINUTE = 60 * 1000
 // Without one Orca first asks the system for its proxy.
 const PROXY = { httpProxyUrl: 'http://proxy.example.com:8080' }
 
 vi.mock('electron', () => ({
-  app: Object.assign(new EventEmitter(), { isPackaged: true, getVersion: () => '1.4.307' }),
+  app: Object.assign(new EventEmitter(), { isPackaged: true, getVersion: () => appVersion }),
+  net: {
+    request: () => {
+      const request = new EventEmitter()
+      const end = (): unknown =>
+        latestRelease
+          ? request.emit('redirect', 302, 'HEAD', latestRelease)
+          : request.emit('error', new Error('offline'))
+      return Object.assign(request, { abort: () => {}, end })
+    }
+  },
   session: {
     fromPartition: () => ({
       webRequest: { onBeforeRequest: () => {} },
@@ -136,6 +149,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   library.removeAllListeners()
   asked.length = 0
+  appVersion = '1.4.307'
+  latestRelease = null
   profile = mkdtempSync(join(tmpdir(), 'orca-fork-update-'))
   vi.stubEnv('APPIMAGE', '/opt/orca.AppImage')
 })
@@ -176,6 +191,34 @@ describe('Orca Team never replaces itself with stock Orca', () => {
     ]) {
       expect(() => ask('server')).toThrow('remote_update_manual_required')
     }
+  })
+})
+
+describe('"Check for updates" in Orca Team', () => {
+  const TEAM_RELEASE = 'https://github.com/deep-bhikadiya/orca-team/releases/tag/orca-team-v'
+  const newer = { state: 'available', version: '0.1.10', releaseUrl: `${TEAM_RELEASE}0.1.10` }
+  it.each([
+    { github: `${TEAM_RELEASE}0.1.10`, says: newer },
+    { github: `${TEAM_RELEASE}0.1.9`, says: { state: 'not-available' } },
+    { github: null, says: { state: 'error', messageCode: 'updateServerUnreachable' } },
+    {
+      github: 'https://github.com/stablyai/orca/releases/tag/v1.4.308',
+      says: { state: 'error', messageCode: 'updateServerUnreachable' }
+    }
+  ])('says $says.state when GitHub answers $github, and downloads nothing', async (test) => {
+    vi.stubGlobal('ORCA_TEAM_FORK_BUILD', true)
+    appVersion = '1.4.307-orcateam.orca-team-v0.1.9'
+    latestRelease = test.github
+    const updater = await startUpdater()
+    updater.checkForUpdatesFromMenu()
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(updater.getUpdateStatus()).toMatchObject(test.says)
+
+    updater.downloadUpdate()
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(updater.getUpdateStatus()).toMatchObject(test.says)
+    expect(asked).toEqual([])
+    expect(await updater.listAvailableReleaseBuilds('stable')).toEqual([])
   })
 })
 

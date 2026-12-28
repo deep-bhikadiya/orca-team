@@ -17,6 +17,7 @@ import type {
   TeamAccessNoticesFrame
 } from '../../../../../../shared/team/team-access'
 import { useTeamHosts } from '../use-team-host'
+import { teamNoticeTitle } from './team-notice-title'
 
 const REOPEN_FIRST_MS = 1_000
 const REOPEN_MAX_MS = 60_000
@@ -85,7 +86,7 @@ function watchAccess(target: RuntimeClientTarget, userId: string): () => void {
           const last = seen()
           // A first visit has nothing to catch up on.
           for (const notice of last === null ? [] : latestOnly(notices, last)) {
-            showNotice(notice)
+            showNotice(target, notice)
             leaveLostProject(notice)
           }
           localStorage.setItem(key, String(Math.max(last ?? 0, cursor)))
@@ -157,27 +158,32 @@ function leaveIfUnlisted(): boolean {
   return !listed
 }
 
-function showNotice(notice: TeamAccessNotice): void {
+function showNotice(target: RuntimeClientTarget, notice: TeamAccessNotice): void {
   const id = `team-access-${notice.at}`
+  const titled = (title: string): string => teamNoticeTitle(target, title)
   // Something taken away stays until it is closed: the person may be away from the screen.
   const lost = { id, duration: Infinity }
   switch (notice.kind) {
     case 'project-added':
       toast(
-        translate('settings.teamAccount.access.added', 'You now have access to {{project}}', {
-          project: notice.projectName
-        }),
+        titled(
+          translate('settings.teamAccount.access.added', 'You now have access to {{project}}', {
+            project: notice.projectName
+          })
+        ),
         { id, duration: GOOD_NEWS_MS }
       )
       return
     case 'project-removed':
       toast(
-        translate(
-          'settings.teamAccount.access.removed',
-          'You no longer have access to {{project}}',
-          {
-            project: notice.projectName
-          }
+        titled(
+          translate(
+            'settings.teamAccount.access.removed',
+            'You no longer have access to {{project}}',
+            {
+              project: notice.projectName
+            }
+          )
         ),
         {
           ...lost,
@@ -190,9 +196,11 @@ function showNotice(notice: TeamAccessNotice): void {
       return
     case 'role-changed':
       toast(
-        notice.role === 'admin'
-          ? translate('settings.teamAccount.access.admin', 'You are now a team admin')
-          : translate('settings.teamAccount.access.member', 'You are now a team member'),
+        titled(
+          notice.role === 'admin'
+            ? translate('settings.teamAccount.access.admin', 'You are now a team admin')
+            : translate('settings.teamAccount.access.member', 'You are now a team member')
+        ),
         notice.role === 'admin'
           ? { id, duration: GOOD_NEWS_MS }
           : {
@@ -210,7 +218,10 @@ function showNotice(notice: TeamAccessNotice): void {
         (notice.what === 'agent'
           ? translate('settings.teamAccount.access.agent', 'Your agent')
           : translate('settings.teamAccount.access.terminal', 'Your terminal'))
-      toast(translate('settings.teamAccount.access.stopped', '{{name}} was stopped', { name }), {
+      const stopped = translate('settings.teamAccount.access.stopped', '{{name}} was stopped', {
+        name
+      })
+      toast(titled(stopped), {
         ...lost,
         description: translate(
           'settings.teamAccount.access.stoppedDetail',

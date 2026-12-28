@@ -1,6 +1,7 @@
 // Orca Team: calls that Orca answers for the whole server, or that name a webhook, group, setup, port or pane
 // without saying whose project it is in. A member gets what is about their projects; the rest is refused.
 import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
+import { BROWSER_NETWORK_TUNNEL_RUNTIME_CAPABILITY } from '../../../shared/browser/runtime/browser-runtime-capabilities'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -176,6 +177,19 @@ const PORTS: Rule = {
 }
 
 const RULES: Readonly<Record<string, Rule>> = {
+  // A desktop app that hears of the browser tunnel draws pages itself and loads them over it, which is for the
+  // owner and admins. Port forwarding stays named: the app looks for it before it leads a member to the previews.
+  'status.get': {
+    keeps: ({ capabilities, ...status }) =>
+      Array.isArray(capabilities)
+        ? {
+            ...status,
+            capabilities: capabilities.filter(
+              (name) => name !== BROWSER_NETWORK_TUNNEL_RUNTIME_CAPABILITY
+            )
+          }
+        : status
+  },
   'webhooks.list': {
     keeps: (result, runtime, member) => ({
       ...result,

@@ -30,6 +30,7 @@ import type {
 } from '../../../shared/browser/client-hosting/browser-client-host-placement'
 import type { RemoteRuntimeSharedConnectionDiagnostics } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
 import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
+import type { PairingLinkAccount } from '../../../shared/team/pairing-link-account'
 import type { WslOrcadAccountNotAppliedEvent } from '../../../shared/remote-runtime/wsl-hosts/wsl-orcad-account-notice'
 
 export type RuntimeEnvironmentSubscriptionHandle = {
@@ -125,6 +126,8 @@ export type RuntimeApi = {
       pairingCode: string
       allowLoopback?: boolean
     }) => Promise<VerifyAndAddRuntimeEnvironmentResult>
+    /** Orca Team: whose account a link signs in to; saves nothing. Absent in the browser, which opens no links. */
+    linkAccount?: (pairingCode: string) => Promise<PairingLinkAccount>
     /** Orca Team: Cloudflare Access tokens; absent in the browser, which signs in to Access itself. */
     edgeAccess?: EdgeAccessApi
     /** Replaces a revoked pairing in place; refuses a link for a different server. */

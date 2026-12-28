@@ -71,15 +71,20 @@ answers with a one-time pairing link valid for 10 minutes. Pairing with it links
 person:
 
 - Desktop app and CLI: open `https://team.example.com/team/sign-in?for=app` in a browser (the
-  sign-in page links to it), sign in, and copy the one-time code. In the desktop app go to
-  Settings → Remote hosts → Add server → Paste access link and paste it. For a server on the same
-  computer, also tick **I reach this address through an SSH tunnel** there. In a terminal run
-  `orca environment add --name team --pairing-code '<code>'`.
+  sign-in page links to it), sign in, and choose **Open in Orca**. The app shows the server's address and
+  connects only after you choose **Add server**. Then it names the account the link is for: choose
+  **Sign in** only if it is yours. Anyone on the server can send you a link for their own account, and what
+  you do there would then be theirs. If nothing opens, copy the one-time code, go to
+  Settings → Remote hosts → Add server → Paste access link in the app and paste it. For a server on the
+  same computer, also tick **I reach this address through an SSH tunnel** there. In a terminal run
+  `orca environment add --name team --pairing-code "<code>"` (on Linux the command is `orca-ide`). The page
+  also has the downloads of the app.
 - Browser: open `https://team.example.com/` (it redirects to `/team/sign-in`), sign in, and Orca Web
   opens already connected as you.
 
 New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
-password, and land in Orca Web signed in. Admins create the
+password, and land in Orca Web signed in. For the desktop app or the CLI, they choose **Using the Orca
+desktop app or CLI?** there first and get a one-time code instead. Admins create the
 link in Orca under **Settings › Team** (**Invite**), and manage people there afterwards.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
@@ -195,7 +200,8 @@ an SSH host isn't given to the member automatically; an admin grants it.
 For a member, Orca refuses any call that names a project they were not granted, and keeps the
 project, worktree, terminal and agent lists to their projects, live updates included. Pages in Orca's
 browser belong to the project they were opened in: a member reaches one by its page or workspace only in
-their projects.
+their projects. The server draws a member's pages in the desktop app too. Loading them on the person's own
+computer through the server's network is for the owner and admins.
 
 Unless [separate accounts](separate-accounts.md) are on, every member's terminals run as the same service
 account, so a member's shell can read other checkouts on disk. Treat project access as an organizational

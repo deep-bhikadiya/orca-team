@@ -6,6 +6,7 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import { SettingsSection } from '../section-layout/SettingsSection'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { TeamPane } from './TeamPane'
+import { TeamServerBadge } from './TeamServerBadge'
 import { useTeamHost } from './use-team-host'
 
 export function TeamSettingsSection({
@@ -24,6 +25,7 @@ export function TeamSettingsSection({
       id="team"
       title={t('settings.team.title', 'Team')}
       description={t('settings.team.description', 'Who can use this server, and which projects.')}
+      badgeAccessory={<TeamServerBadge host={host} />}
       searchEntries={searchEntries}
     >
       {!mounted ? null : host ? (

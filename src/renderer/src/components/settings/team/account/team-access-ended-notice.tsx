@@ -1,8 +1,9 @@
 // Orca Team: tells someone in the desktop app that a team server no longer lets them in, and why.
 // The browser has a page of its own for this (`web/team`).
-import { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { RuntimeRepairDialog } from '@/components/runtime-access/RuntimeRepairDialog'
 import { translate } from '@/i18n/i18n'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -11,24 +12,39 @@ import {
   type RuntimeEnvironmentStatus
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
-import { wasTeamServer } from './team-access-notices'
+import { teamRefusal } from './team-server-sign-in'
 
-export function useTeamAccessEndedNotice(enabled: boolean): void {
+type Server = { id: string; name: string }
+
+/** The dialog that its button opens, for the caller to show. */
+export function useTeamAccessEndedNotice(enabled: boolean): React.JSX.Element | null {
   const statuses = useRuntimeStatusByEnvironmentId()
   const environments = useAppStoreKey('runtimeEnvironments')
   const shown = useRef(new Map<string, TeamAccessEnded>())
+  const [signingInTo, setSigningInTo] = useState<Server | null>(null)
   useEffect(() => {
     if (!enabled || isWebClientLocation()) {
       return
     }
-    syncNotices(shown.current, environments, statuses)
+    syncNotices(shown.current, environments, statuses, setSigningInTo)
   }, [enabled, environments, statuses])
+  return (
+    signingInTo && (
+      <RuntimeRepairDialog
+        open
+        onOpenChange={(open) => !open && setSigningInTo(null)}
+        environmentId={signingInTo.id}
+        name={signingInTo.name}
+      />
+    )
+  )
 }
 
 function syncNotices(
   shown: Map<string, TeamAccessEnded>,
-  environments: readonly { id: string; name: string }[],
-  statuses: ReadonlyMap<string, RuntimeEnvironmentStatus>
+  environments: readonly Server[],
+  statuses: ReadonlyMap<string, RuntimeEnvironmentStatus>,
+  onSignIn: (server: Server) => void
 ): void {
   const ended = new Map(
     environments.flatMap(({ id, name }) => {
@@ -45,7 +61,7 @@ function syncNotices(
   for (const [id, { name, reason }] of ended) {
     if (shown.get(id) !== reason) {
       shown.set(id, reason)
-      showEnded(id, name, reason)
+      showEnded({ id, name }, reason, onSignIn)
     }
   }
 }
@@ -59,11 +75,15 @@ function endedReason(
   if (!isRuntimeHostPairingRefused(entry) || entry?.snapshot?.blockedReason !== 'access-revoked') {
     return null
   }
-  // A device the server no longer knows is refused without a reason.
-  return entry.snapshot.teamAccessEnded ?? (wasTeamServer(environmentId) ? 'signed-out' : null)
+  return teamRefusal(environmentId, entry.snapshot.teamAccessEnded)
 }
 
-function showEnded(environmentId: string, server: string, reason: TeamAccessEnded): void {
+function showEnded(
+  target: Server,
+  reason: TeamAccessEnded,
+  onSignIn: (server: Server) => void
+): void {
+  const server = target.name
   const copy = {
     suspended: [
       translate('settings.teamAccount.ended.suspended', 'Your account on {{server}} is suspended', {
@@ -88,10 +108,21 @@ function showEnded(environmentId: string, server: string, reason: TeamAccessEnde
         server
       }),
       translate(
-        'settings.teamAccount.ended.signedOutDetail',
-        "To use it here again, get a new code from its sign-in page and choose Re-pair in Settings › Remote hosts. If you can't sign in, ask a team admin."
+        'settings.teamAccount.ended.signInAgainDetail',
+        "Sign in again to use it here. If you can't sign in, ask a team admin."
       )
     ]
   }[reason]
-  toast(copy[0], { id: toastId(environmentId), duration: Infinity, description: copy[1] })
+  toast(copy[0], {
+    id: toastId(target.id),
+    duration: Infinity,
+    description: copy[1],
+    action:
+      reason === 'signed-out'
+        ? {
+            label: translate('settings.teamAccount.ended.signInAgain', 'Sign in again'),
+            onClick: () => onSignIn(target)
+          }
+        : undefined
+  })
 }

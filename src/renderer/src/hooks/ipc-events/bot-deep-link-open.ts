@@ -10,6 +10,7 @@ import type { BotDeepLinkOutcome } from '../../../../shared/bot-deep-link'
 import { openAccessRequestLink, openBotLinkHome, openBotLinkItem } from '@/lib/bot-link-open'
 import { logBotDeepLinkOutcome, logBotDeepLinkReceived } from '@/lib/bot-link-open-feedback'
 import { openBotShareLink } from '@/components/bots/sharing/bot-share-receive-open'
+import { openPairingLink } from '@/components/settings/runtime-environments/pairing/team-pairing-link'
 import {
   CONNECTOR_SETTINGS_PANE,
   connectorConnectedMessage,
@@ -60,6 +61,8 @@ export function openBotLink(outcome: BotDeepLinkOutcome): void {
   } else if (outcome.kind === 'bot-share') {
     // Straight to the review: no model turn, nothing created until the owner's Create.
     openBotShareLink(outcome.shareId)
+  } else if (outcome.kind === 'pairing') {
+    openPairingLink(outcome.link)
   } else if (outcome.kind === 'access-request') {
     void openAccessRequestLink(outcome.token)
   } else if (outcome.kind === 'connector-link') {

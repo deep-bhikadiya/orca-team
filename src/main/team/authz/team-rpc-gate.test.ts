@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { runtimeHostStatusVerdict } from '../../../shared/remote-runtime/host-status/runtime-host-status'
 import { teamAccessEndedIn } from '../../../shared/team/team-access'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
@@ -48,9 +49,43 @@ describe('team RPC gate', () => {
     expect(denyTeamRpcCall(['any'], 'terminalDaemon.setLimit', 'host-admin')).toBeNull()
   })
 
-  it('refuses every call until the member directory has loaded', () => {
-    setActiveTeamDirectory(new TeamDirectory())
-    expect(denyTeamRpcCall(['device'], 'terminalDaemon.limit', 'workspace')).toContain('loading')
+  // Apps in use judge a refusal by its code: a final one makes them stop asking and say "signed out".
+  it('refuses every call until the members have loaded, in a way that apps ask again about', async () => {
+    const directory = new TeamDirectory()
+    setActiveTeamDirectory(directory)
+    const handler = vi.fn(async () => ({}))
+    const dispatcher = new RpcDispatcher({
+      runtime: new OrcaRuntimeService(),
+      methods: [
+        {
+          name: 'status.get',
+          permission: 'workspace',
+          share: 'not-shared',
+          params: null,
+          handler
+        }
+      ]
+    })
+    const heard = async () => {
+      const answer = await dispatcher.dispatch(
+        { id: '1', authToken: '', method: 'status.get' },
+        callFrom('mia')
+      )
+      return answer.ok ? 'verified' : runtimeHostStatusVerdict(answer)
+    }
+    expect(await heard()).toEqual({ verification: 'unavailable' })
+    expect(handler).not.toHaveBeenCalled()
+
+    const links = [link('mia-laptop', 'mia')]
+    directory.replace([user('mia', 'member')], links)
+    expect(await heard()).toBe('verified')
+    for (const status of ['suspended', 'removed'] as const) {
+      directory.replace([user('mia', 'member', status)], links)
+      expect(await heard()).toMatchObject({ verification: 'blocked', teamAccessEnded: status })
+    }
+    directory.replace([user('mia', 'member')], [link('mia-laptop', 'mia', 5)])
+    expect(await heard()).toMatchObject({ verification: 'blocked', teamAccessEnded: 'signed-out' })
+    expect(handler).toHaveBeenCalledTimes(1)
   })
 
   it('keeps members to workspace calls, admins and owner pairings unrestricted', () => {

@@ -33,6 +33,8 @@ import { browserUrlForPort } from './workspace-port-urls'
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browser/runtime/browser-runtime-capabilities'
 import { canOpenWorkspaceBrowserTabOnRuntime } from '@/lib/browser/workspace/workspace-browser-route-eligibility'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
+import { opensPortsOnlyAsPreviews } from '@/components/team-previews/workspace-previews'
+import { isTeamMemberHost } from '@/runtime/team/team-admins-only'
 import { useAppStore } from '@/store/index'
 import { openWorkspacePortInStreamedBrowser } from './workspace-port-remote-browser-open'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -112,12 +114,16 @@ export async function openWorkspacePortInBrowser(args: {
     runtimeTarget: args.runtimeTarget,
     localhostLabelRoute: args.localhostLabelRoute
   })
+  const executionHostId = getRuntimeTargetHostId(args.runtimeTarget)
+  const owner = args.port.kind === 'workspace' ? args.port.owner.worktreeId : null
+  const worktreeId = owner ?? workspaceForExternalPort(useAppStore.getState(), executionHostId)
   const openInSystemBrowser =
-    args.openInOrcaBrowser === false
+    args.openInOrcaBrowser === false || opensPortsOnlyAsPreviews(args.runtimeTarget)
       ? portSystemBrowserOpener(
           url,
           args.runtimeTarget,
-          args.port.kind === 'workspace' ? args.port.owner.worktreeId : null
+          // Previews belong to a project, and an app from a member's own account shows here without one.
+          isTeamMemberHost(args.runtimeTarget) ? worktreeId : owner
         )
       : null
   if (openInSystemBrowser) {
@@ -130,11 +136,6 @@ export async function openWorkspacePortInBrowser(args: {
     }
   }
 
-  const executionHostId = getRuntimeTargetHostId(args.runtimeTarget)
-  const worktreeId =
-    args.port.kind === 'workspace'
-      ? args.port.owner.worktreeId
-      : workspaceForExternalPort(useAppStore.getState(), executionHostId)
   if (!worktreeId) {
     return { ok: false, reason: workspacePortTargetUnavailableReason() }
   }

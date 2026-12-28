@@ -2377,6 +2377,35 @@
     "openIn": {
       "labelRequired": "이 앱을 저장하려면 메뉴 레이블을 입력하세요.",
       "commandRequired": "이 앱을 저장하려면 터미널 명령을 입력하세요."
+    },
+    "team": {
+      "pageServer": "이 페이지는 {{server}}에 관한 페이지입니다.",
+      "pairingLink": {
+        "description": "링크를 통해 이 양식이 열렸습니다. 서버 주소를 아는 경우에만 추가하세요.",
+        "accountTitle": "{{email}}(으)로 로그인할까요?",
+        "accountDescription": "열어 본 링크는 이 계정의 링크입니다. 본인 계정이 아니면 취소하세요. 이 서버에서 하는 작업을 계정 주인이 볼 수 있습니다.",
+        "signIn": "로그인"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "팀 서버의 경우 로그인 페이지의 코드를 붙여 넣으세요.",
+      "repair": {
+        "steps": "{{name}}이(가) 더 이상 이 컴퓨터를 허용하지 않습니다. 로그인 페이지를 열어 로그인하고 코드를 복사한 다음 여기에 붙여 넣으세요. 로그인할 수 없으면 팀 관리자에게 문의하세요.",
+        "openPage": "로그인 페이지 열기",
+        "codeHelp": "코드는 10분 동안 한 번만 사용할 수 있습니다."
+      },
+      "ended": {
+        "signedOutRow": "{{server}}에서 로그아웃되었습니다. 로그인 페이지의 새 코드로 다시 페어링하세요.",
+        "signInAgainDetail": "여기에서 사용하려면 다시 로그인하세요. 로그인할 수 없으면 팀 관리자에게 문의하세요.",
+        "signInAgain": "다시 로그인"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}}을(를) 사용할 수 있습니다",
+      "getIt": "이 앱은 스스로 업데이트되지 않습니다. 릴리스 페이지에서 새 버전을 받으세요.",
+      "open": "릴리스 페이지 열기",
+      "page": "릴리스 페이지"
     }
   },
   "menu": {
@@ -36040,5 +36069,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL 배포판 '{{distro}}'이(가) 실행 중이 아닙니다.",
     "startAndRetry": "시작 후 다시 시도"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "포트 {{port}}을(를) 열 수 없습니다",
+      "cantOpenPortWhy": "이 서버에서는 아직 미리보기를 표시할 수 없으며, 팀 관리자만 이 서버의 포트를 전달할 수 있습니다."
+    }
   }
 }

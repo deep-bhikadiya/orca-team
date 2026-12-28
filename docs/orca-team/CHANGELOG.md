@@ -1,5 +1,19 @@
 # Orca Team changelog
 
+## Unreleased
+
+- The sign-in page has the download of the desktop app for your system and an **Open in Orca** button. New members can
+  go straight from their invite to the app. The app says whose account a link is for before it signs you in.
+- Fixed in the desktop app: after a restart of the server it connects again by itself, instead of saying that you are
+  signed out. Someone who was removed is told so.
+- Fixed in the desktop app: members are no longer offered port forwarding, which only the owner and admins may use. Their
+  ports open as previews, and Orca's browser tabs work for them. **Log out**, which was about the app itself, is gone
+  from its menu.
+- The desktop app names the server in **Team**, **Your account** and its messages, and leads you back in through the
+  sign-in page of that server.
+- **Check for Updates** in the desktop app says when a newer Orca Team release is out and links to it. The app still
+  doesn't update itself, and no longer offers builds of stock Orca.
+
 ## v0.1.15
 
 - New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who

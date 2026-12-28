@@ -100,6 +100,11 @@ export function registerMainProcessIpcHandlers(): void {
   })
   ipcMain.handle('ui:consumePendingSkillShare', () => state.deepLinks.consumeSkillShare())
   ipcMain.handle('ui:consumePendingBotLink', async () => {
+    // A server to add rides the same doorbell, whether or not bots are on.
+    const pairingLink = state.deepLinks.consumePairingLink()
+    if (pairingLink) {
+      return { kind: 'pairing', link: pairingLink }
+    }
     const { areHostBotsEnabled } = await import('../bots/bot-team-policy')
     // Bots off: the link only brings Orca forward.
     if (!areHostBotsEnabled(state.store?.getSettings())) {

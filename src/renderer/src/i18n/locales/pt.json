@@ -4516,6 +4516,35 @@
     "openIn": {
       "labelRequired": "Informe um rótulo de menu para salvar este app.",
       "commandRequired": "Informe um comando de terminal para salvar este app."
+    },
+    "team": {
+      "pageServer": "Esta página é sobre {{server}}.",
+      "pairingLink": {
+        "description": "Um link abriu este formulário. Adicione o servidor apenas se você conhecer o endereço dele.",
+        "accountTitle": "Entrar como {{email}}?",
+        "accountDescription": "O link que você abriu é desta conta. Cancele se ela não for sua. A pessoa a quem ela pertence poderia ver o que você faz neste servidor.",
+        "signIn": "Entrar"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "Para um servidor de equipe, cole o código da página de login dele.",
+      "repair": {
+        "steps": "{{name}} não aceita mais este computador. Abra a página de login dele, entre e copie o código; depois cole-o aqui. Se não conseguir entrar, fale com um administrador da equipe.",
+        "openPage": "Abrir página de login",
+        "codeHelp": "O código funciona uma vez, por 10 minutos."
+      },
+      "ended": {
+        "signedOutRow": "Sua sessão em {{server}} foi encerrada. Pareie novamente com um novo código da página de login dele.",
+        "signInAgainDetail": "Entre novamente para usá-lo aqui. Se não conseguir entrar, fale com um administrador da equipe.",
+        "signInAgain": "Entrar novamente"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} está disponível",
+      "getIt": "Este app não se atualiza sozinho. Baixe a atualização na página da versão.",
+      "open": "Abrir página da versão",
+      "page": "Página da versão"
     }
   },
   "auto": {
@@ -36725,5 +36754,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "A distribuição WSL '{{distro}}' não está em execução.",
     "startAndRetry": "Iniciar e tentar novamente"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "Não foi possível abrir a porta {{port}}",
+      "cantOpenPortWhy": "Este servidor ainda não pode mostrar prévias, e só administradores da equipe podem encaminhar as portas dele."
+    }
   }
 }

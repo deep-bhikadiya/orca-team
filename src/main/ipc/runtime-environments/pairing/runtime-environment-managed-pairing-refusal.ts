@@ -13,6 +13,7 @@ import {
   recoverRefusedManagedOrcadPairing
 } from '../../../managed-server/lifecycle/orcad-managed-tunnel'
 import { withRuntimeEnvironmentStatusOwner } from '../connections/runtime-environment-request-connections'
+import { teamRemovalMessage } from '../../../team/edge-access/why-refused'
 
 /** Null leaves user-managed pairing recovery to the caller. */
 export async function recoverRefusedManagedPairing(
@@ -49,7 +50,8 @@ export async function handleManagedSharedControlRefusal(
       userDataPath,
       environmentId,
       expected,
-      'This server no longer accepts this computer. Pair it again.',
+      (await teamRemovalMessage(userDataPath, environmentId)) ??
+        'This server no longer accepts this computer. Pair it again.',
       'unauthorized',
       refusedPairingKey
     )

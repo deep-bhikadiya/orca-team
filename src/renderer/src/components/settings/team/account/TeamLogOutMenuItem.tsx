@@ -9,9 +9,11 @@ import { useTeamLogOut } from './use-team-log-out'
 /** The rail menu's last row, in a browser signed in to a team server. */
 export function TeamLogOutMenuItem(): React.JSX.Element | null {
   const t = useTranslate()
-  const [host] = useTeamHosts(isWebClientLocation())
+  const isBrowser = isWebClientLocation()
+  const [host] = useTeamHosts(isBrowser)
   const { logOut } = useTeamLogOut()
-  return host ? (
+  // The desktop app can know team servers too, but logging out here would clear the app's own data.
+  return isBrowser && host ? (
     <>
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => void logOut()}>

@@ -12,6 +12,7 @@ import { ReleaseChannelSection } from './ReleaseChannelSection'
 import { UpdateDelaySetting } from './UpdateDelaySetting'
 import { AutomaticUpdatesSetting } from './AutomaticUpdatesSetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isOrcaTeamForkBuild } from '@/app-shell/updates/team-release'
 import { useNow } from '@/lib/window-activity/use-now'
 import {
   getOrcaCloudTeamCapabilities,
@@ -181,7 +182,8 @@ export function GeneralUpdateSettingsSection({
         <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
       )}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
-      {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
+      {/* orca-team: these are stock Orca's builds. */}
+      {channelSwitcherRevealed && !isOrcaTeamForkBuild() ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates forceVisible={showAllRows} />
     </SettingsGroup>
   )

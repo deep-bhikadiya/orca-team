@@ -17,6 +17,8 @@ import {
   RuntimeEnvironmentSwitchDialog
 } from './runtime-environment-dialogs'
 import { RuntimeAddServerDialog } from '../pairing/runtime-add-server-dialog'
+import { useLinkAccountQuestion } from '../pairing/team-link-account'
+import { useOpenedPairingLink } from '../pairing/team-pairing-link'
 import { RuntimeDefaultHostFallback } from './runtime-default-host-fallback'
 import { RuntimeInstallServerDialog } from '../managed-servers/runtime-install-server-dialog'
 import { RuntimeServerList } from '../server-rows/runtime-server-list'
@@ -118,6 +120,14 @@ export function RuntimeEnvironmentsPane({
     connectEnvironment
   })
 
+  const linkAccount = useLinkAccountQuestion(setAddServerFailure)
+  const openedLink = useOpenedPairingLink(isSaving || linkAccount.asking, (link) => {
+    setName('')
+    setPairingCode(link)
+    setAddServerFailure(null)
+    setDialog('add')
+  })
+
   const environmentIdsKey = environments.map((environment) => environment.id).join('\n')
   useEffect(() => {
     void refreshRemoteServerUpdates()
@@ -149,6 +159,7 @@ export function RuntimeEnvironmentsPane({
     (allowLocalRuntime ? LOCAL_RUNTIME_VALUE : NO_RUNTIME_VALUE)
   const isBusy =
     isSaving ||
+    linkAccount.asking ||
     connectingId !== null ||
     switchingValue !== null ||
     removingId !== null ||
@@ -268,6 +279,7 @@ export function RuntimeEnvironmentsPane({
 
       <RuntimeAddServerDialog
         open={dialog === 'add'}
+        openedLink={openedLink}
         name={name}
         accessLink={pairingCode}
         busy={isBusy}
@@ -277,10 +289,21 @@ export function RuntimeEnvironmentsPane({
           setPairingCode(value)
           setAddServerFailure(null)
         }}
-        onClose={closeAddServerForm}
+        onClose={() => {
+          if (!linkAccount.asking) {
+            closeAddServerForm()
+          }
+        }}
         onCloseAutoFocus={restoreAddFocus}
-        onSubmit={(allowLoopback) => void addEnvironment(allowLoopback)}
+        onSubmit={(allowLoopback) => {
+          if (pairingCode === openedLink) {
+            linkAccount.addOpenedLink(pairingCode, () => addEnvironment(allowLoopback))
+          } else {
+            void addEnvironment(allowLoopback)
+          }
+        }}
       />
+      {linkAccount.question}
 
       {managedCatalog.api ? (
         <RuntimeInstallServerDialog

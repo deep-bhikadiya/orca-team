@@ -13,6 +13,8 @@ import {
   type EdgeAccessRefusal
 } from '../../../../../../shared/team/edge-access-refusal'
 import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
+import { createRuntimeEnvironmentsApi } from '@/web/preload-api/runtime/web-runtime-environments-api'
+import { withFallback } from '@/web/preload-api/web-fallback-api'
 import type { RuntimeHostDetails } from '../catalog/runtime-environment-host-details'
 import { RuntimeServersPageProvider } from '../runtime-servers-page-context'
 import { RuntimeServerList } from './runtime-server-list'
@@ -53,7 +55,12 @@ function showServer({
   error?: string | null
   browser?: boolean
 }): void {
-  vi.stubGlobal('api', { runtimeEnvironments: browser ? {} : { edgeAccess: tokens } })
+  vi.stubGlobal(
+    'api',
+    browser
+      ? withFallback({ runtimeEnvironments: createRuntimeEnvironmentsApi() }, [])
+      : { runtimeEnvironments: { edgeAccess: tokens } }
+  )
   const server = publicRuntimeEnvironment({
     id: 'team',
     name: 'Team server',

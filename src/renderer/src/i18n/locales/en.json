@@ -3658,7 +3658,14 @@
       "accounts": {
         "shared": "These accounts belong to the team server. Everyone on the team uses them.",
         "key": "The server’s settings file also sets {{names}}, for sessions on “System default”."
-      }
+      },
+      "pairingLink": {
+        "description": "A link opened this form. Add the server only if you know its address.",
+        "accountTitle": "Sign in as {{email}}?",
+        "accountDescription": "The link you opened is for this account. Cancel if it isn't yours. The person it belongs to could see what you do on this server.",
+        "signIn": "Sign in"
+      },
+      "pageServer": "This page is about {{server}}."
     },
     "teamAccount": {
       "title": "Your account",
@@ -3738,8 +3745,17 @@
         "removed": "Your account on {{server}} was removed",
         "removedDetail": "If you still need it, ask a team admin for a new invite.",
         "signedOut": "You are signed out of {{server}}",
-        "signedOutDetail": "To use it here again, get a new code from its sign-in page and choose Re-pair in Settings › Remote hosts. If you can't sign in, ask a team admin."
-      }
+        "signedOutRow": "You are signed out of {{server}}. Re-pair it with a new code from its sign-in page.",
+        "signInAgainDetail": "Sign in again to use it here. If you can't sign in, ask a team admin.",
+        "signInAgain": "Sign in again"
+      },
+      "repair": {
+        "steps": "{{name}} no longer accepts this computer. Open its sign-in page, sign in and copy the code, then paste it here. If you can't sign in, ask a team admin.",
+        "openPage": "Open sign-in page",
+        "codeHelp": "The code works once, for 10 minutes."
+      },
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "For a team server, paste the code from its sign-in page."
     },
     "edgeAccess": {
       "menu": "Cloudflare Access token…",
@@ -3761,6 +3777,12 @@
       "missingDetail": "Cloudflare Access protects this server and lets Orca through only with a token.",
       "wrong": "Cloudflare Access token refused",
       "wrongDetail": "Cloudflare Access did not accept the token for this server. It may be mistyped, expired or revoked."
+    },
+    "teamRelease": {
+      "available": "{{release}} is available",
+      "getIt": "This app doesn't update itself. Get the new version from its release page.",
+      "open": "Open release page",
+      "page": "Release page"
     }
   },
   "menu": {
@@ -36498,7 +36520,9 @@
       "thisComputer": "These links open only on the computer this server runs on.",
       "checkAgain": "Check Again",
       "menu": "Preview App",
-      "tabBlocked": "Your browser blocked the new tab. Allow pop-ups for Orca, or copy the link."
+      "tabBlocked": "Your browser blocked the new tab. Allow pop-ups for Orca, or copy the link.",
+      "cantOpenPort": "Couldn't open port {{port}}",
+      "cantOpenPortWhy": "This server can't show previews yet, and only team admins can forward its ports."
     }
   }
 }

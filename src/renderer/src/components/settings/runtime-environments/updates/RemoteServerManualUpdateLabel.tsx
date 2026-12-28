@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
+import { isOrcaTeamForkBuild } from '@/app-shell/updates/team-release'
 import {
   getRemoteServerManualUpdateHelp,
   getRemoteServerUpdatePhaseLabel,
@@ -66,8 +67,8 @@ export function RemoteServerManualUpdateLabel({
 
   const helpIconLabel = t('settings.about.servers.manualHelpIcon', 'About manual update')
   const help = getRemoteServerManualUpdateHelp(entry, t)
-  // The other manual cases' help already is the steps.
-  const linkSteps = isOldOrcadManualUpdate(entry) && !entry.managedOverSsh
+  // The other manual cases' help already is the steps. orca-team: these install stock Orca.
+  const linkSteps = isOldOrcadManualUpdate(entry) && !entry.managedOverSsh && !isOrcaTeamForkBuild()
 
   return (
     <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-muted-foreground">

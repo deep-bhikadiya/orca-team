@@ -2,19 +2,22 @@
 // posts to the team API and then opens Orca Web with the one-time pairing link it gets back.
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
+import { APP_SCRIPT, APP_SECTIONS } from './team-app-page'
 import { GITHUB_PAGE_BODY, GITHUB_PAGE_SCRIPT } from './team-github-page'
 import { SETUP_PAGE_BODY } from './team-setup-page'
 
 const STYLE = `
 :root { color-scheme: light dark; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+body { box-sizing: border-box; margin: 0; padding: 24px 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
 main { width: min(360px, calc(100vw - 32px)); }
 h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
 p.lead { margin: 0 0 20px; opacity: .7; }
 label { display: block; font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
 input { box-sizing: border-box; width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; }
-button { margin-top: 20px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
-button.secondary { margin-top: 8px; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); }
+button, .button { box-sizing: border-box; margin-top: 20px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
+.button { display: block; margin-top: 12px; text-align: center; text-decoration: none; opacity: 1; }
+.secondary { margin-top: 8px; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); }
 button:disabled { opacity: .5; cursor: default; }
 #error { color: #d33; font-size: 13px; min-height: 18px; margin-top: 12px; }
 #result { font-size: 13px; margin-top: 12px; }
@@ -22,7 +25,10 @@ button:disabled { opacity: .5; cursor: default; }
 .help a { opacity: 1; }
 a { color: inherit; font-size: 13px; opacity: .7; }
 textarea { box-sizing: border-box; width: 100%; height: 96px; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: 12px ui-monospace, monospace; word-break: break-all; }
-ol { padding-left: 18px; margin: 12px 0 0; font-size: 13px; }
+ol, ul { padding-left: 18px; margin: 12px 0 0; font-size: 13px; }
+details { margin-top: 12px; font-size: 13px; }
+summary { cursor: pointer; }
+#download { margin-top: 28px; }
 [hidden] { display: none !important; }
 `
 
@@ -40,15 +46,7 @@ const SIGN_IN_BODY = `
     <p><a id="mode-link" href="/team/sign-in?for=app">Signing in from the Orca desktop app or CLI?</a></p>
     <p><a href="/team/github">Connect your GitHub account</a></p>
   </form>
-  <section id="code" hidden>
-    <p class="lead">Your sign-in code works once, for the next 10 minutes.</p>
-    <textarea id="pairing" readonly aria-label="Sign-in code"></textarea>
-    <button id="copy" type="button">Copy code</button>
-    <ol>
-      <li>Desktop app: Settings → Remote hosts → Add server → Paste access link, then paste the code.<span id="same-computer" hidden> This server runs on this computer, so also tick “I reach this address through an SSH tunnel”.</span></li>
-      <li>CLI: <code>orca environment add --name team --pairing-code '&lt;code&gt;'</code></li>
-    </ol>
-  </section>
+${APP_SECTIONS}
 </main>`
 
 const JOIN_BODY = `
@@ -64,11 +62,14 @@ const JOIN_BODY = `
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
     <button id="submit" type="submit">Create account</button>
     <div id="error" role="alert"></div>
+    <p><a id="mode-link" href="/team/join?for=app">Using the Orca desktop app or CLI?</a></p>
   </form>
+${APP_SECTIONS}
 </main>`
 
 // One script for signing in, joining and first setup: the invite token is read from the fragment, which browsers never send.
 const SCRIPT = `
+${APP_SCRIPT}
 // Signed in already: the address opens Orca. If that sign-in has ended, Orca comes back with 'again'.
 const query = new URLSearchParams(location.search);
 if (document.body.dataset.page === 'sign-in' && !location.search &&
@@ -106,12 +107,18 @@ if (query.has('signed-out') &&
   document.querySelector('p.lead').textContent = 'You are logged out.';
   forgotten = forgetPerson();
 }
+const joining = document.body.dataset.page === 'join';
 if (modeLink && forApp) {
-  modeLink.textContent = 'Signing in from this browser?';
-  modeLink.href = '/team/sign-in?again';
-  document.querySelector('p.lead').textContent = 'Get a one-time code to connect the Orca desktop app or CLI as you.';
+  modeLink.textContent = joining ? 'Using Orca in this browser?' : 'Signing in from this browser?';
+  modeLink.href = joining ? '/team/join' : '/team/sign-in?again';
+  document.querySelector('p.lead').textContent = joining
+    ? 'Set up your account and get a one-time code to connect the Orca desktop app or CLI as you.'
+    : 'Get a one-time code to connect the Orca desktop app or CLI as you.';
+  offerDownloads();
 }
-if (document.body.dataset.page === 'join' && !invite) {
+// Still in the fragment, so the invite never reaches the server's log.
+if (joining) modeLink.href += location.hash;
+if (joining && !invite) {
   error.textContent = 'This invite link is incomplete. Ask your admin for a new one.';
   submit.disabled = true;
 }
@@ -136,12 +143,7 @@ form.addEventListener('submit', async (event) => {
     history.replaceState(null, '', location.pathname + location.search);
     if (forApp) {
       form.hidden = true;
-      document.getElementById('pairing').value = result.pairingUrl;
-      // The app refuses a link to its own computer until told that is meant.
-      document.getElementById('same-computer').hidden = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
-      document.getElementById('code').hidden = false;
-      document.getElementById('copy').addEventListener('click', () =>
-        navigator.clipboard.writeText(result.pairingUrl));
+      showCode(result.pairingUrl);
       return;
     }
     if (!result.webClientUrl) throw new Error('This server has no browser client. Use the Orca desktop app.');

@@ -12,6 +12,7 @@ import {
   botShareIdFromArguments,
   skillShareIdFromArguments
 } from '../../shared/skills/sharing/skill-share-link'
+import { parseTeamPairingDeepLink } from '../team/team-pairing-deep-link'
 import { formatConnectorLinkDeepLink, parseConnectorLinkDeepLink } from './connector-link-deep-link'
 import { PendingDeepLinkState } from './open-routing/skill-share-deep-link-state'
 
@@ -21,8 +22,13 @@ export type DeepLink =
   | { kind: 'bot'; link: BotDeepLink }
   | { kind: 'connector-link'; link: ConnectorLinkDeepLink }
   | { kind: 'access-request'; link: BotAccessRequestDeepLink }
+  | { kind: 'pairing'; link: string }
 
 function deepLinkOf(value: string): DeepLink | null {
+  const pairingLink = parseTeamPairingDeepLink(value)
+  if (pairingLink) {
+    return { kind: 'pairing', link: pairingLink }
+  }
   const accessRequest = parseBotAccessRequestDeepLink(value)
   if (accessRequest) {
     return { kind: 'access-request', link: accessRequest }
@@ -48,6 +54,7 @@ export class DeepLinkState {
   // Skill and bot shares keep the shared repeat-click and burst guard.
   private readonly skillShares: PendingDeepLinkState
   private readonly botShares: PendingDeepLinkState
+  private readonly pairingLinks: PendingDeepLinkState
   private pendingBotLink: BotDeepLink | null = null
   // The latest link of each service, so a GitHub link never replaces a Linear one.
   private readonly pendingConnectorLinks = new Map<ConnectorLinkSource, ConnectorLinkDeepLink>()
@@ -56,6 +63,7 @@ export class DeepLinkState {
   constructor(now?: () => number) {
     this.skillShares = new PendingDeepLinkState(([shareId]) => shareId ?? null, now)
     this.botShares = new PendingDeepLinkState(([shareId]) => shareId ?? null, now)
+    this.pairingLinks = new PendingDeepLinkState(([link]) => link ?? null, now)
   }
 
   /** Whether macOS `open-url` should claim this URL. */
@@ -73,6 +81,10 @@ export class DeepLinkState {
       }
       if (link.kind === 'bot-share') {
         this.botShares.capture([link.shareId], () => publish?.(link))
+        continue
+      }
+      if (link.kind === 'pairing') {
+        this.pairingLinks.capture([link.link], () => publish?.(link))
         continue
       }
       if (link.kind === 'bot') {
@@ -93,6 +105,10 @@ export class DeepLinkState {
 
   consumeBotShare(): string | null {
     return this.botShares.consume()
+  }
+
+  consumePairingLink(): string | null {
+    return this.pairingLinks.consume()
   }
 
   consumeBotLink(): BotDeepLink | null {
@@ -132,12 +148,14 @@ export class DeepLinkState {
     this.pendingConnectorLinks.clear()
     const accessRequest = this.consumeAccessRequest()
     const botShareId = this.consumeBotShare()
+    const pairingLink = this.consumePairingLink()
     return [
       ...(shareId ? [`orca://skills/share/${shareId}`] : []),
       ...(bot ? [formatBotDeepLink(bot)] : []),
       ...connectorLinks.map(formatConnectorLinkDeepLink),
       ...(accessRequest ? [formatBotAccessRequestDeepLink(accessRequest)] : []),
-      ...(botShareId ? [`orca://bots/share/${botShareId}`] : [])
+      ...(botShareId ? [`orca://bots/share/${botShareId}`] : []),
+      ...(pairingLink ? [pairingLink] : [])
     ]
   }
 }

@@ -23,13 +23,15 @@ import {
   getUpdateCheckClickOptions,
   getUpdateCheckHint
 } from '@/app-shell/updates/update-check-click-options'
+import { isOrcaTeamForkBuild } from '@/app-shell/updates/team-release'
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
 import { ORCA_TEAM_REPOSITORY_URL } from '../../../../../shared/team/repository-url'
+import { ORCA_TEAM_RELEASES_URL } from '../../../../../shared/team/team-release'
 
 const DOCS_URL = 'https://orca.dev/docs'
-const CHANGELOG_URL = 'https://orca.dev/changelog'
+const CHANGELOG_URL = isOrcaTeamForkBuild() ? ORCA_TEAM_RELEASES_URL : 'https://orca.dev/changelog'
 const GITHUB_URL = ORCA_TEAM_REPOSITORY_URL
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
 const X_URL = 'https://x.com/orca_build'
@@ -124,7 +126,7 @@ export function HelpMenuItems({
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const updateStatus = useAppStoreKey('updateStatus')
   const updateCheckModifiersRef = React.useRef(NO_UPDATE_CHECK_MODIFIERS)
-  const updateCheckHint = getUpdateCheckHint()
+  const updateCheckHint = isOrcaTeamForkBuild() ? undefined : getUpdateCheckHint()
 
   const handleShowOnboarding = (): void => {
     const now = Date.now()

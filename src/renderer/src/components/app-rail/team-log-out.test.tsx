@@ -10,6 +10,7 @@ import {
   settlePage,
   SLOWLY
 } from '../settings/team/team-settings.test-support'
+import { useTeamHosts } from '../settings/team/use-team-host'
 import { TooltipProvider } from '../ui/tooltip'
 import { AppRail } from './AppRail'
 
@@ -21,15 +22,23 @@ beforeEach(() => {
 })
 afterEach(quitApp)
 
+/** Settings and the team notices look for team servers too, and their answers stay known. */
+function TeamServerSearch(): null {
+  useTeamHosts(true)
+  return null
+}
+
 async function openAccountMenu(app: App): Promise<void> {
   connectApp(app)
   render(
     <ConfirmationDialogProvider>
       <TooltipProvider>
+        <TeamServerSearch />
         <AppRail listVisible />
       </TooltipProvider>
     </ConfirmationDialogProvider>
   )
+  await settlePage()
   await act(async () => {
     const button = document.querySelector('[data-app-rail-item="account"]')
     if (button) {

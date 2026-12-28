@@ -3,8 +3,10 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useTeamHosts } from '../use-team-host'
 import { readTeamGithub } from './team-account-client'
+import { teamNoticeTitle } from './team-notice-title'
 
 const toastId = (userId: string): string => `team-github-notice-${userId}`
 const seenKey = (userId: string): string => `orca.team.githubNoticeSeen.${userId}`
@@ -28,7 +30,7 @@ export function useTeamGithubNotice(enabled: boolean): void {
         .catch(() => null)
         .then((status) => {
           if (live && status?.connected === false) {
-            showNotice(id)
+            showNotice(target, id)
           }
         })
     }
@@ -38,8 +40,9 @@ export function useTeamGithubNotice(enabled: boolean): void {
   }, [hosts])
 }
 
-function showNotice(userId: string): void {
-  toast(translate('settings.teamAccount.github.dialogTitle', 'Connect your GitHub account'), {
+function showNotice(target: RuntimeClientTarget, userId: string): void {
+  const title = translate('settings.teamAccount.github.dialogTitle', 'Connect your GitHub account')
+  toast(teamNoticeTitle(target, title), {
     id: toastId(userId),
     description: translate(
       'settings.teamAccount.github.missingHint',
@@ -50,7 +53,7 @@ function showNotice(userId: string): void {
       label: translate('settings.teamAccount.github.connect', 'Connect'),
       onClick: () => {
         const store = useAppStore.getState()
-        store.openSettingsTarget({ pane: 'team-account', repoId: null })
+        store.openSettingsTarget({ pane: 'team-account', repoId: null, hostScope: target })
         store.openSettingsPage()
       }
     },

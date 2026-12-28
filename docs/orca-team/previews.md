@@ -8,8 +8,8 @@ account an app runs under tells the server whose app it is.
 
 1. Start the app in a terminal of the project, or let one of the project's chats start it.
 2. Choose **Preview App** in the project's **…** menu or in the **Ports** panel. In the browser, opening a
-   `localhost` link in a terminal or chat opens the same window. In the desktop app it does so for members; for the
-   owner and admins it forwards the port, as before.
+   `localhost` link in a terminal or chat opens the same window. In the desktop app it does so for members, and so
+   does opening a port in the **Ports** panel. For the owner and admins both forward the port, as before.
 3. Choose the app and **who can see it**, then **Open Preview**.
 
 | Who can see it               | What visitors need                                                                |

@@ -2430,6 +2430,35 @@
     "openIn": {
       "labelRequired": "Introduce una etiqueta de menú para guardar esta aplicación.",
       "commandRequired": "Introduce un comando de terminal para guardar esta aplicación."
+    },
+    "team": {
+      "pageServer": "Esta página corresponde a {{server}}.",
+      "pairingLink": {
+        "description": "Un enlace abrió este formulario. Añade el servidor solo si conoces su dirección.",
+        "accountTitle": "¿Iniciar sesión como {{email}}?",
+        "accountDescription": "El enlace que abriste es de esta cuenta. Cancela si no es tuya. La persona a la que pertenece podría ver lo que haces en este servidor.",
+        "signIn": "Iniciar sesión"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "Para un servidor de equipo, pega el código de su página de inicio de sesión.",
+      "repair": {
+        "steps": "{{name}} ya no acepta este equipo. Abre su página de inicio de sesión, inicia sesión y copia el código; luego pégalo aquí. Si no puedes iniciar sesión, pregunta a un administrador del equipo.",
+        "openPage": "Abrir página de inicio de sesión",
+        "codeHelp": "El código funciona una sola vez, durante 10 minutos."
+      },
+      "ended": {
+        "signedOutRow": "Tu sesión en {{server}} está cerrada. Vuelve a emparejarlo con un código nuevo de su página de inicio de sesión.",
+        "signInAgainDetail": "Vuelve a iniciar sesión para usarlo aquí. Si no puedes iniciar sesión, pregunta a un administrador del equipo.",
+        "signInAgain": "Volver a iniciar sesión"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} está disponible",
+      "getIt": "Esta aplicación no se actualiza sola. Descarga la actualización desde la página de la versión.",
+      "open": "Abrir página de la versión",
+      "page": "Página de la versión"
     }
   },
   "menu": {
@@ -36715,5 +36744,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "La distribución de WSL '{{distro}}' no se está ejecutando.",
     "startAndRetry": "Iniciar y reintentar"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "No se pudo abrir el puerto {{port}}",
+      "cantOpenPortWhy": "Este servidor todavía no puede mostrar vistas previas y solo los administradores del equipo pueden reenviar sus puertos."
+    }
   }
 }

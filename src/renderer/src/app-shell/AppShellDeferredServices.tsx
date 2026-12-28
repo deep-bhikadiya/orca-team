@@ -16,7 +16,7 @@ import { useTeamAccessNotices } from '../components/settings/team/account/team-a
 import { useProfileStateSaveDelayNotice } from './storage/use-profile-state-save-delay-notice'
 
 /** Notices and store-reconciling services that tolerate mounting a chunk load after first paint. */
-export default function AppShellDeferredServices(): null {
+export default function AppShellDeferredServices(): React.JSX.Element | null {
   const workspaceSessionReady = useAppStoreKey('workspaceSessionReady')
   const persistedUIReady = useAppStoreKey('persistedUIReady')
 
@@ -34,6 +34,5 @@ export default function AppShellDeferredServices(): null {
   usePerfNotices()
   useTeamGithubNotice(workspaceSessionReady)
   useTeamAccessNotices(workspaceSessionReady)
-  useTeamAccessEndedNotice(workspaceSessionReady)
-  return null
+  return useTeamAccessEndedNotice(workspaceSessionReady)
 }

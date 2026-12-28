@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ParseHostAccessLinkResult } from '../../../../../../shared/remote-runtime/pairing/remote-pairing-address'
 import { RemoteServerFields } from './AddRemoteHostFields'
@@ -48,7 +49,13 @@ export function AddRemoteHostServerFormPanel({
           {t(
             'auto.components.sidebar.AddRemoteHostDialog.serverDescription',
             'Pair with Orca on another computer on the same network.'
-          )}
+          )}{' '}
+          {isWebClientLocation()
+            ? null
+            : t(
+                'settings.teamAccount.addServer',
+                'For a team server, paste the code from its sign-in page.'
+              )}
         </DialogDescription>
       </DialogHeader>
 

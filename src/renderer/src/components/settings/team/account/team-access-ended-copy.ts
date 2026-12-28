@@ -1,14 +1,15 @@
 // Orca Team: what the desktop app says when a team server refuses this person.
 import type { Translate } from '@/i18n/use-translate'
 import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
+import { teamRefusal } from './team-server-sign-in'
 
-/** Null when the refusal isn't about the person's account: Orca's own words fit those. */
+/** Null for a server that isn't a team server: Orca's own words fit those. */
 export function teamAccessEndedDescription(
-  server: string,
+  { id, name: server }: { id: string; name: string },
   reason: TeamAccessEnded | undefined,
   t: Translate
 ): string | null {
-  switch (reason) {
+  switch (teamRefusal(id, reason)) {
     case 'suspended':
       return t(
         'settings.teamAccount.ended.suspendedRow',
@@ -22,7 +23,12 @@ export function teamAccessEndedDescription(
         { server }
       )
     case 'signed-out':
-    case undefined:
+      return t(
+        'settings.teamAccount.ended.signedOutRow',
+        'You are signed out of {{server}}. Re-pair it with a new code from its sign-in page.',
+        { server }
+      )
+    case null:
       return null
   }
 }

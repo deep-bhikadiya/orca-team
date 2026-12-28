@@ -1,13 +1,21 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor
+} from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AppShellDeferredServices from '@/app-shell/AppShellDeferredServices'
 import { Toaster } from '@/components/ui/sonner'
 import { useTeamMemberHosts } from '@/runtime/team/team-admins-only'
 import { useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useAppStore } from '@/store'
-import type { TeamAccessNotice } from '../../../../../../shared/team/team-access'
+import type { TeamAccessEnded, TeamAccessNotice } from '../../../../../../shared/team/team-access'
 import {
   closeWindow,
   mia,
@@ -46,8 +54,8 @@ it('tells a member what changed for them while Orca was closed, and that GitHub 
   await screen.findByText('Connect your GitHub account')
 })
 
-it('tells a member that a team admin suspended them', async () => {
-  openOrca([])
+/** The server refuses this computer, with the reason it gives. */
+function refuse(teamAccessEnded?: TeamAccessEnded): void {
   act(() =>
     useAppStore.setState({
       runtimeStatusByEnvironmentId: new Map([
@@ -64,7 +72,7 @@ it('tells a member that a team admin suspended them', async () => {
               status: null,
               verification: 'blocked',
               blockedReason: 'access-revoked',
-              teamAccessEnded: 'suspended',
+              teamAccessEnded,
               transport: 'ready'
             }
           }
@@ -72,7 +80,31 @@ it('tells a member that a team admin suspended them', async () => {
       ])
     })
   )
+}
+
+it('tells a member that a team admin suspended them', async () => {
+  openOrca([])
+  refuse('suspended')
   await screen.findByText('Your account on Team server is suspended')
+})
+
+it('leads a signed-out member back in through the sign-in page of that server', async () => {
+  openOrca([])
+  const opened: string[] = []
+  const shell = { openUrl: async (url: string) => opened.push(url) }
+  vi.stubGlobal(
+    'api',
+    new Proxy(window.api, {
+      get: (api, name) => (name === 'shell' ? shell : Reflect.get(api, name))
+    })
+  )
+  // A server that no longer knows the device gives no reason.
+  refuse()
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }))
+  await screen.findByRole('dialog', { name: 'Re-pair Team server' })
+  expect(screen.queryByText(/Share this computer|orca pair/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open sign-in page' }))
+  expect(opened).toEqual(['http://server/team/sign-in?for=app'])
 })
 
 it('learns what the person may do on the server without them opening Settings', async () => {

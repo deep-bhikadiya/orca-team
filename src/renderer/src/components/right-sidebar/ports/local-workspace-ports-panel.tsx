@@ -38,6 +38,7 @@ import { portForwardKey, portForwardRemoteHost } from './port-forward-remote-hos
 import { portForwardOwnerKey, type PortForwardOwner } from './port-forward-owner'
 import type { PortForwardEntry } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import { useRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/use-runtime-environment-capability'
+import { useTeamMemberHosts } from '@/runtime/team/team-admins-only'
 import { NETWORK_PORT_FORWARD_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/workspace-ports-runtime-capabilities'
 import { appStoreActions } from '@/store/actions'
 
@@ -84,10 +85,14 @@ export function LocalWorkspacePortsPanel({
       : NO_FORWARDS
   )
   // Older servers have no network.portForward, and web clients can't listen here, so neither offers Forward.
-  const serverForwards = useRuntimeEnvironmentCapability(
+  const supportsForwards = useRuntimeEnvironmentCapability(
     window.api.runtimeEnvironments.portForwards ? forwardEnvironmentId : null,
     NETWORK_PORT_FORWARD_RUNTIME_CAPABILITY
   )
+  // Orca Team: only the owner and admins may forward. A member's ports open as previews.
+  const isTeamMemberOn = useTeamMemberHosts()
+  const serverForwards =
+    supportsForwards && !(runtimeTarget !== null && isTeamMemberOn(runtimeTarget))
   const sshConnected = useAppStoreKey(
     'sshConnectionStates',
     (sshConnectionStates) =>

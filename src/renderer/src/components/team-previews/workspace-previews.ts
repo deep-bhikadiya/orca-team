@@ -1,7 +1,11 @@
 // Orca Team: from a workspace on a team server to the previews of the project it belongs to.
+import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { translate } from '@/i18n/i18n'
 import { isTeamMemberHost } from '@/runtime/team/team-admins-only'
 import { useAppStore } from '@/store'
+import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browser/runtime/browser-runtime-capabilities'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
@@ -22,6 +26,14 @@ export function requestWorkspacePreviews(
   requestTeamPreviews({ target, projectId, name, link })
 }
 
+/** A member can't use the server's network, so without a browser on the server only a preview shows its ports. */
+export const opensPortsOnlyAsPreviews = (target: RuntimeClientTarget): boolean =>
+  target.kind === 'environment' &&
+  isTeamMemberHost(target) &&
+  !readRuntimeHostStatusEntry(target.environmentId)?.status?.capabilities?.includes(
+    BROWSER_SCREENCAST_RUNTIME_CAPABILITY
+  )
+
 /**
  * Shows the previews for a localhost link of a team server's workspace. False where a forward of the port
  * does it, as for the owner and admins in the desktop app, and on any other server.
@@ -40,7 +52,17 @@ export async function previewServerLoopbackLink(
   }
   const me = await readTeamMe(target).catch(() => null)
   if (!me?.previewsApps) {
-    return false
+    if (target.kind === 'local' || me?.user.role !== 'member') {
+      return false
+    }
+    // The server would refuse the forward, and the reason given for that is the connection.
+    toast.error(translate('team.previews.cantOpenPort', "Couldn't open port {{port}}", { port }), {
+      description: translate(
+        'team.previews.cantOpenPortWhy',
+        "This server can't show previews yet, and only team admins can forward its ports."
+      )
+    })
+    return true
   }
   const { pathname, search, hash } = new URL(url)
   requestWorkspacePreviews(target, worktreeId, { port, path: pathname + search + hash })
