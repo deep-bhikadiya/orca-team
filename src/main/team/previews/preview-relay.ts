@@ -43,6 +43,9 @@ export function passRequest(
   // Nobody asked for another protocol here.
   asked.on('upgrade', giveUp)
   asked.on('response', (answered) => {
+    if (response.writableEnded) {
+      return
+    }
     const status = answered.statusCode ?? 0
     try {
       // Node throws for a status or header that no browser would take, and that would stop the server.

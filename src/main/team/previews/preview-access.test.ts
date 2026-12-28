@@ -266,6 +266,27 @@ it('ends open connections of someone who loses the project, and the previews the
   expect((await visit(url, { cookie })).status).toBe(404)
 })
 
+it('says why when a page can no longer be shown while the app is still at it', async () => {
+  signIn({ mia: ['shop'], ben: ['shop'] })
+  let asked = 0
+  const port = await listen(createServer(() => void asked++))
+  listeners = [{ host: '127.0.0.1', port, uid: ACCOUNTS.mia, inode: 7 }]
+  const { id, url } = await previews.start(actor('mia'), 'shop', port, 'project')
+  const { cookie } = await enter('ben', id)
+  const lost = visit(url, { cookie })
+  await vi.waitFor(() => expect(asked).toBe(1))
+  signIn({ mia: ['shop'] })
+  previews.recheck()
+  expect((await lost).status).toBe(403)
+
+  signIn({ mia: ['shop'], ben: ['shop'] })
+  const ended = visit(url, { cookie })
+  await vi.waitFor(() => expect(asked).toBe(2))
+  signIn({ ben: ['shop'] })
+  previews.recheck()
+  expect((await ended).status).toBe(404)
+})
+
 it('does not bring a link back that ended after a restart, before anyone opened it', async () => {
   const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
   restart()

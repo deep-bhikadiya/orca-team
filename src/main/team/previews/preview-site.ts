@@ -28,7 +28,13 @@ type Deps = {
   gate: PreviewGate
 }
 
-type Visit = { previewId: string; viewer: PreviewViewer | null; end: () => void }
+type Refusal = Extract<PreviewPage, 'elsewhere' | 'no-access' | 'sign-in'>
+type Visit = {
+  previewId: string
+  viewer: PreviewViewer | null
+  /** Shows this page if the visitor has nothing of the app yet. */
+  end: (page: PreviewPage) => void
+}
 
 export class PreviewSite {
   readonly connections = PREVIEW_CONNECTIONS
@@ -100,14 +106,18 @@ export class PreviewSite {
     if (refused) {
       return sendPreviewPage(response, refused)
     }
-    const visit = this.visit(id, viewer, request.socket, () => response.destroy())
+    const visit = this.visit(id, viewer, request.socket, (page) => sendPreviewPage(response, page))
     if (!visit) {
       return sendPreviewPage(response, 'busy')
     }
     response.once('close', () => this.visits.delete(visit))
     const app = await this.deps.apps.connect(placeOf(preview))
-    if (response.destroyed || !app) {
+    // The visitor left, or lost access.
+    if (response.destroyed || response.writableEnded) {
       app?.destroy()
+      return
+    }
+    if (!app) {
       return sendPreviewPage(response, 'not-running')
     }
     passRequest(app, this.siteOf(preview), request, response)
@@ -163,7 +173,7 @@ export class PreviewSite {
     preview: StoredPreview,
     viewer: PreviewViewer | null,
     request: IncomingMessage
-  ): Extract<PreviewPage, 'elsewhere' | 'no-access' | 'sign-in'> | null {
+  ): Refusal | null {
     if (preview.audience === 'everyone') {
       return null
     }
@@ -174,6 +184,10 @@ export class PreviewSite {
     if (this.deps.previews.maySee(preview, viewer)) {
       return null
     }
+    return this.withoutAccess(viewer)
+  }
+
+  private withoutAccess(viewer: PreviewViewer | null): Refusal {
     return viewer && this.deps.previews.isSignedIn(viewer) ? 'no-access' : 'sign-in'
   }
 
@@ -190,7 +204,7 @@ export class PreviewSite {
     previewId: string,
     viewer: PreviewViewer | null,
     socket: Socket,
-    end: () => void
+    end: Visit['end']
   ): Visit | null {
     const open = [...this.visits].filter((visit) => visit.previewId === previewId).length
     if (open >= MOST_PER_PREVIEW || this.visits.size >= PREVIEW_CONNECTIONS) {
@@ -209,10 +223,11 @@ export class PreviewSite {
   /** Live reload and long answers stay open, so they end here when the visitor may no longer see them. */
   private endLostVisits(): void {
     const { previews } = this.deps
-    for (const { previewId, viewer, end } of this.visits) {
-      const preview = previews.live(previewId)
-      if (!preview || !previews.maySee(preview, viewer)) {
-        end()
+    for (const visit of this.visits) {
+      const preview = previews.live(visit.previewId)
+      if (!preview || !previews.maySee(preview, visit.viewer)) {
+        this.visits.delete(visit)
+        visit.end(preview ? this.withoutAccess(visit.viewer) : 'ended')
       }
     }
   }
