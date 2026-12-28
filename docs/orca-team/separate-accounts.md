@@ -160,6 +160,7 @@ owner and admins still see everything in their terminals.
   the first worktree of a project. A project they lose is refused at once, also in a terminal that is open.
 - **The AI sign-ins stay readable**, because Claude and Codex run under the same account as the terminal.
 - **The network is shared.** A member can open another project's dev server at `127.0.0.1` if they know its port.
+  To show an app to somebody in the browser, use a [preview](previews.md).
 - **What it changes in Docker:** five more system calls (`clone`, `unshare`, `mount`, `umount2`, `pivot_root`) and
   a `/proc` without Docker's masks. The server gets no more rights. The helper that changes account closes the
   calls again for everything outside a view, and nothing inside one can make another.

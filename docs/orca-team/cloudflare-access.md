@@ -58,6 +58,11 @@ sign-ins happen on the server itself, and Orca Cloud connectors call back to Orc
 feature adds a callback path (for example `/oauth/callback`), add an application for exactly that path
 with a **Bypass** policy, and make sure the path checks its own state or signature.
 
+### Previews of running apps
+
+[Previews](previews.md#with-a-cloudflare-tunnel) use a domain of their own. Leave Access off it if members should be able
+to show an app to everyone.
+
 ## Checking it
 
 - In a private browser window, `https://team.example.com/web-index.html` asks for an email code,

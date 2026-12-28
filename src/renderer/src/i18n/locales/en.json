@@ -3628,7 +3628,10 @@
         "repositoryPushed": "{{actor}} pushed to {{repository}} from {{project}}",
         "repositoryChanged": "{{actor}} changed {{repository}} on GitHub from {{project}}: {{what}}",
         "chatApproved": "{{actor}} approved what an agent asked for in a chat of {{project}}",
-        "chatDeleted": "{{actor}} deleted a chat of {{project}}"
+        "chatDeleted": "{{actor}} deleted a chat of {{project}}",
+        "previewEveryone": "{{actor}} let everyone with the link see a preview of {{project}} (port {{port}})",
+        "previewProject": "{{actor}} let people with {{project}} see a preview of it (port {{port}})",
+        "previewStopped": "{{actor}} stopped a preview of {{project}} (port {{port}})"
       },
       "noInvites": "Nobody is waiting to join.",
       "roles": {
@@ -36259,6 +36262,12 @@
       "signedOut": "You were signed out",
       "signedOutDetail": "This browser's sign-in ended, for example because your password was changed or this browser was disconnected. Sign in again. If that doesn't work, ask a team admin.",
       "signIn": "Go to sign-in"
+    },
+    "teamPreview": {
+      "opening": "Opening the preview…",
+      "failed": "Can't open this preview",
+      "retry": "Try Again",
+      "openOrca": "Open Orca"
     }
   },
   "pullRequestTab": {
@@ -36463,6 +36472,33 @@
       "link": "Link",
       "askAdmin": "Ask a team admin to link more repositories or to unlink one.",
       "menu": "GitHub repositories"
+    },
+    "previews": {
+      "port": "Port {{port}}",
+      "notRunning": "App not running",
+      "byYou": "Previewed by you",
+      "by": "Previewed by {{person}}",
+      "open": "Open",
+      "stop": "Stop",
+      "who": "Who can see it",
+      "everyone": "Everyone",
+      "everyoneNote": "Anyone with the link can open and use the app, without signing in.",
+      "project": "People with this project",
+      "projectNote": "They sign in to Orca to see it.",
+      "app": "Running app",
+      "yourApp": "Port {{port}}, started by you",
+      "chatApp": "Port {{port}}, started by a chat",
+      "start": "Open Preview",
+      "title": "Previews of {{name}}",
+      "description": "See an app that runs in this project in a browser tab, and choose who else can.",
+      "off": "Previews are off, because this server has no web address for them. Whoever runs the server can set one with ORCA_TEAM_PREVIEW_ADDRESS.",
+      "portNotFound": "No app of yours or of this project's chats is running on port {{port}}.",
+      "empty": "No app is running yet. Start one in a terminal of this project, for example with npm run dev, then check again. Teammates' own terminals are not listed.",
+      "list": "Previews",
+      "thisComputer": "These links open only on the computer this server runs on.",
+      "checkAgain": "Check Again",
+      "menu": "Preview App",
+      "tabBlocked": "Your browser blocked the new tab. Allow pop-ups for Orca, or copy the link."
     }
   }
 }

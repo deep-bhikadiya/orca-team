@@ -83,6 +83,9 @@ const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 // The desktop app and CLI pair with a code; the browser opens Orca Web directly.
 const forApp = query.get('for') === 'app';
 const modeLink = document.getElementById('mode-link');
+if (query.has('preview')) {
+  document.querySelector('p.lead').textContent = 'Sign in with your team account to see this preview.';
+}
 // Orca keeps the signed-in person's data in this browser's storage. It goes when they log out, and
 // before someone else signs in.
 const PERSON_KEY = 'orca.team.userId';
@@ -147,6 +150,8 @@ form.addEventListener('submit', async (event) => {
       await forgetPerson();
       localStorage.setItem(PERSON_KEY, result.user.id);
     }
+    // The pairing link has no room for it: Orca Web takes it from here (team-preview-link.ts).
+    if (query.has('preview')) sessionStorage.setItem('orca.team.openPreview', location.search);
     location.replace(result.webClientUrl);
   } catch (e) {
     error.textContent = e.message;

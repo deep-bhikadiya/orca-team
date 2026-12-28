@@ -56,6 +56,22 @@ describe('TeamStore', () => {
     ])
   })
 
+  it('keeps previews, with who may see each one now', () => {
+    const file = join(tempDir(), 'team.db')
+    const store = open(file)
+    const { id: createdBy } = store.createUser({
+      email: 'o@example.com',
+      displayName: 'O',
+      role: 'owner'
+    })
+    const shop = { projectId: 'shop', port: 3000, createdBy, createdAt: 5 }
+    store.savePreview({ ...shop, id: 'p-a', audience: 'everyone' })
+    store.savePreview({ ...shop, id: 'p-b', audience: 'project' })
+    store.savePreview({ ...shop, id: 'p-a', audience: 'project' })
+    store.removePreview('p-b')
+    expect(open(file).listPreviews()).toEqual([{ ...shop, id: 'p-a', audience: 'project' }])
+  })
+
   it("keeps each chat's last writer, also when that is nobody", () => {
     const store = open()
     const owner = store.createUser({ email: 'o@example.com', displayName: 'O', role: 'owner' })

@@ -18,6 +18,8 @@ import {
 import { followTeamSignOut } from './team/team-browser-sign-in'
 import { useTeamAccessEnded } from './team/team-access-ended'
 import { TeamAccessEndedPage } from './team/TeamAccessEndedPage'
+import { TeamPreviewLinkPage } from './team/TeamPreviewLinkPage'
+import { takeTeamPreviewLink } from './team/team-preview-link'
 import { installWebPreloadApi } from './web-preload-api'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
@@ -36,6 +38,8 @@ followTeamSignOut()
 const App = lazy(() => import('../App'))
 
 function WebRoot(): React.JSX.Element {
+  // Before a pairing link is cleared from the address.
+  const [previewLink] = useState(takeTeamPreviewLink)
   const initialPairingInput = useMemo(() => readPairingInputFromLocation(window.location), [])
   // Why: current runtime links carry scope metadata. Runtime-scope offers keep
   // the instant save path; mobile/legacy-unknown offers must be shown/probed.
@@ -69,13 +73,21 @@ function WebRoot(): React.JSX.Element {
 
   // A pairing link that brought someone here still decides what this page shows.
   const accessEnded = useTeamAccessEnded(
-    !hasEnvironment && startupDecision.kind === 'show-connect' && !initialPairingInput
+    !hasEnvironment &&
+      startupDecision.kind === 'show-connect' &&
+      !initialPairingInput &&
+      !previewLink
   )
   if (accessEnded === 'checking') {
     return <div className="min-h-dvh bg-background" />
   }
   if (accessEnded) {
-    return <TeamAccessEndedPage reason={accessEnded} />
+    return <TeamAccessEndedPage reason={accessEnded} previewLink={previewLink} />
+  }
+
+  if (previewLink) {
+    installWebPreloadApi()
+    return <TeamPreviewLinkPage link={previewLink} isSignedIn={hasEnvironment} />
   }
 
   if (!hasEnvironment) {

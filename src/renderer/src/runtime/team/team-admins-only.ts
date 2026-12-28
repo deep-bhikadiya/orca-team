@@ -26,6 +26,9 @@ export function noteTeamMemberHost(target: RuntimeClientTarget, isMember: boolea
   listeners.forEach((listener) => listener())
 }
 
+export const isTeamMemberHost = (target: RuntimeClientTarget): boolean =>
+  memberHosts.has(getRuntimeTargetHostId(target))
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

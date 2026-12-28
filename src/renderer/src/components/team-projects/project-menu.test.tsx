@@ -140,15 +140,17 @@ const teamItems = (): string[] =>
   screen
     .getAllByRole('menuitem')
     .map((item) => item.textContent ?? '')
-    .filter((name) => name === 'People' || name === 'GitHub repositories')
+    .filter((name) => ['People', 'GitHub repositories', 'Preview App'].includes(name))
 
 const linked = { linksRepositories: true }
+const previews = { previewsApps: true }
 
 describe.each(['the … button', 'a right click'] as const)('the menu of a project, by %s', (way) => {
   it("offers what this person may do with the project's people and repositories", async () => {
     for (const [me, items] of [
       [mia('owner', linked), ['People', 'GitHub repositories']],
       [mia('member', linked), ['GitHub repositories']],
+      [mia('member', previews), ['Preview App']],
       [mia('member'), []],
       // A server without a team.
       [undefined, []]

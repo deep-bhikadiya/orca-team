@@ -16,6 +16,7 @@ import {
 } from './team-store-accounts'
 import * as grants from './team-store-grants'
 import * as terminals from './team-store-terminals'
+import * as previews from './team-store-previews'
 import * as projectGithub from './team-store-project-github'
 import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
 import type {
@@ -230,6 +231,15 @@ export class TeamStore {
   }
   listProjectRepositories() {
     return projectGithub.listProjectRepositories(this.db)
+  }
+  savePreview(preview: previews.StoredPreview) {
+    previews.savePreview(this.db, preview)
+  }
+  removePreview(id: string) {
+    previews.removePreview(this.db, id)
+  }
+  listPreviews() {
+    return previews.listPreviews(this.db)
   }
   ensureUserAccounts() {
     return ensureUserAccounts(this.db, this.clock())

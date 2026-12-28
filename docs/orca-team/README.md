@@ -19,6 +19,7 @@ with your macOS account name.
 | [service-user.md](service-user.md)                 | Running the server as the unprivileged `orca-agent` user, and rolling back         |
 | [docker.md](docker.md)                             | Running the server in a Docker container instead: setup, switching over, backups   |
 | [separate-accounts.md](separate-accounts.md)       | Docker only: an account for each person and each project, and GitHub in chats      |
+| [previews.md](previews.md)                         | Docker only: showing a running app in a browser tab, and the web address it needs  |
 | [shared-providers.md](shared-providers.md)         | One shared Claude and OpenAI setup for every member: login or API keys             |
 | [cloudflare-access.md](cloudflare-access.md)       | Cloudflare Access in front of team.example.com, service tokens for desktop and CLI |
 | [upstream-sync.md](upstream-sync.md)               | Merging stablyai/orca into the fork                                                |

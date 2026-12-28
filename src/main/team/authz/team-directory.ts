@@ -48,6 +48,10 @@ export class TeamDirectory {
     private readonly projectOfTerminal: (handle: string) => string | undefined = () => undefined
   ) {}
 
+  get isLoaded(): boolean {
+    return this.loaded
+  }
+
   /** Takes the store's current state and names the known people whose access it changed. */
   replace(
     users: readonly TeamUser[],

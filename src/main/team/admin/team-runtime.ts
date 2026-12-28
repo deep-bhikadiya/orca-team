@@ -13,6 +13,7 @@ import type { TeamAccessService } from './team-access-service'
 import type { TeamAccounts } from '../accounts/team-accounts'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
 import type { ProjectRepositories } from '../github/project-repositories'
+import type { TeamPreviews } from '../previews/team-previews'
 
 export type TeamRuntime = {
   store: TeamStoreRemote
@@ -27,6 +28,8 @@ export type TeamRuntime = {
   serverAccounts?: TeamAccounts
   /** Only there do projects have linked GitHub repositories. */
   repositories?: ProjectRepositories
+  /** Only there can the server tell whose app answers on a port. */
+  previews?: TeamPreviews
   /** Null once there is an owner. */
   ownerSetupCode: () => Promise<string | null>
 }

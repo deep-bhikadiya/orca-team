@@ -13,6 +13,7 @@ import {
 } from '@/lib/workspace-ports/workspace-port-actions'
 import { workspacePortScanKeyForTarget } from '@/lib/workspace-ports/workspace-port-scan-requests'
 import { refreshWorkspacePortScanForTarget } from '@/lib/workspace-ports/workspace-port-scan-refresh'
+import { TeamPreviewsPortsButton } from '@/components/team-previews/TeamPreviewsPortsButton'
 import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { resolvePortOpenInOrcaBrowser } from '@/lib/workspace-ports/workspace-port-browser-open'
@@ -288,6 +289,9 @@ export function LocalWorkspacePortsPanel({
         </Tooltip>
       </div>
 
+      {activeWorktree && (
+        <TeamPreviewsPortsButton target={runtimeTarget} worktreeId={activeWorktree.id} />
+      )}
       {forwardEnvironmentId && showForwarded && (
         <RelayedForwardsHostNote environmentId={forwardEnvironmentId} />
       )}
