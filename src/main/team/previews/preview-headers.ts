@@ -47,7 +47,13 @@ export function headersForApp(
   }
   const cookie = gate.withoutPass(sent.cookie)
   delete kept.cookie
-  return { ...kept, ...(cookie && { cookie }), host: `localhost:${port}` }
+  return {
+    ...kept,
+    ...(cookie && { cookie }),
+    // Node adds it by itself only for methods that usually have a body.
+    ...(sent['transfer-encoding'] && { 'transfer-encoding': 'chunked' }),
+    host: `localhost:${port}`
+  }
 }
 
 export function headersForBrowser(

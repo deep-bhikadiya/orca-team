@@ -1,14 +1,15 @@
 // Orca Team: answers at the previews' own addresses. It checks who asks and passes the request, or the
 // connection live reload uses, on to the running app.
-import { request as askApp, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
-import { pipeline, type Duplex } from 'node:stream'
+import type { Duplex } from 'node:stream'
 import type { StoredPreview } from '../store/team-store-previews'
 import type { PreviewAddress } from './preview-address'
 import type { PreviewApps } from './preview-apps'
 import type { PreviewGate, PreviewViewer } from './preview-gate'
-import { headersForApp, headersForBrowser, isOwnPage } from './preview-headers'
+import { isOwnPage } from './preview-headers'
 import { sendPreviewPage, type PreviewPage } from './preview-page'
+import { joinSockets, passRequest, refuse, type RelayedApp } from './preview-relay'
 import { PREVIEW_ENTER_PATH, type TeamPreviews } from './team-previews'
 
 /** On top of what Orca's own connections may use, so that a busy preview locks nobody out of Orca. */
@@ -106,35 +107,7 @@ export class PreviewSite {
       app?.destroy()
       return sendPreviewPage(response, 'not-running')
     }
-    this.pass(preview, app, request, response)
-  }
-
-  private pass(
-    { id, port }: StoredPreview,
-    app: Socket,
-    request: IncomingMessage,
-    response: ServerResponse
-  ): void {
-    const { address, gate } = this.deps
-    const asked = askApp({
-      createConnection: () => app,
-      method: request.method,
-      path: request.url,
-      headers: headersForApp(request.headers, port, gate)
-    })
-    response.once('close', () => asked.destroy())
-    asked.on('error', () => sendPreviewPage(response, 'not-running'))
-    asked.on('response', (answered) => {
-      response.writeHead(
-        answered.statusCode ?? 502,
-        headersForBrowser(answered.headers, port, address.urlOf(id), gate)
-      )
-      // Such as an event stream that says nothing yet.
-      response.flushHeaders()
-      pipeline(answered, response, () => {})
-    })
-    request.on('error', () => asked.destroy())
-    request.pipe(asked)
+    passRequest(app, this.siteOf(preview), request, response)
   }
 
   private async connect(
@@ -164,51 +137,7 @@ export class PreviewSite {
       app?.destroy()
       return refuse(socket, 502)
     }
-    this.join(preview, app, request, socket, head)
-  }
-
-  private join(
-    { id, port }: StoredPreview,
-    app: Socket,
-    request: IncomingMessage,
-    socket: Duplex,
-    head: Buffer
-  ): void {
-    const { address, gate } = this.deps
-    const asked = askApp({
-      createConnection: () => app,
-      path: request.url,
-      headers: {
-        ...headersForApp(request.headers, port, gate),
-        connection: 'Upgrade',
-        upgrade: 'websocket'
-      }
-    })
-    socket.once('close', () => app.destroy())
-    asked.on('error', () => refuse(socket, 502))
-    // Without the app's yes it stays an ordinary connection. A proxy would send the next visitor's request over
-    // it, for any preview, and this app would get that.
-    asked.on('response', ({ statusCode }) => {
-      refuse(socket, statusCode ?? 502)
-      asked.destroy()
-    })
-    asked.on('upgrade', (answered, _app, early) => {
-      const headers = headersForBrowser(answered.headers, port, address.urlOf(id), gate)
-      const lines = Object.entries(headers).flatMap(([name, value]) =>
-        [value].flat().map((one) => `${name}: ${one}\r\n`)
-      )
-      app.once('close', () => socket.destroy())
-      app.setNoDelay(true)
-      socket.write(
-        `HTTP/1.1 101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket\r\n${lines.join('')}\r\n`,
-        'latin1'
-      )
-      socket.write(early)
-      app.write(head)
-      app.pipe(socket)
-      socket.pipe(app)
-    })
-    asked.end()
+    joinSockets(app, this.siteOf(preview), request, socket, head)
   }
 
   /** Changes a ticket for the cookie, then shows the page the visitor came for. */
@@ -243,6 +172,10 @@ export class PreviewSite {
       return null
     }
     return viewer && this.deps.previews.isSignedIn(viewer) ? 'no-access' : 'sign-in'
+  }
+
+  private siteOf({ id, port }: StoredPreview): RelayedApp {
+    return { port, url: this.deps.address.urlOf(id), gate: this.deps.gate }
   }
 
   private isFromPreview(origin: string | undefined): boolean {
@@ -306,12 +239,4 @@ function isAskedByItself(request: IncomingMessage): boolean {
   return (
     site === 'same-origin' || site === 'none' || (request.method === 'GET' && isPageVisit(request))
   )
-}
-
-function refuse(socket: Duplex, status: number): void {
-  if (socket.writableEnded) {
-    return
-  }
-  socket.once('finish', () => socket.destroy())
-  socket.end(`HTTP/1.1 ${status} Refused\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`)
 }

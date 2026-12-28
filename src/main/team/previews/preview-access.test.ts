@@ -1,7 +1,13 @@
 // Who gets to see a running app, over a real listener as Orca's own: with and without a sign-in, from other
 // pages, and after somebody lost the project.
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
-import { connect as dial, type AddressInfo, type Socket } from 'node:net'
+import {
+  connect as dial,
+  createServer as createRawServer,
+  type AddressInfo,
+  type Server as RawServer,
+  type Socket
+} from 'node:net'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import { signInTeam, type Person } from '../attribution/signed-in-team.test-support'
@@ -35,11 +41,11 @@ let seen: IncomingHttpHeaders[]
 let signedOut: string[]
 let uncounted: Socket[]
 let restart: () => void
-let servers: Server[]
+let servers: RawServer[]
 const sockets: WebSocket[] = []
 
-const portOf = (server: Server): number => (server.address() as AddressInfo).port
-const listen = (server: Server): Promise<number> =>
+const portOf = (server: RawServer): number => (server.address() as AddressInfo).port
+const listen = (server: RawServer): Promise<number> =>
   new Promise((resolve) => {
     servers.push(server)
     server.listen(0, '127.0.0.1', () => resolve(portOf(server)))
@@ -135,7 +141,9 @@ beforeEach(async () => {
 afterEach(async () => {
   sockets.splice(0).forEach((socket) => socket.terminate())
   for (const server of servers) {
-    server.closeAllConnections()
+    if ('closeAllConnections' in server) {
+      ;(server as Server).closeAllConnections()
+    }
     server.close()
   }
   setTeamPreviewSite(null)
@@ -254,7 +262,8 @@ it('does not bring a link back that ended after a restart, before anyone opened 
   restart()
   signIn({})
   previews.recheck()
-  await vi.waitFor(async () => expect((await visit(url)).status).toBe(404))
+  // Time to read what is saved, without anyone at the link.
+  await new Promise((resolve) => setImmediate(resolve))
   signIn({ mia: ['shop'] })
   previews.recheck()
   expect((await visit(url)).status).toBe(404)
@@ -319,6 +328,90 @@ it("doesn't hand a visitor's connection to an app that refuses live reload", asy
   expect(answer).toMatch(/^HTTP\/1\.1 200 Refused\r\nconnection: close\r\n/)
   expect(answer.match(/HTTP\/1\.1/g)).toHaveLength(1)
   expect(seen).toHaveLength(1)
+})
+
+it('outlives an app that answers nonsense, and passes on every kind of request', async () => {
+  let answer = ''
+  let sent = ''
+  const open = new Set<Socket>()
+  const raw = createRawServer((socket) => {
+    open.add(socket)
+    socket.on('error', () => {})
+    socket.once('close', () => open.delete(socket))
+    socket.on('data', (chunk) => {
+      sent += String(chunk)
+      if (sent.endsWith('\r\n\r\n')) {
+        socket.write(answer)
+      }
+    })
+  })
+  const port = await listen(raw)
+  listeners = [{ host: '127.0.0.1', port, uid: ACCOUNTS.mia, inode: 7 }]
+  const { url } = await previews.start(actor('mia'), 'shop', port, 'everyone')
+  for (const [line, status] of [
+    ['000 No', 502],
+    ['099 Low', 502],
+    ['101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket', 502],
+    ['101 Switching Protocols', 502],
+    ['200 OK\r\nx: \x01', 502],
+    ['204 No Content', 204]
+  ] as const) {
+    answer = `HTTP/1.1 ${line}\r\n\r\n`
+    sent = ''
+    expect((await visit(url)).status, line).toBe(status)
+    sent = ''
+    expect((await connect(hostOf(url), { origin: url })).first, line).not.toBe('')
+  }
+  await vi.waitFor(() => expect(open.size).toBe(0))
+
+  answer = 'HTTP/1.1 200 OK\r\n\r\n'
+  sent = ''
+  const visitor = dial(orcaPort, '127.0.0.1')
+  visitor.write(
+    `DELETE /cart HTTP/1.1\r\nhost: ${hostOf(url)}\r\ntransfer-encoding: chunked\r\n\r\n2\r\nid\r\n0\r\n\r\n`
+  )
+  await vi.waitFor(() => expect(sent).toMatch(/^DELETE \/cart [^]*\r\n\r\n2\r\nid\r\n0\r\n\r\n$/))
+  visitor.destroy()
+})
+
+it('gives up on an app that never agrees to live reload, and when the visitor leaves', async () => {
+  const asked: Socket[] = []
+  const port = await listen(createRawServer((socket) => asked.push(socket.resume())))
+  listeners = [{ host: '127.0.0.1', port, uid: ACCOUNTS.mia, inode: 7 }]
+  const { url } = await previews.start(actor('mia'), 'shop', port, 'everyone')
+  const ask = async (): Promise<Socket> => {
+    const [visitor, before] = [dial(orcaPort, '127.0.0.1'), asked.length]
+    visitor.write(
+      `GET /live HTTP/1.1\r\nhost: ${hostOf(url)}\r\nconnection: Upgrade\r\nupgrade: websocket\r\n\r\n`
+    )
+    await vi.waitFor(() => expect(asked).toHaveLength(before + 1))
+    return visitor
+  }
+
+  const leaving = await ask()
+  leaving.end()
+  await vi.waitFor(() => expect(asked[0].destroyed).toBe(true), 3000)
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const waiting = await ask()
+  let answer = ''
+  waiting.on('data', (chunk) => (answer += String(chunk)))
+  vi.advanceTimersByTime(30_000)
+  vi.useRealTimers()
+  await vi.waitFor(() =>
+    expect([answer.slice(0, 12), asked[1].destroyed]).toEqual(['HTTP/1.1 504', true])
+  )
+})
+
+it('reaches an app on all addresses where the computer has no ::1, but not whoever has it on IPv4', async () => {
+  const everywhere = { host: '::', port: appPort, uid: ACCOUNTS.mia, inode: 7 }
+  listeners = [everywhere]
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  expect((await visit(url)).status).toBe(200)
+  for (const host of ['127.0.0.1', '0.0.0.0', '::ffff:127.0.0.1']) {
+    listeners = [everywhere, { host, port: appPort, uid: ACCOUNTS.ben, inode: 8 }]
+    expect((await visit(url)).status, host).toBe(502)
+  }
 })
 
 it('counts connections to previews apart from those of people who have yet to sign in', async () => {

@@ -43,14 +43,18 @@ export class PreviewApps {
 
   /** A connection to the app, or null when it isn't running. */
   async connect({ projectId, port, userId }: AppPlace): Promise<Socket | null> {
-    for (const listener of await this.listeners(port)) {
+    const all = await this.listeners(port)
+    for (const listener of all) {
       if (!(await this.belongs(listener, projectId, userId))) {
         continue
       }
-      const socket = await dial(listener)
+      const direct = await dial(listener.host, port)
+      const socket = direct ?? (hasIpv4Too(listener, all) ? await dial('127.0.0.1', port) : null)
       // The port may have changed hands since: only the same socket, still there, was the one that answered.
-      const still = socket && (await this.listeners(port)).some((now) => isSame(now, listener))
-      if (still && !socket.destroyed) {
+      const now = await this.listeners(port)
+      const still =
+        now.some((one) => isSame(one, listener)) && (direct !== null || hasIpv4Too(listener, now))
+      if (socket && still && !socket.destroyed) {
         return socket
       }
       socket?.destroy()
@@ -114,7 +118,11 @@ export class PreviewApps {
 const isSame = (one: Listener, other: Listener): boolean =>
   one.inode === other.inode && one.uid === other.uid && one.host === other.host
 
-function dial({ host, port }: Listener): Promise<Socket | null> {
+/** A program on `::` answers IPv4 as well, unless another one does. Some containers have no `::1` to reach it at. */
+const hasIpv4Too = (listener: Listener, all: readonly Listener[]): boolean =>
+  listener.host === '::' && all.every(({ host }) => host === '::' || host === '::1')
+
+function dial(host: string, port: number): Promise<Socket | null> {
   const at = host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '::1' : host
   return new Promise((resolve) => {
     const socket = connect({ host: at, port })
