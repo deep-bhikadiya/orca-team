@@ -62,9 +62,12 @@ export function GeneralUpdateSettingsSection({
   )
   const teamDelayDays = teamPolicy?.updateDelayDays
   const updatesDisabledByTeam = teamDisablesUpdatesFor(teamPolicy, appVersion)
+  // orca-team: a fork build only checks when asked, and never installs.
+  const automaticUpdates = !isWebClientLocation() && !isOrcaTeamForkBuild()
   // The delay only matters when something will check: hidden when the team turns updates off, or
   // when the user turned checks off and the team neither sets a delay nor forces updates.
   const showUpdateDelay =
+    !isOrcaTeamForkBuild() &&
     !updatesDisabledByTeam &&
     (automaticUpdateMode !== 'off' ||
       teamDelayDays !== undefined ||
@@ -178,9 +181,9 @@ export function GeneralUpdateSettingsSection({
           onRestart={handleRestartToUpdate}
         />
       </SearchableSetting>
-      {isWebClientLocation() ? null : (
+      {automaticUpdates ? (
         <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
-      )}
+      ) : null}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
       {/* orca-team: these are stock Orca's builds. */}
       {channelSwitcherRevealed && !isOrcaTeamForkBuild() ? <ReleaseChannelSection /> : null}
