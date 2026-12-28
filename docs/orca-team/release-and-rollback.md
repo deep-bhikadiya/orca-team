@@ -10,8 +10,9 @@ public repos. Never use the larger ones, such as `*-xlarge`: they are always bil
   together as the latest GitHub Release.
 - **Test build:** run the workflow by hand (Actions → "orca-team release build" → Run workflow, or
   `gh workflow run orca-team-mac-build.yml -f ref=main`). It builds and checks the same files and publishes nothing.
-- **When GitHub has no Apple Silicon runner:** build the app on a Mac from the tag, zip it, and wait for the tag
-  run's other jobs. Then publish everything with
+- **When GitHub has no Apple Silicon runner:** build the app on a Mac from the tag, zip it, copy
+  `dist/orca-macos-arm64.dmg` to `dist/orca-team-macos-arm64.dmg`, and wait for the tag run's other jobs. Then publish
+  everything with
   `config/scripts/orca-team/publish-release.sh <tag> dist/orca-team-macos-arm64.zip`.
 - **When only the Intel Mac job still waits for a runner:** cancel the run, download its `orca-team-macos-arm64` files,
   and publish the same way. The apps for Intel Macs and Windows on ARM are extras: a release goes out without one that
