@@ -17,6 +17,7 @@ import {
   type Connection,
   type TeamServer
 } from './team-server-people.test-support'
+import { phoneOf } from './team-member-phone.test-support'
 
 type Project = TeamServer['projects']['garden']
 type Caller = Pick<Connection, 'call' | 'request' | 'socket'>
@@ -127,7 +128,7 @@ it(
     const team = await startTeamServer()
     const { garden, canary } = team.projects
     const mia = await team.connect(MIA)
-    const phone = team.phoneOf(mia)
+    const phone = phoneOf(team, mia)
     await startAgent(team, team.owner, canary, CANARY)
     await startAgent(team, await team.connect(SAM), garden, SAMS_TASK)
     await startAgent(team, mia, garden, 'water-the-plants')
@@ -209,7 +210,7 @@ it(
     }
     const ownerHeard = await listen(team.owner)
     const miaHeard = await listen(mia)
-    const phoneHeard = await listen(team.phoneOf(mia), onPhones(everyStream))
+    const phoneHeard = await listen(phoneOf(team, mia), onPhones(everyStream))
 
     const workIn = async (by: Caller, project: Project, chat: string, task: string) => {
       const tab = await startAgent(team, by, project, task)

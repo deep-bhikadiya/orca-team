@@ -68,9 +68,9 @@ it('keeps a pairing made in a browser terminal with its person once the browser 
   const phone = registry.addDevice('Phone', 'mobile', 'network', [], { createdByDeviceId })
   registry.pruneIdleEphemeralDevices(Number.MAX_SAFE_INTEGER, () => false)
   expect(registry.getDevice(browser.deviceId)).toBeNull()
-  expect(callerScopeOf(registry.getDevice(phone.deviceId)!).teamDeviceIds).toContain(
-    signIn.deviceId
-  )
+  expect(callerScopeOf(registry.getDevice(phone.deviceId)!)).toMatchObject({
+    teamDeviceIds: expect.arrayContaining([signIn.deviceId])
+  })
   expect(directory.principalForDevice(phone.deviceId)).toMatchObject({ userId: 'mem' })
   // It ends with the sign-in it came from.
   directory.replace([mem], [{ ...LINK, deviceId: signIn.deviceId, userId: 'mem', revokedAt: 1 }])

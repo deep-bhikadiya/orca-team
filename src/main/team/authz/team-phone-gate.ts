@@ -50,9 +50,9 @@ export function denyTeamPhoneCall(
 
 /** Whether a phone's call stays on this server. Orca passes it on to any other server that this one is paired
  *  with, where it would arrive with the owner's rights: that is for the owner and admins. */
-export function staysOnTeamServer(scope: RpcCallerScope): boolean {
-  const ids = scope.kind === 'mobile' ? scope.teamDeviceIds : undefined
-  const principal = ids && activeTeamDirectory()?.principalFor(ids)
+export function staysOnTeamServer(phone: TeamDevice): boolean {
+  const { teamDeviceIds } = teamDeviceIdsOf(phone)
+  const principal = teamDeviceIds && activeTeamDirectory()?.principalFor(teamDeviceIds)
   return (
     principal?.kind === 'unknown' || (principal?.kind === 'member' && principal.role === 'member')
   )

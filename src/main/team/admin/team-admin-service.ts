@@ -28,7 +28,7 @@ export class TeamAdminError extends Error {
 export type TeamAdminDeps = {
   store: TeamStoreRemote
   /** Orca's own list of paired devices (names, last seen). */
-  listPairedDevices: () => TeamPairedDevice[]
+  listPairedDevices: () => readonly TeamPairedDevice[]
   /** Revokes Orca's own pairing row for a device, which also closes its open connections. */
   revokeDevice: (deviceId: string) => void
   reloadDirectory: () => void

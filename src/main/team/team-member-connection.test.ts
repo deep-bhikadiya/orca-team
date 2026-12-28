@@ -35,6 +35,7 @@ import {
   type Connection,
   type TeamServer
 } from './team-server-people.test-support'
+import { phoneOf } from './team-member-phone.test-support'
 
 const CodeForPhone = z.object({ deviceId: z.string(), pairingUrl: z.string() })
 
@@ -139,7 +140,7 @@ describe("a member's phone", () => {
     async () => {
       const { canary } = team.projects
       const [mia, sam] = [await team.connect(MIA), await team.connect(SAM)]
-      const phone = team.phoneOf(mia)
+      const phone = phoneOf(team, mia)
       const newTerminal = (where: string) => ({ worktree: `id:${where}` })
 
       expect(
@@ -175,9 +176,10 @@ describe("a member's phone", () => {
       ).toBe(NO_ACCESS)
       // An admin's phone is not held back.
       expect(
-        await team
-          .phoneOf(sam)
-          .refusal('session.tabs.createTerminal', newTerminal(canary.workspace))
+        await phoneOf(team, sam).refusal(
+          'session.tabs.createTerminal',
+          newTerminal(canary.workspace)
+        )
       ).toBeNull()
     },
     /* It starts a whole server. */ 120_000
@@ -194,7 +196,7 @@ describe("a member's phone", () => {
       const link = parsePairingCode(code.pairingUrl)
       expect(link?.scope).toBe('mobile')
       const phones = [
-        team.phoneOf(mia),
+        phoneOf(team, mia),
         team.open(code.deviceId, pairedRuntimeConnectionFromOffer(link!))
       ]
       const seen = (phone: Connection) => phone.call('worktree.ps', {}).then(JSON.stringify)

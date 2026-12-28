@@ -20,7 +20,6 @@ import {
   relayRuntimeClientCall,
   runtimeClientRelayCapabilities
 } from './runtime-client-relay-dispatch'
-import { denyOtherServer, staysOnTeamServer } from '../../../team/authz/team-phone-gate'
 import { WorktreeRemove } from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import {
   routeOwnerDeviceViewRequest,
@@ -227,7 +226,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
       viewed?.deviceId ?? device.deviceId,
       reply
     )
-    if (!admitted) {
+    if (!admitted || this.refusesOtherServer(device, admitted.request, reply)) {
       return
     }
     if (viewed) {
@@ -252,13 +251,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
     )
 
     // Relay bypasses local dispatcher checks; admit only mobile-allowlisted methods.
-    if (staysOnTeamServer(callerScope)) {
-      const refusal = denyOtherServer(request.executionHost)
-      if (refusal) {
-        reply(JSON.stringify(this.buildError(request.id, 'forbidden', refusal)))
-        return
-      }
-    } else if (device.scope === 'mobile' && MOBILE_RPC_METHOD_ALLOWLIST.has(request.method)) {
+    if (this.relaysForPhone(device) && MOBILE_RPC_METHOD_ALLOWLIST.has(request.method)) {
       // Forward desktop-negotiated capabilities to phone server sockets.
       if (authenticatedSocket && request.method === 'runtime.clientCapabilities.update') {
         this.mobileDesktopRelay?.forwardClientCapabilities(authenticatedSocket.connectionId, raw)
