@@ -1,6 +1,6 @@
 // Orca Team: the running team layer that RPC handlers reach. Null whenever team mode is off.
 import { teamAccessEndedMessage } from '../../../shared/team/team-access'
-import { ownTeamDeviceIds } from '../authz/team-device-ids'
+import { ownTeamDeviceIds, teamDevice } from '../authz/team-device-ids'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamUser } from '../store/team-store-types'
@@ -72,8 +72,8 @@ export async function resolveTeamActor(
   if (!scope || scope.kind === 'owner') {
     return owner()
   }
-  if (scope.kind !== 'runtime-paired') {
-    throw new Error('Team administration needs a signed-in desktop, browser or CLI.')
+  if (scope.kind === 'bot-share') {
+    throw new Error('Team administration needs a signed-in app, browser or CLI.')
   }
   const principal = runtime.directory.principalFor(scope.teamDeviceIds ?? [])
   if (principal.kind === 'owner-pairing') {
@@ -96,8 +96,41 @@ export function callerTeamDeviceId(
   runtime: TeamRuntime,
   scope: RpcCallerScope | undefined
 ): string | null {
-  const deviceId = scope?.kind === 'runtime-paired' ? scope.teamDeviceIds?.[0] : undefined
+  if (scope?.kind === 'mobile') {
+    // A phone without a sign-in of its own works for as long as the one that let it in.
+    return runtime.directory.linkedDeviceId(scope.teamDeviceIds ?? [])
+  }
+  const deviceId = callingDeviceId(scope)
   return deviceId ? runtime.directory.linkedDeviceId(ownTeamDeviceIds(deviceId)) : null
+}
+
+/** The app, browser or phone a call came from, whether or not anybody signed in on it. */
+export function callingDeviceId(scope: RpcCallerScope | undefined): string | undefined {
+  return scope?.kind === 'runtime-paired' || scope?.kind === 'mobile'
+    ? scope.teamDeviceIds?.[0]
+    : undefined
+}
+
+/** The caller's own row in the list of devices: a phone has one beside the sign-in that let it in. */
+export function listedDeviceId(
+  runtime: TeamRuntime,
+  scope: RpcCallerScope | undefined
+): string | null {
+  return scope?.kind === 'mobile'
+    ? (callingDeviceId(scope) ?? null)
+    : callerTeamDeviceId(runtime, scope)
+}
+
+/** What signing out from here ends. A phone that came in through a computer ends itself, not the computer. */
+export function signedOutDeviceId(
+  runtime: TeamRuntime,
+  scope: RpcCallerScope | undefined
+): string | undefined {
+  const calling = callingDeviceId(scope)
+  if (scope?.kind !== 'mobile' || !calling) {
+    return callerTeamDeviceId(runtime, scope) ?? calling
+  }
+  return runtime.directory.linkedDeviceId([calling, teamDevice(calling)?.forkedFrom]) ?? calling
 }
 
 /** Runs a call as the signed-in person who made it. */

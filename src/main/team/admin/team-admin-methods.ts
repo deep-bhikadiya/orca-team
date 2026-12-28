@@ -30,12 +30,7 @@ import { TEAM_ROLE_METHODS } from './team-role-methods'
 import { describeTeamTerminals } from './team-terminal-people'
 import { teamProviderKeys } from './team-provider-keys'
 import { memberProjectPlaces } from '../authz/team-project-places'
-import {
-  callerTeamDeviceId,
-  requireServerCall,
-  requireTeamRuntime,
-  withActor
-} from './team-runtime'
+import { listedDeviceId, requireServerCall, requireTeamRuntime, withActor } from './team-runtime'
 
 export const TEAM_ADMIN_METHODS = [
   ...TEAM_ACCOUNT_METHODS,
@@ -172,7 +167,7 @@ export const TEAM_ADMIN_METHODS = [
     params: null,
     handler: async (_params, ctx) =>
       withActor(ctx, async (team, actor) => ({
-        devices: await team.admin.listDevices(actor, callerTeamDeviceId(team, ctx.callerScope))
+        devices: await team.admin.listDevices(actor, listedDeviceId(team, ctx.callerScope))
       }))
   }),
   defineMethod({

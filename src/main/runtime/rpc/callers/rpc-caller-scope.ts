@@ -3,12 +3,18 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from '../server/runtime-rpc-mobile-method
 import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/bot-share-rpc-methods'
+import { denyTeamPhoneCall } from '../../../team/authz/team-phone-gate'
 import { denyTeamRpcCall } from '../../../team/authz/team-rpc-gate'
 
 export type RpcCallerScope =
   | { kind: 'owner' }
   /** Delegated phones inherit at most their paired desktop's scope, which never includes pairing-admin. */
-  | { kind: 'mobile'; delegated?: boolean }
+  | {
+      kind: 'mobile'
+      delegated?: boolean
+      /** orca-team: as below; a phone is its person's. */
+      teamDeviceIds?: readonly (string | undefined)[]
+    }
   | {
       kind: 'runtime-paired'
       grants: readonly RuntimeDeviceGrant[]
@@ -68,7 +74,7 @@ export function denyRpcMethodForCaller(
     }
     return scope.delegated && permission === 'pairing-admin'
       ? `Method '${methodName}' is not available to a phone connected through a paired desktop`
-      : null
+      : denyTeamPhoneCall(scope.teamDeviceIds, methodName, permission)
   }
   if (scope.kind === 'bot-share') {
     // The workspace tier admits by its one table; a chats-only teammate by each method's share rule.

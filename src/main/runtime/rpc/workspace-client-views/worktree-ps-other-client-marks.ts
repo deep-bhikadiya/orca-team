@@ -9,7 +9,7 @@ import { isHostOwnPhone } from '../callers/host-own-phone'
 /** Mark ownership for this host's phone to apply its filter; delegated phones belong to another desktop whose view this host cannot infer. */
 export function markWorktreePsOtherClientRows<T extends RuntimeWorktreePsResult>(
   result: T,
-  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId'>
+  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId' | 'callerScope'>
 ): T {
   if (!isHostOwnPhone(context)) {
     return result

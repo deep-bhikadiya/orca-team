@@ -42,7 +42,7 @@ import {
 
 function uiForCaller(
   state: PersistedUIState,
-  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId' | 'runtime'>
+  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId' | 'callerScope' | 'runtime'>
 ): PairedUiState & Pick<PersistedUIState, 'hideWorkspacesFromOtherDevices'> {
   const committedState: PersistedUIState = {
     ...state,

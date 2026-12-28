@@ -4,6 +4,9 @@
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:
   [desktop-apps.md](desktop-apps.md).
+- New: members can use the Orca app on their phone. Choose **Signing in to the Orca app on your phone?** on the sign-in
+  page and scan the code, or open the page on the phone. The phone sees only what its person may see on their
+  computer, notifications included, and is listed under **Your devices**.
 
 ## v0.1.15
 

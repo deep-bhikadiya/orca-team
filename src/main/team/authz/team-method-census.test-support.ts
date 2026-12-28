@@ -36,6 +36,8 @@ export const MIA: RpcCallerScope = {
   grants: ['desktop-control'],
   teamDeviceIds: ['mias-laptop']
 }
+/** Her phone. What it may call is Orca's own list for phones, cut down to what she may do on her computer. */
+export const MIAS_PHONE: RpcCallerScope = { kind: 'mobile', teamDeviceIds: ['mias-laptop'] }
 const LEAF = '11111111-1111-4111-8111-111111111111'
 const SAMS_WORKSPACE = { id: 'repo-b::/srv/b', path: '/srv/b' }
 const MIAS_WORKSPACE = { id: 'repo-a::/srv/a', path: '/srv/a' }
@@ -127,7 +129,8 @@ export const isAdminOnly = ({ name, permission, share }: AnyMethod): boolean =>
 /** What becomes of the call when Mia makes it with these params. */
 export async function answerTo(
   method: AnyMethod,
-  params: unknown
+  params: unknown,
+  caller = MIA
 ): Promise<'ran' | 'refused' | 'crashed'> {
   let ran = false
   const handler = async (): Promise<void> => {
@@ -135,7 +138,7 @@ export async function answerTo(
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stand-in for the call's own code, which returns nothing to read.
   const standIn = { ...method, handler } as RpcStreamingMethod
-  const admitted = admitTeamProjectCall(MIA, standIn, params)
+  const admitted = admitTeamProjectCall(caller, standIn, params)
   if ('refusal' in admitted) {
     return 'refused'
   }
@@ -272,14 +275,15 @@ export async function miasOwnCall(method: AnyMethod): Promise<Record<string, unk
 /** The fields in which nothing of Sam's makes the call stop. */
 export async function uncheckedFields(
   method: AnyMethod,
-  own: Record<string, unknown>
+  own: Record<string, unknown>,
+  caller = MIA
 ): Promise<string[]> {
   const unchecked: string[] = []
   for (const field of new Set(textFields(method.params))) {
     const answers: Awaited<ReturnType<typeof answerTo>>[] = []
     for (const thing of SAMS_THINGS) {
       const named = paramsWith(field.split('.'), thing)
-      answers.push(await answerTo(method, isObject(named) ? { ...own, ...named } : named))
+      answers.push(await answerTo(method, isObject(named) ? { ...own, ...named } : named, caller))
     }
     if (!answers.includes('refused')) {
       unchecked.push(field)

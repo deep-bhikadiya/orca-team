@@ -2,6 +2,7 @@
 // A member reads it only for a session they may see: a chat in their project, or a terminal that is
 // theirs or was shared with them.
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
 import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { projectOfChat } from './team-named-projects'
@@ -24,8 +25,17 @@ export type SessionRuntime = Pick<
 const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|cancelRun|runs)$/
 const HISTORY_BY_FILE = /^aiVault\.(prepareSession\w*|deleteSession)$/
 
-const seesPane = (paneKey: string, runtime: SessionRuntime, member: SessionReach): boolean =>
-  member.terminal(terminalOfPane(paneKey, runtime)) !== null
+/** A chat's pane has no terminal: whoever has the project may read the chat. */
+export function seesPane(
+  paneKey: string,
+  runtime: Pick<SessionRuntime, 'getTerminalHandleForPaneKey'>,
+  member: SessionReach
+): boolean {
+  const chat = chatPaneKeySessionId(paneKey)
+  return chat !== null
+    ? member.has(projectOfChat(chat))
+    : member.terminal(terminalOfPane(paneKey, runtime)) !== null
+}
 
 /** A session the member may read, with the transcript the server knows for it; null for any other. */
 function readable(
@@ -130,14 +140,35 @@ export function withoutOtherProjects(value: unknown, member: Pick<SessionReach, 
     : value
 }
 
+/** What the latest notices were about, by id: taking one back names only the id, which spells out a folder. */
+const noticePlaces = new Map<string, Row>()
+const NOTICES_KEPT = 4096
+
+function noteNotice(id: string, event: Row): void {
+  noticePlaces.delete(id)
+  noticePlaces.set(id, { worktreeId: event.worktreeId, paneKey: event.paneKey })
+  if (noticePlaces.size > NOTICES_KEPT) {
+    noticePlaces.delete(noticePlaces.keys().next().value ?? '')
+  }
+}
+
 /** A notice quotes the session it is about; one that names no workspace is news for the server's owner. */
-function notice(event: unknown, runtime: SessionRuntime, member: SessionReach): boolean {
-  if (!isRow(event) || event.type !== 'notification') {
+export function maySeeNotice(
+  event: unknown,
+  runtime: Pick<SessionRuntime, 'getTerminalHandleForPaneKey'>,
+  member: SessionReach
+): boolean {
+  if (!isRow(event) || (event.type !== 'notification' && event.type !== 'dismiss')) {
     return true
   }
-  const paneKey = text(event.paneKey)
+  const id = text(event.notificationId) ?? ''
+  if (event.type === 'notification' && id) {
+    noteNotice(id, event)
+  }
+  const place = event.type === 'dismiss' ? noticePlaces.get(id) : event
+  const paneKey = text(place?.paneKey)
   return (
-    member.has(projectOfWorktree(text(event.worktreeId))) &&
+    member.has(projectOfWorktree(text(place?.worktreeId))) &&
     (paneKey === undefined || seesPane(paneKey, runtime, member))
   )
 }
@@ -185,9 +216,9 @@ const NARROWED: Readonly<Record<string, Narrow>> = {
   'automation.runs': (result, runtime, member) =>
     keep(result, 'runs', (run) => isRow(run) && member.has(projectOfRun(run, runtime))),
   'notifications.getMissedSince': (result, runtime, member) =>
-    keep(result, 'notifications', (event) => notice(event, runtime, member)),
+    keep(result, 'notifications', (event) => maySeeNotice(event, runtime, member)),
   'notifications.subscribe': (event, runtime, member) =>
-    notice(event, runtime, member) ? event : null,
+    maySeeNotice(event, runtime, member) ? event : null,
   'agentSession.subscribeTurnCompletions': (event, _runtime, member) => {
     const edge = isRow(event) ? (event.completion ?? event.prompt) : undefined
     return isRow(edge) && !member.has(projectOfChat(text(edge.sessionId) ?? '')) ? null : event

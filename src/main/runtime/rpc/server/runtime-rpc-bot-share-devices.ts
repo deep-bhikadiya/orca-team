@@ -1,7 +1,12 @@
 import type { RpcRequest } from '../core'
 import type { DeviceEntry } from './pairing/device-entry'
 import type { Bot } from '../../../../shared/bot-types'
-import { denyTeamPhone, maySeeSharedAgents } from '../../../team/authz/team-phone-gate'
+import {
+  denyOtherServer,
+  denyTeamPhone,
+  maySeeSharedAgents,
+  staysOnTeamServer
+} from '../../../team/authz/team-phone-gate'
 import type { BotShareDevice, BotShareDeviceStore } from './pairing/bot-share-device-store'
 import { botShareCallerScopeOf, callerScopeOf } from './pairing/device-principal'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
@@ -20,6 +25,25 @@ export class RuntimeRpcBotShareDevices extends RuntimeRpcMobileDevices {
       return true
     }
     const refusal = device.scope === 'mobile' ? denyTeamPhone(device) : null
+    if (refusal) {
+      reply(JSON.stringify(this.buildError(id, 'forbidden', refusal)))
+    }
+    return refusal !== null
+  }
+
+  /** Whether a phone's calls may go on to the servers this one is paired with. */
+  protected relaysForPhone(device: DeviceEntry): boolean {
+    return device.scope === 'mobile' && !staysOnTeamServer(device)
+  }
+
+  /** Answers a call for another server by a team member's phone, which would run here instead. */
+  protected refusesOtherServer(
+    device: DeviceEntry,
+    { id, executionHost }: RpcRequest,
+    reply: (response: string) => void
+  ): boolean {
+    const refusal =
+      device.scope === 'mobile' && staysOnTeamServer(device) ? denyOtherServer(executionHost) : null
     if (refusal) {
       reply(JSON.stringify(this.buildError(id, 'forbidden', refusal)))
     }

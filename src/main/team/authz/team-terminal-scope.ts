@@ -1,5 +1,5 @@
-// Orca Team: a member's live terminals. `terminal.multiplex` names its terminals inside stream frames and
-// tab commands name panes, so neither is covered by the check on a call's own `terminal` param.
+// Orca Team: a member's live terminals. `terminal.multiplex` names its terminals inside stream frames, so the
+// check on a call's own `terminal` param doesn't cover them, and a phone types into the stream it watches.
 import type { RpcContext, RpcStreamingMethod } from '../../runtime/rpc/core'
 import {
   TerminalStreamOpcode,
@@ -39,10 +39,34 @@ function watchOnly(request: Row): Row {
   return { ...rest, ...(isRow(client) ? { client: { ...client, type: 'desktop' } } : {}) }
 }
 
+type SendBytes = (bytes: Uint8Array<ArrayBufferLike>) => unknown
+
+/** Hands on what the person may send. Read on every frame: an admin can lower the access of an open stream. */
+function handOn(
+  frame: TerminalStreamFrame,
+  access: ReturnType<TerminalReach['terminal']>,
+  handler: (frame: TerminalStreamFrame) => void,
+  send: SendBytes
+): void {
+  if (access === 'owner' || access === 'control' || WATCHING.has(frame.opcode)) {
+    handler(frame)
+  } else if (frame.opcode === TerminalStreamOpcode.Input && frame.seq > 0) {
+    // Counted as handled, or the app would keep the keystrokes and send them again.
+    send(
+      encodeTerminalStreamFrame({
+        opcode: TerminalStreamOpcode.InputAck,
+        streamId: frame.streamId,
+        seq: frame.seq,
+        payload: new Uint8Array()
+      })
+    )
+  }
+}
+
 export function scopedStreamRegistration(
   register: RegisterStream,
   reach: TerminalReach,
-  send: (bytes: Uint8Array<ArrayBufferLike>) => unknown,
+  send: SendBytes,
   emit: (event: unknown) => void
 ): RegisterStream {
   const handles = new Map<number, string>()
@@ -77,29 +101,42 @@ export function scopedStreamRegistration(
         }
         return
       }
-      // Read on every frame: an admin can lower the access while the stream is open.
-      const access = reach.terminal(handles.get(streamId))
-      if (access === 'owner' || access === 'control' || WATCHING.has(frame.opcode)) {
-        handler(frame)
-      } else if (frame.opcode === TerminalStreamOpcode.Input && frame.seq > 0) {
-        // Counted as handled, or the app would keep the keystrokes and send them again.
-        send(
-          encodeTerminalStreamFrame({
-            opcode: TerminalStreamOpcode.InputAck,
-            streamId,
-            seq: frame.seq,
-            payload: new Uint8Array()
-          })
-        )
-      }
+      handOn(frame, reach.terminal(handles.get(streamId)), handler, send)
     })
 }
 
-/** `terminal.multiplex` as a restricted member runs it; any other stream as it is. */
+/** One terminal's stream, which phones use. The call itself was checked: this is about watching it only. */
+function withOneTerminal(method: RpcStreamingMethod, reach: TerminalReach): RpcStreamingMethod {
+  return {
+    ...method,
+    handler: (params, context, emit) => {
+      const handle = isRow(params) ? text(params.terminal) : undefined
+      const { registerBinaryStreamHandler: register, sendBinary } = context
+      return method.handler(
+        isRow(params) && reach.terminal(handle) === 'view' ? watchOnly(params) : params,
+        register && sendBinary
+          ? {
+              ...context,
+              registerBinaryStreamHandler: (streamId, handler) =>
+                register(streamId, (frame) =>
+                  handOn(frame, reach.terminal(handle), handler, sendBinary)
+                )
+            }
+          : context,
+        emit
+      )
+    }
+  }
+}
+
+/** A stream of terminals as a restricted member runs it; any other stream as it is. */
 export function withTeamTerminalStreams(
   method: RpcStreamingMethod,
   reach: TerminalReach
 ): RpcStreamingMethod {
+  if (method.name === 'terminal.subscribe') {
+    return withOneTerminal(method, reach)
+  }
   if (method.name !== 'terminal.multiplex') {
     return method
   }

@@ -9,11 +9,12 @@ import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runWithActiveRpcCaller } from '../runtime/rpc/callers/active-call'
 import { STATUS_METHODS } from '../runtime/rpc/methods/host-management/status'
 import type { AuthenticatedMobileSocket } from '../runtime/rpc/mobile/mobile-socket-wiring'
-import { devicePrincipalOf } from '../runtime/rpc/server/pairing/device-principal'
+import { callerScopeOf, devicePrincipalOf } from '../runtime/rpc/server/pairing/device-principal'
 import { PushDispatcher } from '../runtime/push/push-dispatcher'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { teamPairingCreator } from './authz/team-pairing-creator'
 import { denyTeamPhone, isRefusedTeamPhone } from './authz/team-phone-gate'
+import { hasWholeServerBadge, mayNotifyPhone } from './authz/team-phone-notices'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import type { TeamUser } from './store/team-store-types'
@@ -23,6 +24,7 @@ afterEach(() => {
   setTeamDeviceLookup(() => undefined)
 })
 
+const LINK = { label: null, linkedAt: 0, linkedBy: null, revokedAt: null }
 const person = (id: string, role: TeamUser['role']): TeamUser => ({
   id,
   role,
@@ -66,7 +68,12 @@ it('keeps a pairing made in a browser terminal with its person once the browser 
   const phone = registry.addDevice('Phone', 'mobile', 'network', [], { createdByDeviceId })
   registry.pruneIdleEphemeralDevices(Number.MAX_SAFE_INTEGER, () => false)
   expect(registry.getDevice(browser.deviceId)).toBeNull()
-  expect(denyTeamPhone(registry.getDevice(phone.deviceId)!)).toContain('Phones of team members')
+  expect(callerScopeOf(registry.getDevice(phone.deviceId)!)).toMatchObject({
+    teamDeviceIds: expect.arrayContaining([signIn.deviceId])
+  })
+  expect(directory.principalForDevice(phone.deviceId)).toMatchObject({ userId: 'mem' })
+  // It ends with the sign-in it came from.
+  directory.replace([mem], [{ ...LINK, deviceId: signIn.deviceId, userId: 'mem', revokedAt: 1 }])
   expect(isRefusedTeamPhone(phone.deviceId)).toBe(true)
 })
 
@@ -93,7 +100,7 @@ it("makes no pairing from inside a chat, the owner's included", () => {
   expect(pairFrom(undefined)).toBeUndefined()
 })
 
-it("refuses the phone of a member's computer, also for calls to another host, and lets an admin's in", async () => {
+it("passes no call of a member's phone on to another server", async () => {
   const { server, directory } = teamServer([person('mem', 'member'), person('adm', 'admin')])
 
   const answerTo = async (user: TeamUser, executionHost?: string): Promise<string> => {
@@ -115,14 +122,14 @@ it("refuses the phone of a member's computer, also for calls to another host, an
     )
     return answers.join()
   }
-  expect(await answerTo(person('adm', 'admin'))).toContain('"ok":true')
-  expect(await answerTo(person('mem', 'member'))).toContain('Phones of team members')
-  expect(await answerTo(person('mem', 'member'), 'runtime:other')).toContain(
-    'Phones of team members'
-  )
-  expect(await answerTo(person('mem', 'member'), LOCAL_EXECUTION_HOST_ID)).toContain(
-    'Phones of team members'
-  )
+  const refusal = 'Only team admins can reach other servers'
+  const mem = person('mem', 'member')
+  expect(await answerTo(mem)).toContain('"ok":true')
+  expect(await answerTo(mem, LOCAL_EXECUTION_HOST_ID)).toContain('"ok":true')
+  expect(await answerTo(mem, 'runtime:other')).toContain(refusal)
+  expect(await answerTo(mem, 'nonsense')).toContain(refusal)
+  // An admin's goes on to Orca's own checks: this server has no others.
+  expect(await answerTo(person('adm', 'admin'), 'runtime:other')).not.toContain(refusal)
 })
 
 // Orca lets each computer that is paired with a server open the workspaces of the people its agents are shared
@@ -178,43 +185,96 @@ describe('an agent shared with somebody', () => {
   })
 })
 
-it("sends no notification to a member's phone, while an admin's still gets all of them", () => {
+it("tells a member's phone only of sessions they may open, and of news that ends there", () => {
   const [mia, sam] = [person('mia', 'member'), person('sam', 'admin')]
   const { server, directory, registry } = teamServer([mia, sam])
+  const computers: Record<string, string> = {}
+  const phones: Record<string, string> = {}
   for (const user of [mia, sam]) {
     const computer = registry.addDevice(`${user.id} computer`, 'runtime')
-    directory.noteLink(computer.deviceId, user)
     const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
       { phoneKey: 'phone', name: 'Phone' }
     ])
+    computers[user.id] = computer.deviceId
+    phones[user.id] = devices[0]!.deviceId
     registry.setPushRegistration(devices[0]!.deviceId, {
-      registrationId: `${user.id}'s phone`,
+      registrationId: user.id,
       filter: { onlyWhenDesktopAway: false },
       expiresAt: Date.UTC(2100, 0, 1)
     })
+  }
+  directory.replace(
+    [mia, sam],
+    [mia, sam].map(({ id }) => ({ ...LINK, deviceId: computers[id]!, userId: id })),
+    [{ userId: 'mia', projectId: 'garden' }],
+    {
+      owners: [
+        { handle: 'term_mia', userId: 'mia' },
+        { handle: 'term_sam', userId: 'sam' }
+      ]
+    }
+  )
+  const runtime = {
+    getTerminalHandleForPaneKey: (pane: string) => (pane === 'none' ? null : `term_${pane}`)
   }
   const sent: string[] = []
   const dispatcher = new PushDispatcher({
     client: {
       send: async ({ registrationIds, notification }) => {
-        sent.push(...registrationIds.map((phone) => `${notification.kind ?? 'alert'} to ${phone}`))
+        const what = notification.kind ? `${notification.kind} ` : ''
+        sent.push(
+          ...registrationIds.map((phone) => `${what}${notification.notificationId} ${phone}`)
+        )
         return {
           ok: true,
           results: registrationIds.map((registrationId) => ({ registrationId, status: 'queued' }))
         }
       }
     },
-    registry
+    registry,
+    mayReceive: (deviceId, event) => mayNotifyPhone(deviceId, event, runtime)
   })
   dispatcher.start()
-  const numbered = { notificationSeq: 1, notificationEpoch: 'epoch' }
-  dispatcher.enqueue({
-    type: 'notification',
-    source: 'agent-task-complete',
-    title: 'Finished',
-    body: 'What the agent said',
-    ...numbered
-  })
-  dispatcher.enqueue({ type: 'dismiss', notificationId: 'n', ...numbered })
-  expect(sent).toEqual(["alert to sam's phone", "dismiss to sam's phone"])
+  const tell = (notificationId: string, worktreeId?: string, paneKey?: string): string[] => {
+    sent.length = 0
+    const numbered = { notificationId, notificationSeq: 1, notificationEpoch: 'epoch' }
+    dispatcher.enqueue({
+      type: 'notification',
+      source: 'agent-task-complete',
+      title: 'Finished',
+      body: 'What the agent said',
+      worktreeId,
+      paneKey,
+      ...numbered
+    })
+    dispatcher.enqueue({ type: 'dismiss', ...numbered })
+    return [...sent]
+  }
+  const toSam = (id: string) => [`${id} sam`, `dismiss ${id} sam`]
+  const toBoth = (id: string) => [
+    `${id} mia`,
+    `${id} sam`,
+    `dismiss ${id} mia`,
+    `dismiss ${id} sam`
+  ]
+
+  expect(tell('own', 'garden::/srv/garden', 'mia')).toEqual(toBoth('own'))
+  expect(tell('colleagues', 'garden::/srv/garden', 'sam')).toEqual(toSam('colleagues'))
+  expect(tell('elsewhere', 'canary::/srv/canary')).toEqual(toSam('elsewhere'))
+  expect(tell('server-news')).toEqual(toSam('server-news'))
+  expect([mia, sam].map(({ id }) => hasWholeServerBadge(phones[id]!))).toEqual([false, true])
+  // At once when an admin takes the project away.
+  directory.replace(
+    [mia, sam],
+    [mia, sam].map(({ id }) => ({ ...LINK, deviceId: computers[id]!, userId: id }))
+  )
+  expect(tell('own', 'garden::/srv/garden', 'mia')).toEqual(toSam('own'))
+})
+
+it("does not take a phone for the owner's because it knows the server's Orca account", () => {
+  const { registry } = teamServer([person('own', 'owner')])
+  const paired = registry.addDevice('Phone', 'mobile')
+  expect(denyTeamPhone(paired)).toBeNull()
+  const accountPhone = { accountId: 'account', sessionId: 'session', phoneKey: 'key' }
+  expect(denyTeamPhone({ ...paired, accountPhone })).toContain("can't tell whose phone")
 })

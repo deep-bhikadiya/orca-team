@@ -39,8 +39,8 @@ const SHARED_GROUPS = [
   /^agentTeams\./,
   // Speaks as one of the server's agents, to its owner and in the chat apps it is in: only for `orca` here.
   /^connector\.(?!slackMirror\.)/,
-  // The owner's other computers, for the owner's phone.
-  /^mobileRelay\./
+  // The owner's other computers, for the owner's phone. A member's phone asks for the lists on its own: they are empty.
+  /^mobileRelay\.(?!hosts\.list$|projectSections$)/
 ]
 
 export function changesSharedSetup(methodName: string): boolean {

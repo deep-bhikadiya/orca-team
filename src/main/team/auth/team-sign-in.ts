@@ -16,6 +16,9 @@ import { TeamSetupCode } from './team-setup-code'
 export const TEAM_OFFER_TTL_MS = 10 * 60_000
 export const TEAM_SESSION_TTL_MS = 30 * 24 * 60 * 60_000
 
+/** What somebody signs in on: a browser, the desktop app, the CLI or the phone app. */
+export type TeamSignInKind = Exclude<TeamClientKind, 'pairing'> | 'mobile'
+
 export type TeamPairingOffer = {
   deviceId: string
   pairingUrl: string
@@ -28,6 +31,8 @@ export type TeamOfferMinter = (args: {
   name: string
   offerTtlMs: number
   userId: string
+  /** The phone app takes only links made for phones. */
+  phone: boolean
 }) => TeamPairingOffer | null
 
 export type TeamSignInResult = {
@@ -102,7 +107,7 @@ export class TeamSignInService {
     email: string
     displayName: string
     password: string
-    clientKind: Exclude<TeamClientKind, 'pairing'>
+    clientKind: TeamSignInKind
     deviceName?: string
   }): Promise<TeamSignInResult> {
     if ((await this.status()).setUp) {
@@ -154,7 +159,7 @@ export class TeamSignInService {
   async signIn(input: {
     email: string
     password: string
-    clientKind: Exclude<TeamClientKind, 'pairing'>
+    clientKind: TeamSignInKind
     deviceName?: string
   }): Promise<TeamSignInResult> {
     return this.startSession(await this.authenticate(input), input.clientKind, input.deviceName)
@@ -188,7 +193,7 @@ export class TeamSignInService {
     email: string
     displayName: string
     password: string
-    clientKind: Exclude<TeamClientKind, 'pairing'>
+    clientKind: TeamSignInKind
     deviceName?: string
   }): Promise<TeamSignInResult> {
     const passwordHash = await hashNewPassword(input.password)
@@ -209,11 +214,18 @@ export class TeamSignInService {
 
   private async startSession(
     user: TeamUser,
-    clientKind: Exclude<TeamClientKind, 'pairing'>,
+    clientKind: TeamSignInKind,
     deviceName: string | undefined
   ): Promise<TeamSignInResult> {
-    const label = `${user.displayName} · ${deviceName?.trim() || clientKind}`.slice(0, 80)
-    const offer = this.mintOffer({ name: label, offerTtlMs: TEAM_OFFER_TTL_MS, userId: user.id })
+    const phone = clientKind === 'mobile'
+    const kind = phone ? 'phone' : clientKind
+    const label = `${user.displayName} · ${deviceName?.trim() || kind}`.slice(0, 80)
+    const offer = this.mintOffer({
+      name: label,
+      offerTtlMs: TEAM_OFFER_TTL_MS,
+      userId: user.id,
+      phone
+    })
     if (!offer) {
       throw new TeamSignInError(
         'offer_unavailable',
@@ -231,7 +243,8 @@ export class TeamSignInService {
     await this.store.createSession({
       tokenHash: hashTeamToken(createTeamToken()),
       userId: user.id,
-      clientKind,
+      // The table knows no phones, and an older version that is brought back couldn't read a new kind.
+      clientKind: phone ? 'pairing' : clientKind,
       expiresAt: sessionExpiresAt,
       deviceId: offer.deviceId,
       label

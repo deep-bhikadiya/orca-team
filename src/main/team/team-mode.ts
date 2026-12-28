@@ -73,6 +73,7 @@ export function startOrcaTeamMode(
     | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
     | 'pairedDevice'
+    | 'letPhonesIn'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -87,12 +88,14 @@ export function startOrcaTeamMode(
       `[team] ${TEAM_PUBLIC_ADDRESS_ENV} is not set; sign-in links will use this host's own address.`
     )
   }
-  const mintOffer: TeamOfferMinter = ({ name, offerTtlMs }) => {
+  rpc.letPhonesIn(address)
+  const mintOffer: TeamOfferMinter = ({ name, offerTtlMs, phone }) => {
     // Fresh every time: Orca otherwise reuses one pending offer, which would hand one person's link to another.
     const offer = rpc.createPairingOffer({
       address: address ?? null,
       name,
       offerTtlMs,
+      scope: phone ? 'mobile' : 'runtime',
       fresh: true
     })
     if (!offer.available) {

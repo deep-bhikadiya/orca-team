@@ -73,7 +73,7 @@ describe('team RPC gate', () => {
     )
   })
 
-  it('counts a phone as the person it was paired through, and refuses members on phones', () => {
+  it('counts a phone as the person it was paired through', () => {
     const directory = new TeamDirectory()
     directory.replace(
       [user('own', 'owner'), user('mem', 'member'), user('adm', 'admin')],
@@ -85,9 +85,9 @@ describe('team RPC gate', () => {
       { deviceId: 'adm-phone', parentDeviceId: 'adm-computer' }
     ]
     setTeamDeviceLookup((id) => devices.find(({ deviceId }) => deviceId === id))
-    expect(denyTeamPhone(devices[0])).toContain('Phones')
+    expect(denyTeamPhone(devices[0])).toBeNull()
     // Paired from that phone, not from the computer.
-    expect(denyTeamPhone({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toContain('Phones')
+    expect(denyTeamPhone({ deviceId: 'next', createdByDeviceId: 'mem-phone' })).toBeNull()
     expect(directory.principalForDevice('next')).toMatchObject({ userId: 'mem' })
     expect(denyTeamPhone(devices[1])).toBeNull()
     expect(denyTeamPhone({ deviceId: 'paired-by-owner' })).toBeNull()
@@ -155,7 +155,7 @@ describe('team RPC gate', () => {
       'sidebarInputs.read',
       'agentTeams.prepareLaunch',
       'connector.reply',
-      'mobileRelay.hosts.list'
+      'mobileRelay.hosts.worktrees'
     ]) {
       expect(await answerTo('mia', method)).toBe(`Only team admins can do this (${method}).`)
       expect(await answerTo('sam', method)).toBe('done')
@@ -166,7 +166,9 @@ describe('team RPC gate', () => {
       'pairedServerAsks.list',
       'workspaceCleanup.oldOrcaChats',
       'sidebarInputs.repoIcons',
-      'connector.slackMirror.status'
+      'connector.slackMirror.status',
+      'mobileRelay.hosts.list',
+      'mobileRelay.projectSections'
     ]) {
       expect(await answerTo('mia', method), method).toBe('done')
     }

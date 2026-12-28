@@ -6,6 +6,7 @@ import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session
 import classes from '../runtime/rpc/callers/teammate-method-classes.json'
 import { eraseRpcMethods, isStreamingMethod } from '../runtime/rpc/core'
 import { ALL_RPC_METHODS } from '../runtime/rpc/methods/rpc-method-registry'
+import { MOBILE_RPC_METHOD_ALLOWLIST } from '../runtime/rpc/server/runtime-rpc-mobile-method-allowlist'
 import {
   CANARY,
   CANARY_CHAT,
@@ -16,6 +17,7 @@ import {
   type Connection,
   type TeamServer
 } from './team-server-people.test-support'
+import { phoneOf } from './team-member-phone.test-support'
 
 type Project = TeamServer['projects']['garden']
 type Caller = Pick<Connection, 'call' | 'request' | 'socket'>
@@ -71,6 +73,10 @@ const spansWorkspaces = eraseRpcMethods(ALL_RPC_METHODS).filter(
     (method.params === null || method.params.safeParse({}).success)
 )
 
+/** Phones have fewer calls than computers. */
+const onPhones = (methods: readonly string[]): string[] =>
+  methods.filter((method) => MOBILE_RPC_METHOD_ALLOWLIST.has(method))
+
 const says = (received: unknown, words: readonly string[]): boolean => {
   const text = JSON.stringify(received)
   return words.some((word) => text.includes(word))
@@ -122,6 +128,7 @@ it(
     const team = await startTeamServer()
     const { garden, canary } = team.projects
     const mia = await team.connect(MIA)
+    const phone = phoneOf(team, mia)
     await startAgent(team, team.owner, canary, CANARY)
     await startAgent(team, await team.connect(SAM), garden, SAMS_TASK)
     await startAgent(team, mia, garden, 'water-the-plants')
@@ -146,21 +153,28 @@ it(
       ),
       ...LISTS
     }
-    const answers = { owner: new Map<string, unknown>(), mia: new Map<string, unknown>() }
+    const answers = {
+      owner: new Map<string, unknown>(),
+      mia: new Map<string, unknown>(),
+      phone: new Map<string, unknown>()
+    }
     for (const [method, params] of Object.entries(asked)) {
       answers.owner.set(method, await team.owner.request(method, params))
       answers.mia.set(method, await mia.request(method, params))
+      answers.phone.set(method, await phone.request(method, params))
     }
     answers.owner.set(DISK_SCAN, await diskScan(team.owner))
     answers.mia.set(DISK_SCAN, await diskScan(mia))
     const everyList = [...Object.keys(LISTS), DISK_SCAN].sort()
-    const telling = (who: 'owner' | 'mia', words: readonly string[]): string[] =>
+    const telling = (who: keyof typeof answers, words: readonly string[]): string[] =>
       [...answers[who]].flatMap(([method, answer]) => (says(answer, words) ? [method] : [])).sort()
 
     expect(telling('mia', wordsOf(canary, CANARY_CHAT))).toEqual([])
     expect(telling('mia', [SAMS_TASK])).toEqual([])
-    // Both would also be so if the lists were empty, refused or gone.
+    expect(telling('phone', [...wordsOf(canary, CANARY_CHAT), SAMS_TASK])).toEqual([])
+    // All would also be so if the lists were empty, refused or gone.
     expect(telling('mia', wordsOf(garden, GARDEN_CHAT))).toEqual(everyList)
+    expect(telling('phone', wordsOf(garden, GARDEN_CHAT))).toEqual(onPhones(everyList))
     expect(telling('owner', wordsOf(canary, CANARY_CHAT))).toEqual(everyList)
     expect(telling('owner', [SAMS_TASK])).toEqual(
       expect.arrayContaining(['session.tabs.listAll', 'terminal.list', 'worktree.ps'])
@@ -180,12 +194,13 @@ it(
     const { garden, canary } = team.projects
     const mia = await team.connect(MIA)
     const announceTurn = turnAnnouncer(team)
-    const listen = async (by: Caller) => {
+    const everyStream = Object.keys(STREAMS)
+    const listen = async (by: Caller, methods = Object.keys(STREAMS)) => {
       const heard = new Map<string, unknown[]>()
-      for (const [method, params] of Object.entries(STREAMS)) {
+      for (const method of methods) {
         const frames: unknown[] = []
         heard.set(method, frames)
-        await by.socket.subscribe(method, params, 30_000, {
+        await by.socket.subscribe(method, STREAMS[method], 30_000, {
           onResponse: (frame) => frames.push(frame),
           onError: (error) => frames.push(error)
         })
@@ -195,6 +210,7 @@ it(
     }
     const ownerHeard = await listen(team.owner)
     const miaHeard = await listen(mia)
+    const phoneHeard = await listen(phoneOf(team, mia), onPhones(everyStream))
 
     const workIn = async (by: Caller, project: Project, chat: string, task: string) => {
       const tab = await startAgent(team, by, project, task)
@@ -203,7 +219,6 @@ it(
       // Only words that this work brought about, except for the chat's name in the list of chats.
       return [tab, `Finished in ${project.folder.name}`, chat]
     }
-    const everyStream = Object.keys(STREAMS)
     const hidden = await workIn(team.owner, canary, CANARY_CHAT, CANARY)
     await vi.waitFor(() => expect(ownerHeard(hidden)).toEqual(everyStream), 30_000)
     await workIn(await team.connect(SAM), garden, GARDEN_CHAT, SAMS_TASK)
@@ -212,10 +227,16 @@ it(
     // Each stream keeps its order: once Mia hears of her own work, all before it has reached her.
     const own = await workIn(mia, garden, GARDEN_CHAT, 'water-the-plants')
     await vi.waitFor(() => expect(miaHeard(own)).toEqual(everyStream), 30_000)
+    // Orca itself keeps news of agents off a phone's client events: phones get it as notifications.
+    const phoneStreams = onPhones(everyStream).filter(
+      (one) => one !== 'runtime.clientEvents.subscribe'
+    )
+    await vi.waitFor(() => expect(phoneHeard(own)).toEqual(phoneStreams), 30_000)
     await vi.waitFor(() => expect(miaHeard(['water-the-plants'])).toEqual(everywhere()), 30_000)
 
     expect(miaHeard([...hidden, ...wordsOf(canary, CANARY_CHAT)])).toEqual([])
     expect(miaHeard([SAMS_TASK])).toEqual([])
+    expect(phoneHeard([...hidden, ...wordsOf(canary, CANARY_CHAT), SAMS_TASK])).toEqual([])
   },
   /* It starts a whole server. */ 120_000
 )
