@@ -45,7 +45,7 @@ case "$1 $2" in
       du) echo '100 /server' ;;
       df) printf 'head\\nx 9 9 99999999 9 x\\n' ;;
       node) cat >/dev/null; printf 'people=2\\nprojects=1\\nfolders=1\\nchats=0\\ngithub=0\\nkey=fits\\n' ;;
-      bash) cat >/dev/null; echo packed | gzip ;;
+      bash) cat >/dev/null; eval "\${MEANWHILE:-}"; echo packed | gzip ;;
       tar) cat >/dev/null ;;
       sh) touch "$STATE/moved" ;;
       test) [ -e "$STATE/moved" ] ;;
@@ -90,6 +90,9 @@ describe.skipIf(process.platform === 'win32')('move.sh', () => {
     writeFileSync(join(state, 'config'), CONFIG)
     writeFileSync(join(root, 'bin/docker'), DOCKER)
     chmodSync(join(root, 'bin/docker'), 0o755)
+    // pack also asks this computer how much space is free.
+    writeFileSync(join(root, 'bin/df'), "#!/bin/sh\nprintf 'head\\nx 9 9 99999999 9 x\\n'\n")
+    chmodSync(join(root, 'bin/df'), 0o755)
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -142,21 +145,22 @@ describe.skipIf(process.platform === 'win32')('move.sh', () => {
       join(state, 'config'),
       CONFIG.replace(
         'volumes:\n  data:',
-        `      - type: bind\n        source: /big/repos\n        target: /workspaces/repos\n      - type: bind\n        source: ${folder}/own\n        target: /own\nvolumes:\n  data:`
+        `      - type: bind\n        source: /big/repos\n        target: /workspaces/repos\n      - type: bind\n        source: ${folder}/own\n        target: /own\n      - type: tmpfs\n        target: /scratch\n    secrets:\n      - source: key\n        target: /run/secrets/key\nvolumes:\n  data:`
       )
     )
     const packed = move(['pack', '../m.tar.gz', '--yes'])
     expect(packed.output).toContain('/big/repos (/workspaces/repos in the container)')
-    expect(packed.output).not.toContain('/own in the container')
+    expect(packed.output).not.toMatch(/\/(own|scratch|run\/secrets\/key) in the container/)
   })
 
   it('sets the server up, and takes only its own volumes away when a step fails', () => {
     preparePacked()
     writeFileSync(join(state, 'volumes/team_cache'), '')
-    const failed = move(['unpack', '../m.tar.gz'], { FAIL: 'tar' })
+    const failed = move(['unpack', '../m.tar.gz', '--port', '6770'], { FAIL: 'tar' })
     expect(failed.status).toBe(1)
     expect(failed.output).toContain('what it had set up here was removed')
     expect(volumes()).toEqual(['team_cache'])
+    expect(readFileSync(join(folder, '.env'), 'utf8')).not.toContain('6770')
     expect(readdirSync(join(state, 'containers'))).toEqual([])
 
     const done = move(['unpack', '../m.tar.gz', '--port', '6769'])
@@ -190,6 +194,18 @@ describe.skipIf(process.platform === 'win32')('move.sh', () => {
     preparePacked()
     expect(move(['unpack', '../m.tar.gz', '--port', '67688']).status).toBe(1)
     expect(readFileSync(join(folder, '.env'), 'utf8')).toContain('ORCA_TEAM_PORT=6768\n')
+  })
+
+  it('gives no file when somebody goes on with the old server meanwhile', () => {
+    setUpServer()
+    const packed = move(['pack', '../m.tar.gz', '--yes'], {
+      MEANWHILE: `${join(folder, 'move.sh')} undo >/dev/null`
+    })
+    expect(packed.status).toBe(1)
+    expect(packed.output).toContain('Somebody started the server again')
+    expect(packed.output).not.toContain('can be off now')
+    expect(readdirSync(root).filter((name) => name.includes('m.tar.gz'))).toEqual([])
+    expect(existsSync(join(state, 'running'))).toBe(true)
   })
 
   it('undoes a pack, but does not stop a server that was never packed', () => {

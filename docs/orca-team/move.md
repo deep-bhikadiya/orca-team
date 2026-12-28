@@ -77,8 +77,11 @@ Start Docker. Then unpack the server's folder from the file, and let it do the r
 your home folder:
 
 ```bash
-mkdir -p ~/orca-team-server && cd ~/orca-team-server
+mkdir ~/orca-team-server && cd ~/orca-team-server
 ```
+
+If that folder exists, a server was set up here before, or you did this step already. Unpacking into it would replace
+its settings, so move it aside first: `mv ~/orca-team-server ~/orca-team-server.old`.
 
 ```bash
 tar -xzf ~/orca-team-move-2026-01-31-1830.tar.gz orca-team-docker
@@ -159,23 +162,23 @@ Then on the old computer, move the tunnel back and run:
 If agents worked on the new computer, Claude or Codex can ask for a new sign-in here.
 
 To take the work from the new computer along, move the server back the same way instead: `pack` there, and `unpack`
-here after you removed the old data.
+here after you removed the old data and moved its folder aside.
 
 ## When something is wrong
 
-| What you see                                               | What to do                                                                                                                        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `this server was packed on … to move to another computer`  | The old server was started again. Use the new one, or run `./move.sh undo` here                                                   |
-| `This computer already has a server's data`                | A team server was set up here before. If nobody needs it, remove it with `docker compose down -v`. That deletes its data for good |
-| `Another move.sh is setting up a server here`              | Wait for the other one. If a computer went off in the middle of it, run the command in the message                                |
-| `a part of what it had set up is still here`               | Run the command in the message, then `unpack` again                                                                               |
-| `Docker does not answer`                                   | Start Docker. On Linux, your account also needs the [right to use it](#what-you-need)                                             |
-| `The server here is running and was not packed`            | `undo` is for the old computer. You are on another one, or the server was never packed                                            |
-| `The file is damaged or not complete`                      | Copy it again. Compare both copies with `shasum -a 256`                                                                           |
-| `All data is in place, but the server didn't start`        | The lines above it say why. After you fixed it, run `docker compose up -d --wait` in the folder, not `unpack`                     |
-| `Range of CPUs is from …`                                  | Lower `ORCA_TEAM_CPUS` in `.env`, then run `unpack` again                                                                         |
-| The container restarts over and over                       | [docker.md](docker.md#when-something-is-wrong) has the two commands to run after you fixed the cause                              |
-| `port is already allocated`                                | Set another `ORCA_TEAM_PORT` in `.env`, and use it in the tunnel too                                                              |
-| `Pool overlaps with other one on this address space`       | See [docker.md](docker.md#when-something-is-wrong), then run `unpack` again                                                       |
-| `this computer's Docker doesn't allow a view of their own` | [Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server)                                               |
-| `The key for saved sign-ins does not fit its machine ID`   | It was like this before the move. People connect their GitHub accounts again under **Settings › Your account**                    |
+| What you see                                               | What to do                                                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `this server was packed on … to move to another computer`  | The old server was started again. Use the new one, or run `./move.sh undo` here                                                                         |
+| `This computer already has a server's data`                | A team server was set up here before, or the computer went off during `unpack`. If nobody needs that data, delete it for good: `docker compose down -v` |
+| `Another move.sh is setting up a server here`              | Wait for the other one. If the computer went off during an `unpack`, run the command in the message                                                     |
+| `a part of what it had set up is still here`               | Run the commands in the message, then the same `unpack` command again                                                                                   |
+| `Docker does not answer`                                   | Start Docker. On Linux, your account also needs the [right to use it](#what-you-need)                                                                   |
+| `The server here is running and was not packed`            | `undo` is for the old computer. You are on another one, or the server was never packed                                                                  |
+| `The file is damaged or not complete`                      | Copy it again. Compare both copies with `shasum -a 256`                                                                                                 |
+| `All data is in place, but the server didn't start`        | The lines above it say why. After you fixed it, run `docker compose up -d --wait` in the folder, not `unpack`                                           |
+| `Range of CPUs is from …`                                  | Lower `ORCA_TEAM_CPUS` in `.env`, then run the same `unpack` command again                                                                              |
+| The container restarts over and over                       | [docker.md](docker.md#when-something-is-wrong) has the two commands to run after you fixed the cause                                                    |
+| `port is already allocated`                                | Set another `ORCA_TEAM_PORT` in `.env`, and use it in the tunnel too                                                                                    |
+| `Pool overlaps with other one on this address space`       | See [docker.md](docker.md#when-something-is-wrong), then run the same `unpack` command again                                                            |
+| `this computer's Docker doesn't allow a view of their own` | [Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server)                                                                     |
+| `The key for saved sign-ins does not fit its machine ID`   | It was like this before the move. People connect their GitHub accounts again under **Settings › Your account**                                          |

@@ -4,6 +4,8 @@
 set -euo pipefail
 # macOS would add files of its own to the archive.
 export COPYFILE_DISABLE=1
+# With its moving display, Docker Compose 5.0 can hang after Ctrl+C.
+export COMPOSE_PROGRESS=plain
 
 FROM="$PWD"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,8 +59,10 @@ look_at_setup() {
 added_volumes() {
   printf '%s\n' "$CONFIG" | HERE="$HERE" awk '
     /^ ? ?[^ ]/ { inside = ($0 == "  orca:") }
-    inside && /^        source: / { source = substr($0, 17) }
-    inside && /^        target: \// {
+    /^    [^ ]/ { list = ($0 == "    volumes:") }
+    /^      - / { source = "a volume without a name"; tmpfs = ($0 == "      - type: tmpfs") }
+    inside && list && /^        source: / { source = substr($0, 17) }
+    inside && list && !tmpfs && /^        target: \// {
       target = substr($0, 17)
       if (index(source, ENVIRON["HERE"] "/") != 1 &&
           source " " target !~ /^(home \/home\/orca|data \/data|workspaces \/workspaces)$/)
@@ -85,7 +89,7 @@ end_on_signals() {
   trap 'exit 143' TERM
 }
 
-# Nothing of this script may go on using the volumes. Nobody can interrupt this.
+# Nothing of this script may go on using the volumes. Ctrl+C can't end the script from here on.
 stop_mover() {
   trap '' HUP INT TERM
   set +e
@@ -164,13 +168,14 @@ needs up to $((size / 1048576 + 2)) GB. Name a file on another disk: ./move.sh p
     [ "$answer" = yes ] || fail 'Nothing was changed.'
   fi
 
-  PART="$file.part"
-  trap 'stop_mover; rm -f "$PART"; echo "The server is stopped, and all its data is still here. Start it with: ./move.sh undo" >&2' EXIT
+  # Of this run only, so that a second one can't take it away.
+  PART="$file.$$.part"
+  trap 'stop_mover; rm -f "$PART"; echo "The server here can be off now. All its data is still here. To go on with it: ./move.sh undo" >&2' EXIT
   end_on_signals
-  docker compose stop
-  # The entrypoint looks for this, so that two copies of one team never run side by side. It comes before the
-  # packing, because what a server that somebody starts meanwhile would write is not in the file.
+  # The entrypoint looks for this at the start, so that two copies of one team never run side by side. It comes
+  # first, because what a server that somebody starts from here on would write is not in the file.
   on_volumes rw orca sh -c 'date -u +%Y-%m-%d >/server/data/moved-away'
+  docker compose stop
   [ -z "$(docker ps -q --filter "volume=${PROJECT}_data")" ] ||
     fail 'Another container still uses this data. Stop it first.'
   local note
@@ -199,6 +204,10 @@ kilobytes=$size"
     ' bash "$note" "$NOTE" >"$PART"
   ) || fail 'The file could not be written.'
   gzip -t "$PART" || fail 'The file is damaged.'
+  on_volumes ro orca test -e /server/data/moved-away || {
+    trap 'stop_mover; rm -f "$PART"' EXIT
+    fail 'Somebody started the server again with ./move.sh undo, so the file is not complete. It was removed.'
+  }
   mv "$PART" "$file"
   trap - EXIT
 
@@ -215,9 +224,9 @@ delete it when the move is done.
 
 On the new computer, with Docker running and the file copied there:
 
-  mkdir -p ~/orca-team-server && cd ~/orca-team-server
-  tar -xzf /path/to/$(basename "$file") orca-team-docker
-  ./orca-team-docker/move.sh unpack /path/to/$(basename "$file")
+  mkdir ~/orca-team-server && cd ~/orca-team-server &&
+    tar -xzf /path/to/$(basename "$file") orca-team-docker &&
+    ./orca-team-docker/move.sh unpack /path/to/$(basename "$file")
 
 The server here is off now and stays off. Nothing was deleted. To go on with it instead: ./move.sh undo
 EOF
@@ -236,8 +245,11 @@ take_away() {
   for volume in home data workspaces; do ! has_volume "$volume" || left=1; done
   give_back_lock
   if [ -n "$left" ]; then
-    echo "The move stopped, but a part of what it had set up is still here. Before you try again:
-docker volume rm ${PROJECT}_home ${PROJECT}_data ${PROJECT}_workspaces" >&2
+    echo "The move stopped, but a part of what it had set up is still here. Before you try again, with Docker running:
+
+  cd '$HERE' && docker compose down
+  docker volume rm ${PROJECT}_home ${PROJECT}_data ${PROJECT}_workspaces
+  docker rm -v $LOCK" >&2
   else
     echo 'The move stopped, and what it had set up here was removed. The file is unchanged.' >&2
   fi
@@ -276,7 +288,7 @@ unpack() {
   echo 'Checking the file.'
   gzip -t "$file" || fail 'The file is damaged or not complete. Copy it again. Nothing was changed.'
 
-  docker image inspect "$IMAGE" >/dev/null 2>&1 || docker compose build
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || COMPOSE_PROGRESS=auto docker compose build
 
   # Only one run at a time can have a container of this name. Building takes long, so another run can have set up a
   # server since the first look.
@@ -292,8 +304,6 @@ unpack() {
     ! has_volume "$volume" || fail 'Another move.sh has set up a server here in the meantime. It was left alone.'
   done
   trap take_away EXIT
-  [ -z "$address" ] || change_setting ORCA_TEAM_PUBLIC_ADDRESS "$address"
-  [ -z "$port" ] || change_setting ORCA_TEAM_PORT "$port"
   docker compose create --no-build
   local free
   free="$(on_volumes ro 0 df -Pk /server/data | awk 'NR==2 {print $4}')"
@@ -308,6 +318,8 @@ unpack() {
     printf 'Packed:\n%s\nHere:\n%s\n' "$(cat "$NOTE")" "$now" >&2
     fail 'Something is missing here.'
   }
+  [ -z "$address" ] || change_setting ORCA_TEAM_PUBLIC_ADDRESS "$address"
+  [ -z "$port" ] || change_setting ORCA_TEAM_PORT "$port"
   trap - EXIT
   give_back_lock
   echo 'All data is in place. Starting the server.'
