@@ -41,13 +41,29 @@ change_setting() {
 
 look_at_setup() {
   command -v docker >/dev/null || fail 'Docker is not installed on this computer.'
-  docker info >/dev/null 2>&1 || fail 'Docker is not running. Start it, then try again.'
+  docker info >/dev/null 2>&1 ||
+    fail 'Docker does not answer. Start it, or let your account use it. This says what is wrong: docker info'
   [ -f .env ] || fail "There is no .env in $HERE, so this folder doesn't belong to a server yet."
-  local config
-  config="$(docker compose config)" || fail 'The settings in .env are not complete.'
-  PROJECT="$(printf '%s\n' "$config" | sed -n 's/^name: //p')"
-  IMAGE="$(docker compose config --images | head -1)"
+  CONFIG="$(docker compose config)" || fail 'The settings in .env are not complete.'
+  # Compose puts quotes around a name of digits only.
+  PROJECT="$(printf '%s\n' "$CONFIG" | sed -n 's/^name: //p' | tr -d '"')"
+  # Of the service orca, because a team can have added services of its own.
+  IMAGE="$(printf '%s\n' "$CONFIG" | sed -n '/^  orca:$/,/^  [^ ]/s/^    image: //p' | tr -d '"')"
   [ -n "$PROJECT" ] && [ -n "$IMAGE" ] || fail 'Docker Compose gave no name for this server.'
+  MOVER="$PROJECT-move-$$"
+}
+
+# Volumes and folders that a team added to the server itself, one on each line. Those in this folder move along.
+added_volumes() {
+  printf '%s\n' "$CONFIG" | HERE="$HERE" awk '
+    /^ ? ?[^ ]/ { inside = ($0 == "  orca:") }
+    inside && /^        source: / { source = substr($0, 17) }
+    inside && /^        target: \// {
+      target = substr($0, 17)
+      if (index(source, ENVIRON["HERE"] "/") != 1 &&
+          source " " target !~ /^(home \/home\/orca|data \/data|workspaces \/workspaces)$/)
+        print "  " source " (" target " in the container)"
+    }'
 }
 
 has_volume() { docker volume inspect "${PROJECT}_$1" >/dev/null 2>&1; }
@@ -56,9 +72,24 @@ has_volume() { docker volume inspect "${PROJECT}_$1" >/dev/null 2>&1; }
 on_volumes() {
   local mode="$1" user="$2" program="$3"
   shift 3
-  docker run --rm -i --log-driver none --network none --user "$user" --workdir / --entrypoint "$program" \
+  # The first program in a container ignores Ctrl+C, so tini comes first and passes it on to all the others.
+  docker run --rm -i --name "$MOVER" --log-driver none --network none --user "$user" --workdir / \
     -v "${PROJECT}_home:/server/home:$mode" -v "${PROJECT}_data:/server/data:$mode" \
-    -v "${PROJECT}_workspaces:/server/workspaces:$mode" "$IMAGE" "$@"
+    -v "${PROJECT}_workspaces:/server/workspaces:$mode" --entrypoint tini "$IMAGE" -g -- "$program" "$@"
+}
+
+# Ends the script at Ctrl+C or a closed terminal, so that what it set to happen at its end does happen.
+end_on_signals() {
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+}
+
+# Nothing of this script may go on using the volumes. Nobody can interrupt this.
+stop_mover() {
+  trap '' HUP INT TERM
+  set +e
+  docker rm -f -v "$MOVER" >/dev/null 2>&1
 }
 
 look_inside() { on_volumes rw orca node --no-warnings - /server <"$HERE/move-check.mjs"; }
@@ -102,21 +133,28 @@ pack() {
     shift
   done
   [ -n "$file" ] || file="$(dirname "$HERE")/orca-team-move-$(date +%Y-%m-%d-%H%M).tar.gz"
-  case "$file" in "$HERE"/*) fail 'Save the file outside this folder, because the folder goes into it.' ;; esac
-  [ ! -e "$file" ] || fail "$file is there already."
+  [ ! -d "$file" ] || fail "$file is a folder. Add a name for the file."
   [ -d "$(dirname "$file")" ] || fail "There is no folder $(dirname "$file")."
+  file="$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")"
+  case "$file" in "$(pwd -P)"/*) fail 'Save the file outside this folder, because the folder goes into it.' ;; esac
+  [ ! -e "$file" ] || fail "$file is there already."
 
   look_at_setup
   for volume in home data workspaces; do
     has_volume "$volume" || fail "This computer has no volume ${PROJECT}_$volume, so there is no server to move."
   done
 
-  local size free
-  size="$(on_volumes ro 0 du -sk /server | awk '{print $1}')"
+  local size free added
+  # The server still runs, so a file can go away while du looks at it. That is no reason to stop.
+  size="$({ on_volumes ro 0 du -sk /server || true; } | awk '{print $1}')"
+  case "$size" in '' | *[!0-9]*) fail "The size of the server's data could not be read." ;; esac
   free="$(df -Pk "$(dirname "$file")" | awk 'NR==2 {print $4}')"
   # Docker's own disk is often on the same one, and stops when that is full.
   [ "$free" -gt $((size + 2097152)) ] || fail "$(dirname "$file") has $((free / 1048576)) GB free, and this
 needs up to $((size / 1048576 + 2)) GB. Name a file on another disk: ./move.sh pack /path/to/file.tar.gz"
+
+  added="$(added_volumes)"
+  [ -z "$added" ] || printf 'The file will not have these, which were added to the Compose files here. Copy them yourself:\n%s\n' "$added"
 
   if [ -z "$yes" ]; then
     echo "This stops the server. Everyone's terminals and agents end, and it stays off here afterwards."
@@ -126,11 +164,15 @@ needs up to $((size / 1048576 + 2)) GB. Name a file on another disk: ./move.sh p
     [ "$answer" = yes ] || fail 'Nothing was changed.'
   fi
 
+  PART="$file.part"
+  trap 'stop_mover; rm -f "$PART"; echo "The server is stopped, and all its data is still here. Start it with: ./move.sh undo" >&2' EXIT
+  end_on_signals
   docker compose stop
+  # The entrypoint looks for this, so that two copies of one team never run side by side. It comes before the
+  # packing, because what a server that somebody starts meanwhile would write is not in the file.
+  on_volumes rw orca sh -c 'date -u +%Y-%m-%d >/server/data/moved-away'
   [ -z "$(docker ps -q --filter "volume=${PROJECT}_data")" ] ||
     fail 'Another container still uses this data. Stop it first.'
-  PART="$file.part"
-  trap 'rm -f "$PART"; echo "The server is stopped, and all its data is still here. Start it with: ./move.sh undo" >&2' EXIT
   local note
   note="$(look_inside)"
   note="$note
@@ -158,8 +200,6 @@ kilobytes=$size"
   ) || fail 'The file could not be written.'
   gzip -t "$PART" || fail 'The file is damaged.'
   mv "$PART" "$file"
-  # The entrypoint looks for this, so that two copies of one team never run side by side.
-  on_volumes rw orca sh -c 'date -u +%Y-%m-%d >/server/data/moved-away'
   trap - EXIT
 
   printf '%s\n' "$note" >"$HERE/$NOTE"
@@ -167,6 +207,7 @@ kilobytes=$size"
   echo "Packed: $file ($(du -h "$file" | awk '{print $1}'))"
   show_contents "$HERE/$NOTE"
   rm -f "$HERE/$NOTE"
+  [ -z "$added" ] || printf '\nNot in the file, so copy them yourself:\n%s\n' "$added"
   cat <<EOF
 
 The file holds every sign-in and all projects in readable form. Copy it only over a safe connection, and
@@ -180,6 +221,26 @@ On the new computer, with Docker running and the file copied there:
 
 The server here is off now and stays off. Nothing was deleted. To go on with it instead: ./move.sh undo
 EOF
+}
+
+give_back_lock() { docker rm -v "$LOCK" >/dev/null 2>&1 || true; }
+
+# At the end of an unpack that stopped halfway. Only the run that holds the lock sets this, after it saw that there
+# was no volume, so it takes away nothing that another run made. Volumes that the team added itself stay.
+take_away() {
+  stop_mover
+  docker compose down >/dev/null 2>&1
+  docker volume rm "${PROJECT}_home" "${PROJECT}_data" "${PROJECT}_workspaces" >/dev/null 2>&1
+  local volume left=''
+  docker info >/dev/null 2>&1 || left=1
+  for volume in home data workspaces; do ! has_volume "$volume" || left=1; done
+  give_back_lock
+  if [ -n "$left" ]; then
+    echo "The move stopped, but a part of what it had set up is still here. Before you try again:
+docker volume rm ${PROJECT}_home ${PROJECT}_data ${PROJECT}_workspaces" >&2
+  else
+    echo 'The move stopped, and what it had set up here was removed. The file is unchanged.' >&2
+  fi
 }
 
 unpack() {
@@ -198,7 +259,11 @@ unpack() {
   [ -r "$file" ] || fail "There is no file $file."
   [ -f "$NOTE" ] || fail "Run the move.sh that is in the file: tar -xzf $file orca-team-docker"
   case "$address" in '' | http://* | https://*) ;; *) fail 'The address must start with https://' ;; esac
-  case "$port" in *[!0-9]*) fail 'The port must be a number.' ;; esac
+  case "$port" in
+    '') ;;
+    *[!0-9]* | ??????*) fail 'The port must be a number from 1 to 65535.' ;;
+    *) [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail 'The port must be a number from 1 to 65535.' ;;
+  esac
 
   look_at_setup
   local volume here
@@ -211,13 +276,24 @@ unpack() {
   echo 'Checking the file.'
   gzip -t "$file" || fail 'The file is damaged or not complete. Copy it again. Nothing was changed.'
 
-  [ -z "$address" ] || change_setting ORCA_TEAM_PUBLIC_ADDRESS "$address"
-  [ -z "$port" ] || change_setting ORCA_TEAM_PORT "$port"
-
   docker image inspect "$IMAGE" >/dev/null 2>&1 || docker compose build
 
-  # From here on, a failure takes away only the volumes that this run made.
-  trap 'docker compose down -v >/dev/null 2>&1; echo "The move stopped, and what it had set up here was removed. The file is unchanged." >&2' EXIT
+  # Only one run at a time can have a container of this name. Building takes long, so another run can have set up a
+  # server since the first look.
+  LOCK="$PROJECT-unpacking"
+  docker create --name "$LOCK" --network none --entrypoint true "$IMAGE" >/dev/null || {
+    ! docker container inspect "$LOCK" >/dev/null 2>&1 ||
+      fail "Another move.sh is setting up a server here. If you are sure that none is running: docker rm -v $LOCK"
+    fail 'Docker could not make a container. Nothing was changed.'
+  }
+  trap give_back_lock EXIT
+  end_on_signals
+  for volume in home data workspaces; do
+    ! has_volume "$volume" || fail 'Another move.sh has set up a server here in the meantime. It was left alone.'
+  done
+  trap take_away EXIT
+  [ -z "$address" ] || change_setting ORCA_TEAM_PUBLIC_ADDRESS "$address"
+  [ -z "$port" ] || change_setting ORCA_TEAM_PORT "$port"
   docker compose create --no-build
   local free
   free="$(on_volumes ro 0 df -Pk /server/data | awk 'NR==2 {print $4}')"
@@ -233,7 +309,8 @@ unpack() {
     fail 'Something is missing here.'
   }
   trap - EXIT
-
+  give_back_lock
+  echo 'All data is in place. Starting the server.'
   start_server || fail "All data is in place, but the server didn't start. Fix what the lines above say, then run
 docker compose up -d --wait in $HERE"
   echo
@@ -251,6 +328,11 @@ EOF
 undo() {
   look_at_setup
   has_volume data || fail 'There is no server here.'
+  if [ -n "$(docker compose ps -q --status running orca)" ] && ! on_volumes ro orca test -e /server/data/moved-away; then
+    fail 'The server here is running and was not packed. Nothing was changed.'
+  fi
+  trap stop_mover EXIT
+  end_on_signals
   on_volumes rw orca rm -f /server/data/moved-away
   # If someone tried to start it, Docker still waits longer and longer between its own tries.
   docker compose stop

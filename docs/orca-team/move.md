@@ -8,14 +8,14 @@ more if the projects are large.
 
 ## What moves
 
-| Moves along                                                             | Doesn't move                                                                            |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| People, passwords, roles, project access, invites, the activity log     | Programs that are running: terminals, dev servers, agents in the middle of an answer    |
-| Projects with all their files, uncommitted work, branches and worktrees | Anything in `/tmp` inside the container                                                 |
-| Agent chats, terminal tabs with their earlier output, automations       | The Cloudflare Tunnel or other proxy on the old computer: [step 4](#4-move-the-address) |
-| Claude, Codex and GitHub sign-ins, API keys, MCP servers, settings      | Docker itself, and the old container's log                                              |
-| Paired desktop apps, phones and CLIs, and browsers that are signed in   |                                                                                         |
-| This folder: `.env`, the Compose files and your own changes to them     |                                                                                         |
+| Moves along                                                             | Doesn't move                                                                                   |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| People, passwords, roles, project access, invites, the activity log     | Programs that are running: terminals, dev servers, agents in the middle of an answer           |
+| Projects with all their files, uncommitted work, branches and worktrees | Anything in `/tmp` inside the container                                                        |
+| Agent chats, terminal tabs with their earlier output, automations       | The Cloudflare Tunnel or other proxy on the old computer: [step 4](#4-move-the-address)        |
+| Claude, Codex and GitHub sign-ins, API keys, MCP servers, settings      | Docker itself, and the old container's log                                                     |
+| Paired desktop apps, phones and CLIs, and browsers that are signed in   |                                                                                                |
+| This folder: `.env`, the Compose files and your own changes to them     | Volumes and folders that you added to the Compose files. `pack` names them: copy them yourself |
 
 Tabs open again with their earlier output and a new shell. Chats that were working when the server stopped go on by
 themselves, or wait for a message if the owner turned that off in the settings. Automations that were due in the
@@ -27,7 +27,8 @@ meantime can run right after the start.
   refuses another kind.
 - **Docker** on the new computer: [OrbStack](https://orbstack.dev) or
   [Docker Desktop](https://www.docker.com/products/docker-desktop/) on a Mac. See
-  [Disk and memory](docker.md#disk-and-memory) for the space and the memory it needs. On Linux, read about
+  [Disk and memory](docker.md#disk-and-memory) for the space and the memory it needs. On Linux, your account must be
+  allowed to use Docker: `sudo usermod -aG docker "$USER"`, then sign out and in again. There, also read about
   [AppArmor](separate-accounts.md#hiding-the-rest-of-the-server) first if `COMPOSE_FILE` in `.env` names
   `compose.own-view.yaml`.
 - **Internet** on the new computer, because it builds the server's image again.
@@ -57,16 +58,17 @@ The old server now stays off, also after a restart of that computer. Two copies 
 same time: they would answer the same chats, sign each other out of Claude and Codex, and drift apart. Nothing is
 deleted, so you can always [go back](#going-back).
 
-**The file holds every sign-in and all projects in readable form.** Whoever has it has the whole server. Only your
-account on this computer can open it.
+**The file holds every sign-in and all projects in readable form.** Whoever has it has the whole server. On this
+computer's own disk, only your account can open it. On an external disk, everyone who can use that disk can open it.
 
 ## 2. Copy the file to the new computer
 
 Use a connection that is encrypted, such as `scp`, or a disk that you keep. Don't send it by email or chat, or put
-it in a shared cloud folder.
+it in a shared cloud folder. In the same `orca-team-docker` folder, with the file name that `pack` printed after
+`Packed:`:
 
 ```bash
-scp orca-team-move-2026-01-31-1830.tar.gz you@new-computer:
+scp ../orca-team-move-2026-01-31-1830.tar.gz you@new-computer:
 ```
 
 ## 3. Set it up on the new computer
@@ -82,26 +84,30 @@ mkdir -p ~/orca-team-server && cd ~/orca-team-server
 tar -xzf ~/orca-team-move-2026-01-31-1830.tar.gz orca-team-docker
 ```
 
+**Keep the address if you can.** Then nobody has to do anything:
+
 ```bash
 ./orca-team-docker/move.sh unpack ~/orca-team-move-2026-01-31-1830.tar.gz
 ```
+
+If the server gets a new address, run this instead:
+
+```bash
+./orca-team-docker/move.sh unpack ~/orca-team-move-2026-01-31-1830.tar.gz --address https://team2.example.com
+```
+
+Then everybody signs in again at the new address with the same password, desktop apps and CLIs
+[connect again](team-sign-in.md), and open invites have to be made again. To change the address later, set
+`ORCA_TEAM_PUBLIC_ADDRESS` in `.env` and run `docker compose up -d --wait` in the folder. `--port` changes the port on
+the new computer, if 6768 is taken there.
 
 It checks the file, builds the same version of the server, puts the data in place, compares it with what was saved,
 and starts the server. If a step fails before the start, it takes away what it had set up and changes nothing else. A
 computer that already has a team server's data is refused.
 
 At the end it says how many people, projects and chats are there, and how many saved GitHub sign-ins can be opened.
-Open `http://127.0.0.1:6768/` on the new computer. You should see the sign-in page.
-
-**Keep the address if you can.** Then nobody has to do anything. With a new address, add it to the command:
-
-```bash
-./orca-team-docker/move.sh unpack ~/orca-team-move-2026-01-31-1830.tar.gz --address https://team2.example.com
-```
-
-After that, everybody signs in again at the new address with the same password, desktop apps and CLIs
-[connect again](team-sign-in.md), and open invites have to be made again. `--port` changes the port on the new
-computer, if 6768 is taken there.
+Open `http://127.0.0.1:6768/` on the new computer. You should see the sign-in page. Signing in there leads to the
+server's address, so it works after the next step.
 
 ## 4. Move the address
 
@@ -120,7 +126,7 @@ The address for [previews](previews.md) goes through the same tunnel, so it move
 
 - `https://team.example.com/` opens Orca, and your projects and chats are there.
 - A chat answers a message. That shows the shared Claude or Codex sign-in works.
-- A member opens a terminal in a project and runs `git fetch`. That shows their GitHub sign-in works.
+- A member who connected GitHub opens a new terminal in a project and runs `gh auth status`. It shows their account.
 - `ORCA_TEAM_FIREWALL_ALLOW` in `.env`, if you use it, still names the right addresses in the new network.
 - After a restart of the new computer the server comes back: [what it takes](docker.md#after-the-mac-restarts).
 
@@ -135,8 +141,10 @@ docker compose down -v
 
 ## Going back
 
-Until people work on the new computer, the old server is complete. Stop the new one first, in its
-`orca-team-docker` folder:
+The old server is as it was when you packed it. What happened on the new computer since then isn't in it. That
+includes chats that went on by themselves there, and automations that ran: the old server can do that work again.
+
+Stop the new server first, in its `orca-team-docker` folder:
 
 ```bash
 docker compose stop
@@ -148,11 +156,10 @@ Then on the old computer, move the tunnel back and run:
 ./move.sh undo
 ```
 
-Work done on the new computer isn't in the old server. To take it along, move the server back the same way: `pack`
-there, and `unpack` here after you removed the old data.
+If agents worked on the new computer, Claude or Codex can ask for a new sign-in here.
 
-You can also practise a move this way: pack, unpack on the other computer without moving the address, look around, stop
-it there, and `undo` here. Nobody can work in the meantime.
+To take the work from the new computer along, move the server back the same way instead: `pack` there, and `unpack`
+here after you removed the old data.
 
 ## When something is wrong
 
@@ -160,6 +167,10 @@ it there, and `undo` here. Nobody can work in the meantime.
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `this server was packed on … to move to another computer`  | The old server was started again. Use the new one, or run `./move.sh undo` here                                                   |
 | `This computer already has a server's data`                | A team server was set up here before. If nobody needs it, remove it with `docker compose down -v`. That deletes its data for good |
+| `Another move.sh is setting up a server here`              | Wait for the other one. If a computer went off in the middle of it, run the command in the message                                |
+| `a part of what it had set up is still here`               | Run the command in the message, then `unpack` again                                                                               |
+| `Docker does not answer`                                   | Start Docker. On Linux, your account also needs the [right to use it](#what-you-need)                                             |
+| `The server here is running and was not packed`            | `undo` is for the old computer. You are on another one, or the server was never packed                                            |
 | `The file is damaged or not complete`                      | Copy it again. Compare both copies with `shasum -a 256`                                                                           |
 | `All data is in place, but the server didn't start`        | The lines above it say why. After you fixed it, run `docker compose up -d --wait` in the folder, not `unpack`                     |
 | `Range of CPUs is from …`                                  | Lower `ORCA_TEAM_CPUS` in `.env`, then run `unpack` again                                                                         |
