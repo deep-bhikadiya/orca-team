@@ -54,6 +54,8 @@ if [ "${ORCA_TEAM_OWN_VIEW:-0}" = 1 ]; then
 fi
 
 if [ "${1:-} ${2:-}" = "orca-ide serve" ]; then
+  # move.sh leaves this on the old computer, so that two copies of one team never run side by side.
+  [ ! -e /data/moved-away ] || refuse "this server was packed on $(cat /data/moved-away) to move to another computer, so it stays off here. To go on with it here instead, run ./move.sh undo."
   # Held until this container ends, so no second server can use the same data.
   exec 9>>/data/container.lock
   flock -n 9 || refuse "another container is already running a server on these volumes."

@@ -143,6 +143,42 @@ jobs:
       - name: Use the server as its people do
         run: pnpm exec playwright test --config tests/orca-team-playwright.config.ts
 
+      # docs/orca-team/move.md, with this runner as the old computer and then as the new one.
+      - name: Move the server with everything in it
+        run: |
+          set -euo pipefail
+          people() { docker exec -u orca "$ORCA_TEAM_E2E_CONTAINER" orca-team members; }
+          signs_in() {
+            jq -n '{email: "owner@example.com", password: env.ORCA_TEAM_E2E_OWNER_PASSWORD, clientKind: "web", deviceName: "move"}' |
+              curl -fsS -o /dev/null -H 'content-type: application/json' --data-binary @- "$ORCA_TEAM_E2E_URL/team/api/sign-in"
+          }
+          before="$(people)"
+          cd "$RUNNER_TEMP/orca-team-docker"
+          ./move.sh pack "$RUNNER_TEMP/move.tar.gz" --yes
+          if docker compose up -d --wait --wait-timeout 30; then
+            echo '::error::the old server started again after it was packed'
+            exit 1
+          fi
+          ./move.sh undo
+          signs_in
+          ./move.sh pack "$RUNNER_TEMP/move-2.tar.gz" --yes
+          docker compose down -v
+
+          mkdir "$RUNNER_TEMP/new-computer" && cd "$RUNNER_TEMP/new-computer"
+          head -c 100000 "$RUNNER_TEMP/move-2.tar.gz" > cut-off.tar.gz
+          tar -xzf "$RUNNER_TEMP/move-2.tar.gz" orca-team-docker
+          if ./orca-team-docker/move.sh unpack cut-off.tar.gz; then
+            echo '::error::a file that is cut off was accepted'
+            exit 1
+          fi
+          ./orca-team-docker/move.sh unpack "$RUNNER_TEMP/move-2.tar.gz"
+          signs_in
+          diff <(echo "$before") <(people)
+          if ./orca-team-docker/move.sh unpack "$RUNNER_TEMP/move-2.tar.gz"; then
+            echo '::error::a server that was already there was replaced'
+            exit 1
+          fi
+
       - name: Show the server's log
         if: failure()
         run: docker logs --tail 300 "$ORCA_TEAM_E2E_CONTAINER" || true

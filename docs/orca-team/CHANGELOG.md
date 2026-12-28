@@ -4,6 +4,9 @@
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:
   [desktop-apps.md](desktop-apps.md).
+- New: `./move.sh pack` saves a Docker server with everything in it in one file, and `./move.sh unpack` sets it up from
+  that file on another computer: people, projects, chats, terminals, sign-ins and settings. The old server then stays
+  off, so that two copies never run side by side: [move.md](move.md).
 
 ## v0.1.15
 
