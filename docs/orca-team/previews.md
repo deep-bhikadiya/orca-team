@@ -49,7 +49,7 @@ Every preview has a host name of its own. That way a previewed app, which may ho
 elsewhere, can't read the visitor's sign-in to Orca or open another project's preview.
 
 **On the server's own computer** nothing has to be set. When `ORCA_TEAM_PUBLIC_ADDRESS` is `http://127.0.0.1:…`, links
-look like `http://p-….localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such names;
+look like `http://preview-….localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such names;
 Safari may not.
 
 **For everybody else** the server needs a wildcard web address, and previews stay off until it has one:
@@ -58,6 +58,8 @@ Safari may not.
 # In .env, with your own domain. The * stands for the preview.
 ORCA_TEAM_PREVIEW_ADDRESS=https://*.example.net
 ```
+
+Links then look like `https://preview-….example.net`.
 
 Then run `docker compose up -d --wait`. The server doesn't start with an address it can't use, and says why in its log.
 

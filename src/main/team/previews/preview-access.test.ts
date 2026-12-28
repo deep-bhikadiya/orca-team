@@ -329,7 +329,7 @@ it('asks for a new sign-in once the one that opened it has ended', async () => {
 it("keeps other pages out of a preview and a preview's pages out of Orca", async () => {
   const { id, url } = await previews.start(actor('mia'), 'shop', appPort, 'project')
   const { cookie } = await enter('mia', id)
-  const other = 'http://p-other.localhost:6768'
+  const other = 'http://preview-other.localhost:6768'
   expect((await connect(hostOf(url), { origin: other, cookie })).first).toContain('403')
   expect((await connect(hostOf(url), { cookie })).first).toContain('403')
   const script = {
@@ -355,7 +355,7 @@ it("keeps other pages out of a preview and a preview's pages out of Orca", async
   const own = await visit('http://127.0.0.1:6768/web-index.html')
   expect([own.text, own.headers['x-frame-options']]).toEqual(["Orca's own page", 'SAMEORIGIN'])
   // Also not under any other name there: whatever guards Orca's address doesn't guard these.
-  for (const name of ['p-other.localhost', 'orca.localhost', 'a.p-other.localhost.']) {
+  for (const name of ['preview-other.localhost', 'orca.localhost', 'a.preview-other.localhost.']) {
     expect((await visit(`http://${name}:6768/web-index.html`)).status, name).toBe(404)
     expect((await connect(`${name}:6768`, {})).first, name).toContain('404')
   }

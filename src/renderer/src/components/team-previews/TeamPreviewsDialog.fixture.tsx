@@ -24,7 +24,7 @@ function shows(answer: TeamPreviews) {
   })
 }
 
-const urlOf = (id: string): string => `https://p-${id}.previews.example.com`
+const urlOf = (id: string): string => `https://preview-${id}.example.net`
 
 export const start = shows({
   address: 'web',
@@ -40,7 +40,7 @@ export const started = shows({
   apps: [{ port: 3000, startedBy: 'you' }],
   previews: [
     {
-      id: 'p-mine',
+      id: 'preview-mine',
       port: 3000,
       audience: 'project',
       url: urlOf('mine'),
@@ -48,7 +48,7 @@ export const started = shows({
       canChange: true
     },
     {
-      id: 'p-stopped',
+      id: 'preview-stopped',
       port: 8080,
       audience: 'everyone',
       url: urlOf('stopped'),
@@ -56,7 +56,7 @@ export const started = shows({
       canChange: true
     },
     {
-      id: 'p-sam',
+      id: 'preview-sam',
       port: 4000,
       audience: 'project',
       url: urlOf('sam'),

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 /** Such as `https://*.example.net`, where `*` stands for the preview. */
 export const TEAM_PREVIEW_ADDRESS_ENV = 'ORCA_TEAM_PREVIEW_ADDRESS'
 
-const ID_START = 'p-'
+const ID_START = 'preview-'
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz234567'
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
