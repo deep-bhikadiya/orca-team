@@ -1,0 +1,75 @@
+// Orca Team: in a tab's menu, who started it and, for those who may give others access, Share.
+import { UserPlus } from 'lucide-react-native'
+import { getRepoIdFromWorktreeId } from '../../../src/shared/worktree/id'
+import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import type { MobileSessionTab } from '../session/tabs/mobile-session-tabs'
+import type { MobileSessionController } from '../session/use-mobile-session-controller'
+import { teamShareHref } from './team-routes'
+import { teamTerminalsQuery, useTeamMe, useTeamQuery } from './use-team'
+
+/** A tab's panes are shared together; a chat goes by its own id where a terminal goes by its handle. */
+function sessionsOf(tab: MobileSessionTab | null, tabs: readonly MobileSessionTab[]): string[] {
+  if (tab?.type === 'agent-session') {
+    return [tab.sessionId]
+  }
+  if (tab?.type !== 'terminal') {
+    return []
+  }
+  const panes = tabs.flatMap((other) =>
+    other.type === 'terminal' && other.terminal && other.parentTabId === tab.parentTabId
+      ? [other.terminal]
+      : []
+  )
+  return tab.parentTabId ? panes : tab.terminal ? [tab.terminal] : []
+}
+
+export function useTeamTabMenu(
+  controller: MobileSessionController,
+  tab: MobileSessionTab | null,
+  visible: boolean
+): { startedBy: string | null; actions: ActionSheetAction[] } {
+  const { client, connState, hostId, router, sessionTabs, worktreeId } = controller
+  const t = useMobileTranslation()
+  const executionHost = useWorkspaceExecutionHost()
+  const server = { hostId, client }
+  const sessions = sessionsOf(tab, sessionTabs)
+  const asks = visible && connState === 'connected'
+  const { data: me } = useTeamMe(server, asks)
+  const { data } = useTeamQuery(
+    teamTerminalsQuery,
+    server,
+    { terminals: sessions.join(',') },
+    asks && Boolean(me) && sessions.length > 0
+  )
+  const owner = data?.terminals.find((one) => one.owner && one.access !== 'own')?.owner
+  return {
+    startedBy: owner
+      ? t('team.session.startedBy', 'Started by {{name}}', { name: owner.displayName })
+      : null,
+    actions:
+      tab?.type === 'terminal' && data?.canShare && data.terminals.length > 0
+        ? [
+            {
+              id: 'teamShare',
+              label: t('team.phone.share', 'Share'),
+              icon: UserPlus,
+              navigates: true,
+              closeBeforePress: true,
+              onPress: () =>
+                router.push(
+                  teamShareHref(
+                    { hostId, executionHost },
+                    sessions,
+                    worktreeId.startsWith('folder:')
+                      ? worktreeId
+                      : getRepoIdFromWorktreeId(worktreeId),
+                    tab.title
+                  )
+                )
+            }
+          ]
+        : []
+  }
+}

@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 // Copy both surfaces render; each resolves it in its own catalog through an injected translator.
+const TEAM_WORDS_ROOT = path.join('src', 'shared', 'team', 'words')
 const USAGE_STATUS_COPY_ROOT = path.join('src', 'shared', 'agent-usage', 'status-copy')
 const QUEUE_BATCH_COPY = path.join(
   'src',
@@ -98,6 +99,7 @@ export const LOCALIZATION_SURFACES = {
         'bot-chat',
         'native-chat-bot-update-line.ts'
       ),
+      TEAM_WORDS_ROOT,
       USAGE_STATUS_COPY_ROOT,
       QUEUE_BATCH_COPY,
       ...NATIVE_CHAT_SHARED_FORMATTERS,
@@ -175,6 +177,7 @@ export const LOCALIZATION_SURFACES = {
         'bot-chat',
         'native-chat-bot-update-line.ts'
       ),
+      TEAM_WORDS_ROOT,
       USAGE_STATUS_COPY_ROOT,
       QUEUE_BATCH_COPY,
       ...NATIVE_CHAT_SHARED_FORMATTERS

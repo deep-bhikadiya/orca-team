@@ -8,13 +8,14 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamDevice } from '../../../../../shared/team/team-records'
+import { teamDeviceName } from '../../../../../shared/team/words/team-device-name'
 import {
   SettingsGroup,
   SettingsGroupScrollRows,
   SettingsGroupSubsection
 } from '../section-layout/SettingsGroup'
 import { endTeamDevice, readTeamDevices } from './team-client'
-import { teamDeviceName, TeamDeviceRow } from './TeamDeviceRow'
+import { TeamDeviceRow } from './TeamDeviceRow'
 import type { TeamHost } from './use-team-host'
 
 const messageOf = (error: unknown): string =>

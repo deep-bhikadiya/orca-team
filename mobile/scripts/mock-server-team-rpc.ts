@@ -1,0 +1,180 @@
+// Orca Team: a small team server, asked by its owner mia. sam has one project, ben has none.
+import type { RpcRequest, RpcRespond, RpcResponse } from './mock-server-rpc-handlers'
+import type { TeamRole } from '../../src/shared/team/team-records'
+import { TEAM_ROLE_CHOICES } from '../../src/shared/team/team-role-permissions'
+
+type Success = (id: string, result: unknown) => RpcResponse
+type ErrorResponse = (id: string, code: string, message: string) => RpcResponse
+
+const HOUR = 60 * 60_000
+const people: { id: string; displayName: string; role: TeamRole }[] = [
+  { id: 'mia', displayName: 'Mia', role: 'owner' },
+  { id: 'sam', displayName: 'Sam', role: 'member' },
+  { id: 'ben', displayName: 'Ben', role: 'member' }
+]
+const nameOf = (id: string) => people.find((person) => person.id === id)?.displayName
+
+type State = {
+  grants: { userId: string; projectId: string }[]
+  sharing: { userId: string; agentSessionId: string; level: string }[]
+  audience: string
+  memberMay: string[]
+  invites: { id: string; email: string; role: TeamRole; expiresAt: number }[]
+}
+const freshState = (): State => ({
+  grants: [{ userId: 'sam', projectId: 'repo-1' }],
+  sharing: [],
+  audience: 'project',
+  memberMay: [],
+  invites: [{ id: 'invite-1', email: 'lee@example.com', role: 'member', expiresAt: 0 }]
+})
+let state = freshState()
+
+export function resetMockTeamState(): void {
+  state = freshState()
+}
+
+const preview = () => ({
+  id: 'preview-1',
+  port: 5173,
+  audience: state.audience,
+  url: 'https://preview-abc.example.com',
+  startedBy: null,
+  canChange: true
+})
+
+function answerFor(method: string, params: Record<string, string>): unknown {
+  const now = Date.now()
+  const users = people.map((person) => ({
+    email: `${person.id}@example.com`,
+    status: 'active',
+    ...person
+  }))
+  switch (method) {
+    case 'team.me':
+      return {
+        user: users[0],
+        permissions: TEAM_ROLE_CHOICES.admin,
+        linksRepositories: true,
+        previewsApps: true
+      }
+    case 'team.github.status':
+      return { connected: true, login: 'mia-example' }
+    case 'team.devices.list':
+      return {
+        devices: [
+          { deviceId: 'phone', name: 'iPhone', userId: 'mia', ago: 0 },
+          { deviceId: 'browser', name: 'Chrome on macOS', userId: 'mia', ago: HOUR },
+          { deviceId: 'sams', name: 'Android phone', userId: 'sam', ago: 3 * HOUR }
+        ].map(({ ago, ...device }) => ({
+          ...device,
+          person: nameOf(device.userId),
+          lastSeenAt: now - ago,
+          current: ago === 0,
+          canEnd: true
+        }))
+      }
+    case 'team.members.list':
+      return { members: users }
+    case 'team.invites.list':
+      return { invites: state.invites.map((one) => ({ ...one, expiresAt: now + 48 * HOUR })) }
+    case 'team.invites.create':
+      return {
+        invite: { ...state.invites[0], expiresAt: now + 72 * HOUR },
+        url: 'https://team.example.com/team/invite#example'
+      }
+    case 'team.audit.list':
+      return {
+        entries: [
+          {
+            id: 1,
+            at: now - HOUR,
+            action: 'auth.sign_in',
+            actor: { id: 'sam', name: 'Sam' },
+            target: null,
+            detail: {}
+          }
+        ],
+        more: false
+      }
+    case 'team.roles.get':
+      return {
+        roles: { admin: TEAM_ROLE_CHOICES.admin, member: state.memberMay }
+      }
+    case 'team.roles.setPermission':
+      state.memberMay = params.allowed ? [params.permission!] : []
+      return { roles: { admin: TEAM_ROLE_CHOICES.admin, member: state.memberMay } }
+    case 'team.projects.list':
+      return { grants: state.grants }
+    case 'team.projects.grant':
+      state.grants.push({ userId: params.userId!, projectId: params.projectId! })
+      return {}
+    case 'team.projects.revoke':
+      state.grants = state.grants.filter(
+        (one) => one.userId !== params.userId || one.projectId !== params.projectId
+      )
+      return {}
+    case 'team.projects.github.list':
+      return {
+        linked: [{ repoId: 1, fullName: 'example/web', canPush: true, addedBy: 'Mia' }],
+        found: [{ remote: 'fork', fullName: 'mia-example/web', canLink: true }],
+        canUnlink: true
+      }
+    case 'team.previews.list':
+      return {
+        address: 'web',
+        apps: [
+          { port: 5173, startedBy: 'you' },
+          { port: 8080, startedBy: 'project' }
+        ],
+        previews: [preview()]
+      }
+    case 'team.previews.setAudience':
+      state.audience = params.audience!
+      return preview()
+    case 'team.terminals.describe':
+      return {
+        terminals: [params.terminals ?? []].flat().map((terminal) => ({
+          terminal,
+          owner: { id: 'mia', displayName: nameOf('mia') },
+          access: 'own'
+        })),
+        canShare: true
+      }
+    case 'team.sessionAccess.list':
+      return { grants: state.sharing }
+    case 'team.sessionAccess.grant':
+      state.sharing = [
+        { userId: params.userId!, agentSessionId: params.terminal!, level: params.level! }
+      ]
+      return {}
+    case 'folderWorkspace.list':
+      return { folderWorkspaces: [] }
+    default:
+      return undefined
+  }
+}
+
+/** Without `team` this is a host like any other: it refuses to say who somebody is. */
+export function handleMockTeamRequest(
+  request: RpcRequest,
+  respond: RpcRespond,
+  success: Success,
+  error: ErrorResponse,
+  team = false
+): boolean {
+  if (!team) {
+    if (request.method !== 'team.me') {
+      return false
+    }
+    respond(error(request.id, 'forbidden', 'This server has no team.'))
+    return true
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the calls answered above carry only texts.
+  const answer = answerFor(request.method, (request.params ?? {}) as Record<string, string>)
+  if (answer === undefined) {
+    return false
+  }
+  respond(success(request.id, answer))
+  return true
+}

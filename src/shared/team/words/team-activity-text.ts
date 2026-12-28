@@ -1,10 +1,9 @@
 // Orca Team: one plain sentence for each kind of entry in the activity log.
-import type { Translate } from '@/i18n/use-translate'
-import { TEAM_ADMIN_CHOICES } from '../../../../../shared/team/team-role-permissions'
-import type { TeamActivityEntry } from '../../../../../shared/team/team-records'
-import { teamPermissionLabel } from './team-role-labels'
+import type { TeamActivityEntry } from '../team-records'
+import { TEAM_ADMIN_CHOICES } from '../team-role-permissions'
+import { teamPermissionLabel, type TeamTranslate } from './team-role-labels'
 
-function permissionName(permission: unknown, t: Translate): string {
+function permissionName(permission: unknown, t: TeamTranslate): string {
   const known = TEAM_ADMIN_CHOICES.find((choice) => choice === permission)
   return known ? teamPermissionLabel(known, t) : String(permission)
 }
@@ -12,7 +11,7 @@ function permissionName(permission: unknown, t: Translate): string {
 export function teamActivityText(
   entry: TeamActivityEntry,
   projects: ReadonlyMap<string, string>,
-  t: Translate
+  t: TeamTranslate
 ): string {
   const { detail } = entry
   const names = {

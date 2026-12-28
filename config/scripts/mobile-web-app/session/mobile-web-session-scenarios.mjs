@@ -203,6 +203,41 @@ export const MOBILE_WEB_SESSION_SCENARIOS = [
     }
   },
   {
+    id: 'team',
+    routes: ['/h/[hostId]/team'],
+    initialRoute: { pathname: '/h/mock-host/team' },
+    mockOptions: { team: true },
+    async run(ctx) {
+      const { page, calls } = ctx
+      await page.getByText('mia@example.com').waitFor()
+      await page.getByRole('button', { name: 'People' }).click()
+      await page.getByRole('button', { name: /Sam/ }).click()
+      const project = page.getByRole('switch', { name: 'orca' })
+      const revoked = once(calls, 'team.projects.revoke')
+      await project.click()
+      await revoked
+      await cycleReconnect(ctx)
+      await project.waitFor()
+    }
+  },
+  {
+    id: 'team-project',
+    routes: ['/h/[hostId]/team'],
+    initialRoute: {
+      pathname: '/h/mock-host/team',
+      params: { project: 'repo-1', name: 'orca' }
+    },
+    mockOptions: { team: true },
+    async run(ctx) {
+      const { page } = ctx
+      await page.getByRole('button', { name: /Port 5173/ }).click()
+      await page.getByRole('radio', { name: 'Everyone' }).click()
+      await page.getByText('Anyone with the link can open').waitFor()
+      await cycleReconnect(ctx)
+      await page.getByText('Anyone with the link can open').waitFor()
+    }
+  },
+  {
     id: 'agent-history',
     routes: ['/h/[hostId]/agent-history/[worktreeId]'],
     initialRoute: {

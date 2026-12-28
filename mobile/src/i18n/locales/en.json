@@ -260,6 +260,184 @@
       "title": "Shared links",
       "bots": "Bots",
       "description": "Links you’ve published."
+    },
+    "team": {
+      "people": "People",
+      "roles": {
+        "title": "What each role may do",
+        "description": "You can always do everything. Changes apply at once.",
+        "admins": "Admins",
+        "members": "Members",
+        "invite": "Invite people",
+        "people": "Suspend, remove and reset people",
+        "roles": "Change roles",
+        "projects": "Choose members' projects",
+        "sessions": "Share someone's terminal with a member",
+        "devices": "See and disconnect everyone's devices",
+        "activity": "Read the activity log",
+        "inviteHint": "As members. Inviting an admin also needs “Change roles”.",
+        "rolesHint": "Make someone an admin, or a member again.",
+        "devicesHint": "Except the owner's."
+      },
+      "devices": {
+        "others": "Everyone else's devices",
+        "yours": "Your devices",
+        "yoursDetail": "The browsers and apps you are signed in on.",
+        "paired": "Paired without signing in",
+        "pairedDetail": "They can do everything the owner can.",
+        "none": "No devices are signed in.",
+        "endOther": "Disconnect {{device}} of {{person}}?",
+        "end": "Disconnect {{device}}?",
+        "endPairedDetail": "It is cut off at once. To use it again, pair it again on the server.",
+        "endDetail": "It is cut off at once. To use it again, sign in with the email and password.",
+        "disconnect": "Disconnect",
+        "this": "This device",
+        "disconnectNamed": "Disconnect {{device}}",
+        "unfinished": "Sign-in not finished",
+        "browser": "Browser on {{system}}"
+      },
+      "activity": {
+        "title": "Activity",
+        "empty": "Nothing yet.",
+        "older": "Show older",
+        "nobody": "The server",
+        "someone": "someone",
+        "aProject": "a project",
+        "signIn": "{{actor}} signed in",
+        "signOut": "{{actor}} logged out",
+        "signInFailed": "A sign-in as {{actor}} failed",
+        "ownerCreated": "{{actor}} set up this server",
+        "ownerReset": "The password of {{actor}} was reset on the server",
+        "password": "{{actor}} changed their password",
+        "passwordRefused": "{{actor}} could not change their password: the current one was wrong",
+        "invitedAdmin": "{{actor}} invited {{target}} as an admin",
+        "invitedMember": "{{actor}} invited {{target}} as a member",
+        "inviteWithdrawn": "{{actor}} withdrew the invite for {{target}}",
+        "inviteUsed": "{{actor}} used an invite link and chose a password",
+        "madeAdmin": "{{actor}} made {{target}} an admin",
+        "madeMember": "{{actor}} made {{target}} a member",
+        "suspended": "{{actor}} suspended {{target}}",
+        "reactivated": "{{actor}} reactivated {{target}}",
+        "removed": "{{actor}} removed {{target}}",
+        "reset": "{{actor}} reset access for {{target}}",
+        "pairingEnded": "{{actor}} disconnected a paired device",
+        "ownDeviceEnded": "{{actor}} disconnected one of their own devices",
+        "deviceEnded": "{{actor}} disconnected a device of {{target}}",
+        "setting": "{{actor}} changed a team setting",
+        "projectGiven": "{{actor}} gave {{target}} access to {{project}}",
+        "projectTaken": "{{actor}} removed {{target}} from {{project}}",
+        "projectAdded": "{{actor}} added {{project}}",
+        "repositoryLinked": "{{actor}} linked {{repository}} to {{project}}",
+        "repositoryUnlinked": "{{actor}} unlinked {{repository}} from {{project}}",
+        "repositoryPushed": "{{actor}} pushed to {{repository}} from {{project}}",
+        "repositoryChanged": "{{actor}} changed {{repository}} on GitHub from {{project}}: {{what}}",
+        "chatApproved": "{{actor}} approved what an agent asked for in a chat of {{project}}",
+        "chatDeleted": "{{actor}} deleted a chat of {{project}}",
+        "terminalControl": "{{actor}} let {{target}} control a terminal",
+        "terminalWatch": "{{actor}} let {{target}} watch a terminal",
+        "terminalTaken": "{{actor}} stopped sharing a terminal with {{target}}",
+        "previewEveryone": "{{actor}} let everyone with the link see a preview of {{project}} (port {{port}})",
+        "previewProject": "{{actor}} let people with {{project}} see a preview of it (port {{port}})",
+        "previewStopped": "{{actor}} stopped a preview of {{project}} (port {{port}})",
+        "github": "{{actor}} connected the GitHub account {{login}}",
+        "githubGone": "{{actor}} disconnected their GitHub account",
+        "terminal": "{{actor}} started a terminal or agent",
+        "adminOn": "{{actor}} turned on for admins: {{permission}}",
+        "adminOff": "{{actor}} turned off for admins: {{permission}}",
+        "memberOn": "{{actor}} turned on for members: {{permission}}",
+        "memberOff": "{{actor}} turned off for members: {{permission}}",
+        "other": "{{actor}}: {{action}}"
+      },
+      "link": {
+        "inviteTitle": "Invite link ready",
+        "description": "Send this link to one person. It works once, until {{until}}, and is not shown again.",
+        "noAddress": "This server has no public address set, so there is no link to send.",
+        "copy": "Copy link",
+        "resetTitle": "New link for {{name}}"
+      },
+      "invite": {
+        "emailInvalid": "Enter a full email address.",
+        "title": "Invite someone",
+        "submit": "Create link",
+        "emailHint": "With one, only that address can join.",
+        "email": "Email (optional)",
+        "role": "Role",
+        "adminHint": "Admins manage people and settings, and see every project.",
+        "memberHint": "Members see only the projects you choose after they join.",
+        "expires": "Works for",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "description": "Creates a link for one person. They choose their own password."
+      },
+      "action": {
+        "withdraw": "Withdraw",
+        "makeAdmin": "Make admin",
+        "suspend": "Suspend",
+        "reset": "Reset access",
+        "remove": "Remove",
+        "makeMember": "Make member",
+        "reactivate": "Reactivate",
+        "projects": "Projects"
+      },
+      "suspended": "Suspended",
+      "invites": "Open invites",
+      "noInvites": "Nobody is waiting to join.",
+      "anyone": "Anyone with the link",
+      "inviteLine": "{{role}} · until {{until}}",
+      "confirm": {
+        "admin": "Make {{name}} an admin?",
+        "adminDetail": "Admins manage people and settings, and see every project and session.",
+        "suspend": "Suspend {{name}}?",
+        "suspendDetail": "They are locked out until you reactivate them.",
+        "reset": "Reset access for {{name}}?",
+        "resetDetail": "Signs them out everywhere and disconnects their GitHub. You get a link for them to set a new password.",
+        "remove": "Remove {{name}}?",
+        "removeDetail": "Signs them out everywhere and disconnects their GitHub. Their files stay on the server."
+      },
+      "projects": {
+        "description": "They see only the projects turned on here."
+      },
+      "role": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "member": "Member"
+      }
+    },
+    "teamAccount": {
+      "github": {
+        "newTerminals": "Terminals and agents that are already open keep the old setting, so open new ones.",
+        "confirmDisconnect": "Disconnect {{login}}?",
+        "confirmDisconnectDetail": "The server forgets the token. To end the token itself, delete it on GitHub.",
+        "disconnect": "Disconnect",
+        "title": "GitHub",
+        "connectedHint": "Git and gh in your terminals and agents use this account.",
+        "ownerHint": "Git and gh in your terminals and agents use the server's own GitHub setup until you connect.",
+        "missingHint": "Git and gh in your terminals and agents can't sign in to GitHub until you connect.",
+        "connectedAs": "Connected as {{login}}",
+        "notConnected": "Not connected",
+        "replace": "Replace",
+        "connect": "Connect",
+        "notAToken": "That does not look like a GitHub token.",
+        "dialogTitle": "Connect your GitHub account",
+        "dialogDescription": "Create a fine-grained token on GitHub for the repositories you work on, with read and write access to Contents and Pull requests.",
+        "createToken": "Create a token on GitHub",
+        "token": "GitHub token",
+        "tokenHint": "The server checks it with GitHub, stores it encrypted and never shows it again."
+      },
+      "logOut": {
+        "action": "Log out"
+      },
+      "signedInAs": "Signed in as",
+      "password": {
+        "change": "Change password",
+        "tooShort": "Use at least {{count}} characters.",
+        "mismatch": "The two new passwords differ.",
+        "changed": "Password changed",
+        "current": "Current password",
+        "next": "New password",
+        "again": "New password again",
+        "description": "You stay signed in here. Your other browsers and devices are signed out."
+      }
     }
   },
   "common": {
@@ -1356,7 +1534,8 @@
       "workspace": "Workspace",
       "automations": "Automations",
       "mcpServers": "MCP servers",
-      "editComputer": "Edit computer"
+      "editComputer": "Edit computer",
+      "team": "Team"
     }
   },
   "notifications": {
@@ -2249,6 +2428,11 @@
       "shortcuts": "Shortcuts",
       "paste": "Paste",
       "history": "History"
+    },
+    "settings": {
+      "team": {
+        "adminsOnly": "Only team admins can change this."
+      }
     }
   },
   "pullRequest": {
@@ -10419,6 +10603,86 @@
       "placeholder": "Email",
       "title": "Enter your work email",
       "unknownCompany": "This email isn’t set up for company sign-in."
+    }
+  },
+  "team": {
+    "phone": {
+      "title": "Team",
+      "noTeam": "{{host}} has no team",
+      "noTeamDetail": "Accounts, sharing and previews are there only on an Orca Team server.",
+      "share": "Share",
+      "logOutTitle": "Log out on this phone?",
+      "logOutDetail": "This phone loses access to the server at once. To use it again, sign in with the email and password.",
+      "everyone": "Everyone on this server",
+      "copyFailed": "Couldn't copy it. Hold the link to select it.",
+      "withdrawTitle": "Withdraw this invite?",
+      "withdrawDetail": "Its link stops working at once.",
+      "personYou": "{{name}} (you)",
+      "removed": "Removed",
+      "noProjects": "There are no projects yet.",
+      "previewsHint": "See an app that runs in this project in your browser.",
+      "previewsEmpty": "No app is running yet. Start one in a terminal of this project, for example with npm run dev, then pull down to check again.",
+      "appByYou": "Started by you, not shown yet",
+      "appByChat": "Started by a chat, not shown yet",
+      "linkNotCopied": "Couldn't copy the link.",
+      "unlinkTitle": "Unlink {{repository}}?",
+      "unlinkDetail": "Git in this project stops using people's GitHub accounts for it.",
+      "adminsAlways": "Admins always see every project and session, and can change Orca's settings.",
+      "membersAlways": "Members use projects, terminals and agents only in the projects they were given.",
+      "lastConnected": "Last connected {{when}}",
+      "neverConnected": "Never connected",
+      "peopleAndPreviews": "People and previews"
+    },
+    "share": {
+      "title": "Share “{{session}}”",
+      "none": "No access",
+      "view": "Can view",
+      "control": "Can type",
+      "description": "Only the person who started it, the owner and admins can use a session until you share it.",
+      "empty": "There is nobody else to share it with.",
+      "needsProject": "Give them this project first",
+      "accessFor": "Access for {{name}}"
+    },
+    "previews": {
+      "port": "Port {{port}}",
+      "list": "Previews",
+      "thisComputer": "These links open only on the computer this server runs on.",
+      "off": "Previews are off, because this server has no web address for them. Whoever runs the server can set one with ORCA_TEAM_PREVIEW_ADDRESS.",
+      "byYou": "Previewed by you",
+      "by": "Previewed by {{person}}",
+      "start": "Open Preview",
+      "who": "Who can see it",
+      "open": "Open",
+      "stop": "Stop",
+      "everyone": "Everyone",
+      "everyoneNote": "Anyone with the link can open and use the app, without signing in.",
+      "project": "People with this project",
+      "projectNote": "They sign in to Orca to see it."
+    },
+    "projectPeople": {
+      "description": "Members see this project only when they are turned on here.",
+      "always": "{{role}} · always has access"
+    },
+    "projectGithub": {
+      "unlink": "Unlink",
+      "menu": "GitHub repositories",
+      "askAdmin": "Ask a team admin to link more repositories or to unlink one.",
+      "empty": "This project has no GitHub repository yet. Add one as a Git remote, then link it here.",
+      "linkedBy": "Linked by {{person}}",
+      "linked": "Linked",
+      "readOnly": "Read only",
+      "allowPush": "Allow pushing",
+      "foundSubmodule": "Not linked · submodule",
+      "found": "Not linked · remote {{remote}}",
+      "link": "Link"
+    },
+    "session": {
+      "startedBy": "Started by {{name}}"
+    }
+  },
+  "web": {
+    "teamPreview": {
+      "failed": "Can't open this preview"
     }
   }
 }

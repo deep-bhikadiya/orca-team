@@ -35,6 +35,7 @@ import {
 } from './mobile-header-menu-target'
 import { AGENT_SESSION_PHONE_RENAME_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { useTeamTabMenu } from '../team/use-team-tab-menu'
 import { isOwnBotHome } from '../../../src/shared/bots/bot-home-of'
 
 type Props = {
@@ -94,6 +95,7 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
     controller.client,
     menu.visible ? workerSubjectOf(menu.tab ?? undefined) : null
   )
+  const teamMenu = useTeamTabMenu(controller, menuTab, menu.visible)
   // Prefetch on an active browser tab so the profile footer is ready before the menu opens.
   const wantsBrowserProfiles =
     (activeSessionTab?.type === 'browser' && Boolean(activeSessionTab.browserProfileId)) ||
@@ -283,10 +285,10 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
       visible={menu.visible}
       anchorRef={anchorRef}
       align={align}
-      footer={browserProfileFooter}
+      footer={browserProfileFooter ?? teamMenu.startedBy}
       // A builder, so a closed menu scans no tabs on the header's renders.
       groups={() => [
-        [...tabRows(), ...workerActions],
+        [...tabRows(), ...teamMenu.actions, ...workerActions],
         workspace,
         menuTab ? closeActions(menuTab) : []
       ]}

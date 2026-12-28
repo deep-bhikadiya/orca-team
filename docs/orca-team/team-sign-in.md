@@ -110,6 +110,16 @@ A phone counts as its person, with the same projects, terminals and chats as on 
 only about sessions they can open. It is listed under **Your devices** and can be disconnected there. A phone that the
 person paired with their own desktop app works too, and is managed in that app under **Settings › Mobile**.
 
+What the app has for the team, once it is connected:
+
+- The server's **⋯** menu has **Team**: your account (password, GitHub, devices, **Log out**) and, for those who may
+  manage them, people and their projects, invites, roles, everyone's devices and the activity list.
+- Press and hold a workspace for its project's previews, people and GitHub repositories.
+- The **⋯** menu of an open tab says who started it. The owner and admins can share a terminal there.
+
+These pages come from your server, so they need no update of the app. **Accounts** is there only for the owner and
+admins. The pages are in English for now, as the team settings on a computer are.
+
 A member's phone can't go through this server to another one. The phone app can't answer Cloudflare Access. If your
 server is behind it, pair the phone with a desktop app that has the token, under **Settings › Mobile** there.
 

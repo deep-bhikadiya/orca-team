@@ -48,6 +48,13 @@ const DECLARED_PAGE_ROUTES = [
     grants: ['navigate', 'storage', 'externalLink', 'haptics'],
     optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
   },
+  // Orca Team: navigate/storage as MCP servers has them, externalLink for previews and GitHub's token page,
+  // the clipboard for invite and preview links.
+  {
+    pathname: '/h/[hostId]/team',
+    grants: ['navigate', 'storage', 'externalLink', 'haptics'],
+    optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
+  },
   // Create Workspace overlay needs navigate to close/open session; shared form/layout supply other grants.
   {
     pathname: '/h/[hostId]/new-workspace',

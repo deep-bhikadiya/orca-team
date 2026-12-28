@@ -21,12 +21,15 @@ import {
 } from './mock-server-native-chat-scenario'
 import { handleMockSessionTabsRequest } from './mock-server-session-tabs-fixture'
 import { handleMockTasksRequest } from './mock-server-tasks-rpc'
+import { handleMockTeamRequest, resetMockTeamState } from './mock-server-team-rpc'
 import { handleMockTerminalRequest } from './mock-server-terminal-stream'
 import { createMockRepos, createMockWorktrees, readScenarioNumber } from './mobile-lag-scenario'
 
 export type MockRequestOptions = {
   nativeChat?: MockNativeChatOptions
   forkedChats?: boolean
+  /** An Orca Team server. */
+  team?: boolean
 }
 
 const MOCK_REPO_COUNT = readScenarioNumber('MOCK_REPO_COUNT', 2)
@@ -66,6 +69,7 @@ export function resetMockHostState(): void {
   resetMockAccountSubscriptions()
   resetMockAccountState()
   resetMockNativeChatState()
+  resetMockTeamState()
 }
 
 export type RpcRequest = {
@@ -151,6 +155,7 @@ export function handleRequest(
   // Each returns false for methods it does not own; first owner wins.
   if (
     handleMockForkedChatsRequest(request, respond, success, options?.forkedChats) ||
+    handleMockTeamRequest(request, respond, success, error, options?.team) ||
     handleMockGitRequest(request, respond, success) ||
     handleMockFilePreviewRequest(request, respond, success, error) ||
     handleMockAccountRequest(request, respond, success, error) ||

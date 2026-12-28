@@ -1212,6 +1212,12 @@
     "pendingCredentialCleanupCard": {
       "cleanupUnconfirmed_one": "Couldn't confirm cleanup for {{count}} credential on this device.",
       "cleanupUnconfirmed_other": "Couldn't confirm cleanup for {{count}} credentials on this device."
+    },
+    "team": {
+      "invite": {
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days"
+      }
     }
   },
   "sourceControl": {

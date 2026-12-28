@@ -12,9 +12,12 @@ import {
   type TeamRoleChoice,
   type TeamRoleChoices
 } from '../../../../../shared/team/team-role-permissions'
+import {
+  teamPermissionHint,
+  teamPermissionLabel
+} from '../../../../../shared/team/words/team-role-labels'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { readTeamRoles, setTeamRolePermission } from './team-client'
-import { teamPermissionHint, teamPermissionLabel } from './team-role-labels'
 
 type ChangeableRole = keyof TeamRoleChoices
 const ROLES: readonly ChangeableRole[] = ['admin', 'member']

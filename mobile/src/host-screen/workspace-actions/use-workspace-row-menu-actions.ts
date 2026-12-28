@@ -12,6 +12,7 @@ import {
   Smartphone
 } from 'lucide-react-native'
 import { DELEGATED_PHONE_SERVER_OFFER_RUNTIME_CAPABILITY } from '../../../../src/shared/remote-runtime/pairing/delegated-phone-server-offer-contract'
+import { useTeamProjectMenu } from '../../team/use-team-project-menu'
 import { useServerOwnPairingRequest } from './server-own-pairing'
 import { BRIDGE_MAX_ROUTE_HREF_CHARS } from '../../mobile-web-shell/bridge/protocol/bridge-caps'
 import { buildWorktreeNavigationActions } from '../../agent-history/worktree-navigation-actions'
@@ -53,10 +54,11 @@ export function useWorkspaceRowMenuActions(args: {
     menuOpen: row !== null
   })
   const ownPairingRequest = useServerOwnPairingRequest(row?.worktreeId ?? null)
+  const close = () => state.setActionTarget(null)
+  const teamProject = useTeamProjectMenu({ controller, row, server, close })
   if (!row) {
     return []
   }
-  const close = () => state.setActionTarget(null)
   const pinned = isWorktreePinned(row, state.pinnedIds)
   const muted = mutes?.[row.worktreeId] === true
   // A server row's writes go through the desktop; with that server unreachable they cannot land.
@@ -133,6 +135,7 @@ export function useWorkspaceRowMenuActions(args: {
     ...navigation
       .filter((action) => action.id !== 'handoffAgentSession')
       .map((action) => ({ ...action, group: 'open', navigates: true })),
+    ...teamProject,
     ...handOff.map((action) => ({ ...action, group: 'open' })),
     {
       id: 'toggleRead',

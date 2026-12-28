@@ -15,8 +15,8 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamUser } from '../../../../shared/team/team-records'
+import { teamRoleLabel } from '../../../../shared/team/words/team-role-labels'
 import { readTeamProjectPeople, setTeamProjectAccess } from '../settings/team/team-client'
-import { teamRoleLabel } from '../settings/team/TeamMemberRow'
 import { useAccessSwitches } from '../settings/team/use-access-switches'
 
 const SEARCH_FROM = 8
