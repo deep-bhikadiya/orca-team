@@ -51,6 +51,7 @@ export const TEAM_STORE_OPS = [
   'savePreview',
   'removePreview',
   'listPreviews',
+  'ensurePreviewCode',
   'ensureUserAccounts',
   'ensureProjectAccount',
   'listProjectAccounts',

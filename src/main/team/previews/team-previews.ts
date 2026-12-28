@@ -8,16 +8,26 @@ import { TeamAdminError } from '../admin/team-admin-service'
 import type { TeamDirectory } from '../authz/team-directory'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { StoredPreview } from '../store/team-store-previews'
-import type { TeamUser } from '../store/team-store-types'
-import { createPreviewId, type PreviewAddress } from './preview-address'
-import type { PreviewApps } from './preview-apps'
+import { createPreviewCode, previewIdOf, type PreviewAddress } from './preview-address'
+import { placeOf, type PreviewApps } from './preview-apps'
 import type { PreviewGate, PreviewViewer } from './preview-gate'
+import {
+  appOnPort,
+  isPreviewOf,
+  mayChange,
+  ownerOf,
+  type PreviewActor,
+  type StartOptions
+} from './preview-rules'
 
 /** The path on a preview's own address that takes a ticket. */
 export const PREVIEW_ENTER_PATH = '/.orca-preview/enter'
 
 type Deps = {
-  store: Pick<TeamStoreRemote, 'listPreviews' | 'savePreview' | 'removePreview' | 'appendAudit'>
+  store: Pick<
+    TeamStoreRemote,
+    'listPreviews' | 'savePreview' | 'removePreview' | 'ensurePreviewCode' | 'appendAudit'
+  >
   directory: Pick<
     TeamDirectory,
     'activeUserIdsFor' | 'principalForDevice' | 'user' | 'owner' | 'isLoaded'
@@ -27,12 +37,13 @@ type Deps = {
   isPaired: (deviceId: string) => boolean
   /** Null while the server has no address for previews. */
   address: PreviewAddress | null
-  apps: Pick<PreviewApps, 'list' | 'forget'>
+  apps: Pick<PreviewApps, 'list' | 'isRunning' | 'forget'>
   gate: Pick<PreviewGate, 'ticket'>
 }
 
 export class TeamPreviews {
   private readonly previews = new Map<string, StoredPreview>()
+  private readonly codes = new Map<string, string>()
   private loading: Promise<void> | null = null
   private lastChange: Promise<unknown> = Promise.resolve()
   private readonly listeners = new Set<() => void>()
@@ -109,61 +120,89 @@ export class TeamPreviews {
     )
   }
 
-  async list(actor: TeamUser, projectId: string): Promise<TeamPreviewList> {
+  async list(actor: PreviewActor, projectId: string): Promise<TeamPreviewList> {
     this.requireProject(actor, projectId)
     const { address, apps } = this.deps
     if (!address) {
       return { address: 'missing', apps: [], previews: [] }
     }
-    const [running] = await Promise.all([apps.list(projectId, actor.id), this.load()])
+    const [all] = await Promise.all([apps.list(projectId, ownerOf(actor)), this.load()])
+    const running = [...new Map(all.map((app) => [app.port, app])).values()]
+    const previews = [...this.previews.values()].filter(
+      (preview) => preview.projectId === projectId && this.live(preview.id)
+    )
     return {
       address: address.onlyHere ? 'this-computer' : 'web',
-      apps: running,
-      previews: [...this.previews.values()]
-        .filter((preview) => preview.projectId === projectId && this.live(preview.id))
-        .map((preview) => this.view(actor, preview))
+      apps: running.map((app) => ({
+        port: app.port,
+        startedBy: app.startedBy,
+        hasPreview: previews.some(
+          (preview) => preview.port === app.port && isPreviewOf(preview, app, actor)
+        )
+      })),
+      previews: await Promise.all(previews.map((preview) => this.view(actor, preview)))
     }
   }
 
+  /** Whether this one is still there, also while nobody may see it. Another app's at the same link is not. */
+  has({ id, createdAt }: Pick<StoredPreview, 'id' | 'createdAt'>): boolean {
+    return this.previews.get(id)?.createdAt === createdAt
+  }
+
+  /** Without an audience, a preview keeps its own and a new one is for people with the project. The link is always
+   *  the same for a port, so a preview of another app that ran there gives way, and its audience goes with it. */
   async start(
-    actor: TeamUser,
+    actor: PreviewActor,
     projectId: string,
     port: number,
-    audience: TeamPreviewAudience
+    audience?: TeamPreviewAudience,
+    { kept, gone, opensOnly = false }: StartOptions = {}
   ): Promise<TeamPreview> {
     this.requireProject(actor, projectId)
     this.requireAddress()
-    const running = await this.deps.apps.list(projectId, actor.id)
-    if (!running.some((app) => app.port === port)) {
-      throw new TeamAdminError(
-        'not_found',
-        `No app of yours or of this project's chats is running on port ${port}.`
-      )
-    }
+    const running = await this.deps.apps.list(projectId, ownerOf(actor))
+    const app = appOnPort(running, port, actor, kept)
     return this.inTurn(async () => {
-      const same = [...this.previews.values()].find(
-        (one) => one.projectId === projectId && one.port === port && one.createdBy === actor.id
-      )
-      if (same) {
-        return this.change(actor, same, audience)
+      const id = previewIdOf(await this.codeOf(projectId), port)
+      gone?.throwIfAborted()
+      const before = this.live(id)
+      if (before && isPreviewOf(before, app, actor)) {
+        const isTheirs = opensOnly && before.createdBy !== actor.id
+        return this.change(actor, before, (isTheirs ? null : audience) ?? before.audience)
+      }
+      // Two apps can hold one port, on different addresses of this computer.
+      const isSomeoneElses = before && !mayChange(actor, before)
+      if (isSomeoneElses && (await this.deps.apps.isRunning(placeOf(before)))) {
+        throw new TeamAdminError(
+          'forbidden',
+          `Port ${port} has a preview of someone else's app, which is still running. Use another port.`
+        )
       }
       const preview: StoredPreview = {
-        id: createPreviewId(),
+        id,
         projectId,
         port,
-        audience,
+        audience: audience ?? 'project',
         createdBy: actor.id,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        app: {
+          ofChats: app.startedBy === 'project',
+          folder: app.folders[0],
+          commandHash: app.commandHash
+        }
       }
       await this.deps.store.savePreview(preview)
-      this.previews.set(preview.id, preview)
+      this.previews.set(id, preview)
+      if (before) {
+        this.recheck()
+      }
       await this.audit(actor, 'preview.started', preview)
       return this.view(actor, preview)
     })
   }
 
   setAudience(
-    actor: TeamUser,
+    actor: PreviewActor,
     projectId: string,
     previewId: string,
     audience: TeamPreviewAudience
@@ -173,7 +212,7 @@ export class TeamPreviews {
     )
   }
 
-  stop(actor: TeamUser, projectId: string, previewId: string): Promise<void> {
+  stop(actor: PreviewActor, projectId: string, previewId: string): Promise<void> {
     return this.inTurn(async () => {
       const preview = this.requireOwn(actor, projectId, previewId)
       await this.deps.store.removePreview(previewId)
@@ -201,7 +240,7 @@ export class TeamPreviews {
   }
 
   private async change(
-    actor: TeamUser,
+    actor: PreviewActor,
     preview: StoredPreview,
     audience: TeamPreviewAudience
   ): Promise<TeamPreview> {
@@ -215,7 +254,7 @@ export class TeamPreviews {
     return this.view(actor, changed)
   }
 
-  private view(actor: TeamUser, preview: StoredPreview): TeamPreview {
+  private async view(actor: PreviewActor, preview: StoredPreview): Promise<TeamPreview> {
     const { id, port, audience, createdBy } = preview
     return {
       id,
@@ -224,7 +263,8 @@ export class TeamPreviews {
       url: this.requireAddress(id).url,
       startedBy:
         createdBy === actor.id ? null : (this.deps.directory.user(createdBy)?.displayName ?? ''),
-      canChange: mayChange(actor, preview)
+      canChange: mayChange(actor, preview),
+      isRunning: await this.deps.apps.isRunning(placeOf(preview))
     }
   }
 
@@ -236,7 +276,7 @@ export class TeamPreviews {
     return { url: address.urlOf(id) }
   }
 
-  private requireOwn(actor: TeamUser, projectId: string, previewId: string): StoredPreview {
+  private requireOwn(actor: PreviewActor, projectId: string, previewId: string): StoredPreview {
     this.requireProject(actor, projectId)
     const preview = this.live(previewId)
     if (preview?.projectId !== projectId) {
@@ -245,13 +285,21 @@ export class TeamPreviews {
     if (!mayChange(actor, preview)) {
       throw new TeamAdminError(
         'forbidden',
-        'Only whoever started this preview, the owner and admins can change it.'
+        'Only whoever started this app, the owner and admins can change its preview.'
       )
     }
     return preview
   }
 
-  private requireProject(actor: TeamUser, projectId: string): void {
+  private async codeOf(projectId: string): Promise<string> {
+    const code =
+      this.codes.get(projectId) ??
+      (await this.deps.store.ensurePreviewCode(projectId, createPreviewCode()))
+    this.codes.set(projectId, code)
+    return code
+  }
+
+  private requireProject(actor: PreviewActor, projectId: string): void {
     if (!this.hasProject(actor.id, projectId)) {
       throw new TeamAdminError('forbidden', 'You do not have access to that project.')
     }
@@ -282,7 +330,7 @@ export class TeamPreviews {
   }
 
   private async audit(
-    actor: TeamUser,
+    actor: PreviewActor,
     action: string,
     { projectId, port, audience }: StoredPreview
   ): Promise<void> {
@@ -295,6 +343,3 @@ export class TeamPreviews {
     })
   }
 }
-
-const mayChange = (actor: TeamUser, preview: StoredPreview): boolean =>
-  actor.role !== 'member' || actor.id === preview.createdBy

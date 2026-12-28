@@ -1,5 +1,6 @@
 // Orca Team: from a workspace on a team server to the previews of the project it belongs to.
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { isTeamMemberHost } from '@/runtime/team/team-admins-only'
 import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -22,6 +23,10 @@ export function requestWorkspacePreviews(
   requestTeamPreviews({ target, projectId, name, link })
 }
 
+/** On a server without a web address for previews, their own links look like localhost ones. */
+const isPreviewLink = (url: string): boolean =>
+  /^preview-[^.]+\.localhost$/.test(new URL(url).hostname)
+
 /**
  * Shows the previews for a localhost link of a team server's workspace. False where a forward of the port
  * does it, as for the owner and admins in the desktop app, and on any other server.
@@ -37,6 +42,10 @@ export async function previewServerLoopbackLink(
     : { kind: 'environment', environmentId }
   if (!worktreeId || (target.kind !== 'local' && !isTeamMemberHost(target))) {
     return false
+  }
+  if (isPreviewLink(url)) {
+    await openSystemHttpLink(url)
+    return true
   }
   const me = await readTeamMe(target).catch(() => null)
   if (!me?.previewsApps) {

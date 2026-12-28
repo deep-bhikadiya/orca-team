@@ -241,6 +241,9 @@ export class TeamStore {
   listPreviews() {
     return previews.listPreviews(this.db)
   }
+  ensurePreviewCode(projectId: string, fresh: string) {
+    return previews.ensurePreviewCode(this.db, projectId, fresh)
+  }
   ensureUserAccounts() {
     return ensureUserAccounts(this.db, this.clock())
   }

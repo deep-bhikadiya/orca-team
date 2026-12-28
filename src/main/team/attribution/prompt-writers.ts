@@ -159,13 +159,22 @@ export const PROMPT_WRITER_INSTRUCTIONS = [
 
 const AGENTS_TOLD: readonly string[] = ['claude', 'codex']
 
+let codexNotes = ''
+
+/** What the server's own setup tells every Codex. A chat's instructions take the place of those. */
+export function setCodexNotes(notes: string): void {
+  codexNotes = notes
+}
+
 /** `instructions` with the above, where the agent takes instructions without files or a restart. */
 export function withPromptWriterInstructions(
   agent: string,
   instructions: string | null
 ): string | null {
   return activeTeamDirectory() && AGENTS_TOLD.includes(agent)
-    ? [instructions, PROMPT_WRITER_INSTRUCTIONS].filter(Boolean).join('\n\n')
+    ? [instructions, PROMPT_WRITER_INSTRUCTIONS, agent === 'codex' && codexNotes]
+        .filter(Boolean)
+        .join('\n\n')
     : instructions
 }
 

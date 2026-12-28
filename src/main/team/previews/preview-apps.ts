@@ -4,48 +4,70 @@ import { connect, type Socket } from 'node:net'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import { isProjectAccount } from '../accounts/account-launch'
 import type { TeamAccounts } from '../accounts/team-accounts'
-import { foldersOfSockets, readListeners, type Listener } from './preview-listeners'
+import type { PreviewedApp, StoredPreview } from '../store/team-store-previews'
+import { holdersOfSockets, readListeners, type Holders, type Listener } from './preview-listeners'
 
 const DIAL_MS = 5_000
 const REFUSED_MS = 2_000
 /** Whoever reaches one of these can run commands as the account. */
 const DEBUGGER_PORTS = new Set([9222, 9229, 9230])
+const NOBODY: Holders = { folders: [], commandHash: null }
 
-export type AppPlace = { projectId: string; port: number; userId: string }
-export type RunningApp = { port: number; startedBy: 'you' | 'project' }
+export type AppPlace = {
+  projectId: string
+  port: number
+  /** Null for a chat, which has no apps but the project's. */
+  userId: string | null
+  /** Null takes any app of that person or of the project's chats. */
+  app: PreviewedApp | null
+}
+export const placeOf = ({ projectId, port, createdBy, app }: StoredPreview): AppPlace => ({
+  projectId,
+  port,
+  userId: createdBy,
+  app
+})
+export type RunningApp = Holders & { port: number; startedBy: 'you' | 'project'; account: number }
 
 type Deps = {
   accounts: Pick<TeamAccounts, 'accountOf' | 'projectOfAccount' | 'openFolders'>
   listeners?: typeof readListeners
-  folders?: typeof foldersOfSockets
+  holders?: typeof holdersOfSockets
 }
 
 export class PreviewApps {
+  private readonly holders = new Map<string, Promise<Holders>>()
   /** By project and socket: whether that program of a person's works in that project. */
   private readonly inProject = new Map<string, Promise<boolean>>()
 
   constructor(private readonly deps: Deps) {}
 
-  async list(projectId: string, userId: string): Promise<RunningApp[]> {
-    const listeners = await this.listeners()
-    const theirs = await Promise.all(
-      listeners.map((listener) => this.belongs(listener, projectId, userId))
+  /** All of them, also where two hold one port on different addresses of this computer. */
+  async list(projectId: string, userId: string | null): Promise<RunningApp[]> {
+    const found = await Promise.all(
+      (await this.listeners()).map(async (listener): Promise<RunningApp | null> => {
+        const { port, uid } = listener
+        const isTheirs = await this.belongs(listener, { projectId, userId, app: null })
+        const holders = isTheirs ? await this.holdersOf(listener) : NOBODY
+        return holders.folders.length === 0
+          ? null
+          : { ...holders, port, startedBy: isProjectAccount(uid) ? 'project' : 'you', account: uid }
+      })
     )
-    const apps = new Map(
-      listeners
-        .filter((_, at) => theirs[at])
-        .map(({ port, uid }) => [port, isProjectAccount(uid) ? 'project' : 'you'] as const)
-    )
-    return [...apps]
-      .map(([port, startedBy]) => ({ port, startedBy }))
-      .toSorted((one, other) => one.port - other.port)
+    return found.filter((app) => app !== null).toSorted((one, other) => one.port - other.port)
+  }
+
+  async isRunning(place: AppPlace): Promise<boolean> {
+    const all = await this.listeners(place.port)
+    return (await Promise.all(all.map((one) => this.belongs(one, place)))).includes(true)
   }
 
   /** A connection to the app, or null when it isn't running. */
-  async connect({ projectId, port, userId }: AppPlace): Promise<Socket | null> {
+  async connect(place: AppPlace): Promise<Socket | null> {
+    const { port } = place
     const all = await this.listeners(port)
     for (const listener of all) {
-      if (!(await this.belongs(listener, projectId, userId))) {
+      if (!(await this.belongs(listener, place))) {
         continue
       }
       const direct = await dial(listener.host, port)
@@ -64,6 +86,7 @@ export class PreviewApps {
 
   /** Projects, their folders or their people changed. */
   forget(): void {
+    this.holders.clear()
     this.inProject.clear()
   }
 
@@ -74,45 +97,76 @@ export class PreviewApps {
     )
   }
 
-  private async belongs(listener: Listener, projectId: string, userId: string): Promise<boolean> {
+  private async belongs(
+    listener: Listener,
+    { projectId, userId, app }: Omit<AppPlace, 'port'>
+  ): Promise<boolean> {
     const { accounts } = this.deps
-    if (isProjectAccount(listener.uid)) {
-      return accounts.projectOfAccount(listener.uid) === projectId
+    const ofChats = isProjectAccount(listener.uid)
+    const isTheirs = ofChats
+      ? accounts.projectOfAccount(listener.uid) === projectId
+      : userId !== null &&
+        listener.uid === accounts.accountOf(userId) &&
+        (await this.worksIn(listener, projectId))
+    if (!isTheirs || app === null) {
+      return isTheirs
     }
-    return listener.uid === accounts.accountOf(userId) && (await this.worksIn(listener, projectId))
+    return app.ofChats === ofChats && isRunBy(app, await this.holdersOf(listener))
   }
 
-  private worksIn({ uid, inode }: Listener, projectId: string): Promise<boolean> {
-    const key = `${uid} ${inode} ${projectId}`
-    const known = this.inProject.get(key)
-    if (known) {
-      return known
+  private holdersOf({ uid, inode }: Listener): Promise<Holders> {
+    const look = async (): Promise<Holders> => {
+      const holders = await (this.deps.holders ?? holdersOfSockets)(uid, [inode])
+      return holders.get(inode) ?? NOBODY
     }
-    const found = this.look(uid, inode, projectId).catch((error: unknown) => {
-      console.warn('[team] could not check whose app a preview shows:', error)
-      return false
-    })
-    this.inProject.set(key, found)
-    void found.then((works) => {
-      if (!works) {
-        const again = (): boolean => this.inProject.get(key) === found && this.inProject.delete(key)
-        setTimeout(again, REFUSED_MS).unref()
-      }
-    })
-    return found
+    const isKnown = ({ folders }: Holders): boolean => folders.length > 0
+    return remember(this.holders, `${uid} ${inode}`, look, isKnown, NOBODY)
   }
 
-  private async look(uid: number, inode: number, projectId: string): Promise<boolean> {
-    const [open, holders] = await Promise.all([
-      this.deps.accounts.openFolders(projectId),
-      (this.deps.folders ?? foldersOfSockets)(uid, [inode])
-    ])
-    const at = holders.get(inode) ?? []
-    return (
-      at.length > 0 &&
-      at.every((folder) => open.some((project) => isPathInsideOrEqual(project, folder)))
-    )
+  private worksIn(listener: Listener, projectId: string): Promise<boolean> {
+    const look = async (): Promise<boolean> => {
+      const [open, { folders: at }] = await Promise.all([
+        this.deps.accounts.openFolders(projectId),
+        this.holdersOf(listener)
+      ])
+      return (
+        at.length > 0 &&
+        at.every((folder) => open.some((project) => isPathInsideOrEqual(project, folder)))
+      )
+    }
+    const key = `${listener.uid} ${listener.inode} ${projectId}`
+    return remember(this.inProject, key, look, (works) => works, false)
   }
+}
+
+/** Whether these programs are the app: in its folder, and the same command if the server runs it. */
+export const isRunBy = (app: PreviewedApp, { folders, commandHash }: Holders): boolean =>
+  folders.includes(app.folder) && app.commandHash === commandHash
+
+/** Looks once, and again a little later where the answer was no or could not be had. */
+function remember<T>(
+  known: Map<string, Promise<T>>,
+  key: string,
+  look: () => Promise<T>,
+  isYes: (found: T) => boolean,
+  otherwise: T
+): Promise<T> {
+  const before = known.get(key)
+  if (before) {
+    return before
+  }
+  const found = look().catch((error: unknown) => {
+    console.warn('[team] could not check whose app a preview shows:', error)
+    return otherwise
+  })
+  known.set(key, found)
+  void found.then((answer) => {
+    if (!isYes(answer)) {
+      const again = (): boolean => known.get(key) === found && known.delete(key)
+      setTimeout(again, REFUSED_MS).unref()
+    }
+  })
+  return found
 }
 
 const isSame = (one: Listener, other: Listener): boolean =>

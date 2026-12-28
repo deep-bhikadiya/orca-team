@@ -64,12 +64,25 @@ describe('TeamStore', () => {
       displayName: 'O',
       role: 'owner'
     })
-    const shop = { projectId: 'shop', port: 3000, createdBy, createdAt: 5 }
+    const app = { ofChats: true, folder: '/work/shop', commandHash: null }
+    const shop = { projectId: 'shop', port: 3000, createdBy, createdAt: 5, app }
     store.savePreview({ ...shop, id: 'p-a', audience: 'everyone' })
     store.savePreview({ ...shop, id: 'p-b', audience: 'project' })
     store.savePreview({ ...shop, id: 'p-a', audience: 'project' })
     store.removePreview('p-b')
-    expect(open(file).listPreviews()).toEqual([{ ...shop, id: 'p-a', audience: 'project' }])
+    store.savePreview({ ...shop, id: 'p-old', createdAt: 6, audience: 'project', app: null })
+    expect(open(file).listPreviews()).toEqual([
+      { ...shop, id: 'p-a', audience: 'project' },
+      { ...shop, id: 'p-old', createdAt: 6, audience: 'project', app: null }
+    ])
+  })
+
+  it('never changes the code in the links of a project', () => {
+    const file = join(tempDir(), 'team.db')
+    expect(open(file).ensurePreviewCode('shop', 'aaa')).toBe('aaa')
+    const later = open(file)
+    expect(later.ensurePreviewCode('shop', 'bbb')).toBe('aaa')
+    expect(later.ensurePreviewCode('bank', 'bbb')).toBe('bbb')
   })
 
   it("keeps each chat's last writer, also when that is nobody", () => {

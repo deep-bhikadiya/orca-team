@@ -47,7 +47,7 @@ export const TEAM_PREVIEW_METHODS = [
     handler: async ({ projectId, port, audience }, ctx) =>
       withActor(ctx, (team, actor) => {
         deviceOf(team, ctx.callerScope)
-        return previewsOf(team).start(actor, projectId, port, audience)
+        return previewsOf(team).start(actor, projectId, port, audience, { opensOnly: true })
       })
   }),
   defineMethod({

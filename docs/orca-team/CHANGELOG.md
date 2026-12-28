@@ -1,5 +1,18 @@
 # Orca Team changelog
 
+## v0.1.16
+
+- New, with separate accounts on: ask Claude or Codex for a preview or a link, in a chat or a terminal, and it starts
+  the app if needed and answers with a link that works. Before, it gave a `localhost` address or a link to another
+  site. Only people with the project can open the link, unless you ask for one for everyone. In a terminal you can use
+  the same command, `orca-preview`: [previews.md](previews.md#asking-an-agent-for-a-link).
+- Preview links no longer change. Each project has one code for good, with the app's port after it, such as
+  `https://preview-k3x7m2qd5h-3000.example.net`, so several apps of a project can be open at once. A link shows only
+  the app it was opened for, and a preview that was stopped opens again for people with the project only. Older links
+  keep working until their preview is stopped. Update desktop apps too: older ones don't offer to open a preview of
+  another app on a port that you previewed before.
+- Everyone with the project can change or stop the preview of an app that one of its chats started.
+
 ## v0.1.15
 
 - New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who

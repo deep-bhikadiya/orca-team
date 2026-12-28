@@ -51,7 +51,10 @@ export function TeamPreviewsDialog({
 
   const pathOf = (port: number): string => (link?.port === port ? link.path : '/')
   const mine = shown?.previews.filter((preview) => preview.startedBy === null) ?? []
-  const startable = shown?.apps.filter(({ port }) => !mine.some((one) => one.port === port)) ?? []
+  const startable =
+    shown?.apps.filter(
+      ({ port, hasPreview }) => !(hasPreview ?? mine.some((one) => one.port === port))
+    ) ?? []
   const isLinkGone =
     shown && link && ![...shown.apps, ...shown.previews].some(({ port }) => port === link.port)
   return (
@@ -123,7 +126,9 @@ export function TeamPreviewsDialog({
                 key={preview.id}
                 preview={preview}
                 isRunning={
-                  preview.startedBy !== null || shown.apps.some(({ port }) => port === preview.port)
+                  preview.isRunning ??
+                  (preview.startedBy !== null ||
+                    shown.apps.some(({ port }) => port === preview.port))
                 }
                 busy={busy}
                 onOpen={() => void run(openTeamPreview(target, preview.id, pathOf(preview.port)))}

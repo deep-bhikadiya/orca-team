@@ -12,12 +12,14 @@ export type TeamPreview = {
   /** Null for one the person asking started. */
   startedBy: string | null
   canChange: boolean
+  /** Whether its own app answers, not another one on the same port. Servers before v0.1.16 don't say. */
+  isRunning?: boolean
 }
 
 /** A project's previews, and the running apps the person asking may start one of. */
 export type TeamPreviews = {
   /** `this-computer`: links open only on the computer the server runs on. `missing`: previews are off. */
   address: 'web' | 'this-computer' | 'missing'
-  apps: { port: number; startedBy: 'you' | 'project' }[]
+  apps: { port: number; startedBy: 'you' | 'project'; hasPreview?: boolean }[]
   previews: TeamPreview[]
 }

@@ -10,20 +10,43 @@ export type StoredPreview = {
   audience: TeamPreviewAudience
   createdBy: string
   createdAt: number
+  /** Null for a preview from before links were fixed. */
+  app: PreviewedApp | null
+}
+
+/** What tells an app from others that may run on its port later. */
+export type PreviewedApp = {
+  /** Started by the project's chats, else by `createdBy`. */
+  ofChats: boolean
+  folder: string
+  /** Only for one that the server runs. */
+  commandHash: string | null
+}
+
+/** The project's own part of its links. Never another one later, and never another project's. */
+export function ensurePreviewCode(db: SyncDatabase, projectId: string, fresh: string): string {
+  db.prepare(
+    'INSERT INTO preview_codes (project_id, code, created_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO NOTHING'
+  ).run(projectId, fresh, Date.now())
+  const row = db.prepare('SELECT code FROM preview_codes WHERE project_id = ?').get(projectId)
+  return String(row?.code)
 }
 
 export function savePreview(db: SyncDatabase, preview: StoredPreview): void {
   db.prepare(
-    `INSERT INTO previews (id, project_id, port, audience, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET audience = excluded.audience`
+    `INSERT OR REPLACE INTO previews
+       (id, project_id, port, audience, created_by, created_at, of_chats, folder, command_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     preview.id,
     preview.projectId,
     preview.port,
     preview.audience,
     preview.createdBy,
-    preview.createdAt
+    preview.createdAt,
+    preview.app && Number(preview.app.ofChats),
+    preview.app?.folder ?? null,
+    preview.app?.commandHash ?? null
   )
 }
 
@@ -42,6 +65,14 @@ export function listPreviews(db: SyncDatabase): StoredPreview[] {
       // Anything a newer server may have added is the narrower one here.
       audience: row.audience === 'everyone' ? 'everyone' : 'project',
       createdBy: String(row.created_by),
-      createdAt: Number(row.created_at)
+      createdAt: Number(row.created_at),
+      app:
+        typeof row.folder === 'string'
+          ? {
+              ofChats: row.of_chats === 1,
+              folder: row.folder,
+              commandHash: typeof row.command_hash === 'string' ? row.command_hash : null
+            }
+          : null
     }))
 }

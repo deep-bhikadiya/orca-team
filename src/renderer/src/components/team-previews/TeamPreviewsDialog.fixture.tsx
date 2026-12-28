@@ -29,15 +29,15 @@ const urlOf = (id: string): string => `https://preview-${id}.example.net`
 export const start = shows({
   address: 'web',
   apps: [
-    { port: 3000, startedBy: 'you' },
-    { port: 5173, startedBy: 'project' }
+    { port: 3000, startedBy: 'you', hasPreview: false },
+    { port: 5173, startedBy: 'project', hasPreview: false }
   ],
   previews: []
 })
 
 export const started = shows({
   address: 'this-computer',
-  apps: [{ port: 3000, startedBy: 'you' }],
+  apps: [{ port: 3000, startedBy: 'you', hasPreview: true }],
   previews: [
     {
       id: 'preview-mine',
@@ -45,7 +45,8 @@ export const started = shows({
       audience: 'project',
       url: urlOf('mine'),
       startedBy: null,
-      canChange: true
+      canChange: true,
+      isRunning: true
     },
     {
       id: 'preview-stopped',
@@ -53,7 +54,8 @@ export const started = shows({
       audience: 'everyone',
       url: urlOf('stopped'),
       startedBy: null,
-      canChange: true
+      canChange: true,
+      isRunning: false
     },
     {
       id: 'preview-sam',
@@ -61,7 +63,8 @@ export const started = shows({
       audience: 'project',
       url: urlOf('sam'),
       startedBy: 'Sam',
-      canChange: false
+      canChange: false,
+      isRunning: true
     }
   ]
 })

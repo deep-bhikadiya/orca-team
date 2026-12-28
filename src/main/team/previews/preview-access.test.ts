@@ -36,10 +36,13 @@ let orcaPort: number
 let appPort: number
 let listeners: Listener[]
 let folderOf: Record<number, string>
+/** Of apps that the server itself runs. */
+let commandOf: Record<number, string>
 let seen: IncomingHttpHeaders[]
 let signedOut: string[]
 let uncounted: Socket[]
 let restart: () => void
+let saved: Map<string, StoredPreview>
 let servers: RawServer[]
 const sockets: WebSocket[] = []
 
@@ -95,7 +98,8 @@ beforeEach(async () => {
   })
   appPort = await listen(app)
   listeners = [{ host: '127.0.0.1', port: appPort, uid: ACCOUNTS.mia, inode: 7 }]
-  folderOf = { 7: '/work/shop/web' }
+  folderOf = { 7: '/work/shop/web', 8: '/work/bank', 9: '/work/shop' }
+  commandOf = {}
 
   const orca = createServer(withTeamHttpRoutes((_, answer) => answer.end("Orca's own page")))
   const address = previewAddress(undefined, 'http://127.0.0.1:6768')
@@ -110,15 +114,24 @@ beforeEach(async () => {
       openFolders: async (project) => FOLDERS[project] ?? []
     },
     listeners: async () => listeners,
-    folders: async (_, inodes) => new Map(inodes.map((inode) => [inode, [folderOf[inode]]]))
+    holders: async (_, inodes) =>
+      new Map(
+        inodes.map((inode) => [
+          inode,
+          { folders: [folderOf[inode]], commandHash: commandOf[inode] ?? null }
+        ])
+      )
   })
-  const saved = new Map<string, StoredPreview>()
+  saved = new Map()
+  const codes = new Map<string, string>()
   restart = () => {
     previews = new TeamPreviews({
       store: {
         listPreviews: async () => [...saved.values()],
         savePreview: async (preview) => void saved.set(preview.id, preview),
         removePreview: async (id) => void saved.delete(id),
+        ensurePreviewCode: async (project, fresh) =>
+          codes.get(project) ?? codes.set(project, fresh).get(project) ?? '',
         appendAudit: async () => 0
       },
       directory: {
@@ -568,4 +581,127 @@ it('takes only an address that leaves room for a name of its own', () => {
   for (const wrong of ['https://example.com', 'https://a.*.com/x', '*.example.com', 'https://*']) {
     expect(() => previewAddress(wrong, 'https://team.example.com'), wrong).toThrow('must look like')
   }
+})
+
+it('gives a port of a project the same link for good, and nobody can guess it', async () => {
+  const start = (audience?: 'everyone') => previews.start(actor('mia'), 'shop', appPort, audience)
+  const { id, url } = await start('everyone')
+  expect(id).toMatch(new RegExp(`^preview-[a-z2-7]{10}-${appPort}$`))
+  expect((await start()).audience).toBe('everyone')
+
+  await previews.stop(actor('mia'), 'shop', id)
+  restart()
+  expect((await visit(url)).status).toBe(404)
+  // Stopped, so it is not for everyone any more.
+  expect(await start()).toMatchObject({ id, url, audience: 'project' })
+
+  const other = await listen(createServer((_, answer) => answer.end('the admin page')))
+  listeners.push({ host: '127.0.0.1', port: other, uid: SHOP_CHATS, inode: 8 })
+  folderOf[8] = '/work/shop/admin'
+  const admin = await previews.start(actor('mia'), 'shop', other, 'everyone')
+  expect(admin.id).toBe(id.replace(/\d+$/, String(other)))
+  expect((await visit(admin.url)).text).toBe('the admin page')
+
+  listeners.push({ host: '127.0.0.1', port: appPort, uid: BANK_CHATS, inode: 10 })
+  folderOf[10] = '/work/bank'
+  const bank = await previews.start(actor('ben'), 'bank', appPort)
+  expect(bank.id.slice(0, 18)).not.toBe(id.slice(0, 18))
+})
+
+it('never shows another app at a link, or to those the one before it was for', async () => {
+  signIn({ mia: ['shop'], ben: ['shop'] })
+  const { id, url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  const { socket } = await connect(hostOf(url), { origin: url })
+  const takes = (uid: number, inode: number, folder: string): void => {
+    listeners = [{ host: '127.0.0.1', port: appPort, uid, inode }]
+    folderOf[inode] = folder
+  }
+
+  // Her app again, then others: in another worktree, a chat's in the same folder, and a teammate's.
+  takes(ACCOUNTS.mia, 20, '/work/shop/web')
+  expect((await visit(url)).status).toBe(200)
+  for (const [uid, inode, folder] of [
+    [ACCOUNTS.mia, 21, '/work/shop/other'],
+    [SHOP_CHATS, 22, '/work/shop/web'],
+    [ACCOUNTS.ben, 23, '/work/shop/web']
+  ] as const) {
+    takes(uid, inode, folder)
+    expect((await visit(url)).status, String(inode)).toBe(503)
+  }
+  expect((await previews.list(actor('ben'), 'shop')).apps).toMatchObject([{ hasPreview: false }])
+
+  // While hers runs too, on another address of the computer, the link stays hers.
+  listeners.push({ host: '::1', port: appPort, uid: ACCOUNTS.mia, inode: 20 })
+  await expect(previews.start(actor('ben'), 'shop', appPort)).rejects.toThrow('still running')
+  listeners.pop()
+
+  // Ben opens his own there. Whoever came for hers doesn't get it.
+  const ended = closed(socket)
+  const bens = await previews.start(actor('ben'), 'shop', appPort)
+  expect(bens).toMatchObject({ id, audience: 'project', startedBy: null })
+  expect(await ended).toBe(true)
+  expect((await visit(url)).status).toBe(302)
+  await expect(previews.setAudience(actor('mia'), 'shop', id, 'everyone')).rejects.toThrow(
+    'Only whoever started this app'
+  )
+})
+
+it("lets everyone in the project change the preview of a chat's app", async () => {
+  signIn({ mia: ['shop'], ben: ['shop'] })
+  listeners = [{ host: '127.0.0.1', port: appPort, uid: SHOP_CHATS, inode: 9 }]
+  const { id } = await previews.start(actor('mia'), 'shop', appPort)
+  await previews.setAudience(actor('ben'), 'shop', id, 'everyone')
+  // What a window opens leaves someone else's choice as it is: it may not have shown it yet.
+  const opened = await previews.start(actor('ben'), 'shop', appPort, 'project', { opensOnly: true })
+  expect(opened.audience).toBe('everyone')
+  await previews.stop(actor('ben'), 'shop', id)
+})
+
+it('never shows another command of the server at a link, not even until it has one', async () => {
+  const runs = (inode: number, command: string): void => {
+    listeners = [{ host: '127.0.0.1', port: appPort, uid: SHOP_CHATS, inode }]
+    folderOf[inode] = '/work/shop'
+    commandOf[inode] = command
+  }
+  runs(30, 'dev')
+  // Nobody gets the link of a command that was cancelled, so nobody would end it either.
+  const gone = AbortSignal.abort(new Error('cancelled'))
+  const cancelled = previews.start(actor('mia'), 'shop', appPort, 'everyone', { gone })
+  await expect(cancelled).rejects.toThrow('cancelled')
+  expect((await previews.list(actor('mia'), 'shop')).previews).toEqual([])
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  runs(31, 'dev')
+  expect((await visit(url)).status).toBe(200)
+  runs(32, 'admin')
+  expect((await visit(url)).status).toBe(503)
+  expect((await previews.start(actor('mia'), 'shop', appPort)).audience).toBe('project')
+  expect((await visit(url)).status).toBe(302)
+})
+
+it('gives an agent in a chat only what chats started, whoever it writes for', async () => {
+  signIn({ mia: ['shop'], ben: ['shop'] })
+  const own = await previews.start(actor('mia'), 'shop', appPort)
+  for (const role of ['member', 'owner'] as const) {
+    const chat = { id: 'mia', role, isChat: true }
+    expect((await previews.list(chat, 'shop')).apps).toEqual([])
+    await expect(previews.start(chat, 'shop', appPort, 'everyone')).rejects.toThrow('chats started')
+    await expect(previews.stop(chat, 'shop', own.id)).rejects.toThrow('Only whoever started')
+    await expect(previews.setAudience(chat, 'shop', own.id, 'everyone')).rejects.toThrow('Only')
+  }
+  // Beside it, on another address of the computer, runs what the server started for the chat.
+  listeners.unshift({ host: '::1', port: appPort, uid: SHOP_CHATS, inode: 9 })
+  commandOf[9] = 'dev'
+  await previews.stop(actor('mia'), 'shop', own.id)
+  const kept = { account: SHOP_CHATS, commandHash: 'dev' }
+  await previews.start(actor('mia'), 'shop', appPort, undefined, { kept })
+  expect([...saved.values()]).toMatchObject([{ app: { ofChats: true, commandHash: 'dev' } }])
+})
+
+it('keeps the links from before they were fixed', async () => {
+  const old = { projectId: 'shop', port: appPort, createdBy: 'mia', createdAt: 1, app: null }
+  saved.set('preview-old', { ...old, id: 'preview-old', audience: 'everyone' })
+  restart()
+  expect((await visit('http://preview-old.localhost:6768/')).status).toBe(200)
+  const now = await previews.start(actor('mia'), 'shop', appPort)
+  expect([now.id === 'preview-old', now.audience]).toEqual([false, 'project'])
 })

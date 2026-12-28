@@ -33,7 +33,7 @@ export class TeamAccounts {
   /** Of every project that ever got one. */
   private readonly savedProjectUids = new Map<string, number>()
   private readonly preparingProjects = new Map<string, Promise<number>>()
-  private readonly folders: TeamProjectFolders
+  readonly folders: TeamProjectFolders
   private readonly kept: KeptFolders
   private readonly endedAccess: EndedAccess
   private readonly people: ProjectPeople

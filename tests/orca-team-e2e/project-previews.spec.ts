@@ -15,13 +15,15 @@ import {
 import { openTerminal, runInTerminal } from './people-and-server/team-terminal'
 import { secretOf, startTeamServer, type TeamServer } from './people-and-server/team-server'
 
-type Preview = { id: string; url: string; port: number; audience: string }
+type Preview = { id: string; url: string; port: number; audience: string; isRunning: boolean }
 type Previews = { apps: { port: number; startedBy: string }[]; previews: Preview[] }
 
 // New ones each time: what people start here runs on after the test.
 const MIAS_PORT = 20_000 + Math.floor(Math.random() * 10_000)
 const BENS_PORT = MIAS_PORT + 1
 const CHATS_PORT = MIAS_PORT + 2
+const AGENTS_PORT = MIAS_PORT + 3
+const TERMINALS_PORT = MIAS_PORT + 4
 /** Serves the project's folder, so that a page of it shows the project's secret. */
 const serve = (port: number): string =>
   `nohup setsid python3 -m http.server ${port} --bind 127.0.0.1 >/dev/null 2>&1 </dev/null & sleep 1`
@@ -150,6 +152,62 @@ test.describe('@accounts', () => {
       await expect(bensPage.getByText(secretOf(alpha.name))).toHaveCount(0, { timeout: 2000 })
     }).toPass({ timeout: 30_000 })
     await Promise.all([miasBrowser, bensBrowser, samsBrowser].map((context) => context.close()))
+  })
+
+  test('an agent starts an app and gives its link, which stays the same', async () => {
+    const app = (port: number): string => `python3 -m http.server ${port} --bind 127.0.0.1`
+    const previewOf = async (port: number): Promise<Preview | undefined> =>
+      (await listed(mia, alpha)).previews.find((preview) => preview.port === port)
+    const chat = await startChat(mia, alpha)
+    const link = new RegExp(
+      `^DONE [^]*(http://preview-[a-z2-7]{10}-${AGENTS_PORT}\\.localhost:\\d+)`
+    )
+    const said = await say(mia, chat, `RUN: orca-preview -- ${app(AGENTS_PORT)}`, link)
+    const url = said.map((text) => link.exec(text)?.[1]).find(Boolean) ?? ''
+    expect(await previewOf(AGENTS_PORT)).toMatchObject({
+      url,
+      audience: 'project',
+      isRunning: true
+    })
+    expect((await visit(url, '/notes.txt')).status).toBe(401)
+    await say(
+      mia,
+      chat,
+      `RUN: orca-preview --everyone ${AGENTS_PORT}`,
+      /^DONE [^]*without a sign-in/
+    )
+    expect((await visit(url, '/notes.txt')).body).toContain(secretOf(alpha.name))
+
+    // The app ends with its preview. Opened again, only the link is as before.
+    await say(mia, chat, `RUN: orca-preview stop ${AGENTS_PORT}; echo over`, /^DONE [^]*over/)
+    await expect.poll(() => portsOf(mia, alpha)).not.toContain(AGENTS_PORT)
+    await say(
+      mia,
+      chat,
+      `RUN: orca-preview -- ${app(AGENTS_PORT)}; echo again`,
+      /^DONE Preview link[^]*again/
+    )
+    expect(await previewOf(AGENTS_PORT)).toMatchObject({ url, audience: 'project' })
+
+    // In a terminal it is her own app, and another one of the project beside it.
+    const terminal = await openTerminal(mia, alpha)
+    await runInTerminal(mia, terminal, `orca-preview -- ${app(TERMINALS_PORT)}`)
+    const own = await previewOf(TERMINALS_PORT)
+    expect(own?.url).toBe(url.replace(String(AGENTS_PORT), String(TERMINALS_PORT)))
+    expect(await portsOf(mia, alpha)).toEqual(expect.arrayContaining([AGENTS_PORT, TERMINALS_PORT]))
+    // The agent writes for her, but every chat of the project could say so.
+    await say(
+      mia,
+      chat,
+      `RUN: orca-preview --everyone ${TERMINALS_PORT} 2>&1; orca-preview stop ${TERMINALS_PORT} 2>&1; echo tried`,
+      /^DONE No app that this project's chats started[^]*Only whoever started[^]*tried/
+    )
+    expect(await previewOf(TERMINALS_PORT)).toMatchObject({ audience: 'project', isRunning: true })
+    for (const port of [AGENTS_PORT, TERMINALS_PORT]) {
+      const previewId = (await previewOf(port))?.id
+      await mia.call('team.previews.stop', { projectId: alpha.id, previewId })
+    }
+    await expect.poll(() => portsOf(mia, alpha)).not.toContain(TERMINALS_PORT)
   })
 
   test('without a sign-in it opens only for "Everyone", and not after its end', async () => {

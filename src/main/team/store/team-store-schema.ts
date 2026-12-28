@@ -216,6 +216,19 @@ const TEAM_STORE_V9 = `
   );
 `
 
+/** A code in every link of a project's previews, for good. A preview also says whose app it shows and where that
+ *  ran; the ones from before don't. */
+const TEAM_STORE_V10 = `
+  CREATE TABLE preview_codes (
+    project_id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+  );
+  ALTER TABLE previews ADD COLUMN of_chats INTEGER;
+  ALTER TABLE previews ADD COLUMN folder TEXT;
+  ALTER TABLE previews ADD COLUMN command_hash TEXT;
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
@@ -225,5 +238,6 @@ export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: false, sql: TEAM_STORE_V6, apply: (db) => db.exec(TEAM_STORE_V6) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V9, apply: (db) => db.exec(TEAM_STORE_V9) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V9, apply: (db) => db.exec(TEAM_STORE_V9) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V10, apply: (db) => db.exec(TEAM_STORE_V10) }
 ]

@@ -34,7 +34,10 @@ export function sendTeamJson(response: ServerResponse, status: number, body: unk
   response.end(text)
 }
 
-export function readTeamJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+export function readTeamJsonBody(
+  request: IncomingMessage,
+  maxBytes = MAX_BODY_BYTES
+): Promise<Record<string, unknown>> {
   const type = request.headers['content-type'] ?? ''
   if (!type.toLowerCase().startsWith('application/json')) {
     return Promise.reject(new TeamHttpError(415, 'invalid_request', 'Send JSON.'))
@@ -44,7 +47,7 @@ export function readTeamJsonBody(request: IncomingMessage): Promise<Record<strin
     let size = 0
     request.on('data', (chunk: Buffer) => {
       size += chunk.length
-      if (size > MAX_BODY_BYTES) {
+      if (size > maxBytes) {
         reject(new TeamHttpError(413, 'invalid_request', 'Request too large.'))
         request.destroy()
         return
