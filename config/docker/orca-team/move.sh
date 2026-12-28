@@ -201,12 +201,25 @@ unpack() {
   case "$port" in *[!0-9]*) fail 'The port must be a number.' ;; esac
 
   look_at_setup
-  local volume here
+  local volume here there suffix='' name
   for volume in home data workspaces; do
     ! has_volume "$volume" || fail "This computer already has a server's data (volume ${PROJECT}_$volume). It was left alone."
   done
   here="$(docker info --format '{{.Architecture}}' | sed -e 's/aarch64/arm64/' -e 's/x86_64/amd64/')"
-  [ "$here" = "$(setting processor "$NOTE")" ] || fail "The server was made for $(setting processor "$NOTE") processors, and this computer has $here."
+  there="$(setting processor "$NOTE")"
+  case "$here" in
+    arm64) ;;
+    amd64) suffix=_X64 ;;
+    *) fail "There is no server for this computer's processor ($here)." ;;
+  esac
+  # The .env of a server that was updated from an older release can lack the lines for x64.
+  for name in ORCA_TEAM_SERVER_URL$suffix ORCA_TEAM_SERVER_SHA256$suffix; do
+    [ -z "$(setting "$name" .env)" ] || continue
+    [ "$(setting ORCA_TEAM_VERSION .env)" = "$(setting ORCA_TEAM_VERSION .env.example)" ] &&
+      [ -n "$(setting "$name" .env.example)" ] ||
+      fail "This version of the server has nothing for this computer's processor ($here). Update the old server first."
+    change_setting "$name" "$(setting "$name" .env.example)"
+  done
 
   echo 'Checking the file.'
   gzip -t "$file" || fail 'The file is damaged or not complete. Copy it again. Nothing was changed.'
@@ -239,6 +252,12 @@ docker compose up -d --wait in $HERE"
   echo
   echo "The server runs on this computer now, with everything that was packed:"
   show_contents "$NOTE"
+  [ "$here" = "$there" ] || cat <<EOF
+
+This computer has another type of processor ($here, not $there). Programs that people installed themselves
+have to be installed again, also node_modules with compiled parts and Python environments. How:
+https://github.com/deep-bhikadiya/orca-team/blob/main/docs/orca-team/move.md#another-type-of-processor
+EOF
   cat <<EOF
 
 Next:

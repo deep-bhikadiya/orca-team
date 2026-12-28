@@ -7,6 +7,7 @@
 - New: `./move.sh pack` saves a Docker server with everything in it in one file, and `./move.sh unpack` sets it up from
   that file on another computer: people, projects, chats, terminals, sign-ins and settings. The old server then stays
   off, so that two copies never run side by side: [move.md](move.md).
+- New: the Docker server also runs on computers with an Intel or AMD processor. The same bundle works on both types.
 
 ## v0.1.15
 

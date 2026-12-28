@@ -61,15 +61,23 @@ jobs:
           retention-days: 7
 
   docker:
-    name: Docker image with separate accounts
+    name: Docker image with separate accounts (${{ matrix.arch }})
     if: github.repository == 'deep-bhikadiya/orca-team'
-    # The image is for arm64 only.
-    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: x64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
-      TARGET: linux-arm64-glibc
+      ARCH: ${{ matrix.arch }}
+      TARGET: linux-${{ matrix.arch }}-glibc
       ORCA_TEAM_E2E_CONTAINER: orca-team-orca-1
       ORCA_TEAM_E2E_URL: http://127.0.0.1:6768
     steps:
@@ -99,7 +107,7 @@ jobs:
           node config/scripts/orcad-distribution/server-artifact/pack-orcad-server-artifact.mjs \
             --template out/orcad-template --target "$TARGET" --expected-runtime node --out-dir out/orca-server
           ORCA_TEAM_RELEASE_BASE_URL=http://127.0.0.1:8099 bash config/scripts/orca-team/pack-linux-server.sh \
-            out/orca-server/orca-server-linux-arm64.tar.gz out/web journey "$RUNNER_TEMP/release"
+            out/web journey "$RUNNER_TEMP/release" "out/orca-server/orca-server-linux-$ARCH.tar.gz"
 
       - name: Build the image from the packed files and start it
         run: |
@@ -186,7 +194,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: orca-team-journeys-docker
+          name: orca-team-journeys-docker-${{ matrix.arch }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

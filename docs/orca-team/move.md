@@ -23,8 +23,8 @@ meantime can run right after the start.
 
 ## What you need
 
-- **The same kind of processor** on both computers. The server is made for ARM, such as Apple Silicon. `move.sh`
-  refuses another kind.
+- **A computer with an ARM, Intel or AMD processor.** If the new one has another type than the old one, some programs
+  have to be installed again afterwards: [Another type of processor](#another-type-of-processor).
 - **Docker** on the new computer: [OrbStack](https://orbstack.dev) or
   [Docker Desktop](https://www.docker.com/products/docker-desktop/) on a Mac. See
   [Disk and memory](docker.md#disk-and-memory) for the space and the memory it needs. On Linux, read about
@@ -133,6 +133,22 @@ too. **This can't be undone.** In its `orca-team-docker` folder:
 docker compose down -v
 ```
 
+## Another type of processor
+
+A move from ARM, such as Apple Silicon, to Intel or AMD takes all the data along, and so does the way back. The server
+itself, Claude Code and Codex come with the new image. But programs that people or agents installed were made for the
+old processor. They stop with `Exec format error` or `cannot execute binary file` until they are installed again:
+
+- **`node_modules` with compiled parts:** delete the folder in the project, then run the project's install command, such
+  as `npm install`. Worktrees have their own.
+- **Python environments:** delete the folder, such as `.venv`, and make it again.
+- **Tools in `~/.local/bin`:** each person installs their own again. Until then an old copy of `claude` or `codex` there
+  hides the one of the image. Delete it: `rm ~/.local/bin/claude`.
+- **Build folders** of compiled languages, such as `target` or `build`: delete them and build again.
+- **Agents that were installed in the settings:** install them again there.
+
+`unpack` reminds you of this at the end.
+
 ## Going back
 
 Until people work on the new computer, the old server is complete. Stop the new one first, in its
@@ -156,15 +172,17 @@ it there, and `undo` here. Nobody can work in the meantime.
 
 ## When something is wrong
 
-| What you see                                               | What to do                                                                                                                        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `this server was packed on … to move to another computer`  | The old server was started again. Use the new one, or run `./move.sh undo` here                                                   |
-| `This computer already has a server's data`                | A team server was set up here before. If nobody needs it, remove it with `docker compose down -v`. That deletes its data for good |
-| `The file is damaged or not complete`                      | Copy it again. Compare both copies with `shasum -a 256`                                                                           |
-| `All data is in place, but the server didn't start`        | The lines above it say why. After you fixed it, run `docker compose up -d --wait` in the folder, not `unpack`                     |
-| `Range of CPUs is from …`                                  | Lower `ORCA_TEAM_CPUS` in `.env`, then run `unpack` again                                                                         |
-| The container restarts over and over                       | [docker.md](docker.md#when-something-is-wrong) has the two commands to run after you fixed the cause                              |
-| `port is already allocated`                                | Set another `ORCA_TEAM_PORT` in `.env`, and use it in the tunnel too                                                              |
-| `Pool overlaps with other one on this address space`       | See [docker.md](docker.md#when-something-is-wrong), then run `unpack` again                                                       |
-| `this computer's Docker doesn't allow a view of their own` | [Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server)                                               |
-| `The key for saved sign-ins does not fit its machine ID`   | It was like this before the move. People connect their GitHub accounts again under **Settings › Your account**                    |
+| What you see                                                           | What to do                                                                                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `this server was packed on … to move to another computer`              | The old server was started again. Use the new one, or run `./move.sh undo` here                                                   |
+| `This computer already has a server's data`                            | A team server was set up here before. If nobody needs it, remove it with `docker compose down -v`. That deletes its data for good |
+| `The file is damaged or not complete`                                  | Copy it again. Compare both copies with `shasum -a 256`                                                                           |
+| `All data is in place, but the server didn't start`                    | The lines above it say why. After you fixed it, run `docker compose up -d --wait` in the folder, not `unpack`                     |
+| `This version of the server has nothing for this computer's processor` | Undo the move, [update the old server](docker.md#upgrading), then pack it again                                                   |
+| `Exec format error` in a terminal                                      | [Another type of processor](#another-type-of-processor)                                                                           |
+| `Range of CPUs is from …`                                              | Lower `ORCA_TEAM_CPUS` in `.env`, then run `unpack` again                                                                         |
+| The container restarts over and over                                   | [docker.md](docker.md#when-something-is-wrong) has the two commands to run after you fixed the cause                              |
+| `port is already allocated`                                            | Set another `ORCA_TEAM_PORT` in `.env`, and use it in the tunnel too                                                              |
+| `Pool overlaps with other one on this address space`                   | See [docker.md](docker.md#when-something-is-wrong), then run `unpack` again                                                       |
+| `this computer's Docker doesn't allow a view of their own`             | [Hiding the rest of the server](separate-accounts.md#hiding-the-rest-of-the-server)                                               |
+| `The key for saved sign-ins does not fit its machine ID`               | It was like this before the move. People connect their GitHub accounts again under **Settings › Your account**                    |

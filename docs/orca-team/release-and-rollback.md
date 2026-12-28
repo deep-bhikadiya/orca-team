@@ -6,7 +6,7 @@ Releases are built by `.github/workflows/orca-team-mac-build.yml` on standard Gi
 public repos. Never use the larger ones, such as `*-xlarge`: they are always billed.
 
 - **Tagged release:** push a tag such as `orca-team-v0.1.4` from `main` (plain `vX.Y.Z` tags are upstream releases mirrored by the upstream sync and do not build). The workflow builds the
-  unsigned desktop apps, the Linux arm64 server and the Docker bundle, checks them, and publishes them
+  unsigned desktop apps, the Linux servers and the Docker bundle, checks them, and publishes them
   together as the latest GitHub Release.
 - **Test build:** run the workflow by hand (Actions → "orca-team release build" → Run workflow, or
   `gh workflow run orca-team-mac-build.yml -f ref=main`). It builds and checks the same files and publishes nothing.
@@ -26,7 +26,8 @@ Each release carries:
 | `orca-team-windows-x64-setup.exe`              | The Windows installer                                                                                   |
 | `orca-team-windows-arm64-setup.exe`            | The installer for Windows on ARM, when it was built                                                     |
 | `orca-team-linux-x64`, `orca-team-linux-arm64` | The Linux app, each as `.AppImage`, `.deb` and `.rpm`                                                   |
-| `orca-team-server-linux-arm64.tar.gz`          | The Linux server, with the web client                                                                   |
+| `orca-team-server-linux-arm64.tar.gz`          | The Linux server for ARM, with the web client                                                           |
+| `orca-team-server-linux-x64.tar.gz`            | The same for Intel and AMD                                                                              |
 | `orca-team-docker.tar.gz`                      | Dockerfile and Compose files that install exactly this release's server; see [docker.md](docker.md)     |
 | `SHA256SUMS.txt`                               | Checksums for all of them                                                                               |
 

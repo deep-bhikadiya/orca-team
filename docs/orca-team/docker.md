@@ -7,9 +7,10 @@ files, use its other services or take all of its memory. This is an alternative 
 By default the container does not separate members from each other. To do that, turn on
 [separate accounts](separate-accounts.md) after the setup. See [Limits](#limits) before you choose it.
 
-What you need: an Apple Silicon Mac, and [OrbStack](https://orbstack.dev) or
+What you need: a Mac, and [OrbStack](https://orbstack.dev) or
 [Docker Desktop](https://www.docker.com/products/docker-desktop/). Both need a paid licence for some
-business use, so check their terms. The commands below are the same for both.
+business use, so check their terms. The commands below are the same for both. The server runs on Apple Silicon and on
+Intel and AMD processors, and Docker takes the right one by itself.
 
 Members keep opening the same address. A Cloudflare Tunnel on the Mac keeps pointing at
 `http://127.0.0.1:6768`, and [cloudflare-access.md](cloudflare-access.md) applies unchanged.
@@ -376,10 +377,10 @@ server may change its data in a way the older one can't read.
    curl -fLO https://github.com/deep-bhikadiya/orca-team/releases/latest/download/orca-team-docker.tar.gz -O https://github.com/deep-bhikadiya/orca-team/releases/latest/download/SHA256SUMS.txt && grep ' orca-team-docker.tar.gz$' SHA256SUMS.txt | shasum -a 256 -c - && tar -xzf orca-team-docker.tar.gz && cd orca-team-docker
    ```
 
-2. Copy the three release lines from the new `.env.example` into your `.env`:
+2. Copy the release lines from the new `.env.example` into your `.env`:
 
    ```bash
-   (grep -vE '^ORCA_TEAM_(VERSION|SERVER_URL|SERVER_SHA256)=' .env; grep -E '^ORCA_TEAM_(VERSION|SERVER_URL|SERVER_SHA256)=' .env.example) > .env.new && mv .env.new .env && chmod 600 .env
+   (grep -vE '^ORCA_TEAM_(VERSION|SERVER_[A-Z0-9_]+)=' .env; grep -E '^ORCA_TEAM_(VERSION|SERVER_[A-Z0-9_]+)=' .env.example) > .env.new && mv .env.new .env && chmod 600 .env
    ```
 
 3. Build while the old version keeps running, then switch:
