@@ -3086,6 +3086,35 @@
     "openIn": {
       "labelRequired": "Saisissez un libellé de menu pour enregistrer cette application.",
       "commandRequired": "Saisissez une commande de terminal pour enregistrer cette application."
+    },
+    "team": {
+      "pageServer": "Cette page concerne {{server}}.",
+      "pairingLink": {
+        "description": "Un lien a ouvert ce formulaire. Ajoutez le serveur uniquement si vous connaissez son adresse.",
+        "accountTitle": "Se connecter en tant que {{email}} ?",
+        "accountDescription": "Le lien que vous avez ouvert correspond à ce compte. Annulez si ce n’est pas le vôtre. La personne à qui il appartient pourrait voir ce que vous faites sur ce serveur.",
+        "signIn": "Se connecter"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}} : {{notice}}",
+      "addServer": "Pour un serveur d’équipe, collez le code de sa page de connexion.",
+      "repair": {
+        "steps": "{{name}} n’accepte plus cet ordinateur. Ouvrez sa page de connexion, connectez-vous et copiez le code, puis collez-le ici. Si vous n’arrivez pas à vous connecter, adressez-vous à un administrateur de l’équipe.",
+        "openPage": "Ouvrir la page de connexion",
+        "codeHelp": "Le code est valable une seule fois, pendant 10 minutes."
+      },
+      "ended": {
+        "signedOutRow": "Vous êtes déconnecté de {{server}}. Réappairez-le avec un nouveau code de sa page de connexion.",
+        "signInAgainDetail": "Reconnectez-vous pour l’utiliser ici. Si vous n’arrivez pas à vous connecter, adressez-vous à un administrateur de l’équipe.",
+        "signInAgain": "Se reconnecter"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} est disponible",
+      "getIt": "Cette application ne se met pas à jour toute seule. Téléchargez la mise à jour depuis la page de la version.",
+      "open": "Ouvrir la page de la version",
+      "page": "Page de la version"
     }
   },
   "menu": {
@@ -36715,5 +36744,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "La distribution WSL « {{distro}} » n’est pas en cours d’exécution.",
     "startAndRetry": "Démarrer et réessayer"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "Impossible d’ouvrir le port {{port}}",
+      "cantOpenPortWhy": "Ce serveur ne peut pas encore afficher d’aperçus, et seuls les administrateurs de l’équipe peuvent transférer ses ports."
+    }
   }
 }

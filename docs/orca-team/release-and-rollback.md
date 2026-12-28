@@ -104,5 +104,5 @@ then open it and share it, or close it.
 
 - `https://team.example.com/web-index.html` loads.
 - A paired desktop client reconnects with `orca pair --address https://team.example.com`.
-- The app's About window shows the fork version, and Check for Updates reports no update
-  available, because fork builds never pull stock Orca.
+- The app's About window shows the fork version, and Check for Updates compares it with this repository's
+  latest release. It only links to the page of a newer one: fork builds never update themselves or offer stock Orca.

@@ -7,6 +7,7 @@ import {
   maySeeSharedAgents,
   staysOnTeamServer
 } from '../../../team/authz/team-phone-gate'
+import { teamRefusalCode } from '../../../team/authz/team-rpc-gate'
 import type { BotShareDevice, BotShareDeviceStore } from './pairing/bot-share-device-store'
 import { botShareCallerScopeOf, callerScopeOf } from './pairing/device-principal'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
@@ -26,7 +27,7 @@ export class RuntimeRpcBotShareDevices extends RuntimeRpcMobileDevices {
     }
     const refusal = device.scope === 'mobile' ? denyTeamPhone(device) : null
     if (refusal) {
-      reply(JSON.stringify(this.buildError(id, 'forbidden', refusal)))
+      reply(JSON.stringify(this.buildError(id, teamRefusalCode(refusal), refusal)))
     }
     return refusal !== null
   }

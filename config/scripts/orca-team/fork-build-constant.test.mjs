@@ -5,9 +5,9 @@ import { electronViteConfig } from '../../../electron.vite.config.ts'
 import { ORCAD_COMMONJS_MODULE_OPTIONS } from '../orcad-distribution/server-bundle/orcad-entry-build.mjs'
 
 /** What the program says about itself once it was built with these replacements. */
-async function saysItIsAForkBuild(define) {
+async function saysItIsAForkBuild(define, file = 'src/main/team/fork-build.ts') {
   const { outputFiles } = await build({
-    entryPoints: [resolve(import.meta.dirname, '../../../src/main/team/fork-build.ts')],
+    entryPoints: [resolve(import.meta.dirname, '../../..', file)],
     bundle: true,
     format: 'cjs',
     write: false,
@@ -25,6 +25,12 @@ it.each([
   ['the server', ORCAD_COMMONJS_MODULE_OPTIONS.define]
 ])('builds %s as Orca Team, so that it never updates itself to stock Orca', async (_, define) => {
   expect(await saysItIsAForkBuild(define)).toBe(true)
+})
+
+// The window has its own replacements. Without this one it offers the builds and pages of stock Orca again.
+it("builds the app's window as Orca Team", async () => {
+  const file = 'src/renderer/src/app-shell/updates/team-release.ts'
+  expect(await saysItIsAForkBuild(electronViteConfig.renderer.define, file)).toBe(true)
 })
 
 it('takes a program that was built any other way for stock Orca', async () => {

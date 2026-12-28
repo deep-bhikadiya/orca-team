@@ -114,7 +114,10 @@ export function createTeamHttpRoutes(
     }
     const body = await readTeamJsonBody(request)
     if (path === 'access') {
-      const access = await service.accessOf(requireString(body, 'userId', 100))
+      const access =
+        body.deviceId === undefined
+          ? await service.accessOf(requireString(body, 'userId', 100))
+          : await service.accessOfDevice(requireString(body, 'deviceId', 100))
       sendTeamJson(response, 200, { access })
       return
     }

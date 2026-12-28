@@ -7,6 +7,12 @@ import { changesSharedSetup } from './team-shared-setup'
 /** Members work in projects, terminals and agents, and manage only their own device credential. */
 const MEMBER_PERMISSIONS: ReadonlySet<RpcMethodPermission> = new Set(['workspace', 'device-self'])
 
+const STILL_LOADING = 'The team server is still loading its members. Try again in a moment.'
+
+/** Apps take 'forbidden' as final and stop asking. This one passes, and installed versions ask again after its code. */
+export const teamRefusalCode = (refusal: string): 'forbidden' | 'runtime_unavailable' =>
+  refusal === STILL_LOADING ? 'runtime_unavailable' : 'forbidden'
+
 /** Returns a refusal for a team member's call, or null to let Orca's usual checks decide. */
 export function denyTeamRpcCall(
   deviceIds: readonly (string | undefined)[] | undefined,
@@ -22,7 +28,7 @@ export function denyTeamRpcCall(
     return null
   }
   if (principal.kind === 'unknown') {
-    return 'The team server is still loading its members. Try again in a moment.'
+    return STILL_LOADING
   }
   if (principal.status !== 'active') {
     return teamAccessEndedMessage(principal.status)

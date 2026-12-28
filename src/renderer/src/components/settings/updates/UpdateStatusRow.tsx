@@ -9,6 +9,7 @@ import {
   getUpdateCheckClickOptions,
   getUpdateCheckHint
 } from '@/app-shell/updates/update-check-click-options'
+import { isOrcaTeamForkBuild, teamReleaseName } from '@/app-shell/updates/team-release'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
@@ -137,6 +138,7 @@ export function UpdateStatusRow({
   const details = detailsText(model, status, t)
   const showDetails = detailsOpen && details !== null
   const version = splitVersion(appVersion)
+  const isTeamRelease = teamReleaseName(status) !== null
   const hasAction =
     model.secondaryCheck || (model.action.kind !== 'none' && model.action.kind !== 'progress')
   // A Notes or Details link makes the status line too long beside the action on the 256px card,
@@ -203,10 +205,13 @@ export function UpdateStatusRow({
                       href={releaseNotesUrl(status, model.notesVersion)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={openAppHttpLinkFromAnchor}
+                      // A team release is downloaded there, so it always opens in the system browser.
+                      onClick={isTeamRelease ? undefined : openAppHttpLinkFromAnchor}
                       className="hover:text-foreground hover:underline"
                     >
-                      {t('settings.about.status.notes', 'Notes')}
+                      {isTeamRelease
+                        ? t('settings.teamRelease.page', 'Release page')
+                        : t('settings.about.status.notes', 'Notes')}
                     </a>
                   </span>
                 ) : null}
@@ -318,7 +323,8 @@ function UpdateStatusAction({
           className="h-7"
           disabled={disabled}
           // A disabled Check (a stuck macOS staging) can't take modifier clicks, so it drops the hint.
-          title={disabled ? undefined : getUpdateCheckHint()}
+          // orca-team: the hint offers stock Orca's other builds.
+          title={disabled || isOrcaTeamForkBuild() ? undefined : getUpdateCheckHint()}
           // Modifier clicks pick a one-off release track, not a saved setting.
           onClick={(event) => runUpdateCheck(getUpdateCheckClickOptions(event))}
         >

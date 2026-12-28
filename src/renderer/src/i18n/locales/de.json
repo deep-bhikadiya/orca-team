@@ -3455,6 +3455,35 @@
     "openIn": {
       "labelRequired": "Gib eine Menübeschriftung ein, um diese App zu speichern.",
       "commandRequired": "Gib einen Terminalbefehl ein, um diese App zu speichern."
+    },
+    "team": {
+      "pageServer": "Auf dieser Seite geht es um {{server}}.",
+      "pairingLink": {
+        "description": "Ein Link hat dieses Formular geöffnet. Füge den Server nur hinzu, wenn du seine Adresse kennst.",
+        "accountTitle": "Als {{email}} anmelden?",
+        "accountDescription": "Der geöffnete Link gehört zu diesem Konto. Brich ab, wenn es nicht deins ist. Die Person, der es gehört, könnte sehen, was du auf diesem Server tust.",
+        "signIn": "Anmelden"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "Bei einem Team-Server den Code von der Anmeldeseite einfügen.",
+      "repair": {
+        "steps": "{{name}} akzeptiert diesen Computer nicht mehr. Öffne die Anmeldeseite, melde dich an, kopiere den Code und füge ihn hier ein. Wenn du dich nicht anmelden kannst, frage einen Team-Admin.",
+        "openPage": "Anmeldeseite öffnen",
+        "codeHelp": "Der Code funktioniert einmal und ist 10 Minuten gültig."
+      },
+      "ended": {
+        "signedOutRow": "Du bist von {{server}} abgemeldet. Mit einem neuen Code von der Anmeldeseite erneut koppeln.",
+        "signInAgainDetail": "Melde dich erneut an, um ihn hier zu verwenden. Wenn du dich nicht anmelden kannst, frage einen Team-Admin.",
+        "signInAgain": "Erneut anmelden"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} ist verfügbar",
+      "getIt": "Diese App aktualisiert sich nicht selbst. Die neue Version gibt es auf ihrer Release-Seite.",
+      "open": "Release-Seite öffnen",
+      "page": "Release-Seite"
     }
   },
   "menu": {
@@ -36051,5 +36080,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL-Distribution '{{distro}}' läuft nicht.",
     "startAndRetry": "Starten und erneut versuchen"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "Port {{port}} konnte nicht geöffnet werden",
+      "cantOpenPortWhy": "Dieser Server kann noch keine Vorschauen anzeigen, und nur Team-Admins können seine Ports weiterleiten."
+    }
   }
 }

@@ -5,6 +5,7 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SettingsSearchEntry } from '../../search/settings-search'
 import { SettingsSection } from '../../section-layout/SettingsSection'
+import { TeamServerBadge } from '../TeamServerBadge'
 import { pickTeamHost, useTeamHosts } from '../use-team-host'
 import { TeamAccountPane } from './TeamAccountPane'
 
@@ -27,6 +28,7 @@ export function TeamAccountSettingsSection({
         'settings.teamAccount.description',
         'Who you are on this team server, your password and your GitHub account.'
       )}
+      badgeAccessory={<TeamServerBadge host={host} />}
       searchEntries={searchEntries}
     >
       {!mounted ? null : host ? (

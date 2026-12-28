@@ -2377,6 +2377,35 @@
     "openIn": {
       "labelRequired": "请输入菜单标签以保存此应用。",
       "commandRequired": "请输入终端命令以保存此应用。"
+    },
+    "team": {
+      "pageServer": "此页面显示的是 {{server}} 的信息。",
+      "pairingLink": {
+        "description": "此表单由链接打开。仅当你认得该服务器的地址时才添加。",
+        "accountTitle": "以 {{email}} 的身份登录？",
+        "accountDescription": "你打开的链接属于此账户。如果这不是你的账户，请取消。账户的主人可能会看到你在此服务器上的操作。",
+        "signIn": "登录"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}：{{notice}}",
+      "addServer": "如果是团队服务器，请粘贴其登录页面上的代码。",
+      "repair": {
+        "steps": "{{name}} 不再接受此电脑。请打开其登录页面，登录并复制代码，然后粘贴到这里。如果无法登录，请联系团队管理员。",
+        "openPage": "打开登录页面",
+        "codeHelp": "代码仅可使用一次，10 分钟内有效。"
+      },
+      "ended": {
+        "signedOutRow": "你已从 {{server}} 退出登录。请使用其登录页面上的新代码重新配对。",
+        "signInAgainDetail": "请重新登录以在此使用。如果无法登录，请联系团队管理员。",
+        "signInAgain": "重新登录"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} 可用",
+      "getIt": "此应用不会自行更新。请从版本发布页面获取新版本。",
+      "open": "打开版本发布页面",
+      "page": "版本发布页面"
     }
   },
   "menu": {
@@ -36054,5 +36083,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL 发行版“{{distro}}”未运行。",
     "startAndRetry": "启动并重试"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "无法打开端口 {{port}}",
+      "cantOpenPortWhy": "此服务器尚不能显示预览，且只有团队管理员可以转发其端口。"
+    }
   }
 }

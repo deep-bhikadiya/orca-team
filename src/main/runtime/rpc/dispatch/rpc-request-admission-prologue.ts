@@ -42,6 +42,7 @@ import {
 import { rpcCallContext } from '../rpc-call-context'
 import { teammateHomeFirst } from '../../../bots/team-share/teammate-home-first'
 import { admitTeamProjectCall } from '../../../team/authz/team-project-scope'
+import { teamRefusalCode } from '../../../team/authz/team-rpc-gate'
 
 const HOST_WINDOW_REFUSAL =
   "A teammate's pages and navigation stay on their own computer, never on the host's window."
@@ -73,7 +74,7 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     if (callerScope.kind === 'bot-share') {
       reportAgentShareFailure({ stage: 'admission_refused', reason: 'method_not_found' })
     }
-    return reject(errorResponse(rawRequest.id, meta, 'forbidden', denial))
+    return reject(errorResponse(rawRequest.id, meta, teamRefusalCode(denial), denial))
   }
   if (!method) {
     return reject(

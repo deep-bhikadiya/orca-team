@@ -34,6 +34,9 @@ export type TeamRuntime = {
   ownerSetupCode: () => Promise<string | null>
 }
 
+/** The desktop app knows a server without accounts by these words. */
+export const TEAM_MODE_OFF = 'Team mode is not on for this Orca server.'
+
 let current: TeamRuntime | null = null
 
 export function setTeamRuntime(next: TeamRuntime | null): void {
@@ -42,7 +45,7 @@ export function setTeamRuntime(next: TeamRuntime | null): void {
 
 export function requireTeamRuntime(): TeamRuntime {
   if (!current) {
-    throw new Error('Team mode is not on for this Orca server.')
+    throw new Error(TEAM_MODE_OFF)
   }
   return current
 }

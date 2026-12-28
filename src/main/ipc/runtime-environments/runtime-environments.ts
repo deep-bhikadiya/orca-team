@@ -56,6 +56,7 @@ import { publishRuntimeEnvironmentCatalogChanged } from './catalog/runtime-envir
 import { isGatedOffWslHost } from '../../wsl/host-lifecycle/wsl-host-gate'
 import { resetDesktopBrowserBridgeEnvironment } from '../browser/desktop-browser-bridge-reconcile'
 import { registerEdgeAccess } from '../../team/edge-access/edge-access-ipc'
+import { registerPairingLinkAccount } from '../../team/pairing-link-account'
 
 const remoteRuntimeSubscriptions = new Map<string, RetainedRemoteRuntimeSubscription>()
 const getUserDataPath = getRuntimeEnvironmentRegistryRoot
@@ -324,6 +325,7 @@ export async function registerRuntimeEnvironmentHandlers(
       recordRemoteLayoutFrame(store, environmentId, method, response)
     }
   })
+  registerPairingLinkAccount()
   await registerEdgeAccess(getUserDataPath())
   await startSavedRuntimeEnvironments(store, hostInitialization)
 }

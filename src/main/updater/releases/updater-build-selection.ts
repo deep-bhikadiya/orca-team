@@ -9,7 +9,7 @@ import {
   type ReleaseChannel
 } from '../../../shared/updater/release-channel'
 import { compareVersions } from './updater-fallback'
-import { canSelfUpdate } from '../fork-update-lock'
+import { canSelfUpdate, isOrcaTeamForkBuild } from '../fork-update-lock'
 import {
   predatesSqliteProfileStorage,
   PROFILE_STATE_LATEST_JSON_ROLLBACK_COMMAND
@@ -95,7 +95,8 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
     channel: ReleaseChannel,
     options?: ReleaseBuildListOptions
   ): Promise<ReleaseBuild[]> {
-    return this.releaseBuildCache.list(channel, options)
+    // orca-team: these are stock Orca's builds, with links to its installers.
+    return isOrcaTeamForkBuild() ? [] : this.releaseBuildCache.list(channel, options)
   }
 
   /** Pin any published channel/tag, including deliberate downgrades that keep the daemon protocol. */

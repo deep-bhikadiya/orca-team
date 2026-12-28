@@ -15,6 +15,8 @@ import {
 } from './UpdateAvailableCardContent'
 import { UpdateDownloadingContent, UpdateReadyToInstallContent } from './UpdateDownloadCardContent'
 import { RequiredUpdateRestartContent } from './RequiredUpdateRestartContent'
+import { TeamReleaseCardContent } from './TeamReleaseCardContent'
+import { teamReleaseName } from '@/app-shell/updates/team-release'
 
 export function UpdateCardStateContent({
   status,
@@ -162,6 +164,12 @@ export function UpdateCardStateContent({
   const releaseUrl = isLocalBuild
     ? undefined
     : (status.releaseUrl ?? getReleaseNotesUrlForVersion(status.version))
+  const teamRelease = teamReleaseName(status)
+  if (teamRelease && releaseUrl) {
+    return (
+      <TeamReleaseCardContent release={teamRelease} releaseUrl={releaseUrl} onClose={onDismiss} />
+    )
+  }
   return changelog?.release ? (
     <UpdateAvailableRichContent
       release={changelog.release}

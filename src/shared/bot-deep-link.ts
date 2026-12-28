@@ -38,6 +38,8 @@ export type BotDeepLinkOutcome =
   | ({ kind: 'access-request' } & BotAccessRequestDeepLink)
   | { kind: 'bot-share'; shareId: string }
   | { kind: 'bot-item'; botId: string; botItem: number }
+  /** orca-team: a server's one-time pairing link, for the add-server form. Never log it. */
+  | { kind: 'pairing'; link: string }
 
 const ACCESS_REQUEST_PATH = 'access-request'
 

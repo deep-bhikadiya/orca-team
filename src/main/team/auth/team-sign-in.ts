@@ -95,6 +95,12 @@ export class TeamSignInService {
     return (await this.store.getUser(userId))?.status ?? 'signed-out'
   }
 
+  /** The same for a desktop app, which knows only its own device. The link outlasts the device's pairing. */
+  async accessOfDevice(deviceId: string): Promise<'active' | TeamAccessEnded> {
+    const link = (await this.store.listDevices()).find((one) => one.deviceId === deviceId)
+    return link ? this.accessOf(link.userId) : 'signed-out'
+  }
+
   /** The code the setup page asks for, or null once there is an owner. Only for the server's own log and shell. */
   async ownerSetupCode(): Promise<string | null> {
     await this.status()

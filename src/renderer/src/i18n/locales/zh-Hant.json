@@ -3446,6 +3446,35 @@
     "openIn": {
       "labelRequired": "請輸入選單標籤以儲存此應用程式。",
       "commandRequired": "請輸入終端機命令以儲存此應用程式。"
+    },
+    "team": {
+      "pageServer": "此頁面顯示的是 {{server}} 的資訊。",
+      "pairingLink": {
+        "description": "此表單由連結開啟。僅當你認得該伺服器的位址時才新增。",
+        "accountTitle": "以 {{email}} 的身分登入？",
+        "accountDescription": "你開啟的連結屬於此帳戶。如果這不是你的帳戶，請取消。帳戶的主人可能會看到你在此伺服器上的操作。",
+        "signIn": "登入"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}：{{notice}}",
+      "addServer": "如果是團隊伺服器，請貼上其登入頁面上的代碼。",
+      "repair": {
+        "steps": "{{name}} 已不再接受這台電腦連線。請開啟其登入頁面，登入並複製代碼，再貼到這裡。如果無法登入，請聯絡團隊管理員。",
+        "openPage": "開啟登入頁面",
+        "codeHelp": "代碼僅能使用一次，10 分鐘內有效。"
+      },
+      "ended": {
+        "signedOutRow": "你已登出 {{server}}。請使用其登入頁面上的新代碼重新配對。",
+        "signInAgainDetail": "請重新登入以在此使用。如果無法登入，請聯絡團隊管理員。",
+        "signInAgain": "重新登入"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} 可用",
+      "getIt": "此應用程式不會自行更新。請從發行版本頁面取得新版本。",
+      "open": "開啟發行版本頁面",
+      "page": "發行版本頁面"
     }
   },
   "menu": {
@@ -36040,5 +36069,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL 發行版「{{distro}}」未在執行。",
     "startAndRetry": "啟動並重試"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "無法開啟連接埠 {{port}}",
+      "cantOpenPortWhy": "此伺服器尚無法顯示預覽，且只有團隊管理員可以轉送其連接埠。"
+    }
   }
 }

@@ -80,7 +80,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
       runtime.automaticWork.status runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch settings.get
       settings.getTerminalQuickCommands skills.planBundledOrca skills.getInstallProgress
       skills.listManagedInstalls ssh.getState ssh.listTargets ssh.listTargetSummaries
-      ssh.listRemovedTargetLabels ssh.listEditableTargets status.get terminalDaemon.limit
+      ssh.listRemovedTargetLabels ssh.listEditableTargets terminalDaemon.limit
       terminalDaemon.severedStatus updater.getStatus workspacePorts.probePage`
   },
   {

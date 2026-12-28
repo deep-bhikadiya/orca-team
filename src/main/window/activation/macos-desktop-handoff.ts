@@ -39,7 +39,8 @@ function launchDesktopInstance(args: readonly string[], executablePath: string |
     stdio: 'ignore'
   })
   child.on('error', (error) => {
-    console.warn('[window] Failed to hand activation to the desktop app', error)
+    // Only the message: the error itself lists the arguments, which can hold a one-time code.
+    console.warn('[window] Failed to hand activation to the desktop app', error.message)
   })
   child.unref()
 }

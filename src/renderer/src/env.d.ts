@@ -141,6 +141,8 @@ declare module 'monaco-editor/esm/vs/editor/browser/widget/diffEditor/utils/edit
 declare global {
   /** Full commit the build was made from, stamped by the renderer build. */
   const ORCA_BUILD_COMMIT: string
+  /** orca-team fork: true in the app's renderer build; undefined in tests and the web client. */
+  const ORCA_TEAM_FORK_BUILD: boolean | undefined
   var MonacoEnvironment:
     | {
         getWorker(workerId: string, label: string): Worker

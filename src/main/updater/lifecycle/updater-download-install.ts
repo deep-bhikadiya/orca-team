@@ -7,6 +7,7 @@ import {
 } from '../mac-install/updater-mac-install'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { isExternallyManagedLinuxInstall } from '../linux-package/linux-update-package-type'
+import { isOrcaTeamForkBuild } from '../fork-update-lock'
 import type {
   QuitAndInstallAdmission,
   UpdateStatus
@@ -189,6 +190,8 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
 
   protected downloadUpdate(automatic = false): void {
     if (
+      // orca-team: a newer release of this fork is only shown, never downloaded.
+      isOrcaTeamForkBuild() ||
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||
       this.pendingQuitAndInstallTimer ||

@@ -107,7 +107,7 @@ export function useRuntimeServerRowState(
     teamAccessEnded: accessRevoked ? (snapshot.teamAccessEnded ?? null) : null,
     repairRoute,
     problem: accessRevoked
-      ? (teamAccessEndedDescription(environment.name, snapshot.teamAccessEnded, t) ??
+      ? (teamAccessEndedDescription(environment, snapshot.teamAccessEnded, t) ??
         getRevokedDescription(environment.name, repairRoute, t))
       : serverReplaced
         ? t(

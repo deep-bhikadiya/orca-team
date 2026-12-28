@@ -40,6 +40,7 @@ import {
 import { pairedRuntimeConnectionToken } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { sharedHostEnvironment } from '../../../../shared/remote-runtime/pairing/shared-host-keys'
 import { isTeammateViewOwner } from '../../../../shared/workspace/identity/teammate-view-owner-name'
+import { teamRemovalMessage } from '../../../team/edge-access/why-refused'
 
 const statusListeners = new Set<(snapshot: RuntimeHostStatusSnapshot) => void>()
 
@@ -52,6 +53,7 @@ export function onRuntimeEnvironmentStatusPublished(
 
 /** SSH-managed servers recover pairing automatically; failed repair keeps authentication blocked. */
 async function answerRefusedPairing(
+  userDataPath: string,
   environment: KnownRuntimeEnvironment,
   refused: RuntimeHostStatusResponse
 ): Promise<RuntimeHostStatusResponse> {
@@ -69,7 +71,8 @@ async function answerRefusedPairing(
       : runtimeHostStatusError(error)
   }
   if (outcome === null) {
-    return refused
+    const removal = await teamRemovalMessage(userDataPath, environment.id)
+    return removal ? runtimeHostStatusFailure('unauthorized', removal) : refused
   }
   // Rebuild re-proved the server, making refusal stale; only re-pairing retires this status owner.
   return runtimeEnvironmentChangedFailure(environment, 'status.get', outcome === 'repaired')
@@ -165,7 +168,7 @@ export function createRuntimeEnvironmentStatusOwner(
       return runtimeEnvironmentChangedFailure(environment, 'status.get')
     }
     return !response.ok && response.error.code === 'unauthorized'
-      ? answerRefusedPairing(environment, response)
+      ? answerRefusedPairing(userDataPath, environment, response)
       : response
   }
   return new RuntimeHostStatusOwner({

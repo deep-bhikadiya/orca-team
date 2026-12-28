@@ -12,6 +12,8 @@ import type { RuntimeHostAccessFailure } from '../../../runtime-access/RuntimeHo
 
 type RuntimeAddServerDialogProps = {
   open: boolean
+  /** orca-team: the last link that was opened outside Orca and filled in this form. */
+  openedLink?: string | null
   name: string
   accessLink: string
   busy: boolean
@@ -25,6 +27,7 @@ type RuntimeAddServerDialogProps = {
 
 export function RuntimeAddServerDialog({
   open,
+  openedLink = null,
   name,
   accessLink,
   busy,
@@ -37,6 +40,7 @@ export function RuntimeAddServerDialog({
 }: RuntimeAddServerDialogProps): React.JSX.Element {
   const t = useTranslate()
   const takenNames = useAppStoreKey('runtimeEnvironments')
+  const openedFromLink = openedLink !== null && accessLink === openedLink
   return (
     <Dialog
       open={open}
@@ -52,13 +56,21 @@ export function RuntimeAddServerDialog({
             {t('auto.components.settings.serverList.addTitle', 'Add server')}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              'auto.components.settings.serverList.addDescriptionShort',
-              'Paste the access link from Share this computer on the other machine.'
-            )}
+            {openedFromLink
+              ? t(
+                  'settings.team.pairingLink.description',
+                  'A link opened this form. Add the server only if you know its address.'
+                )
+              : t(
+                  'auto.components.settings.serverList.addDescriptionShort',
+                  'Paste the access link from Share this computer on the other machine.'
+                )}
           </DialogDescription>
         </DialogHeader>
         <RuntimeHostAccessForm
+          // Another link starts a new form: the tunnel box ticked for the last server doesn't count for it.
+          key={openedLink}
+          openedFromLink={openedFromLink}
           name={name}
           takenNames={takenNames}
           accessLink={accessLink}

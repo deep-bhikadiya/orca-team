@@ -20,6 +20,8 @@ import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { refreshRuntimeEnvironmentCatalog } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 import { clearRuntimeCompatibilityCache } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { useAppStore } from '@/store/index'
+import { useClosesForPairingLink } from '../settings/runtime-environments/pairing/team-pairing-link'
+import { useTeamRepairSteps } from '../settings/team/account/TeamRepairSteps'
 import {
   RuntimeHostAccessFailureAlert,
   type RuntimeHostAccessFailure
@@ -76,6 +78,8 @@ function RuntimeRepairForm({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const team = useTeamRepairSteps(environmentId, name)
+  useClosesForPairingLink(onClose)
   const [accessLink, setAccessLink] = useState('')
   const [failure, setFailure] = useState<RuntimeHostAccessFailure | null>(null)
   const mountedRef = useMountedRef()
@@ -138,13 +142,15 @@ function RuntimeRepairForm({
           })}
         </DialogTitle>
         <DialogDescription>
-          {t(
-            'auto.components.settings.RuntimeRepairDialog.descriptionShareComputer',
-            '{{name}} no longer accepts this computer. On {{name}}, open Settings → Remote Orca Servers → Share this computer, create a link for another Orca, then paste it here.',
-            { name }
-          )}
+          {team?.description ??
+            t(
+              'auto.components.settings.RuntimeRepairDialog.descriptionShareComputer',
+              '{{name}} no longer accepts this computer. On {{name}}, open Settings → Remote Orca Servers → Share this computer, create a link for another Orca, then paste it here.',
+              { name }
+            )}
         </DialogDescription>
       </DialogHeader>
+      {team?.signInPage}
       <div className="space-y-2">
         <Label htmlFor="runtime-repair-access-link">
           {t('auto.components.settings.RuntimeHostAccessForm.accessLink', 'Access link')}
@@ -178,10 +184,11 @@ function RuntimeRepairForm({
           </p>
         ) : null}
         <p id="runtime-repair-access-link-help" className="text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.RuntimeRepairDialog.accessLinkHelp',
-            'On a server with no screen, run `orca pair` there to get a link.'
-          )}
+          {team?.codeHelp ??
+            t(
+              'auto.components.settings.RuntimeRepairDialog.accessLinkHelp',
+              'On a server with no screen, run `orca pair` there to get a link.'
+            )}
         </p>
       </div>
       {failure ? (

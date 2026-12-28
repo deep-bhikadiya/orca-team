@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
-import { canSelfUpdate } from '../fork-update-lock'
+import { canSelfUpdate, isOrcaTeamForkBuild } from '../fork-update-lock'
+import { checkForTeamRelease } from '../../team/team-release-check'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
@@ -23,6 +24,14 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
       this.currentStatus.state === 'downloading' ||
       (isPendingTeamRestart(this.currentStatus) && !this.teamPolicyCheckPending)
     ) {
+      return
+    }
+    if (isOrcaTeamForkBuild()) {
+      // orca-team: this app never updates itself, it only says when this fork has a newer release.
+      if (this.currentStatus.state !== 'checking') {
+        this.sendStatus({ state: 'checking', userInitiated: true })
+        void checkForTeamRelease(app.getVersion()).then((status) => this.sendStatus(status))
+      }
       return
     }
     if (!canSelfUpdate()) {

@@ -3455,6 +3455,35 @@
     "openIn": {
       "labelRequired": "Bu uygulamayı kaydetmek için bir menü etiketi girin.",
       "commandRequired": "Bu uygulamayı kaydetmek için bir terminal komutu girin."
+    },
+    "team": {
+      "pageServer": "Bu sayfa {{server}} ile ilgilidir.",
+      "pairingLink": {
+        "description": "Bu formu bir bağlantı açtı. Sunucuyu yalnızca adresini biliyorsanız ekleyin.",
+        "accountTitle": "{{email}} olarak oturum açılsın mı?",
+        "accountDescription": "Açtığınız bağlantı bu hesaba ait. Hesap sizin değilse iptal edin. Hesabın sahibi bu sunucuda yaptıklarınızı görebilir.",
+        "signIn": "Oturum aç"
+      }
+    },
+    "teamAccount": {
+      "noticeFrom": "{{server}}: {{notice}}",
+      "addServer": "Ekip sunucusu için oturum açma sayfasındaki kodu yapıştırın.",
+      "repair": {
+        "steps": "{{name}} artık bu bilgisayarı kabul etmiyor. Oturum açma sayfasını açın, oturum açıp kodu kopyalayın, ardından buraya yapıştırın. Oturum açamıyorsanız bir ekip yöneticisine sorun.",
+        "openPage": "Oturum açma sayfasını aç",
+        "codeHelp": "Kod tek kullanımlıktır ve 10 dakika geçerlidir."
+      },
+      "ended": {
+        "signedOutRow": "{{server}} oturumunuz kapalı. Oturum açma sayfasından alacağınız yeni bir kodla yeniden eşleştirin.",
+        "signInAgainDetail": "Burada kullanmak için yeniden oturum açın. Oturum açamıyorsanız bir ekip yöneticisine sorun.",
+        "signInAgain": "Tekrar oturum aç"
+      }
+    },
+    "teamRelease": {
+      "available": "{{release}} mevcut",
+      "getIt": "Bu uygulama kendini güncellemez. Yeni sürümü sürüm sayfasından edinin.",
+      "open": "Sürüm sayfasını aç",
+      "page": "Sürüm sayfası"
     }
   },
   "menu": {
@@ -36054,5 +36083,11 @@
   "repoBaseRefPicker": {
     "wslDistroStopped": "WSL dağıtımı '{{distro}}' çalışmıyor.",
     "startAndRetry": "Başlat ve yeniden dene"
+  },
+  "team": {
+    "previews": {
+      "cantOpenPort": "{{port}} portu açılamadı",
+      "cantOpenPortWhy": "Bu sunucu henüz önizleme gösteremiyor ve portlarını yalnızca ekip yöneticileri yönlendirebilir."
+    }
   }
 }

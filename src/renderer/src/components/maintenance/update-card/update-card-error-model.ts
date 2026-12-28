@@ -6,7 +6,7 @@ import {
   isWindowsSignatureCheckUnavailableFailure,
   isWindowsSignatureMismatchFailure
 } from '../../../../../shared/updater/updater-windows-signature-check'
-import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
+import { getReleaseNotesUrlForVersion } from '@/app-shell/updates/team-release'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { updaterMessageText } from '@/app-shell/updates/updater-message-copy'
