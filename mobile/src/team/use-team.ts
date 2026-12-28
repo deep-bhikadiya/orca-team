@@ -1,0 +1,185 @@
+// Orca Team: who the phone's owner is on this server, and what the team pages read from it.
+import { useMemo } from 'react'
+import type { UseQueryResult } from '@tanstack/react-query'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../src/shared/execution-host/execution-host'
+import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/folder-workspace-types'
+import {
+  TEAM_ADMIN_CHOICES,
+  TEAM_PEOPLE_READERS,
+  type TeamRoleChoice
+} from '../../../src/shared/team/team-role-permissions'
+import { hostRepoCatalogQuery, NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
+import { mcpFolderWorkspacesRead } from '../mcp-servers/mcp-server-operations'
+import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import { defineHostQuery, useHostQuery, type HostQuery } from '../query/host-query'
+import type { HostQueryParams } from '../query/host-query-key'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import { runRpcOperation } from '../transport/rpc/rpc-operation'
+import { RpcRefusedError } from '../transport/rpc/rpc-refused-error'
+import * as team from './team-operations'
+
+const FRESH = { staleTime: 0, gcTime: 5 * 60_000, refetchOnWindowFocus: true } as const
+
+// Null on a server without a team: it refuses the question.
+export const teamMeQuery = defineHostQuery<typeof NO_HOST_LIST_INPUT, team.PhoneTeamMe | null>({
+  family: 'team.me',
+  fetch: async (client) => {
+    try {
+      return await runRpcOperation(client, team.teamMe)
+    } catch (error) {
+      if (error instanceof RpcRefusedError) {
+        return null
+      }
+      throw error
+    }
+  },
+  staleTime: 60_000,
+  gcTime: 30 * 60_000,
+  refetchOnWindowFocus: true
+})
+
+export const teamMembersQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.members',
+  fetch: async (client) =>
+    (await runRpcOperation(client, team.teamMembersRead)).members.filter(
+      (member) => member.status !== 'removed'
+    )
+})
+export const teamInvitesQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.invites',
+  fetch: async (client) => (await runRpcOperation(client, team.teamInvitesRead, {})).invites
+})
+export const teamDevicesQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.devices',
+  fetch: async (client) =>
+    (await runRpcOperation(client, team.teamDevicesRead)).devices.toSorted(
+      (a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0)
+    )
+})
+export const teamGithubQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.github',
+  fetch: (client) => runRpcOperation(client, team.teamGithubRead)
+})
+export const teamRolesQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.roles',
+  fetch: async (client) => (await runRpcOperation(client, team.teamRolesRead)).roles
+})
+export const teamGrantsQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.grants',
+  fetch: async (client) => (await runRpcOperation(client, team.teamGrantsRead, {})).grants
+})
+export const teamSessionAccessQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.sessionAccess',
+  fetch: async (client) => (await runRpcOperation(client, team.teamSessionAccessRead)).grants
+})
+export const teamPreviewsQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.previews',
+  fetch: (client, _target, input: { projectId: string }) =>
+    runRpcOperation(client, team.teamPreviewsRead, input)
+})
+export const teamRepositoriesQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.repositories',
+  fetch: (client, _target, input: { projectId: string }) =>
+    runRpcOperation(client, team.teamRepositoriesRead, input)
+})
+/** Whose a tab's terminals are, and what this person may do with them; the handles are separated by commas. */
+export const teamTerminalsQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.terminals',
+  fetch: (client, _target, input: { terminals: string }) =>
+    runRpcOperation(client, team.teamTerminalsRead, { terminals: input.terminals.split(',') })
+})
+const teamFoldersQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.folders',
+  fetch: async (client) =>
+    mcpFolderWorkspacesRead.interpret(await mcpFolderWorkspacesRead.request(client))
+      .folderWorkspaces,
+  signal: { events: ['reposChanged'] }
+})
+
+/** `exec` names a server reached through a paired computer; a page inside its route leaves it out. */
+export type TeamServer = {
+  hostId: string
+  client: RpcClient | null
+  exec?: ExecutionHostId | undefined
+}
+
+export function useTeamQuery<TInput extends HostQueryParams, TData>(
+  query: HostQuery<TInput, TData>,
+  server: TeamServer,
+  input: TInput,
+  enabled = true
+): UseQueryResult<TData> {
+  const routed = useWorkspaceExecutionHost()
+  const exec = server.exec ?? routed ?? LOCAL_EXECUTION_HOST_ID
+  const target = useMemo(() => ({ exec }), [exec])
+  return useHostQuery(query, server, target, input, { enabled })
+}
+
+/** Who this phone belongs to on the server; undefined until it answers, null without a team. */
+export const useTeamMe = (
+  server: TeamServer,
+  enabled = true
+): UseQueryResult<team.PhoneTeamMe | null> =>
+  useTeamQuery(teamMeQuery, server, NO_HOST_LIST_INPUT, enabled)
+
+export const teamAllows = (me: team.PhoneTeamMe, permission: TeamRoleChoice): boolean =>
+  me.permissions.includes(permission)
+
+/** Whether there is anything about other people this person may see. */
+export const canManageTeam = (me: team.PhoneTeamMe): boolean =>
+  TEAM_ADMIN_CHOICES.some((permission) => teamAllows(me, permission))
+
+export const canListTeamPeople = (me: team.PhoneTeamMe): boolean =>
+  TEAM_PEOPLE_READERS.some((permission) => teamAllows(me, permission))
+
+/** The server names a folder workspace's project this way. */
+export const teamFolderProjectId = (folderId: FolderWorkspace['id']): string => `folder:${folderId}`
+
+export type PhoneTeamProject = { id: string; name: string; folder: string }
+
+/** Every project this person can open on the server, by name. */
+export function useTeamProjects(server: TeamServer): {
+  projects: PhoneTeamProject[] | undefined
+  error: Error | null
+  refetch: () => void
+} {
+  const repos = useTeamQuery(hostRepoCatalogQuery, server, NO_HOST_LIST_INPUT)
+  const folders = useTeamQuery(teamFoldersQuery, server, NO_HOST_LIST_INPUT)
+  const projects =
+    repos.data && folders.data
+      ? [
+          ...repos.data.catalog.map((repo) => ({
+            id: repo.id,
+            name: repo.displayName ?? repo.id,
+            folder: repo.path ?? ''
+          })),
+          ...folders.data.map((folder) => ({
+            id: teamFolderProjectId(folder.id),
+            name: folder.name ?? folder.folderPath,
+            folder: folder.folderPath
+          }))
+        ].toSorted((a, b) => a.name.localeCompare(b.name))
+      : undefined
+  return {
+    projects,
+    error: repos.error ?? folders.error,
+    refetch: () => {
+      void repos.refetch()
+      void folders.refetch()
+    }
+  }
+}

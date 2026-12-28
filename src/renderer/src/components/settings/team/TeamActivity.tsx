@@ -14,7 +14,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamActivityPage } from '../../../../../shared/team/team-records'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { teamActivityText } from './team-activity-text'
+import { teamActivityText } from '../../../../../shared/team/words/team-activity-text'
 import { readTeamActivity, readTeamProjectNames } from './team-client'
 
 const EVERYONE = 'everyone'

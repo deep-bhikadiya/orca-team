@@ -9,20 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import type { Translate } from '@/i18n/use-translate'
 import { useTranslate } from '@/i18n/use-translate'
-import type { TeamRole, TeamUser } from '../../../../../shared/team/team-records'
+import type { TeamUser } from '../../../../../shared/team/team-records'
+import { teamRoleLabel } from '../../../../../shared/team/words/team-role-labels'
 
 export type TeamMemberAction = 'projects' | 'role' | 'status' | 'reset' | 'remove'
-
-export function teamRoleLabel(role: TeamRole, t: Translate): string {
-  if (role === 'owner') {
-    return t('settings.team.role.owner', 'Owner')
-  }
-  return role === 'admin'
-    ? t('settings.team.role.admin', 'Admin')
-    : t('settings.team.role.member', 'Member')
-}
 
 export function TeamMemberRow({
   member,

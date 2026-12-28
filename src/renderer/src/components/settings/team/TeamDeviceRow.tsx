@@ -2,28 +2,9 @@ import React from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
-import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { TeamDevice } from '../../../../../shared/team/team-records'
-
-const SYSTEMS: readonly (readonly [RegExp, string])[] = [
-  [/mac/i, 'Mac'],
-  [/win/i, 'Windows'],
-  [/iphone/i, 'iPhone'],
-  [/ipad/i, 'iPad'],
-  [/linux|android/i, 'Linux']
-]
-
-/** Orca names a browser after `navigator.platform`, such as "Web browser (MacIntel)". */
-export function teamDeviceName(device: TeamDevice, t: Translate): string {
-  if (device.userId !== null && !device.lastSeenAt) {
-    return t('settings.team.devices.unfinished', 'Sign-in not finished')
-  }
-  const platform = /^Web browser \((.+)\)$/.exec(device.name)?.[1]
-  const system = SYSTEMS.find(([test]) => platform && test.test(platform))?.[1]
-  return system
-    ? t('settings.team.devices.browser', 'Browser on {{system}}', { system })
-    : device.name
-}
+import { teamDeviceName } from '../../../../../shared/team/words/team-device-name'
 
 export function TeamDeviceRow({
   device,

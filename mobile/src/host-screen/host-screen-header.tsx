@@ -9,7 +9,8 @@ import {
   PanelLeftClose,
   Server,
   SquareTerminal,
-  UserCircle
+  UserCircle,
+  Users
 } from 'lucide-react-native'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { hostDiagnosticsAction, hostEditAction } from '../host-list-action-sheet-actions'
@@ -35,6 +36,8 @@ import { HostSharedLinksSheet } from './host-shared-links-sheet'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import { MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../src/shared/mcp-servers/mcp-servers'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { teamHomeHref } from '../team/team-routes'
+import { useTeamMe } from '../team/use-team'
 
 function isErrorVerdict(v: ConnectionVerdict): boolean {
   return isConnectionOutage(v) || v.kind === 'auth-failed'
@@ -153,9 +156,22 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
   const disconnected = connState !== 'connected'
   // Only on a host that serves MCP servers; a host that hasn't answered yet lists nothing.
   const mcpServers = useRouteCapability(MCP_SERVERS_RUNTIME_CAPABILITY)
+  const team = useTeamMe({ hostId, client: controller.client }, !disconnected).data
   const hostPath = `/h/${encodeURIComponent(hostId)}`
 
   const navigationGroup: ActionSheetAction[] = [
+    ...(team
+      ? [
+          {
+            id: 'team',
+            label: t('team.phone.title', 'Team'),
+            icon: Users,
+            disabled: disconnected,
+            closeBeforePress: true,
+            onPress: () => actions.navigateFromHostList(teamHomeHref({ hostId }))
+          }
+        ]
+      : []),
     {
       id: 'tasks',
       label: t('hostScreen.hostScreenHeader.tasks', 'Tasks'),
@@ -176,7 +192,11 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
       id: 'accounts',
       label: t('hostScreen.hostScreenHeader.accounts', 'Accounts'),
       icon: UserCircle,
-      disabled: disconnected,
+      hint:
+        team?.user.role === 'member'
+          ? t('components.settings.team.adminsOnly', 'Only team admins can change this.')
+          : undefined,
+      disabled: disconnected || team?.user.role === 'member',
       closeBeforePress: true,
       onPress: () => actions.navigateFromHostList(`${hostPath}/accounts`)
     },

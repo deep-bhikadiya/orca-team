@@ -1,7 +1,24 @@
-import type { Translate } from '@/i18n/use-translate'
-import type { TeamRoleChoice } from '../../../../../shared/team/team-role-permissions'
+// Orca Team: names of roles and of what each may do, for the desktop's and the phone's team pages.
+import type { TeamRole } from '../team-records'
+import type { TeamRoleChoice } from '../team-role-permissions'
 
-export function teamPermissionLabel(permission: TeamRoleChoice, t: Translate): string {
+/** Each app's own translator, which looks the key up in its own texts. */
+export type TeamTranslate = (
+  key: string,
+  fallback: string,
+  values?: Record<string, string>
+) => string
+
+export function teamRoleLabel(role: TeamRole, t: TeamTranslate): string {
+  if (role === 'owner') {
+    return t('settings.team.role.owner', 'Owner')
+  }
+  return role === 'admin'
+    ? t('settings.team.role.admin', 'Admin')
+    : t('settings.team.role.member', 'Member')
+}
+
+export function teamPermissionLabel(permission: TeamRoleChoice, t: TeamTranslate): string {
   switch (permission) {
     case 'members.invite':
       return t('settings.team.roles.invite', 'Invite people')
@@ -20,7 +37,7 @@ export function teamPermissionLabel(permission: TeamRoleChoice, t: Translate): s
   }
 }
 
-export function teamPermissionHint(permission: TeamRoleChoice, t: Translate): string | null {
+export function teamPermissionHint(permission: TeamRoleChoice, t: TeamTranslate): string | null {
   switch (permission) {
     case 'members.invite':
       return t(

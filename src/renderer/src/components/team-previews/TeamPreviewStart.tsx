@@ -10,30 +10,13 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   TEAM_PREVIEW_AUDIENCES,
   type TeamPreviewAudience,
   type TeamPreviews
 } from '../../../../shared/team/team-previews'
-
-export function teamPreviewAudienceText(
-  audience: TeamPreviewAudience,
-  t: Translate
-): { name: string; note: string } {
-  return audience === 'everyone'
-    ? {
-        name: t('team.previews.everyone', 'Everyone'),
-        note: t(
-          'team.previews.everyoneNote',
-          'Anyone with the link can open and use the app, without signing in.'
-        )
-      }
-    : {
-        name: t('team.previews.project', 'People with this project'),
-        note: t('team.previews.projectNote', 'They sign in to Orca to see it.')
-      }
-}
+import { teamPreviewAudienceText } from '../../../../shared/team/words/team-preview-audience-text'
 
 /** Picks one of the running apps and who may see it. */
 export function TeamPreviewStart({

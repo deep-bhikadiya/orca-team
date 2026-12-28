@@ -15,7 +15,7 @@ import {
   type TeamPreview,
   type TeamPreviewAudience
 } from '../../../../shared/team/team-previews'
-import { teamPreviewAudienceText } from './TeamPreviewStart'
+import { teamPreviewAudienceText } from '../../../../shared/team/words/team-preview-audience-text'
 
 export function TeamPreviewRow({
   preview,

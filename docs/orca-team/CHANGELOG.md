@@ -7,6 +7,9 @@
 - New: members can use the Orca app on their phone. Choose **Signing in to the Orca app on your phone?** on the sign-in
   page and scan the code, or open the page on the phone. The phone sees only what its person may see on their
   computer, notifications included, and is listed under **Your devices**.
+- New in the phone app: **Team** in the server's **⋯** menu, for your account and for managing people, projects,
+  invites and roles. Press and hold a workspace for its previews and people, and share a terminal from its tab's
+  **⋯** menu. The pages come with the server, so the app needs no update.
 
 ## v0.1.15
 
