@@ -9,8 +9,9 @@
 # run. So when GitHub has no macOS runner, build the app from the tag on a Mac, zip it, and publish from
 # there once the run's other jobs are done:
 #   ditto -c -k --sequesterRsrc --keepParent dist/mac-arm64/Orca.app dist/orca-team-macos-arm64.zip
+#   cp dist/orca-macos-arm64.dmg dist/orca-team-macos-arm64.dmg
 #   config/scripts/orca-team/publish-release.sh orca-team-v0.1.3 dist/orca-team-macos-arm64.zip
-# An orca-team-macos-arm64.dmg beside the zip is published too.
+# The orca-team-macos-arm64.dmg must lie beside the zip.
 set -euo pipefail
 
 REPO=deep-bhikadiya/orca-team
@@ -75,7 +76,9 @@ fi
 
 mkdir "$ASSETS/release"
 cp "$ZIP" "$ASSETS/release/"
-if [[ -f "$(dirname "$ZIP")/$MAC_DMG" ]]; then cp "$(dirname "$ZIP")/$MAC_DMG" "$ASSETS/release/"; fi
+# The sign-in page offers it to everyone on a Mac.
+[[ -f "$(dirname "$ZIP")/$MAC_DMG" ]] || fail "$MAC_DMG is missing beside the zip"
+cp "$(dirname "$ZIP")/$MAC_DMG" "$ASSETS/release/"
 for file in "${REQUIRED[@]}"; do
   [[ -f "$FILES/$file" ]] || fail "${file#*/} is missing; wait for its job, or run that job again"
   cp "$FILES/$file" "$ASSETS/release/"
