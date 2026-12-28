@@ -22,6 +22,8 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 type Reach = SessionReach & Pick<TerminalReach, 'isAnothers'>
 
 type Rule = {
+  /** What the member gets in place of the call, which is not made. */
+  answers?: Row
   /** The call with only that in it which the server can check. */
   asks?: (params: Row, runtime: OrcaRuntimeService) => Row | Promise<Row>
   /** Why the member may not make this call. */
@@ -218,6 +220,9 @@ const RULES: Readonly<Record<string, Rule>> = {
       crossStoreLineage: theirEntries(crossStoreLineage, member)
     })
   },
+  // The other servers this one is connected to, and the projects on them. Listing them also starts watching them.
+  'mobileRelay.hosts.list': { answers: { hosts: [] } },
+  'mobileRelay.projectSections': { answers: { catalog: null } },
   // Tabs of the servers this computer is itself connected to: its owner's.
   'layout.getRemoteSnapshots': { keeps: (result) => ({ ...result, snapshots: {} }) },
   // Without a workspace it searches those of every project.
@@ -308,6 +313,10 @@ export function withServerWideCalls<M extends RpcMethod | RpcStreamingMethod>(
     return method
   }
   const handler: RpcStreamingMethod['handler'] = async (params, context, emit) => {
+    if (rule.answers) {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own answer when there is nothing to list.
+      return rule.answers as unknown as undefined
+    }
     const { runtime } = context
     const refusal = await rule.refuses?.(row(params), runtime, member)
     if (refusal) {

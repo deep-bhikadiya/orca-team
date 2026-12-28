@@ -155,7 +155,7 @@ describe('team RPC gate', () => {
       'sidebarInputs.read',
       'agentTeams.prepareLaunch',
       'connector.reply',
-      'mobileRelay.hosts.list'
+      'mobileRelay.hosts.worktrees'
     ]) {
       expect(await answerTo('mia', method)).toBe(`Only team admins can do this (${method}).`)
       expect(await answerTo('sam', method)).toBe('done')
@@ -166,7 +166,9 @@ describe('team RPC gate', () => {
       'pairedServerAsks.list',
       'workspaceCleanup.oldOrcaChats',
       'sidebarInputs.repoIcons',
-      'connector.slackMirror.status'
+      'connector.slackMirror.status',
+      'mobileRelay.hosts.list',
+      'mobileRelay.projectSections'
     ]) {
       expect(await answerTo('mia', method), method).toBe('done')
     }

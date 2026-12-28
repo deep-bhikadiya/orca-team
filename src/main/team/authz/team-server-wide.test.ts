@@ -113,6 +113,8 @@ const PREPARED: Record<string, unknown> = {
     ]
   },
   'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
+  'mobileRelay.hosts.list': { hosts: [{ hostId: 'runtime:home', label: 'At home' }] },
+  'mobileRelay.projectSections': { catalog: { repos: [{ id: 'billing' }] } },
   'updater.restartImpact': {
     chats: [
       { title: 'Fix the login', worktreeId: LOGIN },
@@ -296,7 +298,9 @@ it.each([
   ],
   ['workspaceCleanup.oldOrcaChats', undefined, null],
   ['diagnostics.memory', {}, { worktrees: [{ worktreeId: LOGIN, repoId: 'login' }] }],
-  ['layout.getRemoteSnapshots', undefined, { snapshots: {} }]
+  ['layout.getRemoteSnapshots', undefined, { snapshots: {} }],
+  ['mobileRelay.hosts.list', undefined, { hosts: [] }],
+  ['mobileRelay.projectSections', undefined, { catalog: null }]
 ])("%s tells a member nothing about other people's projects", async (method, params, hers) => {
   expect(await mia(method, params)).toEqual(hers)
   // The same call shows an admin more, so it was the rule that shortened it.

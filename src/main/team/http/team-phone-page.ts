@@ -40,6 +40,7 @@ if (forPhone) {
   document.querySelector('p.lead').textContent = 'Sign in here, then connect the Orca app on your phone as you.';
 }
 function showPhoneLink(result) {
+  document.querySelector('p.lead').hidden = true;
   document.getElementById('phone-open').href = result.pairingUrl;
   const qr = document.getElementById('phone-qr');
   if (result.pairingQr) qr.src = result.pairingQr;

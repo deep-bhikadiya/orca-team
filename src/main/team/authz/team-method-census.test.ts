@@ -50,7 +50,7 @@ const REFERENCE =
  *  nothing. The tests of those rules have some; no other field of these calls names anything of somebody. */
 const NEEDS_A_KNOWN_ID = names(
   `nativeChat.readSession nativeChat.subscribe aiVault.deleteSession aiVault.prepareSession* mcpServers.*
-  browser.screencast.reclaimForDesktop`
+  browser.screencast.reclaimForDesktop mobileRelay.hosts.list mobileRelay.projectSections`
 )
 
 it(
