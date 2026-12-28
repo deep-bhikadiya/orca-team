@@ -15,15 +15,19 @@ import {
   type DeviceProofPurpose
 } from '../../shared/remote-runtime/pairing/device-key-proof'
 import {
+  pairedRuntimeConnectionFromOffer,
   pairedRuntimeConnectionToken,
   type PairedRuntimeConnection
 } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
+import { parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
 import type { RuntimeRpcResponse } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { teamAccessEndedMessage } from '../../shared/team/team-access'
+import { TEAM_OTHERS_SESSION } from '../../shared/team/team-records'
 import { SimulatedMobileE2EEV2Peer } from '../runtime/mobile-cloud-relay/testing/simulated-mobile-e2ee-v2-peer'
 import {
   BEN,
   CANARY,
+  CANARY_CHAT,
   MIA,
   OLIVIA,
   SAM,
@@ -31,6 +35,8 @@ import {
   type Connection,
   type TeamServer
 } from './team-server-people.test-support'
+
+const CodeForPhone = z.object({ deviceId: z.string(), pairingUrl: z.string() })
 
 let team: TeamServer
 beforeEach(async () => {
@@ -127,56 +133,88 @@ describe('a person connected to the team server', () => {
   })
 })
 
-it(
-  "a member's phone gets nothing over a real connection, whichever way it asks",
-  async () => {
-    const phoneOf = async (user: typeof MIA) => {
-      const computer = await team.connect(user)
-      const { devices } = team.server['syncDelegatedMobileDevices'](computer.deviceId, [
-        { phoneKey: 'phone', name: 'Phone' }
-      ])
-      const [phone] = devices
-      if (!phone?.token) {
-        throw new Error('the phone got no pass')
-      }
-      return team.open(phone.deviceId, {
-        ...computer.connection,
-        credential: { kind: 'token', deviceToken: phone.token }
-      })
-    }
-    const answersTo = async (phone: Connection) => {
-      const updates = Promise.withResolvers<{ ok: boolean }>()
-      await phone.socket.subscribe('notifications.subscribe', {}, 30_000, {
-        onResponse: updates.resolve,
-        onError: updates.reject
-      })
-      return {
-        call: await phone.request('folderWorkspace.list', {}),
-        callInParts: await phone.request('rpc.callInParts', {
-          method: 'folderWorkspace.list',
-          params: {}
-        }),
-        updates: await updates.promise
-      }
-    }
-    const refused = {
-      ok: false,
-      error: { message: expect.stringContaining('Phones of team members') }
-    }
+describe("a member's phone", () => {
+  it(
+    'works in their projects over a real connection, and nowhere else',
+    async () => {
+      const { canary } = team.projects
+      const [mia, sam] = [await team.connect(MIA), await team.connect(SAM)]
+      const phone = team.phoneOf(mia)
+      const newTerminal = (where: string) => ({ worktree: `id:${where}` })
 
-    expect(await answersTo(await phoneOf(MIA))).toMatchObject({
-      call: refused,
-      callInParts: refused,
-      updates: refused
-    })
-    expect(await answersTo(await phoneOf(SAM))).toMatchObject({
-      call: { ok: true },
-      callInParts: { ok: true },
-      updates: { ok: true }
-    })
-  },
-  /* It starts a whole server. */ 120_000
-)
+      expect(
+        await phone.refusal('session.tabs.createTerminal', newTerminal(canary.workspace))
+      ).toBe(NO_ACCESS)
+      expect(
+        await phone.refusal('rpc.callInParts', {
+          method: 'session.tabs.createTerminal',
+          params: newTerminal(canary.workspace)
+        })
+      ).toBe(NO_ACCESS)
+      expect(await phone.refusal('accounts.antigravitySelect', { accountId: null })).toContain(
+        'Only team admins'
+      )
+      // What it starts is hers on every device, and a colleague's stays private in the same project.
+      const own = await team.openTerminal(phone, garden())
+      const sams = await team.openTerminal(sam, garden())
+      for (const device of [phone, mia]) {
+        expect(await device.refusal('terminal.read', { terminal: own.terminal })).toBeNull()
+        expect(await device.refusal('terminal.read', { terminal: sams.terminal })).toBe(
+          TEAM_OTHERS_SESSION
+        )
+      }
+      expect(await phone.refusal('terminal.send', { terminal: sams.terminal, text: 'x' })).toBe(
+        TEAM_OTHERS_SESSION
+      )
+      expect(
+        await phone.refusal('nativeChat.readSession', {
+          agent: 'claude',
+          sessionId: CANARY_CHAT,
+          transcriptPath: canary.path
+        })
+      ).toBe(NO_ACCESS)
+      // An admin's phone is not held back.
+      expect(
+        await team
+          .phoneOf(sam)
+          .refusal('session.tabs.createTerminal', newTerminal(canary.workspace))
+      ).toBeNull()
+    },
+    /* It starts a whole server. */ 120_000
+  )
+
+  it(
+    'is cut off with its person, whichever way it was let in',
+    async () => {
+      const mia = await team.connect(MIA)
+      team.server.letPhonesIn('127.0.0.1')
+      const code = CodeForPhone.parse(
+        await mia.call('pairing.pairedDesktop.createMobileOffer', { connectionMode: 'automatic' })
+      )
+      const link = parsePairingCode(code.pairingUrl)
+      expect(link?.scope).toBe('mobile')
+      const phones = [
+        team.phoneOf(mia),
+        team.open(code.deviceId, pairedRuntimeConnectionFromOffer(link!))
+      ]
+      const seen = (phone: Connection) => phone.call('worktree.ps', {}).then(JSON.stringify)
+      for (const phone of phones) {
+        expect(await seen(phone)).toContain('garden')
+        expect(await seen(phone)).not.toContain(CANARY)
+      }
+      team.setPeople([OLIVIA, SAM, MIA, BEN], [])
+      for (const phone of phones) {
+        expect(await seen(phone)).not.toContain('garden')
+      }
+      team.setPeople([OLIVIA, SAM, { ...MIA, status: 'suspended' }, BEN], team.gardenIds)
+      for (const phone of phones) {
+        expect(await phone.refusal('status.get')).toBe(teamAccessEndedMessage('suspended'))
+      }
+      expect(await mia.refusal('status.get')).toBe(teamAccessEndedMessage('suspended'))
+    },
+    /* It starts a whole server. */ 120_000
+  )
+})
 
 const garden = () => team.projects.garden
 

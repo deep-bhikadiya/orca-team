@@ -4,6 +4,7 @@ import type {
   MobilePushRegistration,
   MobilePushRegisterInput
 } from '../../../shared/notifications/mobile-push-contract'
+import { hasWholeServerBadge } from '../../team/authz/team-phone-notices'
 import type { PushGatewayClient } from './push-gateway-client'
 import { deliverBadgeBatches } from './push-badge-delivery'
 import {
@@ -268,7 +269,7 @@ export class PushBadgeSync {
       return this.pausedUntil - now
     }
     const live = livePushTargets(this.registry.listDevices(), now).filter(
-      (target) => target.registration.filter.badge === true
+      (target) => target.registration.filter.badge === true && hasWholeServerBadge(target.deviceId)
     )
     this.liveTargetExpiresAt = live.reduce((max, t) => Math.max(max, t.registration.expiresAt), 0)
     const liveIds = new Set(live.map((target) => target.registration.registrationId))

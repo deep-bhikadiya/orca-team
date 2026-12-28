@@ -12,8 +12,56 @@ import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { isExpiredPairingOffer, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
+import { teamDeviceIdsOf } from './authz/team-device-ids'
+import { TEAM_OFFER_TTL_MS } from './auth/team-sign-in'
+
+type PhoneOffers = ReturnType<OrcaRuntimeRpcServer['pairedDesktopMobileOffers']>
 
 export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
+  private phoneAddress: string | null = null
+
+  /** From here on, codes for phones name this address, the one people reach the server at. */
+  letPhonesIn(address: string | null): void {
+    this.phoneAddress = address
+  }
+
+  /** Orca offers a phone only the address its listener has, and that is mostly the server itself: people
+   *  reach a team server through a proxy or a tunnel. */
+  protected override pairedDesktopMobileOffers(
+    ...[device, socket]: Parameters<OrcaRuntimeRpcServer['pairedDesktopMobileOffers']>
+  ): PhoneOffers {
+    const offers = super.pairedDesktopMobileOffers(device, socket)
+    const address = this.phoneAddress
+    if (!offers || !address) {
+      return offers
+    }
+    return {
+      ...offers,
+      create: async ({ rotate }) => {
+        const offer = await this.createMobilePairingOffer({
+          address,
+          connectionMode: 'local-only',
+          name: 'Phone',
+          rotate,
+          offerTtlMs: TEAM_OFFER_TTL_MS,
+          createdByDeviceId: device.deviceId,
+          reach: device.pairingReach ?? 'network',
+          exposure: 'as-bound'
+        })
+        return offer.available
+          ? {
+              available: true,
+              pairingUrl: offer.pairingUrl,
+              deviceId: offer.deviceId,
+              connectionMode: offer.connectionMode,
+              direct: true,
+              offerExpiresAt: offer.offerExpiresAt
+            }
+          : { available: false, reason: offer.reason, guidance: offer.guidance }
+      }
+    }
+  }
+
   pairedDevice(deviceId: string): DeviceEntry | undefined {
     return this.deviceRegistry?.getDevice(deviceId) ?? undefined
   }
@@ -30,7 +78,16 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
       .listDevices()
       .devices.flatMap((device) => {
         const entry = entries.get(device.deviceId)
-        return entry ? [{ ...device, forkedFrom: entry.forkedFrom }] : []
+        return entry
+          ? [
+              {
+                ...device,
+                forkedFrom: entry.forkedFrom,
+                relayedBy: entry.parentDeviceId,
+                cameFrom: teamDeviceIdsOf(entry).teamDeviceIds ?? [entry.deviceId]
+              }
+            ]
+          : []
       })
   }
 

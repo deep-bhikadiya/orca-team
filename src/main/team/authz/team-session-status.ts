@@ -2,7 +2,6 @@
 // made from them. A member sees that for their own sessions and shared ones. Someone else's stays listed
 // with who started it, so that they can ask for it.
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
 import {
   applyAgentPaneActivityFlags,
   createAgentPaneActivityFlags,
@@ -10,9 +9,7 @@ import {
   type WorktreeStatus
 } from '../../../shared/worktree/row-display/worktree-status-rollup'
 import type { RuntimeWorktreeAgentRow } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
-import { projectOfChat } from './team-named-projects'
-import { terminalOfPane } from './team-pane-person'
-import type { SessionReach } from './team-session-content'
+import { seesPane, type SessionReach } from './team-session-content'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row =>
@@ -24,15 +21,9 @@ type Sees = { handle: (handle: string) => boolean; pane: (paneKey: string) => bo
 type StatusRuntime = Pick<OrcaRuntimeService, 'getTerminalHandleForPaneKey'>
 
 const reachOf = (runtime: StatusRuntime, member: SessionReach): Sees => {
-  const handle = (id: string): boolean => member.terminal(id) !== null
   return {
-    handle,
-    pane: (paneKey) => {
-      const chat = chatPaneKeySessionId(paneKey)
-      return chat !== null
-        ? member.has(projectOfChat(chat))
-        : handle(terminalOfPane(paneKey, runtime) ?? '')
-    }
+    handle: (id) => member.terminal(id) !== null,
+    pane: (paneKey) => seesPane(paneKey, runtime, member)
   }
 }
 

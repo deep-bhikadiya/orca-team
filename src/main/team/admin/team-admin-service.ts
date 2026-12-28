@@ -5,7 +5,12 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamAuthSession, TeamInvite, TeamRole, TeamUser } from '../store/team-store-types'
 import { TEAM_PEOPLE_READERS } from '../../../shared/team/team-role-permissions'
 import type { TeamDevice } from '../../../shared/team/team-records'
-import { mayEndDevice, signedInDevices, type TeamPairedDevice } from './team-paired-devices'
+import {
+  mayEndDevice,
+  signInOf,
+  signedInDevices,
+  type TeamPairedDevice
+} from './team-paired-devices'
 import { createTeamToken, hashTeamPassword, hashTeamToken } from '../auth/team-secrets'
 
 import { TEAM_INVITE_MAX_HOURS } from '../../../shared/rpc-contract/team/team-admin-params'
@@ -186,7 +191,7 @@ export class TeamAdminService {
     const linkOf = new Map(links.map((link) => [link.deviceId, link]))
     const people = new Map(users.map((user) => [user.id, user]))
     return signedInDevices(this.deps.listPairedDevices()).flatMap((device): TeamDevice[] => {
-      const link = linkOf.get(device.deviceId)
+      const link = signInOf(device, linkOf)
       if (link?.revokedAt != null || (!all && link?.userId !== actor.id)) {
         return []
       }
@@ -207,15 +212,22 @@ export class TeamAdminService {
   }
 
   async revokeDevice(actor: TeamUser, deviceId: string): Promise<void> {
-    const link = (await this.deps.store.listDevices(null)).find(
-      (entry) => entry.deviceId === deviceId
+    const links = new Map(
+      (await this.deps.store.listDevices(null)).map((link) => [link.deviceId, link])
     )
+    const device = this.deps.listPairedDevices().find((entry) => entry.deviceId === deviceId)
+    const link = device ? signInOf(device, links) : links.get(deviceId)
     await this.requireMayEnd(actor, link?.userId, 'devices.manage')
     this.deps.revokeDevice(deviceId)
-    if (link) {
-      await this.deps.store.revokeDevice(deviceId)
+    // A phone is listed under the key it made, not under its sign-in. One that a browser let in ends alone.
+    const signIn = [deviceId, device?.forkedFrom].find((id) => id !== undefined && links.has(id))
+    if (link && signIn) {
+      if (signIn !== deviceId) {
+        this.deps.revokeDevice(signIn)
+      }
+      await this.deps.store.revokeDevice(signIn)
       for (const session of await this.deps.store.listSessions(link.userId)) {
-        if (session.deviceId === deviceId) {
+        if (session.deviceId === signIn) {
           await this.deps.store.revokeSession(session.id, actor.id, 'device ended')
         }
       }

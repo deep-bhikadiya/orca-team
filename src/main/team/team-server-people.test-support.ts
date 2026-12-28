@@ -235,6 +235,20 @@ export async function startTeamServer() {
     directory.noteLink(deviceId, user)
     return open(deviceId, pairedRuntimeConnectionFromOffer(pairing))
   }
+  /** The person's phone, let in by their computer as Orca's own apps do it. */
+  const phoneOf = (computer: { deviceId: string; connection: PairedRuntimeConnection }) => {
+    const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
+      { phoneKey: 'phone', name: 'Phone' }
+    ])
+    const [phone] = devices
+    if (!phone?.token) {
+      throw new Error('the phone got no pass')
+    }
+    return open(phone.deviceId, {
+      ...computer.connection,
+      credential: { kind: 'token', deviceToken: phone.token }
+    })
+  }
   /** The team as its store would answer now. */
   const setPeople = (people: readonly TeamUser[], miasProjects: readonly string[]) =>
     directory.replace(people, links, [
@@ -286,6 +300,7 @@ export async function startTeamServer() {
     offer,
     open,
     connect,
+    phoneOf,
     setPeople,
     openTerminal: async (by: { call: Call }, where: Project) =>
       OpenedTerminal.parse(

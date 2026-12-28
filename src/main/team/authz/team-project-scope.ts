@@ -53,13 +53,14 @@ const TERMINAL_VIEW_METHODS: ReadonlySet<string> = new Set([
   'terminal.read',
   'terminal.show',
   'terminal.wait',
-  'terminal.list'
+  'terminal.list',
+  'terminal.subscribe'
 ])
 
 /** The project test for a restricted member's call; null when the caller sees every project. */
 export function teamProjectMembership(scope: RpcCallerScope | undefined): Membership | null {
   const directory = activeTeamDirectory()
-  if (!directory || scope?.kind !== 'runtime-paired') {
+  if (!directory || (scope?.kind !== 'runtime-paired' && scope?.kind !== 'mobile')) {
     return null
   }
   const principal = directory.principalFor(scope.teamDeviceIds ?? [])

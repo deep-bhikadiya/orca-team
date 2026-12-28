@@ -1,9 +1,14 @@
 // Orca Team: the team API on Orca's pairing listener, under /team/api/.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { TeamGithubError, type TeamGithubAccounts } from '../github/team-github-accounts'
-import { TeamSignInError, type TeamSignInService } from '../auth/team-sign-in'
+import {
+  TeamSignInError,
+  type TeamSignInKind,
+  type TeamSignInResult,
+  type TeamSignInService
+} from '../auth/team-sign-in'
 import { TeamStoreError } from '../store/team-store-error'
-import type { TeamClientKind } from '../store/team-store-types'
+import { encodeMobilePairingQr } from '../../runtime/rpc/server/pairing/mobile-pairing-qr'
 import {
   TeamHttpError,
   isDirectLocalRequest,
@@ -26,14 +31,28 @@ const TEAM_PAGES = new Map<string, TeamWebPage>([
 
 const GITHUB_ACTIONS = new Set(['status', 'connect', 'disconnect'])
 
-type SignInClientKind = Exclude<TeamClientKind, 'pairing'>
-
-function clientKindOf(body: Record<string, unknown>): SignInClientKind {
+function clientKindOf(body: Record<string, unknown>): TeamSignInKind {
   const kind = body.clientKind ?? 'web'
-  if (kind === 'web' || kind === 'desktop' || kind === 'cli') {
+  if (kind === 'web' || kind === 'desktop' || kind === 'cli' || kind === 'mobile') {
     return kind
   }
-  throw new TeamHttpError(400, 'invalid_request', '"clientKind" must be web, desktop or cli.')
+  throw new TeamHttpError(
+    400,
+    'invalid_request',
+    '"clientKind" must be web, desktop, cli or mobile.'
+  )
+}
+
+/** A phone is signed in by scanning its link, so it comes as a picture too. */
+async function answerTo(
+  body: Record<string, unknown>,
+  result: TeamSignInResult
+): Promise<TeamSignInResult & { pairingQr?: string }> {
+  if (clientKindOf(body) !== 'mobile') {
+    return result
+  }
+  const qr = await encodeMobilePairingQr(result.pairingUrl)
+  return qr.ok ? { ...result, pairingQr: qr.qrDataUrl } : result
 }
 
 function optionalString(body: Record<string, unknown>, key: string): string | undefined {
@@ -109,7 +128,7 @@ export function createTeamHttpRoutes(
           deviceName: optionalString(body, 'deviceName')
         })
       )
-      sendTeamJson(response, 201, result)
+      sendTeamJson(response, 201, await answerTo(body, result))
       return
     }
     if (path === 'setup-owner') {
@@ -143,7 +162,7 @@ export function createTeamHttpRoutes(
               displayName: requireString(body, 'displayName', 120)
             })
       })
-      sendTeamJson(response, 200, result)
+      sendTeamJson(response, 200, await answerTo(body, result))
       return
     }
     const githubAction = path.startsWith('github/') ? path.slice('github/'.length) : ''

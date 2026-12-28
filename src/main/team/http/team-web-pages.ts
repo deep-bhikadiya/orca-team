@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { GITHUB_PAGE_BODY, GITHUB_PAGE_SCRIPT } from './team-github-page'
+import { PHONE_LINK, PHONE_SCRIPT, PHONE_SECTION, PHONE_STYLE } from './team-phone-page'
 import { SETUP_PAGE_BODY } from './team-setup-page'
 
 const STYLE = `
@@ -23,6 +24,7 @@ button:disabled { opacity: .5; cursor: default; }
 a { color: inherit; font-size: 13px; opacity: .7; }
 textarea { box-sizing: border-box; width: 100%; height: 96px; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: 12px ui-monospace, monospace; word-break: break-all; }
 ol { padding-left: 18px; margin: 12px 0 0; font-size: 13px; }
+${PHONE_STYLE}
 [hidden] { display: none !important; }
 `
 
@@ -38,8 +40,10 @@ const SIGN_IN_BODY = `
     <button id="submit" type="submit">Sign in</button>
     <div id="error" role="alert"></div>
     <p><a id="mode-link" href="/team/sign-in?for=app">Signing in from the Orca desktop app or CLI?</a></p>
+    ${PHONE_LINK}
     <p><a href="/team/github">Connect your GitHub account</a></p>
   </form>
+${PHONE_SECTION}
   <section id="code" hidden>
     <p class="lead">Your sign-in code works once, for the next 10 minutes.</p>
     <textarea id="pairing" readonly aria-label="Sign-in code"></textarea>
@@ -69,6 +73,7 @@ const JOIN_BODY = `
 
 // One script for signing in, joining and first setup: the invite token is read from the fragment, which browsers never send.
 const SCRIPT = `
+${PHONE_SCRIPT}
 // Signed in already: the address opens Orca. If that sign-in has ended, Orca comes back with 'again'.
 const query = new URLSearchParams(location.search);
 if (document.body.dataset.page === 'sign-in' && !location.search &&
@@ -120,7 +125,7 @@ form.addEventListener('submit', async (event) => {
   error.textContent = '';
   submit.disabled = true;
   const body = Object.fromEntries(new FormData(form));
-  body.clientKind = forApp ? 'desktop' : 'web';
+  body.clientKind = forApp ? 'desktop' : forPhone ? 'mobile' : 'web';
   if (invite) body.token = invite;
   try {
     const path = setup ? 'setup-owner' : invite ? 'invites/redeem' : 'sign-in';
@@ -134,6 +139,11 @@ form.addEventListener('submit', async (event) => {
     if (setup && result.error === 'already_set_up') return location.replace('/team/sign-in');
     if (!response.ok) throw new Error(result.message || 'Sign-in failed.');
     history.replaceState(null, '', location.pathname + location.search);
+    if (forPhone) {
+      form.hidden = true;
+      showPhoneLink(result);
+      return;
+    }
     if (forApp) {
       form.hidden = true;
       document.getElementById('pairing').value = result.pairingUrl;
@@ -190,7 +200,7 @@ export function sendTeamWebPage(response: ServerResponse, page: TeamWebPage): vo
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
-    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
+    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
     'content-length': Buffer.byteLength(html)
   })
   response.end(html)

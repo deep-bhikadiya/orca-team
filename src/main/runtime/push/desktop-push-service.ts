@@ -8,6 +8,7 @@ import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-s
 import type { DeviceRegistry } from '../rpc/server/pairing/device-registry'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
+import { mayNotifyPhone } from '../../team/authz/team-phone-notices'
 import { PushDispatcher, type PushCoverageRequest } from './push-dispatcher'
 import { PushBadgeSync } from './push-badge-sync'
 import type { ExecutionHostPushCoverage } from './push-burst-slots'
@@ -79,6 +80,7 @@ export class DesktopPushService {
       registry,
       deliveryMode: this.deliveryMode,
       coverage: options.coverage,
+      mayReceive: (deviceId, event) => mayNotifyPhone(deviceId, event, options.runtime),
       onRegistrationsDropped: () => this.badgeSync.noteRegistrationsChanged()
     })
     this.registerThrottle = options.registerThrottle ?? new PushRegisterThrottle()

@@ -31,12 +31,12 @@ describe('team API', () => {
     const store = TeamStore.open(':memory:')
     stores.push(store)
     const minted: string[] = []
-    const service = new TeamSignInService(remote(store), ({ name, userId }) => {
+    const service = new TeamSignInService(remote(store), ({ name, userId, phone }) => {
       const deviceId = `device-${minted.length + 1}-${userId}`
       minted.push(name)
       return {
         deviceId,
-        pairingUrl: `orca://pair#${deviceId}`,
+        pairingUrl: `orca://pair#${phone ? 'phone-' : ''}${deviceId}`,
         webClientUrl: null,
         offerExpiresAt: null
       }
@@ -135,6 +135,20 @@ describe('team API', () => {
     const bad = await post('sign-in', { email: 'owner@example.com', password: 'wrong password!' })
     expect(bad.status).toBe(401)
     expect(minted).toHaveLength(1)
+  })
+
+  it('gives a phone a link made for phones, and the code to scan it from', async () => {
+    const { store, post } = await start()
+    await post('setup-owner', owner)
+    const signIn = (clientKind: string) => post('sign-in', { ...owner, clientKind })
+    const phone = (await signIn('mobile')).body
+    expect(phone.pairingUrl).toBe(`orca://pair#phone-device-1-${store.getOwner()?.id}`)
+    expect(phone.pairingQr).toMatch(/^data:image\/png;base64,/)
+    const computer = (await signIn('desktop')).body
+    expect(computer.pairingUrl).not.toContain('phone')
+    expect(computer.pairingQr).toBeUndefined()
+    // Both can be ended like any other sign-in.
+    expect(store.listSessions(store.getOwner()!.id)).toHaveLength(2)
   })
 
   it('locks out an address after repeated failures', async () => {

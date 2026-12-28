@@ -1,5 +1,11 @@
 # Orca Team changelog
 
+## Unreleased
+
+- New: members can use the Orca app on their phone. Choose **Signing in to the Orca app on your phone?** on the sign-in
+  page and scan the code, or open the page on the phone. The phone sees only what its person may see on their
+  computer, notifications included, and is listed under **Your devices**.
+
 ## v0.1.15
 
 - New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who

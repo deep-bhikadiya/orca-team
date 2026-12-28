@@ -10,7 +10,7 @@ import {
 } from '../../../shared/rpc-contract/team/team-preview-params'
 import type { TeamPreviews } from '../previews/team-previews'
 import { TeamAdminError } from './team-admin-service'
-import { callerTeamDeviceId, withActor, type TeamRuntime } from './team-runtime'
+import { callerTeamDeviceId, callingDeviceId, withActor, type TeamRuntime } from './team-runtime'
 
 function previewsOf(team: TeamRuntime): TeamPreviews {
   if (!team.previews) {
@@ -22,8 +22,7 @@ function previewsOf(team: TeamRuntime): TeamPreviews {
 /** The signed-in app or browser that asks. A call without one counts as the owner's, which is not enough to
  *  show a project to others. */
 function deviceOf(team: TeamRuntime, scope: RpcCallerScope | undefined): string {
-  const own = scope?.kind === 'runtime-paired' ? scope.teamDeviceIds?.[0] : undefined
-  const device = callerTeamDeviceId(team, scope) ?? own
+  const device = callerTeamDeviceId(team, scope) ?? callingDeviceId(scope)
   if (!device) {
     throw new TeamAdminError('forbidden', 'Open previews from a signed-in app or browser.')
   }

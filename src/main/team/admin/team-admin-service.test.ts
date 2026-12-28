@@ -3,6 +3,7 @@ import { TeamStore } from '../store/team-store'
 import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
+import type { TeamPairedDevice } from './team-paired-devices'
 import { listTeamActivity, TEAM_ACTIVITY_PAGE } from './team-audit-service'
 import { TEAM_ADMIN_METHODS } from './team-admin-methods'
 import { TeamRoleService } from './team-role-service'
@@ -23,6 +24,22 @@ function remote(store: TeamStore): TeamStoreRemote {
   ) as TeamStoreRemote
 }
 
+const COMPUTERS: readonly TeamPairedDevice[] = [
+  { deviceId: 'device-1', name: 'Offer', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+  {
+    deviceId: 'device-1-fork',
+    forkedFrom: 'device-1',
+    name: 'Laptop',
+    scope: 'runtime',
+    pairedAt: 1,
+    lastSeenAt: 3
+  },
+  { deviceId: 'device-2', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+  { deviceId: 'device-3', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+  { deviceId: 'device-4', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
+  { deviceId: 'owner-cli', name: 'orca pair', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 }
+]
+
 describe('team administration', () => {
   const stores: TeamStore[] = []
   afterEach(() => {
@@ -31,7 +48,7 @@ describe('team administration', () => {
     stores.splice(0).forEach((store) => store.dispose())
   })
 
-  async function setUp() {
+  async function setUp(paired: readonly TeamPairedDevice[] = COMPUTERS) {
     const store = TeamStore.open(':memory:')
     stores.push(store)
     const revoked: string[] = []
@@ -48,21 +65,7 @@ describe('team administration', () => {
     const admin = new TeamAdminService({
       store: remote(store),
       revokeDevice: (deviceId) => revoked.push(deviceId),
-      listPairedDevices: () => [
-        { deviceId: 'device-1', name: 'Offer', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
-        {
-          deviceId: 'device-1-fork',
-          forkedFrom: 'device-1',
-          name: 'Laptop',
-          scope: 'runtime',
-          pairedAt: 1,
-          lastSeenAt: 3
-        },
-        { deviceId: 'device-2', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
-        { deviceId: 'device-3', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
-        { deviceId: 'device-4', name: 'Laptop', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 },
-        { deviceId: 'owner-cli', name: 'orca pair', scope: 'runtime', pairedAt: 1, lastSeenAt: 2 }
-      ],
+      listPairedDevices: () => paired,
       reloadDirectory: () => {},
       publicAddress: 'https://code.example.com'
     })
@@ -163,6 +166,45 @@ describe('team administration', () => {
     await admin.revokeSession(owner, session.id)
     expect(revoked).toEqual(['device-1', 'device-2'])
     expect(store.listSessions(other.id)).toEqual([])
+  })
+
+  it('lists a phone with its person’s devices, and ends that phone alone', async () => {
+    const row = { name: 'Phone', scope: 'mobile', pairedAt: 1, lastSeenAt: 2 } as const
+    const { admin, revoked, join, signIn, store } = await setUp([
+      ...COMPUTERS.slice(0, 1),
+      { ...row, deviceId: 'by-browser', cameFrom: ['by-browser', 'browser-key', 'device-1'] },
+      {
+        ...row,
+        deviceId: 'signed-in',
+        forkedFrom: 'device-3',
+        cameFrom: ['signed-in', 'device-3']
+      },
+      // The computer it comes through lists this one, and would let it in again.
+      { ...row, deviceId: 'by-app', relayedBy: 'device-1', cameFrom: ['by-app', 'device-1'] }
+    ])
+    const member = await join('member', 'member@example.com')
+    const other = await join('member', 'other@example.com')
+    await signIn.signIn({
+      email: member.email,
+      password: 'a-good-password',
+      clientKind: 'mobile'
+    })
+    const listed = async () =>
+      (await admin.listDevices(member, 'signed-in')).map((one) => one.deviceId)
+    expect(await listed()).toEqual(['device-1', 'by-browser', 'signed-in'])
+    expect(
+      (await admin.listDevices(member, 'signed-in')).find((one) => one.current)?.deviceId
+    ).toBe('signed-in')
+    expect(await admin.listDevices(other)).toEqual([])
+    await expect(admin.revokeDevice(other, 'by-browser')).rejects.toThrow('permission')
+
+    await admin.revokeDevice(member, 'by-browser')
+    expect(revoked).toEqual(['by-browser'])
+    expect(store.listSessions(member.id)).toHaveLength(2)
+    await admin.revokeDevice(member, 'signed-in')
+    expect(revoked).toEqual(['by-browser', 'signed-in', 'device-3'])
+    expect(store.listSessions(member.id)).toHaveLength(1)
+    expect(await listed()).toEqual(['device-1', 'by-browser'])
   })
 
   it('reads the activity log to admins only, a page at a time, with what was done to a person', async () => {

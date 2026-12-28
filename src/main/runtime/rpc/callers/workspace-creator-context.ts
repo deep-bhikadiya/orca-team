@@ -1,10 +1,16 @@
 import type { WorkspaceCreatorProvenance } from '../../../../shared/worktree/types'
+import { teammatesPhoneDevice } from '../../../team/authz/team-phone-gate'
 import type { RpcContext } from '../core'
 
 export function resolveRpcWorkspaceCreatorProvenance(
   context: Pick<
     RpcContext,
-    'pairedDeviceId' | 'pairedDeviceParentId' | 'clientId' | 'clientKind' | 'connectionId'
+    | 'pairedDeviceId'
+    | 'pairedDeviceParentId'
+    | 'clientId'
+    | 'clientKind'
+    | 'connectionId'
+    | 'callerScope'
   >
 ): WorkspaceCreatorProvenance {
   if (context.pairedDeviceId) {
@@ -12,9 +18,8 @@ export function resolveRpcWorkspaceCreatorProvenance(
       return { kind: 'paired-device', deviceId: context.pairedDeviceId }
     }
     // Why the owner, not the phone: a phone acts for whoever paired it, so its rows are theirs.
-    return context.pairedDeviceParentId
-      ? { kind: 'paired-device', deviceId: context.pairedDeviceParentId }
-      : { kind: 'host' }
+    const owner = context.pairedDeviceParentId ?? teammatesPhoneDevice(context.callerScope)
+    return owner ? { kind: 'paired-device', deviceId: owner } : { kind: 'host' }
   }
   if (context.clientId || context.clientKind || context.connectionId) {
     throw new Error('authenticated_device_identity_missing')

@@ -48,7 +48,11 @@ type PushDispatcherOptions = {
   scheduleRetry?: (run: () => void, delayMs: number) => void
   coverage?: ExecutionHostPushCoverage
   onRegistrationsDropped?: () => void
+  /** orca-team: whether a phone's person may be told of this. */
+  mayReceive?: MayReceivePush
 }
+
+type MayReceivePush = (deviceId: string, event: MobileNotificationEvent) => boolean
 
 export type PushCoverageRequest = NotificationPushCoverageRequest
 
@@ -65,10 +69,12 @@ export class PushDispatcher {
   private readonly scheduleRetry: (run: () => void, delayMs: number) => void
   private readonly coverage: ExecutionHostPushCoverage | undefined
   private readonly onRegistrationsDropped: (() => void) | undefined
+  private readonly mayReceive: MayReceivePush
 
   constructor(options: PushDispatcherOptions) {
     this.coverage = options.coverage
     this.onRegistrationsDropped = options.onRegistrationsDropped
+    this.mayReceive = options.mayReceive ?? (() => true)
     this.client = options.client
     this.registry = options.registry
     this.deliveryMode = options.deliveryMode ?? 'full'
@@ -95,7 +101,7 @@ export class PushDispatcher {
     }
     const executionHost = event.type === 'notification' ? event.executionHost : undefined
     const tokenDigests = executionHost
-      ? livePushTargets(this.registry.listDevices(), Date.now()).flatMap(({ registration }) =>
+      ? this.targetsFor(event).flatMap(({ registration }) =>
           registration.tokenDigest && allowsMobilePushDelivery(registration.filter, event)
             ? [registration.tokenDigest]
             : []
@@ -123,6 +129,14 @@ export class PushDispatcher {
       })
   }
 
+  /** Chosen before one phone's pairings are reduced to the newest, which may be another person's. */
+  private targetsFor(event: MobileNotificationEvent): PushTarget[] {
+    const devices = this.registry
+      .listDevices()
+      .filter((device) => device.pushRegistration && this.mayReceive(device.deviceId, event))
+    return livePushTargets(devices, Date.now())
+  }
+
   /** Of these phones, the ones a push the gateway took already holds the subject's slot for. */
   async coveredTokenDigests(request: PushCoverageRequest): Promise<string[]> {
     return !this.stopped && this.deliveryMode !== 'disabled'
@@ -145,7 +159,8 @@ export class PushDispatcher {
           const queued = this.deliver(
             batch,
             { ...plan.notification, ...(!sound ? { sound: false } : {}) },
-            0
+            0,
+            event
           )
           for (const { slot, registration } of batch) {
             if (slot) {
@@ -174,7 +189,7 @@ export class PushDispatcher {
         return null
       }
       return {
-        targets: livePushTargets(this.registry.listDevices(), Date.now()),
+        targets: this.targetsFor(event),
         notification: {
           kind: 'dismiss',
           expiresAt: Date.now() + 300_000,
@@ -197,7 +212,7 @@ export class PushDispatcher {
     if (!content) {
       return null
     }
-    const targets = livePushTargets(this.registry.listDevices(), Date.now()).flatMap((target) => {
+    const targets = this.targetsFor(event).flatMap((target) => {
       const { deviceId, registration } = target
       if (
         !allowsMobilePushDelivery(registration.filter, event) ||
@@ -229,7 +244,8 @@ export class PushDispatcher {
   private async deliver(
     targets: readonly PushTarget[],
     notification: PushSendNotification,
-    attempt: number
+    attempt: number,
+    event: MobileNotificationEvent
   ): Promise<ReadonlySet<string>> {
     if (this.stopped) {
       return NOTHING_QUEUED
@@ -241,7 +257,8 @@ export class PushDispatcher {
           (device) =>
             device.deviceId === target.deviceId &&
             device.pushRegistration === target.registration &&
-            target.registration.expiresAt > Date.now()
+            target.registration.expiresAt > Date.now() &&
+            this.mayReceive(target.deviceId, event)
         )
     )
     if (!currentTargets.length) {
@@ -276,7 +293,7 @@ export class PushDispatcher {
         // Inside this delivery, so a mirroring host's coverage ask waits for the retry's outcome.
         return await new Promise((resolve) => {
           this.scheduleRetry(
-            () => resolve(this.deliver(targets, notification, attempt + 1)),
+            () => resolve(this.deliver(targets, notification, attempt + 1, event)),
             PUSH_RETRY_DELAY_MS
           )
         })

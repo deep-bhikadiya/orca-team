@@ -66,7 +66,7 @@ GitHub at `/team/github`, and devices in Orca under **Settings › Team** (the o
 
 ## Signing in
 
-`POST /team/api/sign-in` with `{"email", "password", "clientKind": "web" | "desktop" | "cli", "deviceName"}`
+`POST /team/api/sign-in` with `{"email", "password", "clientKind": "web" | "desktop" | "cli" | "mobile", "deviceName"}`
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
@@ -75,6 +75,10 @@ person:
   Settings → Remote hosts → Add server → Paste access link and paste it. For a server on the same
   computer, also tick **I reach this address through an SSH tunnel** there. In a terminal run
   `orca environment add --name team --pairing-code '<code>'`.
+- Phone: the Orca app from the App Store or Google Play. On a computer open
+  `https://team.example.com/team/sign-in?for=phone`, sign in, and scan the code with the app. On the phone itself,
+  sign in at the same address and choose **Open the Orca app**. In the browser, **Settings › Mobile** shows a code
+  too: a phone that uses that one is cut off when that browser logs out.
 - Browser: open `https://team.example.com/` (it redirects to `/team/sign-in`), sign in, and Orca Web
   opens already connected as you.
 
@@ -99,6 +103,15 @@ browser, its display preferences included. Your other browsers and devices stay 
 **Your devices** on the same page lists the browsers and apps you are signed in on. Disconnecting one
 ends its sign-in and cuts it off at once. Admins see everyone's under **Settings › Team** and can
 disconnect them too, except the owner's: only the owner can end those, and devices paired the old way.
+
+## Phones
+
+A phone counts as its person, with the same projects, terminals and chats as on their computer, and gets notifications
+only about sessions they can open. It is listed under **Your devices** and can be disconnected there. A phone that the
+person paired with their own desktop app works too, and is managed in that app under **Settings › Mobile**.
+
+A member's phone can't go through this server to another one. The phone app can't answer Cloudflare Access. If your
+server is behind it, pair the phone with a desktop app that has the token, under **Settings › Mobile** there.
 
 ## When someone's access changes
 
