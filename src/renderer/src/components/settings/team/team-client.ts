@@ -31,6 +31,8 @@ export type TeamMe = {
   projectPlaces?: string[]
   /** Projects on this server use people's GitHub accounts only for repositories linked to them. */
   linksRepositories?: boolean
+  /** Apps that run in a project can be shown in a browser tab: `components/team-previews`. */
+  previewsApps?: boolean
 }
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = { id: string; name: string; path: string }

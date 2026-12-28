@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/workspace/ports/port-forward-loopback-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { RestoredPortForwardMove } from '../../../../shared/remote-runtime/host-catalog/runtime-environment-port-forward-channel'
+import { previewServerLoopbackLink } from '@/components/team-previews/workspace-previews'
 import { forwardedTargetForRemoteUrl } from './workspace-port-urls'
 import { openForwardedUrlInSystemBrowser } from './forwarded-url-system-browser-open'
 import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
@@ -93,6 +94,9 @@ export async function openServerLoopbackInSystemBrowser(
     }
   }
   if (await openWslHostLoopbackDirectly(rawUrl, environmentId)) {
+    return
+  }
+  if (await previewServerLoopbackLink(rawUrl, port, environmentId, worktreeId)) {
     return
   }
   const api = window.api.runtimeEnvironments.portForwards

@@ -22,6 +22,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { getRepositoryIconSectionId } from '@/components/settings/repository/repository-settings-targets'
 import { TeamProjectGithubMenuItem } from '@/components/team-projects/TeamProjectGithubMenuItem'
+import { TeamPreviewsMenuItem } from '@/components/team-previews/TeamPreviewsMenuItem'
 import { TeamProjectPeopleMenuItem } from '@/components/team-projects/TeamProjectPeopleMenuItem'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
@@ -103,6 +104,7 @@ export function RepoHeaderProjectActionsMenuContent({
       </DropdownMenuItem>
       <TeamProjectPeopleMenuItem repo={repo} hostRepos={hostRepos} name={label} />
       <TeamProjectGithubMenuItem repo={repo} hostRepos={hostRepos} name={label} />
+      <TeamPreviewsMenuItem repo={repo} hostRepos={hostRepos} name={label} />
       <DropdownMenuItem
         onSelect={() => actions.onOpenRepoSettings(repo.id, getRepositoryIconSectionId(repo.id))}
       >

@@ -23,6 +23,7 @@ export function teamActivityText(
     login: String(detail.login ?? ''),
     repository: String(detail.repository ?? ''),
     what: String(detail.what ?? ''),
+    port: String(detail.port ?? ''),
     action: entry.action
   }
   switch (entry.action) {
@@ -172,6 +173,25 @@ export function teamActivityText(
       return t(
         'settings.team.activity.terminalTaken',
         '{{actor}} stopped sharing a terminal with {{target}}',
+        names
+      )
+    case 'preview.started':
+    case 'preview.audience':
+      return detail.audience === 'everyone'
+        ? t(
+            'settings.team.activity.previewEveryone',
+            '{{actor}} let everyone with the link see a preview of {{project}} (port {{port}})',
+            names
+          )
+        : t(
+            'settings.team.activity.previewProject',
+            '{{actor}} let people with {{project}} see a preview of it (port {{port}})',
+            names
+          )
+    case 'preview.stopped':
+      return t(
+        'settings.team.activity.previewStopped',
+        '{{actor}} stopped a preview of {{project}} (port {{port}})',
         names
       )
     case 'github.connected':
