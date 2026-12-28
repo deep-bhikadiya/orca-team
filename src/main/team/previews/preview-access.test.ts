@@ -32,6 +32,7 @@ let appPort: number
 let listeners: Listener[]
 let folderOf: Record<number, string>
 let seen: IncomingHttpHeaders[]
+let signedOut: string[]
 let servers: Server[]
 const sockets: WebSocket[] = []
 
@@ -64,6 +65,7 @@ function signIn(projects: Partial<Record<Person, readonly string[]>>): void {
 beforeEach(async () => {
   servers = []
   seen = []
+  signedOut = []
   signIn({ mia: ['shop'], ben: ['bank'] })
 
   const app = createServer((asked, answer) => {
@@ -111,7 +113,7 @@ beforeEach(async () => {
       owner: () => directory.owner()
     },
     projectName: (project) => (project in FOLDERS ? project : null),
-    isPaired: () => true,
+    isPaired: (device) => !signedOut.includes(device),
     address,
     apps,
     gate
@@ -234,10 +236,23 @@ it('ends open connections of someone who loses the project, and the previews the
   expect((await visit(url, { cookie })).status).toBe(403)
 
   signIn({})
+  expect((await visit(url, { cookie })).status).toBe(404)
   previews.recheck()
   signIn({ mia: ['shop'] })
   previews.recheck()
   expect((await visit(url, { cookie })).status).toBe(404)
+})
+
+it('asks for a new sign-in once the one that opened it has ended', async () => {
+  const { id, url } = await previews.start(actor('mia'), 'shop', appPort, 'project')
+  const { cookie } = await enter('mia', id)
+  const { socket } = await connect(hostOf(url), { origin: url, cookie })
+
+  const ended = closed(socket)
+  signedOut = ['mia-laptop']
+  previews.recheck()
+  expect(await ended).toBe(true)
+  expect((await visit(url, { cookie })).status).toBe(302)
 })
 
 it("keeps other pages out of a preview and a preview's pages out of Orca", async () => {
