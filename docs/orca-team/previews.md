@@ -61,15 +61,23 @@ ORCA_TEAM_PREVIEW_ADDRESS=https://*.example.net
 
 Then run `docker compose up -d --wait`. The server doesn't start with an address it can't use, and says why in its log.
 
-Use a domain that nothing else runs on, rather than names next to `team.example.com`. Browsers let pages set cookies for
-all names under one domain, so a previewed app could get in the way of the others. Orca itself never opens at a name
-that fits this address, except at the one in `ORCA_TEAM_PUBLIC_ADDRESS`.
+Orca itself never opens at a name that fits this address, except at the one in `ORCA_TEAM_PUBLIC_ADDRESS`.
+
+**A domain that nothing else runs on is best.** Sharing the one Orca runs on, such as `https://*.example.com` next to
+`team.example.com`, works too:
+
+- Orca's sign-in stays safe. It isn't kept in a cookie, and a previewed app can neither read it nor connect to Orca.
+- Names with a DNS record of their own, such as `www.example.com`, keep leading where they did.
+- Browsers share some cookies between all names under one domain. A previewed app gets those that another site there
+  sets for the whole domain, sign-ins included, and can get in the way of those sites with cookies of its own.
+- A password manager may offer the password for Orca on a previewed app's page. Type it only at Orca's own address.
 
 ### With a Cloudflare Tunnel
 
 1. **Domain:** add the domain to Cloudflare. The free certificate covers `*.example.net`. It doesn't cover one level
    more, such as `*.previews.example.net`.
-2. **DNS:** add a `CNAME` record named `*` that points to `<tunnel id>.cfargotunnel.com`, proxied.
+2. **DNS:** add a `CNAME` record named `*` that points to `<tunnel id>.cfargotunnel.com`, proxied. A domain has only
+   one such record, so if there is one already, check what uses it before you change it.
 3. **Tunnel:** in its configuration, add the name before the last rule, then restart `cloudflared`:
 
    ```yaml
