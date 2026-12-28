@@ -17,7 +17,7 @@ label { display: block; font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
 input { box-sizing: border-box; width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: transparent; color: inherit; font: inherit; }
 button, .button { box-sizing: border-box; margin-top: 20px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: block; margin-top: 12px; text-align: center; text-decoration: none; opacity: 1; }
-.secondary { margin-top: 8px; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); }
+button.secondary, .button.secondary { margin-top: 8px; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); }
 button:disabled { opacity: .5; cursor: default; }
 #error { color: #d33; font-size: 13px; min-height: 18px; margin-top: 12px; }
 #result { font-size: 13px; margin-top: 12px; }
