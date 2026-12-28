@@ -67,9 +67,10 @@ export const REFUSED_CALLS = {
     connector.wakeReplyPlace desktop.* google.calendar.* google.contacts.* google.docs.*
     google.drive.* google.gmail.* google.sheets.* managedServer.cancelStop managedServer.forget
     managedServer.recover managedServer.rollback managedServer.stop managedServer.update
-    mobileRelay.* network.* notifications.registerPush notifications.testPush
-    notifications.unregisterPush orcad.* pairing.createOffer pairing.getDirectEndpoints
-    pairing.getEndpoints pairing.listDevices pairing.provisionRelay pairing.revokeDevice
+    mobileRelay.hosts.unwatchRows mobileRelay.hosts.worktrees network.*
+    notifications.registerPush notifications.testPush notifications.unregisterPush orcad.*
+    pairing.createOffer pairing.getDirectEndpoints pairing.getEndpoints pairing.listDevices
+    pairing.provisionRelay pairing.revokeDevice
     plugins.catalog* plugins.consent plugins.dev* plugins.getLogs plugins.install
     plugins.invokeCommand plugins.open plugins.panelAction plugins.refresh plugins.restart
     plugins.setEnabled plugins.setSystemEnabled plugins.shot* plugins.uninstall plugins.update
