@@ -48,6 +48,8 @@ function visit(url: string, path: string): Promise<{ status: number; body: strin
       response.setEncoding('utf8')
       response.on('data', (chunk: string) => (body += chunk))
       response.on('end', () => resolve({ status: response.statusCode ?? 0, body }))
+      // Without this, an answer that the server cuts off would never settle.
+      response.on('error', reject)
     })
       .on('error', reject)
       .end()
@@ -175,6 +177,7 @@ test.describe('@accounts', () => {
       .toBe(200)
 
     await revokeProject(owner, mia, alpha.id)
-    await expect.poll(async () => (await visit(url, '/notes.txt')).status).toBe(404)
+    // One that the app was already answering when her access ended is cut off.
+    await expect.poll(() => visit(url, '/notes.txt').then(({ status }) => status, String)).toBe(404)
   })
 })
