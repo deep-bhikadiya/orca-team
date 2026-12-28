@@ -70,8 +70,10 @@ Orca itself never opens at a name that fits this address, except at the one in `
 
 - Orca's sign-in stays safe. It isn't kept in a cookie, and a previewed app can neither read it nor connect to Orca.
 - Names with a DNS record of their own, such as `www.example.com`, keep leading where they did.
-- Browsers share some cookies between all names under one domain. A previewed app gets those that another site there
-  sets for the whole domain, sign-ins included, and can get in the way of those sites with cookies of its own.
+- Browsers send some cookies to all names under one domain. A previewed app gets those that another site there sets for
+  the whole domain, and can get in the way of those sites with cookies of its own. **So don't share a domain with a site
+  that keeps its sign-in in such a cookie:** whoever is signed in there would hand that sign-in to every preview they
+  open. Its `Set-Cookie` header then has a `domain=` part.
 - A password manager may offer the password for Orca on a previewed app's page. Type it only at Orca's own address.
 
 ### With a Cloudflare Tunnel
@@ -79,7 +81,8 @@ Orca itself never opens at a name that fits this address, except at the one in `
 1. **Domain:** add the domain to Cloudflare. The free certificate covers `*.example.net`. It doesn't cover one level
    more, such as `*.previews.example.net`.
 2. **DNS:** add a `CNAME` record named `*` that points to `<tunnel id>.cfargotunnel.com`, proxied. A domain has only
-   one such record, so if there is one already, check what uses it before you change it.
+   one such record, so if there is one already, check what uses it before you change it. Names with a record of
+   their own don't.
 3. **Tunnel:** in its configuration, add the name before the last rule, then restart `cloudflared`:
 
    ```yaml
