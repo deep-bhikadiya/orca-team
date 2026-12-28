@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Publish one GitHub release with the macOS app, the Linux arm64 server, the Docker bundle and one
+# Publish one GitHub release with the desktop apps, the Linux arm64 server, the Docker bundle and one
 # SHA256SUMS.txt over all of them. The release appears only once every file is uploaded, because
 # installers follow releases/latest and must never find one that lacks their file.
 #
-# Usage: publish-release.sh [--dry-run] <tag> <orca-team-macos-arm64.zip> [linux dir]
+# Usage: publish-release.sh [--dry-run] <tag> <orca-team-macos-arm64.zip> [files dir]
 #
-# Without a linux dir, the Linux files come from the tag's own workflow run. So when GitHub has no
-# macOS runner, build the app from the tag on a Mac, zip it, and publish from there:
+# The files dir has one folder for each upload of the workflow. Without it, they come from the tag's own
+# run. So when GitHub has no macOS runner, build the app from the tag on a Mac, zip it, and publish from
+# there once the run's other jobs are done:
 #   ditto -c -k --sequesterRsrc --keepParent dist/mac-arm64/Orca.app dist/orca-team-macos-arm64.zip
 #   config/scripts/orca-team/publish-release.sh orca-team-v0.1.3 dist/orca-team-macos-arm64.zip
 # An orca-team-macos-arm64.dmg beside the zip is published too.
@@ -18,6 +19,20 @@ MAC_ZIP=orca-team-macos-arm64.zip
 MAC_DMG=orca-team-macos-arm64.dmg
 SERVER=orca-team-server-linux-arm64.tar.gz
 BUNDLE=orca-team-docker.tar.gz
+# Each as <the upload it is in>/<file>. People download these by name from the latest release, so a
+# release without one of the required files would break their link.
+REQUIRED=(
+  "orca-team-linux-arm64/$SERVER"
+  "orca-team-linux-arm64/$BUNDLE"
+  orca-team-windows-x64/orca-team-windows-x64-setup.exe
+  orca-team-linux-desktop-x64/orca-team-linux-x64.{AppImage,deb,rpm}
+  orca-team-linux-desktop-arm64/orca-team-linux-arm64.{AppImage,deb,rpm}
+)
+# GitHub has few of these machines, so a release doesn't wait for one that failed.
+OPTIONAL=(
+  orca-team-macos-x64/orca-team-macos-x64.{zip,dmg}
+  orca-team-windows-arm64/orca-team-windows-arm64-setup.exe
+)
 
 fail() {
   echo "::error::$*" >&2
@@ -29,9 +44,9 @@ if [[ "${1:-}" == --dry-run ]]; then
   DRY_RUN=1
   shift
 fi
-TAG="${1:?usage: publish-release.sh [--dry-run] <tag> <macOS zip> [linux dir]}"
+TAG="${1:?usage: publish-release.sh [--dry-run] <tag> <macOS zip> [files dir]}"
 ZIP="${2:?macOS zip}"
-LINUX="${3:-}"
+FILES="${3:-}"
 [[ "$(basename "$ZIP")" == "$MAC_ZIP" ]] || fail "the macOS zip must be named $MAC_ZIP"
 
 ASSETS="$(mktemp -d)"
@@ -49,18 +64,29 @@ if [[ "$DRY_RUN" == 0 ]]; then
     fail "$TAG now points at $SHA, but these files were built from $BUILT_SHA"
 fi
 
-if [[ -z "$LINUX" ]]; then
+if [[ -z "$FILES" ]]; then
   run="$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch "$TAG" --event push --limit 1 \
     --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')"
   [[ -n "$SHA" && "${run#* }" == "$SHA" ]] || fail "found no workflow run for $TAG at its current commit"
-  LINUX="$ASSETS/download"
-  gh run download "${run% *}" --repo "$REPO" --name orca-team-linux-arm64 --dir "$LINUX" ||
-    fail "run ${run% *} has no Linux files yet; wait for its Linux jobs to finish"
+  FILES="$ASSETS/download"
+  gh run download "${run% *}" --repo "$REPO" --pattern 'orca-team-*' --dir "$FILES" ||
+    fail "run ${run% *} has no files yet; wait for its other jobs to finish"
 fi
 
 mkdir "$ASSETS/release"
-cp "$ZIP" "$LINUX/$SERVER" "$LINUX/$BUNDLE" "$ASSETS/release/"
+cp "$ZIP" "$ASSETS/release/"
 if [[ -f "$(dirname "$ZIP")/$MAC_DMG" ]]; then cp "$(dirname "$ZIP")/$MAC_DMG" "$ASSETS/release/"; fi
+for file in "${REQUIRED[@]}"; do
+  [[ -f "$FILES/$file" ]] || fail "${file#*/} is missing; wait for its job, or run that job again"
+  cp "$FILES/$file" "$ASSETS/release/"
+done
+for file in "${OPTIONAL[@]}"; do
+  if [[ -f "$FILES/$file" ]]; then
+    cp "$FILES/$file" "$ASSETS/release/"
+  else
+    echo "::warning::${file#*/} was not built, so this release goes out without it"
+  fi
+done
 cd "$ASSETS/release"
 
 # A leftover zip or bundle from another version would otherwise ship under this tag.
@@ -82,14 +108,21 @@ if [[ "$DRY_RUN" == 1 ]]; then
   exit 0
 fi
 
+listed() { if [[ -f "$1" ]]; then echo ", $2"; fi; }
+DOCS="https://github.com/$REPO/blob/$TAG/docs/orca-team"
 gh release create "$TAG" "${files[@]}" SHA256SUMS.txt --repo "$REPO" --verify-tag --latest --title "$TAG" \
-  --notes "Orca Team server for Apple Silicon Macs, and for Docker on Linux arm64.
+  --notes "Orca Team desktop apps, and the server for Docker on Linux arm64.
+
+| System | File |
+| --- | --- |
+| macOS | \`orca-team-macos-arm64\` for Apple Silicon$(listed orca-team-macos-x64.zip '`orca-team-macos-x64` for Intel') |
+| Windows | \`orca-team-windows-x64-setup.exe\`$(listed orca-team-windows-arm64-setup.exe '`orca-team-windows-arm64-setup.exe` for ARM') |
+| Linux | \`orca-team-linux-x64\` or \`orca-team-linux-arm64\`, as \`.AppImage\`, \`.deb\` or \`.rpm\` |
+| Docker server | \`$BUNDLE\`, with the [Docker guide]($DOCS/docker.md) |
 
 - Version: \`$VERSION\`
 - Commit: \`$SHA\`
-- macOS app built by: ${BUILT_BY:-hand, with the workflow steps, on an Apple Silicon Mac}
+- Apple Silicon app built by: ${BUILT_BY:-hand, with the workflow steps, on an Apple Silicon Mac}
 
-macOS: ad-hoc signed, not notarized. Self-update is disabled in this build.
-If macOS blocks it after a browser download, run: \`xattr -dr com.apple.quarantine /Applications/Orca.app\`
-
-Docker: unpack \`$BUNDLE\` and follow the [Docker guide](https://github.com/$REPO/blob/$TAG/docs/orca-team/docker.md)."
+The apps are not signed by a known developer, so macOS and Windows warn before the first start. The
+[install guide]($DOCS/desktop-apps.md) says what to do. They don't update themselves."
