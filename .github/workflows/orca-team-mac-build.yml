@@ -1,11 +1,13 @@
-name: orca-team macOS build
+name: orca-team release build
 
-# This fork's release: the unsigned Apple Silicon app, the Linux arm64 server and the Docker bundle.
-# The build jobs only upload artifacts. One last job publishes, so a release is never missing a file.
+# This fork's release: the unsigned desktop apps for macOS, Windows and Linux, the Linux arm64 server
+# and the Docker bundle. The file keeps its first name because publish-release.sh finds runs by it.
+# The build jobs only upload artifacts. One last job publishes, so a release is never missing a file
+# that it needs. Intel Macs and Windows on ARM are extras: a release goes out without one that failed.
 # A run started by hand builds and checks the same files, and publishes nothing.
 # If GitHub has no macOS runner for a tag, build the app on a Mac and run publish-release.sh there.
 # Upstream release workflows need Stably's signing secrets and are locked to stablyai/orca; this one
-# uses only GITHUB_TOKEN and the local `pnpm build:mac` path (no Developer ID, no notarization).
+# uses only GITHUB_TOKEN and the local packaging paths (no Developer ID, no notarization, no Authenticode).
 
 run-name: orca-team build ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
 
@@ -72,11 +74,25 @@ jobs:
           printf '%s\n' "sha=$sha" "version=$version" "tag=$tag" >>"$GITHUB_OUTPUT"
           echo "Building $version from $sha as $tag"
 
-  build-mac-arm64:
+  build-mac:
+    name: build-mac-${{ matrix.arch }}
     needs: identity
-    # Standard GitHub-hosted Apple Silicon runner: free for public repos. Never use *-xlarge (always billed).
-    runs-on: macos-15
-    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Standard GitHub-hosted runners: free for public repos. Never use *-xlarge or *-large (always billed).
+        include:
+          - arch: arm64
+            runner: macos-15
+            app: dist/mac-arm64/Orca.app
+            lipo: arm64
+          - arch: x64
+            runner: macos-15-intel
+            app: dist/mac/Orca.app
+            lipo: x86_64
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch == 'x64' }}
+    timeout-minutes: 150
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
@@ -85,7 +101,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       ORCA_MAC_ADHOC_SIGN: '1'
       # Packaging fails without the orcad template, and accepts one built for this target only.
-      ORCA_ORCAD_TEMPLATE_TARGETS: darwin-arm64
+      ORCA_ORCAD_TEMPLATE_TARGETS: darwin-${{ matrix.arch }}
       ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
     steps:
       - name: Checkout
@@ -142,9 +158,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ steps.cache-paths.outputs.pnpm_store }}
-          key: orca-team-pnpm-store-macos-arm64-${{ hashFiles('pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
+          key: orca-team-pnpm-store-macos-${{ matrix.arch }}-${{ hashFiles('pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
           restore-keys: |
-            orca-team-pnpm-store-macos-arm64-
+            orca-team-pnpm-store-macos-${{ matrix.arch }}-
 
       - name: Cache Electron and electron-builder downloads
         uses: actions/cache@v5
@@ -152,7 +168,7 @@ jobs:
           path: |
             ~/Library/Caches/electron
             ~/Library/Caches/electron-builder
-          key: orca-team-electron-macos-arm64-${{ steps.cache-paths.outputs.electron_versions }}
+          key: orca-team-electron-macos-${{ matrix.arch }}-${{ steps.cache-paths.outputs.electron_versions }}
 
       # Swift helpers are rebuilt only when their sources change (same inputs as the upstream release cache).
       - name: Cache macOS native helpers
@@ -167,7 +183,7 @@ jobs:
             native/process-footprint-macos/.build/release
             native/socket-owner-macos/.build/release
             native/worktree-cow-clone/.build
-          key: orca-team-macos-native-helpers-${{ hashFiles('native/*-macos/**', 'native/worktree-cow-clone/**', 'config/scripts/native-build/macos/**', 'config/scripts/native-build/build-worktree-cow-clone.mjs', 'config/scripts/native-build/posix/build-provider-exec.mjs', 'resources/build/entitlements.computer-use.mac.plist', 'resources/build/icon.icns') }}
+          key: orca-team-macos-native-helpers-${{ matrix.arch }}-${{ hashFiles('native/*-macos/**', 'native/worktree-cow-clone/**', 'config/scripts/native-build/macos/**', 'config/scripts/native-build/build-worktree-cow-clone.mjs', 'config/scripts/native-build/posix/build-provider-exec.mjs', 'resources/build/entitlements.computer-use.mac.plist', 'resources/build/icon.icns') }}
 
       # beforePack reuses a stamped binary only when its fingerprint still matches, otherwise it rebuilds.
       - name: Cache Rust helpers
@@ -181,9 +197,9 @@ jobs:
             native/orca-sidecar/.build
             native/orca-terminal-host/target
             native/orca-terminal-host/.build
-          key: orca-team-rust-macos-arm64-${{ hashFiles('native/orca-sidecar/**', 'native/orca-terminal-host/**', 'config/scripts/native-build/*.mjs') }}
+          key: orca-team-rust-macos-${{ matrix.arch }}-${{ hashFiles('native/orca-sidecar/**', 'native/orca-terminal-host/**', 'config/scripts/native-build/*.mjs') }}
           restore-keys: |
-            orca-team-rust-macos-arm64-
+            orca-team-rust-macos-${{ matrix.arch }}-
 
       - name: Install dependencies
         shell: bash
@@ -222,8 +238,10 @@ jobs:
 
       - name: Use the Bun AOT runtime when it built
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
-          bin="$RUNNER_TEMP/bun-aot-runtime/orca-runtime-darwin-arm64"
+          bin="$RUNNER_TEMP/bun-aot-runtime/orca-runtime-darwin-$ARCH"
           if [[ -f "$bin" ]]; then
             echo "ORCA_BUNDLED_BUN_AOT_RUNTIME=$bin" >>"$GITHUB_ENV"
             echo "Bundling $bin"
@@ -243,18 +261,19 @@ jobs:
       - name: Prepare Electron native runtime
         run: pnpm run ensure:electron-runtime
 
-      - name: Package Orca.app (unsigned, arm64)
+      - name: Package Orca.app (unsigned)
         shell: bash
         run: |
           set -euo pipefail
           # hdiutil occasionally fails with "Resource busy" on hosted runners; retry once.
           for attempt in 1 2; do
-            if node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg --arm64 --publish never; then exit 0; fi
+            if node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg "--$ARCH" --publish never; then exit 0; fi
             echo "::warning::Packaging attempt $attempt failed."
             sleep 20
           done
           exit 1
         env:
+          ARCH: ${{ matrix.arch }}
           ORCA_LOCAL_BUILD_VERSION: ${{ needs.identity.outputs.version }}
           ORCA_BUILD_COMMIT: ${{ needs.identity.outputs.sha }}
 
@@ -263,32 +282,21 @@ jobs:
         shell: bash
         env:
           EXPECTED_VERSION: ${{ needs.identity.outputs.version }}
+          EXPECTED_ARCH: ${{ matrix.lipo }}
+          app: ${{ matrix.app }}
         run: |
           set -euo pipefail
-          app="dist/mac-arm64/Orca.app"
           test -d "$app"
           echo "app=$app" >>"$GITHUB_OUTPUT"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature|TeamIdentifier|flags'
           archs="$(lipo -archs "$app/Contents/MacOS/Orca")"
-          if [[ "$archs" != arm64 ]]; then
-            echo "::error::Expected an arm64-only executable, got: $archs"
+          if [[ "$archs" != "$EXPECTED_ARCH" ]]; then
+            echo "::error::Expected an $EXPECTED_ARCH-only executable, got: $archs"
             exit 1
           fi
           echo "Info.plist version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
-          version="$(node -p "require('./$app/Contents/Resources/app.asar.unpacked/out/package.json').version")"
-          echo "Packaged app version: $version"
-          if [[ "$version" != "$EXPECTED_VERSION" ]]; then
-            echo "::error::Expected version $EXPECTED_VERSION, got $version"
-            exit 1
-          fi
-          if [[ -f "$app/Contents/Resources/app-update.yml" ]]; then
-            cat "$app/Contents/Resources/app-update.yml"
-            if grep -q stablyai "$app/Contents/Resources/app-update.yml"; then
-              echo "::error::app-update.yml still points at stablyai"
-              exit 1
-            fi
-          fi
+          bash config/scripts/orca-team/verify-packaged-identity.sh "$app/Contents/Resources" "$EXPECTED_VERSION"
           # Launch the signed main executable (as Node) to prove macOS accepts the ad-hoc signature.
           ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/Orca" -e "console.log('electron', process.versions.electron, process.arch)"
 
@@ -299,25 +307,363 @@ jobs:
         shell: bash
         env:
           APP: ${{ steps.verify.outputs.app }}
+          NAME: orca-team-macos-${{ matrix.arch }}
         run: |
           set -euo pipefail
           mkdir -p release-assets
           # ditto keeps the framework symlinks and extended attributes that a plain zip would break.
-          ditto -c -k --sequesterRsrc --keepParent "$APP" release-assets/orca-team-macos-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "release-assets/$NAME.zip"
           shopt -s nullglob
           dmgs=(dist/*.dmg)
           if (( ${#dmgs[@]} > 0 )); then
-            cp "${dmgs[0]}" release-assets/orca-team-macos-arm64.dmg
+            cp "${dmgs[0]}" "release-assets/$NAME.dmg"
           fi
           ls -la release-assets
 
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-team-macos-arm64
+          name: orca-team-macos-${{ matrix.arch }}
           path: release-assets/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  # The Windows and Linux apps carry the server for Linux hosts, so they can set one up over SSH or in WSL.
+  # Upstream puts all eight targets in every app, but that needs both macOS runners before any app can build.
+  build-ssh-server-slot:
+    name: build-ssh-server-slot-${{ matrix.arch }}
+    needs: identity
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Build this architecture's server slot
+        shell: bash
+        env:
+          SLOT: linux-${{ matrix.arch }}-glibc
+        run: |
+          set -euo pipefail
+          rustup target add "$(uname -m)-unknown-linux-musl" || true
+          pnpm run build:orcad-prebuilds "--slot=$SLOT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ssh-server-slot-${{ matrix.arch }}
+          path: out/orcad-prebuilds/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  build-ssh-server:
+    needs: [identity, build-ssh-server-slot]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - uses: ./.github/actions/build-mobile-web-bundle
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ssh-server-slot-*
+          path: ssh-server-slots
+
+      - name: Put both slots in one server template
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs ssh-server-slots/*
+          pnpm run build:orcad-template --targets linux-x64-glibc,linux-arm64-glibc
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ssh-server
+          path: out/orcad-template/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows:
+    name: build-windows-${{ matrix.arch }}
+    needs: [identity, build-ssh-server]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # windows-latest moved to a Visual Studio that node-gyp did not know.
+          - arch: x64
+            runner: windows-2022
+            arm64_build: ''
+            unpacked: dist/win-unpacked
+            installer: dist/orca-windows-setup.exe
+          - arch: arm64
+            runner: windows-11-arm
+            arm64_build: '1'
+            unpacked: dist/win-arm64-unpacked
+            installer: dist/orca-windows-setup-arm64.exe
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    timeout-minutes: 120
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      JOBS: max
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_WINDOWS_ARM64_BUILD: ${{ matrix.arm64_build }}
+      ORCA_ORCAD_TEMPLATE_TARGETS: linux-x64-glibc,linux-arm64-glibc
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+    steps:
+      - name: Speed up the checkout and the native builds
+        shell: bash
+        run: |
+          git config --global checkout.workers 0
+          echo 'TrackFileAccess=false' >>"$GITHUB_ENV"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - uses: actions/setup-node@v6
+        id: setup-node
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - uses: ./.github/actions/prepare-windows-package-rust
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if pnpm install --frozen-lockfile --ignore-scripts; then break; fi
+            if (( attempt == 3 )); then exit 1; fi
+            echo "::warning::Dependency install attempt $attempt failed; retrying in 30s."
+            sleep 30
+          done
+          pnpm rebuild bun
+          pnpm run build:packages
+
+      - uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.setup-node.outputs.node-version }}
+          persist-native-cache: 'false'
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build the app
+        shell: bash
+        run: pnpm run build:release
+
+      - uses: ./.github/actions/build-bun-aot-runtime-asset
+
+      # After the app build, so nothing that cleans out/ can drop it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ssh-server
+          path: out/orcad-template
+
+      - name: Package the installer (unsigned)
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: .build/bun-aot-runtime/orca-runtime-win32-${{ matrix.arch }}.exe
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.identity.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ needs.identity.outputs.sha }}
+        run: |
+          set -euo pipefail
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          if [[ "$ARCH" == arm64 ]]; then
+            node config/scripts/build-windows-arm64.mjs
+          else
+            pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          fi
+
+      - name: Verify the packaged app
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.identity.outputs.version }}
+          RESOURCES: ${{ matrix.unpacked }}/resources
+        run: bash config/scripts/orca-team/verify-packaged-identity.sh "$RESOURCES" "$EXPECTED_VERSION"
+
+      - name: Start the packaged command line
+        shell: bash
+        run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir=${{ matrix.unpacked }}
+
+      - name: Start a terminal with the packaged app
+        shell: bash
+        run: pnpm run smoke:windows-pty-native-capability -- --exe=${{ matrix.unpacked }}/Orca.exe
+
+      - name: Collect release assets
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          INSTALLER: ${{ matrix.installer }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp "$INSTALLER" "release-assets/orca-team-windows-$ARCH-setup.exe"
+          ls -la release-assets
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-team-windows-${{ matrix.arch }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  build-linux-desktop:
+    name: build-linux-desktop-${{ matrix.arch }}
+    needs: [identity, build-ssh-server]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Not ubuntu-latest: its compiler defaults to instructions that older processors lack.
+          - arch: x64
+            runner: ubuntu-24.04
+            unpacked: dist/linux-unpacked
+            appimage: orca-linux.AppImage
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            unpacked: dist/linux-arm64-unpacked
+            appimage: orca-linux-arm64.AppImage
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_ORCAD_TEMPLATE_TARGETS: linux-x64-glibc,linux-arm64-glibc
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+
+      # rpm builds the .rpm; the others are what the packaged computer-use helper is checked with.
+      - name: Install packaging tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm
+
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      # pnpm's own copy of node-gyp is not executable on Linux.
+      - name: Use external node-gyp
+        shell: bash
+        run: |
+          npm install -g node-gyp@11.5.0
+          echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >>"$GITHUB_ENV"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash .github/scripts/install-desktop-dependencies.sh; then exit 0; fi
+            echo "::warning::Dependency install attempt $attempt failed; retrying in 30s."
+            sleep 30
+          done
+          exit 1
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - uses: ./.github/actions/prepare-wayland-clipboard
+
+      - name: Build the app
+        shell: bash
+        run: pnpm run build:release
+
+      - uses: ./.github/actions/build-bun-aot-runtime-asset
+
+      # After the app build, so nothing that cleans out/ can drop it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ssh-server
+          path: out/orcad-template
+
+      - name: Package the AppImage, deb and rpm (unsigned)
+        shell: bash
+        env:
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: .build/bun-aot-runtime/orca-runtime-linux-${{ matrix.arch }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.identity.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ needs.identity.outputs.sha }}
+          XZ_DEFAULTS: --threads=4 --block-size=64MiB
+        run: |
+          set -euo pipefail
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          node config/scripts/desktop-distribution/linux/build-linux-local.mjs --publish never
+
+      - name: Verify the packaged app
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.identity.outputs.version }}
+          RESOURCES: ${{ matrix.unpacked }}/resources
+        run: bash config/scripts/orca-team/verify-packaged-identity.sh "$RESOURCES" "$EXPECTED_VERSION"
+
+      - name: Start the packaged command line
+        shell: bash
+        run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir=${{ matrix.unpacked }}
+
+      - name: Collect release assets
+        shell: bash
+        env:
+          APPIMAGE: ${{ matrix.appimage }}
+          NAME: orca-team-linux-${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          mkdir -p release-assets
+          cp "dist/$APPIMAGE" "release-assets/$NAME.AppImage"
+          cp dist/*.deb "release-assets/$NAME.deb"
+          cp dist/*.rpm "release-assets/$NAME.rpm"
+          ls -la release-assets
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-team-linux-desktop-${{ matrix.arch }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
 
   # Upstream's own workflow builds the server and starts it on three Linux images. It also builds x64,
   # which we don't ship.
@@ -372,9 +718,9 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: [identity, build-mac-arm64, pack-linux-arm64]
+    needs: [identity, build-mac, pack-linux-arm64, build-windows, build-linux-desktop]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     env:
@@ -388,20 +734,20 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: orca-team-*-arm64
+          pattern: orca-team-*
           path: assets
 
       - name: Check the release files (nothing is published)
         if: github.event_name != 'push'
         run: >-
           bash config/scripts/orca-team/publish-release.sh --dry-run "$TAG"
-          assets/orca-team-macos-arm64/orca-team-macos-arm64.zip assets/orca-team-linux-arm64
+          assets/orca-team-macos-arm64/orca-team-macos-arm64.zip assets
 
       - name: Publish the release
         if: github.event_name == 'push'
         run: >-
           bash config/scripts/orca-team/publish-release.sh "$TAG"
-          assets/orca-team-macos-arm64/orca-team-macos-arm64.zip assets/orca-team-linux-arm64
+          assets/orca-team-macos-arm64/orca-team-macos-arm64.zip assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUILT_SHA: ${{ needs.identity.outputs.sha }}

@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## Unreleased
+
+- New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:
+  [desktop-apps.md](desktop-apps.md).
+
 ## v0.1.15
 
 - New, with separate accounts on: members can see an app that runs in their project in a browser tab, and choose who

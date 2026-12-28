@@ -8,7 +8,7 @@ const WORKFLOWS = '.github/workflows'
 const readYaml = (file) => parse(readFileSync(join(ROOT, file), 'utf8'))
 const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
-const PNPM_COMMANDS = ['install', 'exec', 'store']
+const PNPM_COMMANDS = ['install', 'exec', 'rebuild', 'store']
 const REPOSITORY_FILE =
   /(?<![\w./$}-])(?:\.github|config|tests|src|docs)\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|json|yaml)\b/g
 

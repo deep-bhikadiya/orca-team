@@ -1,0 +1,72 @@
+# Desktop apps
+
+Orca Team has a desktop app of its own, with the team features. Get it from the
+[latest release](https://github.com/deep-bhikadiya/orca-team/releases/latest), not from orca.dev: stock Orca can
+connect to a team server, but has none of the team features.
+
+| System             | File                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| Mac, Apple Silicon | `orca-team-macos-arm64.dmg`                                                                  |
+| Mac, Intel         | `orca-team-macos-x64.dmg`                                                                    |
+| Windows, x64       | `orca-team-windows-x64-setup.exe`                                                            |
+| Windows, ARM       | `orca-team-windows-arm64-setup.exe`                                                          |
+| Linux, x64         | `orca-team-linux-x64.deb`, `orca-team-linux-x64.rpm` or `orca-team-linux-x64.AppImage`       |
+| Linux, ARM         | `orca-team-linux-arm64.deb`, `orca-team-linux-arm64.rpm` or `orca-team-linux-arm64.AppImage` |
+
+The apps for Intel Macs and for Windows on ARM can be missing from a release, because GitHub has few machines to
+build them on. The browser has the same team features.
+
+**If you already have stock Orca:** this app replaces it, and keeps your settings and projects. If a package manager such
+as Homebrew installed stock Orca, don't let it update Orca afterwards, because that brings stock Orca back.
+
+## Installing
+
+The apps aren't signed by a developer that Apple or Microsoft knows, so your system warns about them. To check that a
+file is the one from the release, compare its checksum with the line in the release's `SHA256SUMS.txt`:
+
+- macOS: `shasum -a 256 <file>`
+- Windows, in PowerShell: `Get-FileHash <file>`
+- Linux: `sha256sum <file>`
+
+### macOS
+
+1. Open the `.dmg` and drag Orca to **Applications**.
+2. Open Orca. macOS says that it can't check the app. Close that message.
+3. Go to **System Settings › Privacy & Security**, scroll down, and choose **Open Anyway**. The button is there for
+   about an hour after you tried to open the app.
+
+macOS asks this once for each version you install. It needs macOS 13.4 or newer.
+
+### Windows
+
+1. Run the `setup.exe`. Windows may say **Windows protected your PC**.
+2. Choose **More info**, then **Run anyway**.
+
+If the message has no **Run anyway**, Smart App Control or your company's settings block apps like this one, and
+there is no exception for a single app. Use Orca in the browser on that computer.
+
+### Linux
+
+- Debian, Ubuntu: `sudo apt install ./orca-team-linux-x64.deb`
+- Fedora, openSUSE: `sudo dnf install ./orca-team-linux-x64.rpm` or `sudo zypper install ./orca-team-linux-x64.rpm`
+- Others: `chmod +x orca-team-linux-x64.AppImage`, then start it.
+
+The command line tool is called `orca-ide` on Linux, because `orca` is the GNOME screen reader.
+
+## Connecting to your team server
+
+1. Open `https://team.example.com/team/sign-in?for=app` in a browser, with your server's address, and sign in.
+2. Copy the code. It works once, for 10 minutes.
+3. In the app, go to **Settings › Remote hosts › Add server › Paste access link** and paste it.
+
+If the server is behind Cloudflare Access, the app asks for a token: [cloudflare-access.md](cloudflare-access.md).
+
+## Updating
+
+The app doesn't update itself. Download the new release and install it the same way. Your settings and connections stay.
+
+## Servers over SSH
+
+- The Windows and Linux apps can set up a server on a Linux computer over SSH, and the Windows app also in WSL.
+- The Mac apps bring only the server for a Mac of their own kind, so they can't set one up on a Linux computer.
+- None of this matters for a team server, which is already there.

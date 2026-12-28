@@ -13,6 +13,7 @@ with your macOS account name.
 | -------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | [go-live.md](go-live.md)                           | The order to switch the Mac mini to a team server, with checks                     |
 | [CHANGELOG.md](CHANGELOG.md)                       | What each Orca Team release adds                                                   |
+| [desktop-apps.md](desktop-apps.md)                 | Installing the desktop app on macOS, Windows and Linux, and connecting it          |
 | [team-sign-in.md](team-sign-in.md)                 | Team mode: owner setup, sign-in, roles, projects, sessions, GitHub                 |
 | [release-and-rollback.md](release-and-rollback.md) | Building a release, installing it on the Mac mini, checking it, rolling back       |
 | [scripts/deploy-macos.sh](scripts/deploy-macos.sh) | The install-with-fallback script the operator runs on the Mac mini                 |
