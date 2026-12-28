@@ -773,7 +773,8 @@ jobs:
         run: bash config/scripts/orca-team/verify-docker-move.sh unpack release-assets packed/server.tar.gz
 
   publish:
-    needs: [identity, build-mac, pack-linux-server, verify-linux-x64, build-windows, build-linux-desktop]
+    needs:
+      [identity, build-mac, pack-linux-server, verify-linux-x64, build-windows, build-linux-desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
