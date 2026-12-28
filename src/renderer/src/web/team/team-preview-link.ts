@@ -1,4 +1,5 @@
 // Orca Team: someone without a sign-in at a preview's address is sent here with the preview's name.
+import { parseWebPairingInput, readPairingInputFromLocation } from '../pairing/web-pairing'
 
 /** Written by the team sign-in page (`team-web-pages.ts`), which the pairing link then replaces. */
 const LINK_KEY = 'orca.team.openPreview'
@@ -9,7 +10,17 @@ export type TeamPreviewLink = { previewId: string; path: string }
 export function takeTeamPreviewLink(): TeamPreviewLink | null {
   const kept = window.sessionStorage.getItem(LINK_KEY)
   window.sessionStorage.removeItem(LINK_KEY)
-  return parseLink(window.location.search) ?? parseLink(kept ?? '')
+  return linkInAddress(window.location) ?? parseLink(kept ?? '')
+}
+
+function linkInAddress(location: Pick<Location, 'search' | 'hash'>): TeamPreviewLink | null {
+  // Together with a pairing link it would ask whichever server that names, before anyone has agreed to it.
+  if (parseWebPairingInput(readPairingInputFromLocation(location) ?? '')) {
+    return null
+  }
+  const link = parseLink(location.search)
+  // The browser keeps the part after # to itself, and carries it over from the preview's own address.
+  return link && { ...link, path: link.path + location.hash }
 }
 
 function parseLink(search: string): TeamPreviewLink | null {

@@ -1,0 +1,26 @@
+import { EventEmitter } from 'node:events'
+import type { Socket } from 'node:net'
+import { expect, it } from 'vitest'
+import { UnauthenticatedSourceCap } from './ws-unauthenticated-source-cap'
+
+const socketFrom = (remoteAddress: string): Socket =>
+  Object.assign(new EventEmitter(), { remoteAddress }) as unknown as Socket
+
+it('a forgotten socket makes room for one more, and only once', () => {
+  const cap = new UnauthenticatedSourceCap(2, undefined, () => {})
+  const [preview, waiting] = [socketFrom('203.0.113.9'), socketFrom('203.0.113.9')]
+  const next = (): boolean => cap.admit(socketFrom('203.0.113.9'))
+  expect([cap.admit(preview), cap.admit(waiting), next()]).toEqual([true, true, false])
+
+  cap.forget(preview)
+  cap.forget(preview)
+  expect([next(), next()]).toEqual([true, false])
+  preview.emit('close')
+  expect(next()).toBe(false)
+
+  // A proxy can use the same connection for someone who does sign in.
+  cap.noteAuthenticated(preview)
+  cap.noteAuthenticated(waiting)
+  waiting.emit('close')
+  expect(next()).toBe(true)
+})

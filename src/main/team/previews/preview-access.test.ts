@@ -1,8 +1,8 @@
 // Who gets to see a running app, over a real listener as Orca's own: with and without a sign-in, from other
 // pages, and after somebody lost the project.
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { connect as dial, type AddressInfo, type Socket } from 'node:net'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import { signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory, type TeamDirectory } from '../authz/team-directory'
@@ -33,6 +33,8 @@ let listeners: Listener[]
 let folderOf: Record<number, string>
 let seen: IncomingHttpHeaders[]
 let signedOut: string[]
+let uncounted: Socket[]
+let restart: () => void
 let servers: Server[]
 const sockets: WebSocket[] = []
 
@@ -66,6 +68,7 @@ beforeEach(async () => {
   servers = []
   seen = []
   signedOut = []
+  uncounted = []
   signIn({ mia: ['shop'], ben: ['bank'] })
 
   const app = createServer((asked, answer) => {
@@ -99,30 +102,33 @@ beforeEach(async () => {
     folders: async (_, inodes) => new Map(inodes.map((inode) => [inode, [folderOf[inode]]]))
   })
   const saved = new Map<string, StoredPreview>()
-  previews = new TeamPreviews({
-    store: {
-      listPreviews: async () => [...saved.values()],
-      savePreview: async (preview) => void saved.set(preview.id, preview),
-      removePreview: async (id) => void saved.delete(id),
-      appendAudit: async () => 0
-    },
-    directory: {
-      activeUserIdsFor: (project) => directory.activeUserIdsFor(project),
-      principalForDevice: (id) => directory.principalForDevice(id),
-      user: (id) => directory.user(id),
-      owner: () => directory.owner()
-    },
-    projectName: (project) => (project in FOLDERS ? project : null),
-    isPaired: (device) => !signedOut.includes(device),
-    address,
-    apps,
-    gate
-  })
-  const orcaUrl = 'http://127.0.0.1:6768/web-index.html'
-  setTeamPreviewSite(new PreviewSite({ previews, address, orcaUrl, apps, gate }))
+  restart = () => {
+    previews = new TeamPreviews({
+      store: {
+        listPreviews: async () => [...saved.values()],
+        savePreview: async (preview) => void saved.set(preview.id, preview),
+        removePreview: async (id) => void saved.delete(id),
+        appendAudit: async () => 0
+      },
+      directory: {
+        activeUserIdsFor: (project) => directory.activeUserIdsFor(project),
+        principalForDevice: (id) => directory.principalForDevice(id),
+        user: (id) => directory.user(id),
+        owner: () => directory.owner()
+      },
+      projectName: (project) => (project in FOLDERS ? project : null),
+      isPaired: (device) => !signedOut.includes(device),
+      address,
+      apps,
+      gate
+    })
+    const orcaUrl = 'http://127.0.0.1:6768/web-index.html'
+    setTeamPreviewSite(new PreviewSite({ previews, address, orcaUrl, apps, gate }))
+  }
+  restart()
   const wss = new WebSocketServer({ server: orca })
   wss.on('connection', (socket) => socket.send("Orca's own socket"))
-  takeTeamUpgrades(orca, wss)
+  takeTeamUpgrades(orca, wss, (socket) => uncounted.push(socket))
   orcaPort = await listen(orca)
 })
 
@@ -243,6 +249,17 @@ it('ends open connections of someone who loses the project, and the previews the
   expect((await visit(url, { cookie })).status).toBe(404)
 })
 
+it('does not bring a link back that ended after a restart, before anyone opened it', async () => {
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  restart()
+  signIn({})
+  previews.recheck()
+  await vi.waitFor(async () => expect((await visit(url)).status).toBe(404))
+  signIn({ mia: ['shop'] })
+  previews.recheck()
+  expect((await visit(url)).status).toBe(404)
+})
+
 it('asks for a new sign-in once the one that opened it has ended', async () => {
   const { id, url } = await previews.start(actor('mia'), 'shop', appPort, 'project')
   const { cookie } = await enter('mia', id)
@@ -273,8 +290,46 @@ it("keeps other pages out of a preview and a preview's pages out of Orca", async
   expect((await connect('127.0.0.1:6768', {})).first).toBe("Orca's own socket")
   const own = await visit('http://127.0.0.1:6768/web-index.html')
   expect([own.text, own.headers['x-frame-options']]).toEqual(["Orca's own page", 'SAMEORIGIN'])
-  // Also not under the address of a preview that never was.
-  expect((await visit(`${other}/web-index.html`)).status).toBe(404)
+  // Also not under any other name there: whatever guards Orca's address doesn't guard these.
+  for (const name of ['p-other.localhost', 'orca.localhost', 'a.p-other.localhost.']) {
+    expect((await visit(`http://${name}:6768/web-index.html`)).status, name).toBe(404)
+    expect((await connect(`${name}:6768`, {})).first, name).toContain('404')
+  }
+})
+
+it("doesn't hand a visitor's connection to an app that refuses live reload", async () => {
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  const plain = createServer((asked, answer) => {
+    seen.push(asked.headers)
+    answer.end('no live reload here')
+  })
+  listeners = [{ host: '127.0.0.1', port: await listen(plain), uid: ACCOUNTS.mia, inode: 7 }]
+  const [{ port }] = listeners
+  const own = await previews.start(actor('mia'), 'shop', port, 'everyone')
+  const head = (host: string, more = '') => `GET /live HTTP/1.1\r\nhost: ${host}\r\n${more}\r\n`
+
+  const socket = dial(orcaPort, '127.0.0.1')
+  let answer = ''
+  socket.on('data', (chunk) => (answer += String(chunk)))
+  const ended = new Promise((resolve) => socket.once('close', resolve))
+  const upgrade = 'connection: Upgrade\r\nupgrade: websocket\r\n'
+  // As a proxy does that sends the next visitor's request over the same connection.
+  socket.write(head(hostOf(own.url), upgrade) + head(hostOf(url), 'cookie: orca-preview=other\r\n'))
+  await ended
+  expect(answer).toMatch(/^HTTP\/1\.1 200 Refused\r\nconnection: close\r\n/)
+  expect(answer.match(/HTTP\/1\.1/g)).toHaveLength(1)
+  expect(seen).toHaveLength(1)
+})
+
+it('counts connections to previews apart from those of people who have yet to sign in', async () => {
+  const { url } = await previews.start(actor('mia'), 'shop', appPort, 'everyone')
+  await connect(hostOf(url), { origin: url })
+  expect(uncounted).toHaveLength(1)
+  await visit(url)
+  expect(uncounted).toHaveLength(2)
+  await visit('http://127.0.0.1:6768/web-index.html')
+  await connect('127.0.0.1:6768', {})
+  expect(uncounted).toHaveLength(2)
 })
 
 it('tells the app nothing about the sign-in, and lets it set none', async () => {
@@ -330,12 +385,13 @@ it('takes only an address that leaves room for a name of its own', () => {
   const chosen = previewAddress('https://*-preview.example.com', 'https://team.example.com')
   expect(chosen?.urlOf('p-abc')).toBe('https://p-abc-preview.example.com')
   expect(chosen?.idOf('P-abc-preview.example.com:443')).toBe('p-abc')
-  for (const host of ['team.example.com', 'p-a.b-preview.example.com', 'x-preview.example.com']) {
-    expect(chosen?.idOf(host), host).toBeNull()
+  const wide = previewAddress('https://*.example.com', 'https://team.example.com')
+  for (const host of ['team.example.com', 'team.example.com:443', '127.0.0.1:6768', undefined]) {
+    expect([chosen?.idOf(host), wide?.idOf(host)], host).toEqual([null, null])
   }
+  expect(wide?.idOf('other.example.com.')).toBe('other')
   expect(previewAddress(undefined, 'https://team.example.com')).toBeNull()
   for (const wrong of ['https://example.com', 'https://a.*.com/x', '*.example.com', 'https://*']) {
     expect(() => previewAddress(wrong, 'https://team.example.com'), wrong).toThrow('must look like')
   }
-  expect(() => previewAddress('https://*.example.com', 'https://p-team.example.com')).toThrow()
 })

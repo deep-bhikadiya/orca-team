@@ -7,7 +7,7 @@ account an app runs under tells the server whose app it is.
 ## Showing an app
 
 1. Start the app in a terminal of the project, or let one of the project's chats start it.
-2. Choose **Preview App** in the project's **…** menu or in the **Ports** panel. In the browser, clicking a
+2. Choose **Preview App** in the project's **…** menu or in the **Ports** panel. In the browser, opening a
    `localhost` link in a terminal or chat opens the same window. In the desktop app it does so for members; for the
    owner and admins it forwards the port, as before.
 3. Choose the app and **who can see it**, then **Open Preview**.
@@ -53,7 +53,8 @@ ORCA_TEAM_PREVIEW_ADDRESS=https://*.example.net
 Then run `docker compose up -d --wait`. The server doesn't start with an address it can't use, and says why in its log.
 
 Use a domain that nothing else runs on, rather than names next to `team.example.com`. Browsers let pages set cookies for
-all names under one domain, so a previewed app could get in the way of the others.
+all names under one domain, so a previewed app could get in the way of the others. Orca itself never opens at a name
+that fits this address, except at the one in `ORCA_TEAM_PUBLIC_ADDRESS`.
 
 ### With a Cloudflare Tunnel
 

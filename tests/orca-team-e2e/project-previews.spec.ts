@@ -145,7 +145,7 @@ test.describe('@accounts', () => {
     await revokeProject(owner, ben, alpha.id)
     await expect(async () => {
       await bensPage.goto(`${url}/notes.txt`)
-      await expect(bensPage.getByText(secretOf(alpha.name))).toHaveCount(0)
+      await expect(bensPage.getByText(secretOf(alpha.name))).toHaveCount(0, { timeout: 2000 })
     }).toPass({ timeout: 30_000 })
     await Promise.all([miasBrowser, bensBrowser, samsBrowser].map((context) => context.close()))
   })
@@ -165,14 +165,13 @@ test.describe('@accounts', () => {
 
     // The same link after a restart, once her app runs again.
     await server.restart()
+    // Her project's folder opens only after everyone's home is ready.
     await expect
-      .poll(
-        async () => {
-          await runInTerminal(mia, await openTerminal(mia, alpha), serve(MIAS_PORT))
-          return (await visit(url, '/notes.txt')).status
-        },
-        { timeout: 90_000 }
-      )
+      .poll(() => openTerminal(mia, alpha).then(() => 'opened', String), { timeout: 90_000 })
+      .toBe('opened')
+    await runInTerminal(mia, await openTerminal(mia, alpha), serve(MIAS_PORT))
+    await expect
+      .poll(async () => (await visit(url, '/notes.txt')).status, { timeout: 30_000 })
       .toBe(200)
 
     await revokeProject(owner, mia, alpha.id)

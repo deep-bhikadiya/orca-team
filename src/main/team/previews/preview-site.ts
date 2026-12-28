@@ -28,7 +28,10 @@ type Visit = { previewId: string; viewer: PreviewViewer | null; end: () => void 
 
 export class PreviewSite {
   readonly connections = PREVIEW_CONNECTIONS
+  /** Tells the listener that a connection counts here now, no longer among those that didn't sign in to Orca. */
+  uncount: (socket: Socket) => void = () => {}
   private readonly visits = new Set<Visit>()
+  private readonly taken = new Set<Socket>()
 
   constructor(private readonly deps: Deps) {
     deps.previews.onChanged(() => this.endLostVisits())
@@ -93,7 +96,7 @@ export class PreviewSite {
     if (refused) {
       return sendPreviewPage(response, refused)
     }
-    const visit = this.visit(id, viewer, () => response.destroy())
+    const visit = this.visit(id, viewer, request.socket, () => response.destroy())
     if (!visit) {
       return sendPreviewPage(response, 'busy')
     }
@@ -151,7 +154,7 @@ export class PreviewSite {
     if (this.refusal(preview, viewer, request)) {
       return refuse(socket, 403)
     }
-    const visit = this.visit(id, viewer, () => socket.destroy())
+    const visit = this.visit(id, viewer, request.socket, () => socket.destroy())
     if (!visit) {
       return refuse(socket, 503)
     }
@@ -161,22 +164,51 @@ export class PreviewSite {
       app?.destroy()
       return refuse(socket, 502)
     }
-    const headers = {
-      ...headersForApp(request.headers, preview.port, this.deps.gate),
-      connection: 'Upgrade',
-      upgrade: 'websocket'
-    }
-    app.setNoDelay(true)
-    app.write(
-      `GET ${request.url} HTTP/1.1\r\n${Object.entries(headers)
-        .flatMap(([name, value]) => [value].flat().map((one) => `${name}: ${one}\r\n`))
-        .join('')}\r\n`
-    )
-    app.write(head)
+    this.join(preview, app, request, socket, head)
+  }
+
+  private join(
+    { id, port }: StoredPreview,
+    app: Socket,
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer
+  ): void {
+    const { address, gate } = this.deps
+    const asked = askApp({
+      createConnection: () => app,
+      path: request.url,
+      headers: {
+        ...headersForApp(request.headers, port, gate),
+        connection: 'Upgrade',
+        upgrade: 'websocket'
+      }
+    })
     socket.once('close', () => app.destroy())
-    app.once('close', () => socket.destroy())
-    app.pipe(socket)
-    socket.pipe(app)
+    asked.on('error', () => refuse(socket, 502))
+    // Without the app's yes it stays an ordinary connection. A proxy would send the next visitor's request over
+    // it, for any preview, and this app would get that.
+    asked.on('response', ({ statusCode }) => {
+      refuse(socket, statusCode ?? 502)
+      asked.destroy()
+    })
+    asked.on('upgrade', (answered, _app, early) => {
+      const headers = headersForBrowser(answered.headers, port, address.urlOf(id), gate)
+      const lines = Object.entries(headers).flatMap(([name, value]) =>
+        [value].flat().map((one) => `${name}: ${one}\r\n`)
+      )
+      app.once('close', () => socket.destroy())
+      app.setNoDelay(true)
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: websocket\r\n${lines.join('')}\r\n`,
+        'latin1'
+      )
+      socket.write(early)
+      app.write(head)
+      app.pipe(socket)
+      socket.pipe(app)
+    })
+    asked.end()
   }
 
   /** Changes a ticket for the cookie, then shows the page the visitor came for. */
@@ -218,13 +250,23 @@ export class PreviewSite {
   }
 
   /** Null when the preview, or all of them together, have as many visits open as they may. */
-  private visit(previewId: string, viewer: PreviewViewer | null, end: () => void): Visit | null {
+  private visit(
+    previewId: string,
+    viewer: PreviewViewer | null,
+    socket: Socket,
+    end: () => void
+  ): Visit | null {
     const open = [...this.visits].filter((visit) => visit.previewId === previewId).length
     if (open >= MOST_PER_PREVIEW || this.visits.size >= PREVIEW_CONNECTIONS) {
       return null
     }
     const visit = { previewId, viewer, end }
     this.visits.add(visit)
+    if (!this.taken.has(socket) && this.taken.size < PREVIEW_CONNECTIONS) {
+      this.taken.add(socket)
+      socket.once('close', () => this.taken.delete(socket))
+      this.uncount(socket)
+    }
     return visit
   }
 
@@ -267,5 +309,9 @@ function isAskedByItself(request: IncomingMessage): boolean {
 }
 
 function refuse(socket: Duplex, status: number): void {
+  if (socket.writableEnded) {
+    return
+  }
+  socket.once('finish', () => socket.destroy())
   socket.end(`HTTP/1.1 ${status} Refused\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`)
 }

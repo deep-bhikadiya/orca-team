@@ -1,5 +1,6 @@
 // Orca Team: the team's place on Orca's pairing listener. Empty unless team mode started it.
 import type { IncomingMessage, RequestListener, Server } from 'node:http'
+import type { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import type { WebSocketServer } from 'ws'
 
@@ -9,6 +10,7 @@ type TeamHttpHandler = (...args: Parameters<RequestListener>) => boolean
 type TeamPreviewSite = {
   /** How many connections it may need beside Orca's. */
   connections: number
+  uncount: (socket: Socket) => void
   answer: TeamHttpHandler
   upgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => boolean
 }
@@ -39,14 +41,20 @@ export function withTeamHttpRoutes(fallback: RequestListener): RequestListener {
   }
 }
 
-/** The same for connections that change protocol, such as live reload. `wss` keeps all others. */
-export function takeTeamUpgrades(server: Server, wss: WebSocketServer): void {
+/** The same for connections that change protocol, such as live reload. `wss` keeps all others. `uncount` takes one
+ *  off the few that somebody may have open without signing in. */
+export function takeTeamUpgrades(
+  server: Server,
+  wss: WebSocketServer,
+  uncount: (socket: Socket) => void
+): void {
   const site = previews
   if (!site) {
     return
   }
   const open = new Set<Duplex>()
   server.maxConnections += site.connections
+  site.uncount = uncount
   // The one that `wss` added. It would answer these too.
   server.removeAllListeners('upgrade')
   server.on('upgrade', (request, socket, head) => {

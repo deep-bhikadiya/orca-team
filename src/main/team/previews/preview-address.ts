@@ -14,7 +14,8 @@ export type PreviewAddress = {
   onlyHere: boolean
   secure: boolean
   urlOf: (id: string) => string
-  /** The preview a Host header names, also one that is gone; null for every other host. */
+  /** What a Host header has in the place of a preview's name, whether there is such a preview or not. Null for
+   *  Orca's own address and for names of another kind, where Orca itself answers. */
   idOf: (host: string | undefined) => string | null
 }
 
@@ -31,16 +32,16 @@ export function previewAddress(
   const own = publicAddress ? webAddress(publicAddress) : null
   const chosen = setting?.trim()
   if (chosen) {
-    const address = fromPattern(chosen)
-    if (!address || address.idOf(own?.host) !== null) {
+    const address = fromPattern(chosen, own?.hostname)
+    if (!address) {
       throw new Error(
         `${TEAM_PREVIEW_ADDRESS_ENV} must look like https://*.previews.example.com, not "${chosen}".`
       )
     }
-    return address
+    return own && address
   }
   return own && LOOPBACK.has(own.hostname)
-    ? fromPattern(`${own.protocol}//*.localhost${own.port && `:${own.port}`}`)
+    ? fromPattern(`${own.protocol}//*.localhost${own.port && `:${own.port}`}`, own.hostname)
     : null
 }
 
@@ -53,7 +54,7 @@ export function webAddress(publicAddress: string): URL | null {
   return url && /^https?:$/.test(url.protocol) ? url : null
 }
 
-function fromPattern(pattern: string): PreviewAddress | null {
+function fromPattern(pattern: string, own: string | undefined): PreviewAddress | null {
   const parts = /^(https?):\/\/([a-z0-9-]*)\*([a-z0-9-]*(?:\.[a-z0-9-]+)+)(:\d+)?\/?$/i.exec(
     pattern
   )
@@ -67,11 +68,13 @@ function fromPattern(pattern: string): PreviewAddress | null {
     secure: protocol === 'https',
     urlOf: (id) => `${protocol}://${before}${id}${after}${port}`,
     idOf: (host) => {
-      const name = host?.toLowerCase().replace(/:\d+$/, '') ?? ''
-      const id = name.slice(before.length, -after.length)
-      return name === before + id + after && id.startsWith(ID_START) && !id.includes('.')
-        ? id
-        : null
+      const name = host?.toLowerCase().replace(/\.?(:\d+)?$/, '') ?? ''
+      const isPreviews =
+        name !== own &&
+        name.length >= before.length + after.length &&
+        name.startsWith(before) &&
+        name.endsWith(after)
+      return isPreviews ? name.slice(before.length, -after.length) : null
     }
   }
 }

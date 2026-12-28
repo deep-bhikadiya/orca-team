@@ -259,7 +259,7 @@ export class WebSocketTransport implements RpcTransport {
       server: httpServer,
       maxPayload: WEBSOCKET_TRANSPORT_MAX_MESSAGE_BYTES
     })
-    takeTeamUpgrades(httpServer, wss)
+    takeTeamUpgrades(httpServer, wss, (socket) => this.sourceCap.forget(socket))
 
     wss.on('connection', (ws, request) => {
       const { localAddress, remoteAddress } = request.socket

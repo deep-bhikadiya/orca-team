@@ -51,6 +51,10 @@ export async function readTeamPreviewUrl(
     { previewId, startAt: path },
     TIMEOUT
   )
+  // Script in an address would run as Orca's own.
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error(translate('web.teamPreview.failed', "Can't open this preview"))
+  }
   return url
 }
 

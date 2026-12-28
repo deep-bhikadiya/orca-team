@@ -5,9 +5,17 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { TeamAccessEnded } from '../../../../shared/team/team-access'
 import { removeActiveRuntimeEnvironment } from '../runtime/client/web-runtime-session'
 import { leaveToTeamSignIn } from './team-browser-sign-in'
+import { teamPreviewSignInPath, type TeamPreviewLink } from './team-preview-link'
 
 /** Takes Orca's place when this browser can't use the team server: nothing behind it would load. */
-export function TeamAccessEndedPage({ reason }: { reason: TeamAccessEnded }): React.JSX.Element {
+export function TeamAccessEndedPage({
+  reason,
+  previewLink
+}: {
+  reason: TeamAccessEnded
+  /** What to show after signing in, instead of Orca. */
+  previewLink: TeamPreviewLink | null
+}): React.JSX.Element {
   const t = useTranslate()
   // The stored connection can't work again, not even once access is given back.
   useEffect(() => removeActiveRuntimeEnvironment(), [])
@@ -39,7 +47,9 @@ export function TeamAccessEndedPage({ reason }: { reason: TeamAccessEnded }): Re
   const signIn = (): void => {
     if (reason === 'signed-out') {
       // Most likely the same person: the sign-in page clears this browser if someone else signs in.
-      window.location.assign('/team/sign-in?again')
+      window.location.assign(
+        previewLink ? `${teamPreviewSignInPath(previewLink)}&again` : '/team/sign-in?again'
+      )
       return
     }
     void leaveToTeamSignIn()

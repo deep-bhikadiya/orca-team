@@ -39,7 +39,10 @@ export class TeamPreviews {
   /** Reads the previews once; after a failure the next caller tries again. */
   load(): Promise<void> {
     this.loading ??= this.deps.store.listPreviews().then(
-      (saved) => saved.forEach((preview) => this.previews.set(preview.id, preview)),
+      (saved) => {
+        saved.forEach((preview) => this.previews.set(preview.id, preview))
+        this.endOrphans()
+      },
       (error: unknown) => {
         this.loading = null
         throw error
@@ -56,6 +59,13 @@ export class TeamPreviews {
   /** People, projects or sign-ins changed. */
   recheck(): void {
     this.deps.apps.forget()
+    this.endOrphans()
+    this.listeners.forEach((listener) => listener())
+    // After a restart also those that nobody has asked for yet.
+    this.load().catch((error: unknown) => console.warn('[team] could not read previews:', error))
+  }
+
+  private endOrphans(): void {
     for (const preview of this.previews.values()) {
       if (this.isOrphaned(preview)) {
         this.previews.delete(preview.id)
@@ -64,7 +74,6 @@ export class TeamPreviews {
           .catch((error: unknown) => console.warn('[team] could not end a preview:', error))
       }
     }
-    this.listeners.forEach((listener) => listener())
   }
 
   /** A preview lasts while its project does and whoever started it has that project. */

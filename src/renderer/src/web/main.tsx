@@ -82,7 +82,7 @@ function WebRoot(): React.JSX.Element {
     return <div className="min-h-dvh bg-background" />
   }
   if (accessEnded) {
-    return <TeamAccessEndedPage reason={accessEnded} />
+    return <TeamAccessEndedPage reason={accessEnded} previewLink={previewLink} />
   }
 
   if (previewLink) {
