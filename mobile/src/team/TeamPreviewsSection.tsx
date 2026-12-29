@@ -26,13 +26,22 @@ import { teamReadRows } from './team-read-rows'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
 import { teamPreviewsQuery, useTeamQuery } from './use-team'
 
+const REREAD_MS = 5000
+
 /** A preview that runs, or an app that could be shown as one. */
 type Picked = { port: number; preview: PhoneTeamPreview | null }
 
 export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; projectId: string }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
-  const previews = useTeamQuery(teamPreviewsQuery, page.server, { projectId })
+  // The server doesn't tell when an app starts or stops, and a page can't be pulled down to read it again.
+  const previews = useTeamQuery(
+    teamPreviewsQuery,
+    page.server,
+    { projectId },
+    true,
+    page.canSave && REREAD_MS
+  )
   const [picked, setPicked] = useState<Picked | null>(null)
   const address = previews.data?.address
   const portName = (port: number) => t('team.previews.port', 'Port {{port}}', { port })
@@ -79,7 +88,7 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
               <SettingsEmptyRow key="none">
                 {t(
                   'team.phone.previewsEmpty',
-                  'No app is running yet. Start one in a terminal of this project, for example with npm run dev, then pull down to check again.'
+                  'No app is running yet. Start one in a terminal of this project, for example with npm run dev, and it shows here.'
                 )}
               </SettingsEmptyRow>
             )

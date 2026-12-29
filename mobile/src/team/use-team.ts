@@ -136,12 +136,13 @@ export function useTeamQuery<TInput extends HostQueryParams, TData>(
   query: HostQuery<TInput, TData>,
   server: TeamServer,
   input: TInput,
-  enabled = true
+  enabled = true,
+  refetchInterval: number | false = false
 ): UseQueryResult<TData> {
   const routed = useWorkspaceExecutionHost()
   const exec = server.exec ?? routed ?? LOCAL_EXECUTION_HOST_ID
   const target = useMemo(() => ({ exec }), [exec])
-  return useHostQuery(query, server, target, input, { enabled })
+  return useHostQuery(query, server, target, input, { enabled, refetchInterval })
 }
 
 /** Who this phone belongs to on the server; undefined until it answers, null without a team. */
