@@ -8,6 +8,9 @@
 - New in the phone app: **Team** in the server's **⋯** menu, for your account and for managing people, projects,
   invites and roles. Press and hold a workspace for its previews and people, and share a terminal from its tab's
   **⋯** menu. The pages come with the server, so the app needs no update.
+- Fixed: a member's desktop app that passes the server's workspaces on to a paired phone could also receive the name,
+  folder, branch and note of a workspace in a project the member doesn't have, when it changed. A project that is taken
+  away from someone now also leaves that list at once.
 
 ## v0.1.15
 

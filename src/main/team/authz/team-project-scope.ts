@@ -17,6 +17,7 @@ import { projectOfWorktree } from './team-project-ids'
 import { activeTeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { withClonedRepositoryLink } from './team-clone-link'
+import { ownListChanges } from './team-list-changes'
 import { withTeamMcpServers } from './team-mcp-servers'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { withChatRecords } from './team-chat-records'
@@ -106,8 +107,16 @@ function keepRows(field: string, projectOfRow: (row: Row) => string | undefined)
   }
 }
 
+const keepKeys = (row: Row, kept: (key: string) => boolean): Row =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => kept(key)))
+
 const LISTS: Readonly<Record<string, Filter>> = {
-  'repo.list': keepRows('repos', (row) => text(row.id)),
+  'repo.list': (result, member) => {
+    const kept = keepRows('repos', (row) => text(row.id))(result, member)
+    return isRow(kept) && isRow(kept.repoIconIds)
+      ? { ...kept, repoIconIds: keepKeys(kept.repoIconIds, (id) => member.has(id)) }
+      : kept
+  },
   'project.list': (result, member) =>
     keepRows('projects', (row) => {
       const repos = Array.isArray(row.sourceRepoIds) ? row.sourceRepoIds.map(text) : []
@@ -138,8 +147,8 @@ const LISTS: Readonly<Record<string, Filter>> = {
         : {}),
       ...(isRow(topologyRevisions)
         ? {
-            topologyRevisions: Object.fromEntries(
-              Object.entries(topologyRevisions).filter(([id]) => member.has(projectOfWorktree(id)))
+            topologyRevisions: keepKeys(topologyRevisions, (id) =>
+              member.has(projectOfWorktree(id))
             )
           }
         : {})
@@ -277,8 +286,10 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
     ) as M
     return { method: withClonedRepositoryLink(created, scope) }
   }
-  const handler: RpcMethod['handler'] = async (handlerParams, context) =>
-    filter(await method.handler(handlerParams, context), member)
+  const handler: RpcMethod['handler'] = (handlerParams, context) =>
+    ownListChanges(method.name, handlerParams, async (whole) =>
+      filter(await method.handler(whole, context), member)
+    )
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only a unary method's handler is replaced, with one of the same signature.
   return { method: { ...method, handler } as M }
 }
