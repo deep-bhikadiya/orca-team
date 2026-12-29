@@ -42,8 +42,8 @@ export const CALL_DECISIONS: readonly Decision[] = [
   {
     about: 'their own things',
     why: 'Goes on with something this person started, by a long id only they were given.',
-    calls: `agent.wait agentSessionAttachment.* clipboard.* files.saveChunk files.saveCommit
-      files.uploadCommit files.saveAbort repo.cloneProgress repo.cloneCancel mcpServers.signIn.wait
+    calls: `agent.wait agentSessionAttachment.* clientWrite.answer clipboard.* files.saveChunk
+      files.saveCommit files.uploadCommit files.saveAbort repo.cloneProgress repo.cloneCancel mcpServers.signIn.wait
       mcpServers.signIn.finish mcpServers.signIn.cancel mcpServers.cancelProblems browser.pagePromptAnswer
       browser.fileChooserAnswer browser.readPrintPdf browser.releasePrintPdf browser.downloadCopyStream
       browser.releaseDownloadCopy terminal.ensureAgentSession project.readInlineIcons
@@ -121,6 +121,16 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
     calls: `layout.apply session.tabs.* markdown.* terminal.create terminal.createAgentSession terminal.adoptOrphans
       terminal.ensureAgentSession terminal.split terminal.reveal agentSession.create agent.launch
       agent.launchReplay files.resolveTerminalPath browser.tabCreate browser.openUrl`
+  },
+  {
+    why: 'A phone tab in the workspace the call names. Without one the call is refused.',
+    keys: 'tab',
+    calls: 'emulator.closeTab'
+  },
+  {
+    why: "Read only for the server's own window. Anyone else is told the usual keys.",
+    keys: 'ptyId',
+    calls: 'terminal.submitInput'
   },
   {
     why: 'Only compared with the session the call names beside it.',

@@ -258,7 +258,9 @@ export function antigravityMailEchoDisplayText(
     return undefined
   }
   const afterOpen = normalized.slice(openIndex + REQUEST_OPEN.length).replace(/^(?:[ \t]*\n)+/, '')
-  const unwrapped = stripAntigravityOrcaContextPrefix(withoutPromptWriter(afterOpen))
+  const typed = withoutPromptWriter(afterOpen)
+  const stripped = stripAntigravityOrcaContextPrefix(typed)
+  const unwrapped = stripped !== typed ? stripped.trimStart() : stripped
   const lines = unwrapped.split('\n')
   if (!isMailBannerAt(lines, 0)) {
     return undefined

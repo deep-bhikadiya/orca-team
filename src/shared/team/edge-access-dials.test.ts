@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nacl from 'tweetnacl'
 import { afterAll, afterEach, beforeEach, expect, it } from 'vitest'
-import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../../main/ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
+import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../../main/runtime/environments/pairing/runtime-environment-pairing-verification'
 import { RemoteRuntimeSharedControlConnection } from '../remote-runtime/control/remote-runtime-shared-control-connection'
 import { listEnvironments } from '../remote-runtime/host-store/runtime-environment-store'
 import {

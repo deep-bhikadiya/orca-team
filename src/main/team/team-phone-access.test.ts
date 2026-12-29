@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import { makeTestBot } from '../bots/bot.test-fixture'
+import { makeTestBot } from '../bots/core/bot.test-fixture'
 import { withTeamSharingOn } from '../bots/team-share/team-sharing-switch.test-fixture'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runWithActiveRpcCaller } from '../runtime/rpc/callers/active-call'
@@ -45,12 +45,12 @@ function teamServer(users: TeamUser[]) {
     methods: STATUS_METHODS,
     userDataPath: mkdtempSync(join(tmpdir(), 'team-phone-access-'))
   })
-  server['loadPairingIdentity']()
+  server['parts'].identity.load()
   const directory = new TeamDirectory()
   directory.replace(users, [])
   setActiveTeamDirectory(directory)
   setTeamDeviceLookup((deviceId) => server.pairedDevice(deviceId))
-  return { server, directory, registry: server['deviceRegistry']! }
+  return { server, directory, registry: server.getDeviceRegistry()! }
 }
 
 it('keeps a pairing made in a browser terminal with its person once the browser key is forgotten', () => {
@@ -104,13 +104,13 @@ it("passes no call of a member's phone on to another server", async () => {
   const { server, directory } = teamServer([person('mem', 'member'), person('adm', 'admin')])
 
   const answerTo = async (user: TeamUser, executionHost?: string): Promise<string> => {
-    const computer = server['deviceRegistry']!.addDevice(`${user.id} computer`, 'runtime')
+    const computer = server.getDeviceRegistry()!.addDevice(`${user.id} computer`, 'runtime')
     directory.noteLink(computer.deviceId, user)
-    const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
+    const { devices } = server['parts'].delegatedPhones.sync(computer.deviceId, [
       { phoneKey: 'phone', name: 'Phone' }
     ])
     const answers: string[] = []
-    await server['handleWebSocketMessage'](
+    await server['parts'].webSocketRequests.handle(
       JSON.stringify({
         id: '1',
         method: 'status.get',
@@ -146,7 +146,7 @@ describe('an agent shared with somebody', () => {
       folderWorkspaceId: 'home',
       shares: [{ ...share, email: 'partner@example.com', addedAt: 1, acceptedAt: 2 }]
     })
-    vi.spyOn(server['runtime'].bots, 'list').mockReturnValue([bot])
+    vi.spyOn(server['runtime'].parts.bots.records, 'list').mockReturnValue([bot])
 
     const lookingInAs = async (user: TeamUser | null): Promise<string> => {
       const computer = registry.addDevice(`${user?.id} computer`, 'runtime')
@@ -166,7 +166,7 @@ describe('an agent shared with somebody', () => {
         transport: { transport: 'direct' }
       } as unknown as AuthenticatedMobileSocket
       const answers: string[] = []
-      await server['handleWebSocketMessage'](
+      await server['parts'].webSocketRequests.handle(
         JSON.stringify({ id: '1', method: 'status.get' }),
         (answer) => void answers.push(answer),
         () => true,
@@ -192,7 +192,7 @@ it("tells a member's phone only of sessions they may open, and of news that ends
   const phones: Record<string, string> = {}
   for (const user of [mia, sam]) {
     const computer = registry.addDevice(`${user.id} computer`, 'runtime')
-    const { devices } = server['syncDelegatedMobileDevices'](computer.deviceId, [
+    const { devices } = server['parts'].delegatedPhones.sync(computer.deviceId, [
       { phoneKey: 'phone', name: 'Phone' }
     ])
     computers[user.id] = computer.deviceId
@@ -215,7 +215,11 @@ it("tells a member's phone only of sessions they may open, and of news that ends
     }
   )
   const runtime = {
-    getTerminalHandleForPaneKey: (pane: string) => (pane === 'none' ? null : `term_${pane}`)
+    parts: {
+      records: {
+        getTerminalHandleForPaneKey: (pane: string) => (pane === 'none' ? null : `term_${pane}`)
+      }
+    }
   }
   const sent: string[] = []
   const dispatcher = new PushDispatcher({

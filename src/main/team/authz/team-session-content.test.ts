@@ -14,13 +14,21 @@ const row = (id: string, paneKey: string) => ({
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the three reads the checks make.
 const runtime = {
-  getAgentProviderSessionRows: () => [row('s-mine', 'mine'), row('s-theirs', 'theirs')],
-  getTerminalHandleForPaneKey: (paneKey: string) => PANES[paneKey] ?? null,
-  showAutomation: (id: string) => {
-    if (id === 'deleted') {
-      throw new Error('Automation not found.')
+  parts: {
+    agents: {
+      getAgentProviderSessionRows: () => [row('s-mine', 'mine'), row('s-theirs', 'theirs')]
+    },
+    records: { getTerminalHandleForPaneKey: (paneKey: string) => PANES[paneKey] ?? null },
+    commands: {
+      automations: {
+        show: (id: string) => {
+          if (id === 'deleted') {
+            throw new Error('Automation not found.')
+          }
+          return { projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' }
+        }
+      }
     }
-    return { projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' }
   }
 } as unknown as SessionRuntime
 
@@ -64,6 +72,9 @@ describe('session content a member may read', () => {
   it("does not run another project's automation", () => {
     expect(admit('automation.runNow', { id: 'auto-b' })).toEqual(refused)
     expect(admit('automation.runs', { automationId: 'auto-b' })).toEqual(refused)
+    const again = { automationId: 'auto-b', runId: 'run-1' }
+    expect(admit('automation.rerun', again)).toEqual(refused)
+    expect(admit('automation.rerun', { ...again, automationId: 'auto-a' })).not.toEqual(refused)
     expect(admit('automation.runNow', { id: 'auto-a' })).not.toEqual(refused)
   })
 

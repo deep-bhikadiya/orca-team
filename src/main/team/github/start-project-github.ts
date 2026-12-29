@@ -66,7 +66,7 @@ export function startProjectGithub(deps: {
         projectOfChat,
         accountOfProject: (project) => accounts.accountOfProject(project),
         isAgentRunning: (sessionId) =>
-          getStructuredAgentSessionHost()?.agentRunning(sessionId) === true,
+          getStructuredAgentSessionHost()?.reads.agentRunning(sessionId) === true,
         writerOf: chatWriter
       }),
     noteChange: (change: GithubChange) => recordChange(store, change)

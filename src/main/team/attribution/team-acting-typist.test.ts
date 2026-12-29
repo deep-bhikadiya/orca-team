@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { combinedQueueBody } from '../../native-chat/agent-session-journal/journal-domain-queue-batch-body'
+import { combinedQueueBody } from '../../native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body'
 import { hostTestMessage } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { sendToAgentConversation } from '../../runtime/agent-conversations/agent-conversation-send'
 import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'

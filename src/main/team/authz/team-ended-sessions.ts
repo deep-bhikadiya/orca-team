@@ -105,16 +105,19 @@ function endedByLayoutCommand(command: Row): NamedTerminals | null {
 /** The id a selector spells out, or that of the workspace it finds. */
 async function workspaceNamed(selector: string, runtime: OrcaRuntimeService): Promise<string> {
   const id = selector.replace(/^id:/, '')
-  return projectOfWorktree(id) !== undefined
-    ? id
-    : (await runtime.showManagedWorktree(selector, undefined, { matchFolders: true })).id
+  if (projectOfWorktree(id) !== undefined) {
+    return id
+  }
+  const { catalog } = runtime.parts
+  return (await catalog.showManagedWorktree(selector, undefined, { matchFolders: true })).id
 }
 
 const MAX_TERMINALS = 10_000
 
 /** Everywhere: a list of one workspace takes its id only as Orca spells it. */
-const terminalsOf = async (runtime: OrcaRuntimeService) =>
-  (await runtime.listTerminals(undefined, MAX_TERMINALS, { includeVisualLayouts: false })).terminals
+const terminalsOf = async ({ parts }: OrcaRuntimeService) =>
+  (await parts.queries.listTerminals(undefined, MAX_TERMINALS, { includeVisualLayouts: false }))
+    .terminals
 
 /** The workspaces that something runs in, as Orca spells their ids. Orca knew each of them when it started that,
  *  while anyone can save a tab under any id, and its list has the saved ones too. */

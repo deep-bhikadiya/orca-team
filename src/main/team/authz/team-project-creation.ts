@@ -7,7 +7,10 @@ import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/th
 import type { RpcMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { requireTeamRuntime } from '../admin/team-runtime'
-import { deriveValidatedClonePath } from '../../git/repositories/cloning/repo-clone-path'
+import {
+  cloneUrlFromForgePage,
+  deriveValidatedClonePath
+} from '../../git/repositories/cloning/repo-clone-path'
 import { freeCloneTarget, lostFolders, takenByOthers } from './team-new-folder-name'
 import {
   holdsEveryonesProjects,
@@ -66,7 +69,7 @@ function clonedFolder(params: Row): string | undefined {
   try {
     return url && parent
       ? deriveValidatedClonePath({
-          url: url.trim(),
+          url: cloneUrlFromForgePage(url.trim()),
           destination: spelledOut(parent),
           folderName: text(params.folderName)
         })
@@ -99,6 +102,11 @@ const CREATIONS: Readonly<Record<string, Creation>> = {
   'repo.clone': { makesIn: destination, makes: clonedFolder, answers: repoAnswer },
   'repo.cloneCancellable': { makesIn: destination, makes: clonedFolder, answers: repoAnswer },
   [CHECK_CLONE]: { makesIn: destination },
+  // Its answer names the repository the folder is in.
+  'repo.enclosingGitRepo': {
+    opens: (params) => texts([params.parentPath]).map(spelledOut),
+    looks: true
+  },
   // Its answer names what is in the folder.
   'projectGroup.scanNested': { opens: (params) => texts([params.path]), looks: true },
   'projectGroup.importNested': {
@@ -237,7 +245,7 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
       }
     }
     const before = new Set([
-      ...runtime.listRepos().map((repo) => repo.id),
+      ...runtime.parts.catalog.listRepos().map((repo) => repo.id),
       ...runtime.listFolderWorkspaces().map((workspace) => `folder:${workspace.id}`)
     ])
     const result = await method.handler(params, context)

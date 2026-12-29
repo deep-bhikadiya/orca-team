@@ -1,6 +1,7 @@
 // Stock Orca must never install itself over this fork: it has no sign-in, so the team would lose its walls.
-// Every way that Orca has to update itself is tried here twice: as a build of this fork, where nothing may
-// happen, and as a stock build, where it goes to work. The second one shows that the way is still right.
+// Every way that Orca has to update itself, or to fetch another part of itself, is tried here twice: as a
+// build of this fork, where nothing may happen, and as a stock build, where it goes to work. The second one
+// shows that the way is still right.
 import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -8,6 +9,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isTestOnlySourcePath } from '../../../config/scripts/static-analysis/process-boundaries/test-only-source-path.mjs'
+import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import type * as BunAotBoot from '../bun-runtime/bun-aot-runtime-boot'
+import type * as StagedRollout from '../bun-runtime/bun-aot-staged-rollout'
+import type * as DaemonJitDownload from '../bun-runtime/daemon-jit-download'
 import type * as NudgeCampaign from './nudges/nudge-campaign'
 import type * as PrereleaseFeed from './releases/updater-prerelease-feed'
 import type * as UpdaterService from './updater-service'
@@ -35,6 +40,7 @@ let appVersion = ''
 /** Where GitHub sends who asks for the latest release; null when nobody answers. */
 let latestRelease: string | null = null
 const MINUTE = 60 * 1000
+const PLATFORM = Object.getOwnPropertyDescriptor(process, 'platform')!
 // Without one Orca first asks the system for its proxy.
 const PROXY = { httpProxyUrl: 'http://proxy.example.com:8080' }
 
@@ -63,6 +69,7 @@ vi.mock('./electron-updater-loader', () => ({ loadElectronAutoUpdater: () => lib
 vi.mock('./mac-install/macos-shipit-scheduling', () => ({ configureMacShipItScheduling: () => {} }))
 vi.mock('./linux-package/linux-update-package-type', () => ({
   getLinuxPackageType: () => 'non-root',
+  readLinuxPackageType: async () => 'non-root',
   getLinuxRootPackageType: () => null,
   isExternallyManagedLinuxInstall: () => false
 }))
@@ -91,6 +98,30 @@ vi.mock('./windows-bridge-onehop/finishing-window', () => ({
     show: () => {},
     closeQuietly: () => {}
   })
+}))
+vi.mock('../bun-runtime/daemon-jit-download', async (original) => ({
+  ...(await original<typeof DaemonJitDownload>()),
+  withDownloadedDaemonJit: async ({ url }: { url: string }) => {
+    asked.push(`look at ${url}`)
+    return { downloadedBytes: 0 }
+  }
+}))
+vi.mock('../bun-runtime/daemon-jit-store', () => ({
+  findReadyDaemonJitRuntime: async () => null,
+  installDaemonJitVersion: async (_folder: string, { url }: { url: string }) => {
+    asked.push(`look at ${url}`)
+    return { downloadedBytes: 0 }
+  },
+  prepareDaemonJitFallback: async () => {},
+  removeUnusedDaemonJitRuntimes: async () => {}
+}))
+vi.mock('../bun-runtime/bun-aot-staged-rollout', async (original) => ({
+  ...(await original<typeof StagedRollout>()),
+  daemonJitSelection: () => 'on'
+}))
+vi.mock('../bun-runtime/bun-aot-runtime-boot', async (original) => ({
+  ...(await original<typeof BunAotBoot>()),
+  hasBunAotDisabledAfterFailureMarker: async () => false
 }))
 
 async function startUpdater(): Promise<typeof UpdaterService> {
@@ -141,6 +172,26 @@ const WAYS: Record<string, { start: () => Promise<unknown>; stock: string }> = {
       return runWindowsBridgeOneHopStartup('1.4.306')
     },
     stock: 'look at https://github.com/stablyai/orca/releases/download/v1.4.308'
+  },
+  'when the app fetches a terminal daemon for itself': {
+    start: async () => {
+      Object.defineProperty(process, 'platform', { ...PLATFORM, value: 'darwin' })
+      const { markMacDaemonJitUsable } =
+        await import('../daemon/executable-host/macos/macos-daemon-jit-usability')
+      const { startDaemonJitDelivery } = await import('../bun-runtime/daemon-jit-delivery')
+      markMacDaemonJitUsable()
+      startDaemonJitDelivery()
+    },
+    stock: `look at https://github.com/stablyai/orca/releases/download/v1.4.307/orca-daemon-runtime-darwin-${process.arch}.zst`
+  },
+  'when the app fetches a server for another computer': {
+    start: async () => {
+      const { downloadBunLinuxServer } =
+        await import('../orcad/bun-linux-server/bun-linux-server-delivery')
+      await downloadBunLinuxServer('linux-x64-glibc')
+    },
+    stock:
+      'look at https://github.com/stablyai/orca/releases/download/v1.4.307/orca-server-bun-linux-x64.tar.zst'
   }
 }
 
@@ -153,8 +204,18 @@ beforeEach(() => {
   latestRelease = null
   profile = mkdtempSync(join(tmpdir(), 'orca-fork-update-'))
   vi.stubEnv('APPIMAGE', '/opt/orca.AppImage')
+  setAppEnvironment({
+    getPath: () => profile,
+    getAppPath: () => profile,
+    getVersion: () => appVersion,
+    isPackaged: () => true,
+    onWillQuit: () => {},
+    exit: () => {},
+    getAppMetrics: () => []
+  })
 })
 afterEach(() => {
+  Object.defineProperty(process, 'platform', PLATFORM)
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -226,7 +287,7 @@ describe('"Check for updates" in Orca Team', () => {
 // until somebody has locked it for this fork and put it on the list.
 const REACHES_STOCK_RELEASES = {
   'src/main/updater/electron-updater-loader.ts': 'loads the library for the two files below',
-  'src/main/updater/lifecycle/updater-status.ts': 'the updater that is tried above',
+  'src/main/updater/releases/update-feed.ts': 'the updater that is tried above',
   'src/main/updater/windows-bridge-onehop/startup.ts':
     'the first start after an old Windows version',
   'src/main/orcad/updates/orcad-remote-updater.ts': "the server's own updater",
@@ -234,15 +295,19 @@ const REACHES_STOCK_RELEASES = {
   'src/main/startup/main-process-preflight.ts': 'gives paired apps the updater that is tried above',
   'src/main/runtime/hosts/management/remote-server-updater.ts':
     'the same, for both kinds of server',
-  'src/main/runtime/bun-aot-runtime-manager.ts': "asks for this build's own version only",
-  'src/main/runtime/bun-aot-runtime-lifecycle.ts': 'follows a finished update, and there is none',
-  'src/main/runtime/bun-aot-runtime-download.ts': 'the address for the two files above'
+  'src/main/bun-runtime/bun-aot-runtime-manager.ts': "asks for this build's own version only",
+  'src/main/bun-runtime/bun-aot-runtime-lifecycle.ts':
+    'follows a finished update, and there is none',
+  'src/main/bun-runtime/bun-aot-runtime-download.ts': 'the address for the files around it',
+  'src/main/bun-runtime/daemon-jit-delivery.ts': "stock Orca's terminal daemon, tried above",
+  'src/main/bun-runtime/daemon-jit-download.ts': 'the address for the file above',
+  'src/main/bun-runtime/release-file-store.ts': "stock Orca's servers for Linux, tried above"
 }
 
 it('knows every place that can bring in a program from the releases of stock Orca', () => {
   const root = resolve(__dirname, '../../..')
   const calls =
-    'loadElectronAutoUpdater|electron-updater.\\)|configure(OrcadRemote|RemoteServer)Updater\\(|bunAotRuntimeDownloadUrl\\('
+    'loadElectronAutoUpdater|electron-updater.\\)|configure(OrcadRemote|RemoteServer)Updater\\(|(bunAotRuntime|daemonJit)DownloadUrl\\(|releaseAssetUrl\\('
   const found = execFileSync('git', ['grep', '--untracked', '-lE', calls, '--', 'src'], {
     cwd: root,
     encoding: 'utf8'

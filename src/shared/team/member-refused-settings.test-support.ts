@@ -90,12 +90,14 @@ export const SERVER_SETTINGS = {
   /** Settings turns these off for a member. The walk through Settings tries each, as an admin and a member. */
   offInSettings: list(`
     agentDefaultSurface agentSkillSharingEnabled antigravityChatNaming artifactSharingEnabled
-    automaticAccountSwitching botsEnabled branchPrefix branchPrefixCustom
-    codexShareHistoryAcrossAccounts deleteOrcaChatsWithWorkspace experimentalSlackQuestionCards
+    automaticAccountSwitching botCodeWork botQuestions botsEnabled branchPrefix branchPrefixCustom
+    codexShareHistoryAcrossAccounts codexTerminalServerIsolation deleteOrcaChatsWithWorkspace
+    experimentalShallowCloneRepack experimentalSlackQuestionCards
     giteaApiBaseUrl hostNotifications minimaxEndpoint minimaxGroupId minimaxUsageModels
     nativeChatAutoContinueAfterUsageLimit nativeChatAutoName nativeChatBackgroundCompaction
     nativeChatClaudeArtifactTool nativeChatIdleCompaction nativeChatIdleStopMinutes
-    nativeChatInheritShellEnvironment nestWorkspaces nestedWorkerMaxDepth
+    nativeChatInheritShellEnvironment nativeChatPromptSuggestionsFallback
+    nativeChatResumeWorkOnRestart nestWorkspaces nestedWorkerMaxDepth
     orchestrationCoordinatorApprovalsEnabled orchestrationWorkerAutoReleaseEnabled prAutoRefresh
     refreshLocalBaseRefOnWorktreeCreate terminalScopeHistoryByWorktree terminalUseSeparateLightTheme
     workspaceCleanupPolicy workspaceDir worktreeVisibilityDefaults`),
@@ -104,7 +106,8 @@ export const SERVER_SETTINGS = {
   behindThose: list(`
     agentDefaultArgs agentDefaultEnv antigravityGoogleSignIn antigravityServerAutoUpdateEnabled
     chatNaming defaultTuiAgent deleteAgentTranscriptsWithWorkspace deleteChatHistoryWithWorkspace
-    disabledTuiAgents nativeChatShellEnvironmentVariables pausedAccounts providerAccountOrder
+    disabledTuiAgents nativeChatPromptSuggestionPredictor nativeChatShellEnvironmentVariables
+    pausedAccounts providerAccountOrder
     terminalThemeDark terminalThemeLight zcodePlanSite`),
 
   /** How a person's own app looks. A browser offers these to its server too, and goes on without it. */
@@ -117,6 +120,9 @@ export const SERVER_SETTINGS = {
     agentStatusHooksEnabled botFollowUps claudeSubagentNavigationEnabled defaultLinearTeamSelection
     defaultRepoSelection defaultTaskSource defaultTaskViewPreset experimentalAccountSwitching
     floatingTerminalNewTabMenuLayout githubProjects localBaseRefSuggestionDismissed machineName
-    nativeChatCiResultLines nativeChatPermissionMode nativeChatQueueFollowUps
-    nativeChatResumeWorkOnRestart newTabMenuLayout visibleTaskProviders`)
+    nativeChatCiResultLines nativeChatPermissionMode nativeChatQueueFollowUps newTabMenuLayout
+    visibleTaskProviders`),
+
+  /** Saved outside Settings, by an app that goes on without the server's answer. */
+  elsewhere: list('botWorkIntro')
 } as const

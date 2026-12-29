@@ -7,7 +7,7 @@ import { afterPendingTabs } from '@/runtime/workspace-layout/intents/layout-owne
 import {
   hasEditorFrameFlush,
   runAfterEditorFramesFlush
-} from '../../editor/save/flush/editor-pending-flush'
+} from '@/store/slices/editor/buffers/editor-pending-flush'
 import { teamChatClosedNotice } from '../../team-sessions/team-chat-closed-notice'
 import { closeTerminalTab } from './terminal-tab-actions'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
@@ -71,7 +71,7 @@ export function useTerminalBulkCloseActions(
         }
         if (unifiedTab?.contentType === 'agent-session') {
           const tellClosed = teamChatClosedNotice(unifiedTab)
-          state.closeUnifiedTab(unifiedTab.id)
+          state.closeUnifiedTab(unifiedTab.id, { recordClose: 'user' })
           tellClosed()
           continue
         }

@@ -17,11 +17,9 @@ import {
   type EdgeAccessGate
 } from '../../../shared/team/edge-access-gate.test-support'
 import { setAppEdgeAccessEntries } from '../../../shared/team/edge-access-headers'
-import {
-  invalidateRuntimeEnvironmentTransport,
-  registerRuntimeEnvironmentHandlers
-} from '../../ipc/runtime-environments/runtime-environments'
+import { registerRuntimeEnvironmentHandlers } from '../../ipc/runtime-environments/runtime-environments'
 import type { Store } from '../../persistence/loading-store/store'
+import { invalidateRuntimeEnvironmentTransport } from '../../runtime/environments/saved-runtime-environments'
 import { EdgeAccessStore } from './edge-access-store'
 
 type Handler = (event: object, ...args: unknown[]) => unknown

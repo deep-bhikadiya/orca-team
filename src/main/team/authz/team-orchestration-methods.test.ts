@@ -15,7 +15,7 @@ import {
   type OrchestrationMethodAccess,
   type OrchestrationSubjectKind
 } from '../../runtime/rpc/methods/orchestration/access/orchestration-method-access'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
 import {
   createSessionCallerHarness,
   orchestrationRequest,
@@ -26,6 +26,8 @@ import {
 } from '../../runtime/rpc/orchestration/callers/session.test-fixture'
 import { callFrom, signInTeam } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const isOrchestration = (name: string): name is `orchestration.${string}` =>
   name.startsWith('orchestration.')
@@ -60,24 +62,29 @@ let bens: Work
 function workOf(person: string, chat: typeof MIAS_CHAT) {
   const { db } = harness
   const terminal = `term_${person}`
-  const run = db.createRun({
+  const run = db.runs.createRun({
     objective: 'Fix the login',
     coordinatorHandle: null,
     coordinatorPaneKey: null,
     coordinatorOrcaSessionId: chat
   }).id
-  const task = () => db.createTask({ spec: 'Read the log', runId: run }).id
+  const task = () => db.tasks.createTask({ spec: 'Read the log', runId: run }).id
   return {
     run,
     task: task(),
-    dispatch: db.createDispatchContext({
+    dispatch: db.dispatches.createDispatchContext({
       taskId: task(),
       assigneeHandle: terminal,
       creator: { kind: 'session', orcaSessionId: chat },
       maxDepth: 3
     }).id,
-    message: db.insertMessage({ from: terminal, to: `run:${run}`, subject: 'Done', runId: run }).id,
-    gate: db.createGate({ taskId: task(), question: 'Which one?' }).id,
+    message: db.messages.insertMessage({
+      from: terminal,
+      to: `run:${run}`,
+      subject: 'Done',
+      runId: run
+    }).id,
+    gate: db.decisionGates.createGate({ taskId: task(), question: 'Which one?' }).id,
     terminal,
     pane: `tab_${person}:77777777-7777-4777-8777-777777777777`,
     chat: formatOrcaSessionAddress(chat)
@@ -94,7 +101,9 @@ beforeEach(() => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the harness's host holds the records of both chats.
   const chats = host.current as StructuredAgentSessionHost
   setStructuredAgentSessionHost(chats)
-  vi.spyOn(harness.runtime, 'openAgentSessionRecordStore').mockResolvedValue(chats.deps.store)
+  vi.spyOn(harness.runtime.parts.host, 'openAgentSessionRecordStore').mockResolvedValue(
+    chats.deps.store
+  )
   signInTeam({
     projects: { mia: ['repo_1'], ben: ['repo_2'] },
     terminals: { term_mia: 'mia', term_ben: 'ben' }
@@ -102,7 +111,7 @@ beforeEach(() => {
   mias = workOf('mia', MIAS_CHAT)
   bens = workOf('ben', BENS_CHAT)
   // No terminal really runs here.
-  vi.spyOn(harness.runtime, 'getTerminalHandleForPaneKey').mockImplementation(
+  vi.spyOn(harness.runtime.parts.records, 'getTerminalHandleForPaneKey').mockImplementation(
     (pane) => [mias, bens].find((work) => work.pane === pane)?.terminal ?? null
   )
 })

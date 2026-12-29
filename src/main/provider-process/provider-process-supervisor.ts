@@ -1,7 +1,11 @@
 import { resolveProviderChildEnv, type ProviderProcessLaunch } from './provider-process-launch'
 import { PROVIDER_SPAWN_FAILURE_MARKER } from './provider-spawn-failure-report'
-import { isBunStandaloneRuntime } from '../../shared/runtime/bun-compiled-executable'
+import {
+  isBunAotExecutable,
+  isBunStandaloneRuntime
+} from '../../shared/runtime/bun-compiled-executable'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
+import { PROVIDER_SUPERVISOR_ENTRY } from '#shared/runtime/orcad-internal-child'
 import { providerLaunchAsPerson } from '../team/accounts/provider-account'
 import { resolveProviderExecPath } from './provider-exec-path'
 
@@ -44,7 +48,7 @@ process.on(${JSON.stringify(PROVIDER_SUPERVISOR_REAP_NOW_SIGNAL)}, () => {
 if (ownerGone()) process.exit(1)
 const childEnv = { ...process.env, ...spec.nodeEnv }
 delete childEnv.ORCA_PROVIDER_SUPERVISOR_SPEC
-delete childEnv.ELECTRON_RUN_AS_NODE
+if (spec.nodeEnv.ELECTRON_RUN_AS_NODE === undefined) delete childEnv.ELECTRON_RUN_AS_NODE
 delete childEnv.BUN_BE_BUN
 // The owner sees only this pid's exit; this marked last stderr line says the provider never started.
 const exitWithSpawnFailure = (error, thrown) => {
@@ -206,6 +210,8 @@ export type ProviderSupervisorOptions = {
   ownerDeathFd?: number
   /** The native owner's path, for a host that cannot resolve app resources itself. */
   ownerExecutable?: string
+  /** Supervise with the inline script, for a host without the native owner, such as a WSL guest. */
+  scriptOwner?: boolean
   stdinEndGraceMs?: number
   sigtermGraceMs?: number
 }
@@ -246,14 +252,21 @@ export function supervisedPosixLaunch(
   assertGraceWithin('stdin-end', stdinEndGraceMs, PROVIDER_STDIN_END_GRACE_MS)
   assertGraceWithin('SIGTERM', sigtermGraceMs, PROVIDER_SIGTERM_GRACE_MS)
   // Keep prompts in argv: Linux caps individual env strings at 128 KiB; Node startup options belong only in the spec.
-  const supervisorEnv = { ...childEnv }
+  const strippedKeys = new Set<string>(PROVIDER_ONLY_NODE_ENV_KEYS)
+  const supervisorEnv: NodeJS.ProcessEnv = {}
   const nodeEnv: Record<string, string> = {}
-  for (const key of PROVIDER_ONLY_NODE_ENV_KEYS) {
-    const value = supervisorEnv[key]
-    delete supervisorEnv[key]
-    if (value !== undefined) {
-      nodeEnv[key] = value
+  for (const [key, value] of Object.entries(childEnv)) {
+    if (strippedKeys.has(key)) {
+      if (value !== undefined) {
+        nodeEnv[key] = value
+      }
+    } else {
+      supervisorEnv[key] = value
     }
+  }
+  // Preserve explicit ELECTRON_RUN_AS_NODE requested by providers (e.g. bundled Electron runtimes).
+  if (childEnv.ELECTRON_RUN_AS_NODE !== undefined) {
+    nodeEnv.ELECTRON_RUN_AS_NODE = childEnv.ELECTRON_RUN_AS_NODE
   }
   const supervisorSpec = Buffer.from(
     JSON.stringify({
@@ -270,9 +283,13 @@ export function supervisedPosixLaunch(
   return {
     command: process.execPath,
     args: [
-      ...(isBunStandaloneRuntime() ? ['--config=/dev/null', '--no-env-file'] : []),
-      '-e',
-      POSIX_PROVIDER_SUPERVISOR_SCRIPT,
+      ...(isBunAotExecutable()
+        ? [PROVIDER_SUPERVISOR_ENTRY]
+        : [
+            ...(isBunStandaloneRuntime() ? ['--config=/dev/null', '--no-env-file'] : []),
+            '-e',
+            POSIX_PROVIDER_SUPERVISOR_SCRIPT
+          ]),
       '--',
       launch.command,
       ...launch.args
@@ -294,15 +311,23 @@ export function createProviderSpawnSpec(
     closeRequest = 'stdin-end-and-sigterm',
     stdinEndGraceMs = PROVIDER_STDIN_END_GRACE_MS,
     sigtermGraceMs = PROVIDER_SIGTERM_GRACE_MS,
-    ownerExecutable
+    ownerExecutable,
+    scriptOwner = false
   }: ProviderSupervisorOptions = {}
 ) {
   assertGraceWithin('stdin-end', stdinEndGraceMs, PROVIDER_STDIN_END_GRACE_MS)
   assertGraceWithin('SIGTERM', sigtermGraceMs, PROVIDER_SIGTERM_GRACE_MS)
   const supervised = platform !== 'win32'
   const launch = providerLaunchAsPerson(requested, baseEnv)
+  const env = resolveProviderChildEnv(launch, baseEnv)
+  // orca-team: ask the request, because a launch as a person names the whole environment.
+  if (supervised && requested.env?.ELECTRON_RUN_AS_NODE === undefined) {
+    delete env.ELECTRON_RUN_AS_NODE
+  }
+  const owner = (): string =>
+    scriptOwner ? process.execPath : (ownerExecutable ?? resolveProviderExecPath(platform))
   return {
-    program: supervised ? (ownerExecutable ?? resolveProviderExecPath(platform)) : launch.command,
+    program: supervised ? owner() : launch.command,
     args: supervised
       ? [
           '--cli-input-fd7',
@@ -316,10 +341,11 @@ export function createProviderSpawnSpec(
         ]
       : launch.args,
     command: launch.command,
-    env: resolveProviderChildEnv(launch, baseEnv),
+    env,
     cwd: launch.cwd ?? process.cwd(),
     detached: supervised,
     supervised,
+    scriptOwner,
     lifetime,
     closeRequest,
     stdinEndGraceMs,

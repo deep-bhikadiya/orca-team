@@ -1,7 +1,6 @@
 // Orca Team: what the sidebar and tabs say about a session: its state, prompt, latest message and the names
 // made from them. A member sees that for their own sessions and shared ones. Someone else's stays listed
 // with who started it, so that they can ask for it.
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   applyAgentPaneActivityFlags,
   createAgentPaneActivityFlags,
@@ -9,6 +8,7 @@ import {
   type WorktreeStatus
 } from '../../../shared/worktree/row-display/worktree-status-rollup'
 import type { RuntimeWorktreeAgentRow } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
+import type { PaneRuntime } from './team-pane-person'
 import { seesPane, type SessionReach } from './team-session-content'
 
 type Row = Record<string, unknown>
@@ -18,9 +18,8 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 
 /** Whether the member may see a session, by its handle or its pane. */
 type Sees = { handle: (handle: string) => boolean; pane: (paneKey: string) => boolean }
-type StatusRuntime = Pick<OrcaRuntimeService, 'getTerminalHandleForPaneKey'>
 
-const reachOf = (runtime: StatusRuntime, member: SessionReach): Sees => {
+const reachOf = (runtime: PaneRuntime, member: SessionReach): Sees => {
   return {
     handle: (id) => member.terminal(id) !== null,
     pane: (paneKey) => seesPane(paneKey, runtime, member)
@@ -123,7 +122,7 @@ const PANE_TEXT = ['title', 'liveTitle', 'launchStatus', 'statusReason']
 const TAB_TEXT = ['generatedTitle', 'aiVaultTitle']
 
 /** One `layout.subscribe` stream. Its later frames name a tab without its panes, so those are remembered. */
-export function layoutNarrower(runtime: StatusRuntime, member: SessionReach) {
+export function layoutNarrower(runtime: PaneRuntime, member: SessionReach) {
   const sees = reachOf(runtime, member)
   const panesOfTab = new Map<string, string[]>()
   const tabOfPane = new Map<string, string>()
@@ -238,7 +237,7 @@ const keep = (result: unknown, field: string, shown: (row: unknown) => boolean):
 export function narrowSessionStatus(
   method: string,
   result: unknown,
-  runtime: StatusRuntime,
+  runtime: PaneRuntime,
   member: SessionReach
 ): unknown {
   const sees = reachOf(runtime, member)

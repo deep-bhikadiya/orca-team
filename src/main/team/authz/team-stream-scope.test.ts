@@ -4,10 +4,12 @@ import { TEAMMATE_CLIENT_EVENT_DECISIONS } from '../../bots/team-share/teammate-
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { eraseRpcMethods } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
 import { TEAM_CLIENT_EVENTS, narrowClientEvent, narrowLayoutFrame } from './team-stream-scope'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const has = (project: string | undefined) => project === 'repo-a' || project === 'folder:f1'
 
@@ -54,7 +56,7 @@ describe("the live events a person's app gets", () => {
     signInTeam({ projects: { mia: ['shop'] } })
     const runtime = new OrcaRuntimeService()
     const server: { tell?: (event: RuntimeClientEvent) => void } = {}
-    vi.spyOn(runtime, 'onClientEvent').mockImplementation((listener) => {
+    vi.spyOn(runtime.parts.events.clientEvents, 'on').mockImplementation((listener) => {
       server.tell = listener
       return () => {}
     })
@@ -75,7 +77,7 @@ describe("the live events a person's app gets", () => {
     events.forEach((event) => server.tell?.(event))
     const arrived = heard.slice(before)
     stop.abort()
-    runtime.cleanupSubscriptionsForConnection(`socket-${person}`)
+    runtime.parts.events.subscriptions.cleanupForConnection(`socket-${person}`)
     await stream
     return arrived
   }

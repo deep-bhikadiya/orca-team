@@ -1,4 +1,4 @@
-import type { getLocalPtyProvider } from '../../ipc/pty/provider/registry'
+import type { getLocalPtyProvider } from '../../providers/pty/registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadFeatureReadiness } from '../../runtime/rpc/startup/orcad-readiness'
 import { placeUnshownLiveTerminalsBestEffort } from '../../runtime/terminal/adoption/unshown-live-terminal-placement'
@@ -14,16 +14,16 @@ export async function restoreOrcadTerminalAuthority(
 ): Promise<void> {
   // orca-team: chats and workers go on from here, before the server knows its team.
   expectTeamMode()
-  await timed('orchestration', () => runtime.refreshRestoredOrchestrationAuthority())
+  await timed('orchestration', () => runtime.parts.recovery.refreshRestoredOrchestrationAuthority())
   readiness.open('orchestration')
   // Terminal inventory stays on the critical path: no latch, every client needs it at connect.
-  await timed('reconcile-terminals', () => runtime.reconcileLegacyWorkerTerminals())
+  await timed('reconcile-terminals', () => runtime.parts.recovery.reconcileLegacyWorkerTerminals())
   // Off the critical path: it waits for chat continuations and reports what they left.
-  void runtime.reportWorkerStopsAcrossRestartOnce()
+  void runtime.parts.recovery.reportWorkerStopsAcrossRestartOnce()
 
-  await placeUnshownLiveTerminalsBestEffort(runtime)
+  await placeUnshownLiveTerminalsBestEffort(runtime.parts.queries)
 
   readiness.open('unshownPlacement')
-  runtime.agentTransitions.seedRestoredRows()
-  void runtime.sidebarFacts?.reconcileSortStampTiers(localProvider())
+  runtime.parts.agents.agentTransitions.seedRestoredRows()
+  void runtime.parts.sidebar.sidebarFacts?.reconcileSortStampTiers(localProvider())
 }

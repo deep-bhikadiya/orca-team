@@ -132,8 +132,8 @@ const ENDS_SOMETHING =
  *  to one person. The last line names the calls with a rule of their own, or that name the terminal. */
 const ENDS_NO_TERMINAL_OF_OTHERS = names(
   `agentActivity.clear agentSession.* aiVault.deleteSession artifacts.delete automation.* bots.* browser.*
-  emulator.kill files.delete git.cancelGenerate* github.* jira.cancelGenerateIssueSummary linear.commentDelete
-  mcpServers.* project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
+  emulator.closeTab emulator.kill files.delete git.cancelGenerate* github.* jira.cancelGenerateIssueSummary
+  linear.commentDelete mcpServers.* project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
   speech.dictation.cancel speech.models.delete team.* updater.restartImpact webhooks.delete workspaceSpace.cancel
   worktree.forceDeleteBranch
   projectGroup.delete projectHostSetup.delete terminal.* workspacePorts.*`

@@ -4,8 +4,8 @@ import { getRepoIdFromWorktreeId } from '../../../src/shared/worktree/id'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import type { MobileSessionGroups } from '../session/mobile-session-groups'
 import type { MobileSessionTab } from '../session/tabs/mobile-session-tabs'
-import type { MobileSessionController } from '../session/use-mobile-session-controller'
 import { teamShareHref } from './team-routes'
 import { teamTerminalsQuery, useTeamMe, useTeamQuery } from './use-team'
 
@@ -26,11 +26,13 @@ function sessionsOf(tab: MobileSessionTab | null, tabs: readonly MobileSessionTa
 }
 
 export function useTeamTabMenu(
-  controller: MobileSessionController,
+  controller: Pick<MobileSessionGroups, 'route' | 'connection' | 'tabState'>,
   tab: MobileSessionTab | null,
   visible: boolean
 ): { startedBy: string | null; actions: ActionSheetAction[] } {
-  const { client, connState, hostId, router, sessionTabs, worktreeId } = controller
+  const { hostId, router, worktreeId } = controller.route
+  const { client, connState } = controller.connection
+  const { sessionTabs } = controller.tabState
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const server = { hostId, client }

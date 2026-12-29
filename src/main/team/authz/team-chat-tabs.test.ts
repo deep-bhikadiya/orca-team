@@ -7,14 +7,13 @@ import {
 } from '../../runtime/rpc/methods/structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 import { request } from '../../runtime/rpc/methods/structured-sessions/protocol/structured-agent-session-rpc-client.test-fixture'
 import { STRUCTURED_AGENT_SESSION_CLOSE_METHOD } from '../../runtime/rpc/methods/structured-sessions/conversation/structured-agent-session-close-method'
-import {
-  refusingStructuredAgentSessionCreatesClosedFirst,
-  resetStructuredAgentSessionClosesBeforeCreateForTests
-} from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-close-before-create'
+import { refusingStructuredAgentSessionCreatesClosedFirst } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-close-before-create'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { showTeamChatThatWaits } from './team-waiting-chat-tabs'
 
 const CHAT = 'shared-chat'
+const getSessionTabId = vi.fn<() => string | null>()
+const setSessionTabVisibility = vi.fn(async () => {})
 
 beforeEach(() => {
   const host = hostStub()
@@ -23,25 +22,23 @@ beforeEach(() => {
     id === CHAT
       ? { sessionId: CHAT, location: { workspaceId: 'repo-a::/w/a' } }
       : null) as unknown as typeof host.deps.store.getConversation
-  hostCalls.close.mockClear()
-  hostCalls.getSessionTabId = vi.fn(() => 'tab')
-  hostCalls.setSessionTabVisibility = vi.fn(async () => {})
+  getSessionTabId.mockReset().mockReturnValue('tab')
+  setSessionTabVisibility.mockClear()
+  Object.assign(host.tabs, { getSessionTabId, setSessionTabVisibility })
+  Object.assign(host.reads, { agentStarting: () => false })
   hostCalls.readStatusSummary = vi.fn(() => ({ status: 'working' }))
-  Reflect.set(hostCalls, 'reads', { agentStarting: () => false })
   setStructuredAgentSessionHost(host)
 })
 afterEach(() => {
   setActiveTeamDirectory(null)
   setStructuredAgentSessionHost(null)
-  resetStructuredAgentSessionClosesBeforeCreateForTests()
 })
 
 async function closeTab(): Promise<void> {
   const replies: string[] = []
-  await dispatcher({ bots: { list: () => [] } }, [
-    STRUCTURED_AGENT_SESSION_CLOSE_METHOD
-  ]).dispatchStreaming(request('agentSession.close', { sessionId: CHAT }), (raw) =>
-    replies.push(raw)
+  await dispatcher({}, [STRUCTURED_AGENT_SESSION_CLOSE_METHOD]).dispatchStreaming(
+    request('agentSession.close', { sessionId: CHAT }),
+    (raw) => replies.push(raw)
   )
   expect(JSON.parse(replies[0])).toMatchObject({ ok: true })
 }
@@ -49,7 +46,7 @@ async function closeTab(): Promise<void> {
 it("closes a chat's tab without stopping its agent, only on a team server", async () => {
   setActiveTeamDirectory(new TeamDirectory())
   await closeTab()
-  expect(hostCalls.setSessionTabVisibility).toHaveBeenCalledWith(
+  expect(setSessionTabVisibility).toHaveBeenCalledWith(
     CHAT,
     false,
     undefined,
@@ -78,7 +75,7 @@ it('ends the agent of an idle chat when its tab is closed, also on a team server
   await closeTab()
   expect(hostCalls.close).toHaveBeenCalledWith(CHAT, 'user-close')
   // Not kept in the background, where it would still count as open after a usage limit.
-  expect(hostCalls.setSessionTabVisibility).toHaveBeenLastCalledWith(
+  expect(setSessionTabVisibility).toHaveBeenLastCalledWith(
     CHAT,
     false,
     undefined,
@@ -90,11 +87,13 @@ it('brings back the tab of a chat whose agent needs an answer, but not right aft
   const host = hostStub()
   let hidden = true
   host.deps.store.isSessionInBackground = () => hidden
-  host.revealSession = async (sessionId) => ({
-    sessionId,
-    workspaceId: 'repo-a::/w/a',
-    agent: 'claude',
-    readable: true
+  Object.assign(host.reads, {
+    revealSession: async (sessionId: string) => ({
+      sessionId,
+      workspaceId: 'repo-a::/w/a',
+      agent: 'claude',
+      readable: true
+    })
   })
   setStructuredAgentSessionHost(host)
   const publishStructuredAgentSessionTab = vi.fn(async () => {})
@@ -102,9 +101,10 @@ it('brings back the tab of a chat whose agent needs an answer, but not right aft
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only what showing a tab reads.
     const args = [
       {
-        bots: { list: () => [] },
-        chatTabPersonOf: () => 'owner',
-        publishStructuredAgentSessionTab
+        parts: {
+          bots: { records: { list: () => [] } },
+          chats: { chatTabPersonOf: () => 'owner', publishStructuredAgentSessionTab }
+        }
       },
       { sessionId: CHAT, status }
     ] as unknown as Parameters<typeof showTeamChatThatWaits>
@@ -135,10 +135,10 @@ it('still calls off a chat that is closed while it is being created', async () =
     return { ok: true }
   })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a cancelled create reads only the bots.
-  const context = { runtime: { bots: { list: () => [] } } } as unknown as Parameters<
-    typeof create
-  >[1]
-  hostCalls.getSessionTabId = vi.fn(() => null)
+  const context = {
+    runtime: { parts: { bots: { records: { list: () => [] } } } }
+  } as unknown as Parameters<typeof create>[1]
+  getSessionTabId.mockReturnValue(null)
   expect(await create({ envelope: { sessionId: CHAT } }, context)).toMatchObject({ ok: false })
   // Once for the close itself, once for what the create still made.
   expect(hostCalls.close).toHaveBeenCalledTimes(2)

@@ -83,6 +83,7 @@ export function OrcaYamlApprovalRow({
     isPairedHost,
     pairedTrustLoading,
     pairedTrustError,
+    retryPairedTrust,
     isApproved,
     hasPartialApproval,
     refreshDesktopResidue
@@ -149,22 +150,16 @@ export function OrcaYamlApprovalRow({
       forceVisible={forceVisible}
       keywords={searchKeywords(
         [
-          { key: 'auto.components.settings.repository.search.603c68b68c', fallback: 'orca.yaml' },
-          {
-            key: 'components.settings.RepositoryHooksSection.keywordApprove',
-            fallback: 'approve'
-          },
-          {
-            key: 'components.settings.RepositoryHooksSection.keywordApproval',
-            fallback: 'approval'
-          },
-          { key: 'components.settings.RepositoryHooksSection.keywordTrust', fallback: 'trust' },
-          { key: 'components.settings.RepositoryHooksSection.keywordRevoke', fallback: 'revoke' },
-          {
-            key: 'auto.components.settings.repository.search.8655e3387b',
-            fallback: 'hooks',
-            aliases: ['scripts']
-          }
+          ['auto.components.settings.repository.search.603c68b68c', 'orca.yaml'],
+          ['components.settings.RepositoryHooksSection.keywordApprove', 'approve'],
+          ['components.settings.RepositoryHooksSection.keywordApproval', 'approval'],
+          ['components.settings.RepositoryHooksSection.keywordTrust', 'trust'],
+          ['components.settings.RepositoryHooksSection.keywordRevoke', 'revoke'],
+          [
+            'auto.components.settings.repository.search.8655e3387b',
+            'hooks',
+            { aliases: ['scripts'] }
+          ]
         ],
         t
       )}
@@ -177,7 +172,14 @@ export function OrcaYamlApprovalRow({
               <Badge variant="outline">
                 {t('auto.components.settings.RepositoryHooksSection.673a7fd10e', 'Checking...')}
               </Badge>
-            ) : pairedTrustError && !hasPartialApproval ? null : isApproved ? (
+            ) : pairedTrustError ? (
+              <Badge variant="warning">
+                {t(
+                  'components.settings.RepositoryHooksSection.orcaYamlApprovalUnavailable',
+                  'Server approval unavailable'
+                )}
+              </Badge>
+            ) : isApproved ? (
               <Badge variant="success">
                 {t('components.settings.RepositoryHooksSection.orcaYamlApproved', 'Approved')}
               </Badge>
@@ -215,7 +217,18 @@ export function OrcaYamlApprovalRow({
               {t('components.settings.RepositoryHooksSection.revokeOrcaYamlApproval', 'Revoke')}
             </Button>
           )}
-          {!isApproved && hasSharedScript && (
+          {pairedTrustError && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={pending}
+              onClick={retryPairedTrust}
+            >
+              {t('common.retry', 'Retry')}
+            </Button>
+          )}
+          {!pairedTrustError && !isApproved && hasSharedScript && (
             <Button
               type="button"
               variant="outline"

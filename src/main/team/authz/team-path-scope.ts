@@ -75,14 +75,14 @@ async function rootOf(
   if (scratch) {
     return scratch
   }
-  const found = await runtime
+  const found = await runtime.parts.catalog
     .showManagedWorktree(workspace, undefined, { matchFolders: true })
     .catch(() => null)
   if (found || !required) {
     return found?.path ?? null
   }
   // As the call itself will look it up, or fail to: files that can't be checked must not be opened.
-  return (await runtime.resolveRuntimeFileTarget(workspace)).worktree.path
+  return (await runtime.parts.commands.resolveRuntimeFileTarget(workspace)).worktree.path
 }
 
 async function check(
@@ -105,7 +105,7 @@ async function check(
     isAbsolute(path) ? [path] : roots.map((root) => resolve(root, path))
   )
   if (method === VISUAL_IMAGE && isRow(params)) {
-    asked.push(...visualImagePaths(params, await runtime.openAgentSessionRecordStore()))
+    asked.push(...visualImagePaths(params, await runtime.parts.host.openAgentSessionRecordStore()))
   }
   if (asked.length + roots.length === 0) {
     return

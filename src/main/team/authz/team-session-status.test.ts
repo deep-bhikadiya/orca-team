@@ -4,7 +4,7 @@ import { layoutNarrower, narrowSessionStatus } from './team-session-status'
 
 const HANDLES: Record<string, string> = { 'tab-m:l1': 'term-mine', 'tab-t:l2': 'term-theirs' }
 const runtime = {
-  getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null
+  parts: { records: { getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null } }
 }
 let shared = false
 const member: SessionReach = {

@@ -80,7 +80,7 @@ export function withProjectFolderPicker(method: RpcMethod, has: Has): RpcMethod 
       (await method.handler({ ...call, path }, context)) as Listing
     const roots = await memberProjectPlaces(runtime)
     const known = await projectFolders(runtime)
-    const repos = new Set(runtime.listRepos().map((repo) => repo.path))
+    const repos = new Set(runtime.parts.catalog.listRepos().map((repo) => repo.path))
     const mine = known.filter((entry) => has(entry.project)).map((entry) => entry.path)
     const others = known.filter((entry) => !has(entry.project)).map((entry) => entry.path)
 

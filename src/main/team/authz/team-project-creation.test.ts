@@ -84,13 +84,17 @@ describe('projects a member creates', () => {
       }
     }
     const runtime = {
-      listRepos: () => repos,
       listFolderWorkspaces: () => [],
       listProjectGroups: () => [],
       getDefaultCreateProjectParent: () => usual,
-      listManagedWorktrees: async () => ({
-        worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
-      })
+      parts: {
+        catalog: {
+          listRepos: () => repos,
+          listManagedWorktrees: async () => ({
+            worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
+          })
+        }
+      }
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a minimal unary method and the runtime reads it is given.
     const wrapped = withTeamProjectCreation(method as unknown as RpcMethod, 'user', (project) =>
@@ -120,6 +124,16 @@ describe('projects a member creates', () => {
   it('lets them add a folder inside their own project', async () => {
     await call('repo.add', { path: join(root, 'mine/sub') })
     expect(granted).toEqual(['new:sub'])
+  })
+
+  it("says which repository a folder is in, but not for a project they can't see", async () => {
+    await call('repo.enclosingGitRepo', { path: '', parentPath: join(root, 'mine/sub') })
+    for (const folder of ['secret/sub', 'secret-worktree', 'alias/sub']) {
+      await expect(
+        call('repo.enclosingGitRepo', { path: '', parentPath: ` ${join(root, folder)}` })
+      ).rejects.toThrow(/do not have access/)
+    }
+    expect(granted).toEqual([])
   })
 
   it('refuses a folder where projects are not kept', async () => {
@@ -177,6 +191,8 @@ describe('projects a member creates', () => {
     const clone = { path: '', url, destination: root }
     for (const [name, params] of [
       ['repo.clone', clone],
+      // Orca clones the repository a pasted web page is about.
+      ['repo.clone', { ...clone, url: 'https://github.com/team/secret/tree/main' }],
       ['repo.create', { path: '', parentPath: root, name: 'secret' }]
     ] as const) {
       await expect(call(name, params)).rejects.toThrow('A folder with that name is already there')

@@ -23,6 +23,10 @@ import { hasAppEnvironment } from '../../../../../shared/app-lifecycle/app-envir
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { isWslUncPath } from '../../../../../shared/file-access/wsl-paths'
 import {
+  withInstalledOpenCode2Command,
+  withInstalledOpenCode2SearchCommands
+} from '../../../../opencode2/installed-opencode2-command'
+import {
   ensureAntigravitySlotDeleteOwnership,
   prepareAntigravitySlotTerminalResume
 } from '../../../../ai-vault/deletion/host-session-delete'
@@ -49,6 +53,7 @@ import {
   AiVaultPrepareSessionResumeParams,
   AiVaultSessionTitlesParams
 } from '../../../../../shared/rpc-contract/ai-vault/ai-vault-params'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 export const AI_VAULT_METHODS = [
   defineMethod({
@@ -56,23 +61,25 @@ export const AI_VAULT_METHODS = [
     requires: ['sessionSearch'],
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultSearchRequestSchema,
     handler: async (params, context) => {
       const transport = sessionSearchTransportForClient(context.clientKind)
       const search = (chatNamed?: AiVaultSearchNamedSession[]) =>
         searchSessionService(params, transport, undefined, { redact: false, chatNamed })
       // Suppress unowned journal hits before transport redaction strips source.filePath.
-      return supportsStructuredAgentSessions(context)
-        ? searchWithStructuredOwners(search, {
+      const response = supportsStructuredAgentSessions(context)
+        ? await searchWithStructuredOwners(search, {
             query: params.titles === false ? undefined : params.query,
             ensureHost: () =>
               ensurePersistedStructuredAgentSessionHostUnlessRefused(() =>
-                context.runtime.ensureStructuredAgentSessionHost()
+                context.runtime.parts.chatHost.ensureStructuredAgentSessionHost()
               ),
             transport,
             opensChat: (agent) => clientOpensStructuredChatFromHistory(context, agent)
           })
         : finalizeUnprojectedSearchResponse(await search(), transport)
+      return withInstalledOpenCode2SearchCommands(response)
     }
   }),
   defineMethod({
@@ -80,6 +87,7 @@ export const AI_VAULT_METHODS = [
     requires: ['sessionSearch'],
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultSearchStatusRequestSchema,
     handler: (params, { clientKind }) =>
       sessionSearchServiceStatus(params, sessionSearchTransportForClient(clientKind))
@@ -89,6 +97,7 @@ export const AI_VAULT_METHODS = [
     requires: ['sessionSearch'],
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AiVaultSetSearchEnabledParamsSchema,
     handler: async (params, { runtime, clientKind, pairedDeviceId }) => {
       // Only authenticated paired clients may flip host consent; local callers write settings directly.
@@ -109,18 +118,27 @@ export const AI_VAULT_METHODS = [
     name: 'aiVault.resolveSessionTitles',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultSessionTitlesParams,
-    handler: (params, { runtime, signal }) =>
+    handler: (
+      params,
+      { runtime, signal }
+    ): Promise<RpcResultByMethod['aiVault.resolveSessionTitles']> =>
       runtime.resolveAiVaultSessionTitles(params.requests, signal)
   }),
   defineMethod({
     name: 'aiVault.listSessions',
     permission: 'workspace',
     share: 'not-shared',
+    // Transcripts live on the host that ran the agent, which is also where resume launches it.
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultListSessionsParams,
-    handler: async (params, { runtime, clientKind, clientCapabilities, signal }) => {
+    handler: async (
+      params,
+      { runtime, clientKind, clientCapabilities, signal }
+    ): Promise<RpcResultByMethod['aiVault.listSessions']> => {
       await ensurePersistedStructuredAgentSessionHostUnlessRefused(() =>
-        runtime.ensureStructuredAgentSessionHost()
+        runtime.parts.chatHost.ensureStructuredAgentSessionHost()
       )
       let result
       try {
@@ -131,7 +149,8 @@ export const AI_VAULT_METHODS = [
             force: params.force,
             scopePaths: params.scopePaths,
             scopeOnly: params.scopeOnly,
-            includeAntigravityIdeSessions: params.includeAntigravityIdeSessions
+            includeAntigravityIdeSessions: params.includeAntigravityIdeSessions,
+            includeArchived: params.includeArchived
           },
           signal
         )
@@ -162,18 +181,26 @@ export const AI_VAULT_METHODS = [
     name: 'aiVault.prepareSessionResume',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultPrepareSessionResumeParams,
-    handler: async (params, { runtime }) => {
+    handler: async (
+      params,
+      { runtime }
+    ): Promise<RpcResultByMethod['aiVault.prepareSessionResume']> => {
       if ('sourceChat' in params) {
-        await runtime.ensureStructuredAgentSessionHost()
+        await runtime.parts.chatHost.ensureStructuredAgentSessionHost()
         return prepareStructuredChatCliFork(params, (args) =>
           runtime.prepareAiVaultSessionResume(args)
         )
+      }
+      if ('copyCommandOnly' in params) {
+        return withInstalledOpenCode2Command(params, { useRealCodexHome: false })
       }
       const args: AiVaultPrepareSessionResumeArgs = {
         agent: params.agent,
         ...(params.sessionId ? { sessionId: params.sessionId } : {}),
         ...(params.fork ? { fork: true } : {}),
+        ...(params.followSelectedAccount ? { followSelectedAccount: true } : {}),
         filePath: params.filePath,
         codexHome: params.codexHome,
         // This host owns the transcripts; never echo a client-supplied runtime/SSH owner stamp.
@@ -182,7 +209,7 @@ export const AI_VAULT_METHODS = [
       if (!isWslUncPath(args.filePath)) {
         const ensureHost = () =>
           ensurePersistedStructuredAgentSessionHostUnlessRefused(() =>
-            runtime.ensureStructuredAgentSessionHost()
+            runtime.parts.chatHost.ensureStructuredAgentSessionHost()
           )
         await (args.codexHome === null && !args.fork
           ? tryEnsureStructuredAgentSessionHostForResume(ensureHost)
@@ -195,13 +222,14 @@ export const AI_VAULT_METHODS = [
       }
       await prepareAntigravitySlotTerminalResume(args)
       await lendConversationFile(args.agent, args.filePath)
-      return runtime.prepareAiVaultSessionResume(args)
+      return withInstalledOpenCode2Command(args, await runtime.prepareAiVaultSessionResume(args))
     }
   }),
   defineMethod({
     name: 'aiVault.prepareSessionHandoff',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AiVaultPrepareSessionHandoffParams,
     handler: (params) => writeAiVaultSessionHandoffSnapshot(params)
   }),
@@ -209,6 +237,7 @@ export const AI_VAULT_METHODS = [
     name: 'aiVault.prepareSessionHandoffPrompt',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AiVaultPrepareSessionHandoffPromptParams,
     handler: (params) => prepareAiVaultSessionHandoffPrompts(params)
   }),
@@ -216,12 +245,13 @@ export const AI_VAULT_METHODS = [
     name: 'aiVault.deleteSession',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AiVaultDeleteSessionParams,
     handler: async (params, { runtime }) => {
       const hostFailed = hasAppEnvironment()
         ? await ensureAntigravitySlotDeleteOwnership(params, () =>
             ensurePersistedStructuredAgentSessionHostUnlessRefused(() =>
-              runtime.ensureStructuredAgentSessionHost()
+              runtime.parts.chatHost.ensureStructuredAgentSessionHost()
             )
           )
         : null
