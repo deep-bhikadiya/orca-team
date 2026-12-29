@@ -75,7 +75,7 @@ describe('team project scope', () => {
 
   it('reads every way a call names a project', () => {
     const named = namedInCall('agent.launch', {
-      worktree: 'id:repo-a::/w/a',
+      worktree: { selector: 'id:repo-a::/w/a', runtimeId: 'runtime-1' },
       worktreeIds: ['repo-b::/w/b'],
       target: { create: { repo: 'id:repo-c', parentWorktree: 'path:/w/x' } },
       items: [{ workspaceId: 'repo-d::/w/d' }, { workspaceKey: 'worktree:repo-e::/w/e' }],

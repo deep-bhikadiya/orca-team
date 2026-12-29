@@ -24,6 +24,7 @@ const PLACES_PANE: ReadonlySet<string> = new Set([
   'applyDefaultTabs',
   'createTerminalTab',
   'movePaneToNewTab',
+  'movePaneToTab',
   'splitPane'
 ])
 /** `callerPaneKey` is the pane a new tab opens next to, which nothing starts in. */

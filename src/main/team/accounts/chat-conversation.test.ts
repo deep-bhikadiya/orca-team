@@ -436,6 +436,7 @@ describe('for someone else in the project', () => {
       provider: 'codex',
       providerHandleChain: chain('codex', THREAD),
       launchDirectory: cwd,
+      location: { executionHostId: 'local', workspaceId: 'shared' },
       accountHome
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy reads only these fields of the record.

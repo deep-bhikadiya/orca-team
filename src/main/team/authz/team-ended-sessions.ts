@@ -5,6 +5,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { worktreeIdsEqual } from '../../../shared/worktree/id'
 import { activeTeamDirectory } from './team-directory'
+import { selectorIn } from './team-named-projects'
 import { projectOfWorktree } from './team-project-ids'
 import { isAnothersPane, savedTabs } from './team-placed-panes'
 import type { TerminalReach } from './team-terminal-scope'
@@ -42,7 +43,7 @@ export function terminalsEndedBy(method: string, params: unknown): NamedTerminal
   if (!isRow(params)) {
     return null
   }
-  const worktree = text(params.worktree)
+  const worktree = text(selectorIn(params.worktree))
   if (CLOSES_WORKSPACE.has(method)) {
     return { tabs: [], panes: [], worktrees: worktree ? [worktree] : [] }
   }

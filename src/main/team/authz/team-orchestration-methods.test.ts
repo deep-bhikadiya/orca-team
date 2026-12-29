@@ -40,13 +40,13 @@ const noteThatItRan = () => {
 
 /** Every orchestration call as Orca declares it, with code that only notes that it was let through. */
 const CALLS = eraseRpcMethods(ALL_RPC_METHODS).flatMap((method) => {
-  const { name, permission, share, params, orchestrationAccess: declared } = method
+  const { name, permission, share, callers, params, orchestrationAccess: declared } = method
   if (!isOrchestration(name) || !declared) {
     return []
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the declaration was built for this call's own params.
   const access = { ...declared, rule: undefined } as OrchestrationMethodAccess<unknown, undefined>
-  const spec = { name, permission, share, params, access }
+  const spec = { name, permission, share, callers, params, access }
   const call = isStreamingMethod(method)
     ? defineOrchestrationStreamingMethod({ ...spec, handler: async () => noteThatItRan() })
     : defineOrchestrationMethod({ ...spec, handler: noteThatItRan })

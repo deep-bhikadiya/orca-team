@@ -14,7 +14,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
     about: 'their projects',
     why: 'Any project, chat, terminal or folder it names is checked; naming none, it reaches nobody.',
     calls: `automation.create folderWorkspace.getPathStatus agentSession.readVisualImage
-      terminal.resolveActive skills.previewInstall worktree.resolveCallerParent`
+      terminal.resolveActive terminal.submitInput skills.previewInstall worktree.resolveCallerParent`
   },
   {
     about: 'their projects',
@@ -128,14 +128,19 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
     calls: 'emulator.closeTab'
   },
   {
+    why: "Only where a simulator's tab opens in the server's own window.",
+    keys: 'terminal',
+    calls: 'emulator.attach'
+  },
+  {
     why: "Read only for the server's own window. Anyone else is told the usual keys.",
     keys: 'ptyId',
     calls: 'terminal.submitInput'
   },
   {
     why: 'Only compared with the session the call names beside it.',
-    keys: 'expectedTerminal expectedPtyIds closingPaneKeys leafUuid ifParentWorkspace',
-    calls: 'terminal.* agentSession.* worktree.set'
+    keys: 'expectedTerminal expectedPtyId expectedPtyIds closingPaneKeys leafUuid ifParentWorkspace',
+    calls: 'terminal.* agentSession.* worktree.set layout.apply'
   },
   {
     why: 'Who made the call or what it grew out of, kept with it as a note.',

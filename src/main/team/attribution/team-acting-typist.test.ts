@@ -125,7 +125,11 @@ it("signs a new chat's first message", async () => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an at-rest create reads only these.
   const args = {
     runtime: {
-      resolveStructuredAgentSessionCreateIntent: async () => ({ location: {}, envelope })
+      parts: {
+        chatHost: {
+          resolveStructuredAgentSessionCreateIntent: async () => ({ location: {}, envelope })
+        }
+      }
     },
     ensureHost: async () => ({ deps: { store: { getOperationRow: () => null } } }),
     envelope,

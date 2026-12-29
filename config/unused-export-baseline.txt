@@ -54,10 +54,6 @@ browser-page-prompt-held-state.ts hasHeldWorktreeBrowserPrompt
 browser-screencast-binary-control-test-harness.ts createJpegBase64
 browser-target-window.ts resolveBrowserTargetWindowId
 bun-aot-rollout-policy-live-update.ts bunAotRolloutPolicyCacheFileName
-bun-aot-runtime-download.ts BunAotDownloadErrorCode
-bun-aot-runtime-lifecycle.ts FALLBACK_CIRCUIT_BREAKER_THRESHOLD
-bun-aot-runtime-lifecycle.ts findLiveDaemonPinnedBunAotVersions
-bun-aot-runtime-manager.ts BunAotBootInitResult
 chat-worker-usage-limit-stall.ts USAGE_LIMIT_UNKNOWN_RESET_STALL_MS
 claude-sideload-policy.ts parseClaudeSideloadPolicyObject
 cohort-classifier.ts _resetSessionWarnFlagForTests
@@ -104,7 +100,6 @@ journal-storage-schema.ts StoredValuesAreDeclared
 label-colors.ts normalizeGitHubLabelList
 layout-owner-pane-intents.ts hasHeldDragEnds
 main-owned-session-rows.ts ExternalRowChangeDeps
-mcp-servers-params.ts McpServerAddParams
 mobile-agent-image-fit.ts fitMobileAgentImageBase64Sources
 mobile-browser-view-mode-state.ts clearMobileBrowserViewModeState
 mobile-relay-host-overlay-store.ts loadMobileRelayHostOverlays
@@ -174,10 +169,6 @@ slack-place.ts slackPlaceOf
 store-identity-churn-probe.ts armStoreIdentityChurnProbe
 store-identity-churn-probe.ts disarmStoreIdentityChurnProbe
 store-identity-churn-probe.ts readStoreIdentityChurnReport
-structured-agent-launch-composition.test-support.ts createAcpStructuredLaunchResolver
-structured-agent-launch-composition.test-support.ts createCodexStructuredLaunchResolver
-structured-agent-launch-composition.test-support.ts createPiRpcLaunchResolver
-structured-agent-session-rpc-client.test-fixture.ts attachParams
 structured-agent-session-rpc-client.test-fixture.ts sendParams
 structured-agent-session-usage-limit-account-scope.ts attributionBinding
 structured-attention-original-delivery.test-fixture.ts captureOriginalDeliveryRetirement

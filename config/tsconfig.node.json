@@ -17,6 +17,7 @@
     "./scripts/native-build/windows/windows-process-tree-gyp-rebuild.mjs",
     "./scripts/node-server/qualification/node-server-test-paths.mjs",
     "./scripts/release/check-bun-aot-policy.mjs",
+    "./scripts/static-analysis/process-boundaries/test-only-source-path.mjs",
     "./scripts/test-runtime/environment/vitest-git-fixture-config-env.mjs",
     "./scripts/test-runtime/environment/vitest-git-signing-env.mjs",
     "./scripts/test-runtime/execution-policy/vitest-run-filters.mjs",

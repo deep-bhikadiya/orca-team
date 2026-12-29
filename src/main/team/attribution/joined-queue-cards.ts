@@ -48,7 +48,9 @@ function sourcesOf(
   let id: string | null | undefined = messageId
   while (id && !seen.has(id)) {
     seen.add(id)
-    const admission = readJournalDomainSubmissionAttempt(db, target, id, false)?.admission
+    const attempt: ReturnType<typeof readJournalDomainSubmissionAttempt> =
+      readJournalDomainSubmissionAttempt(db, target, id, false)
+    const admission = attempt?.admission
     const sources = admission?.batchMessageIds ?? splitSources(db, target, id)
     if (sources) {
       return sources

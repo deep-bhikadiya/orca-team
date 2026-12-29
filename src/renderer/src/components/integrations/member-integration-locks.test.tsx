@@ -9,7 +9,7 @@ import { useAppStore } from '@/store'
 import { mascotAvatar } from '../../../../shared/bot-avatar'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import BotConnectorsPanel from '../bots/connectors/BotConnectorsPanel'
-import { setBotSettingsPlace } from '../../lib/bots/settings/bot-settings-place'
+import { botSettingsKey, setBotSettingsPlace } from '../../lib/bots/settings/bot-settings-place'
 import { BotSettingsView } from '../bots/settings-view/BotSettingsView'
 import { ConfirmationDialogProvider } from '../dismiss/confirmation/confirmation-dialog'
 import { startServer } from '../settings/team/team-server.test-support'
@@ -94,7 +94,7 @@ async function showConnectors(
   connectApp('desktop')
   useAppStore.setState({ activeWorktreeId: folderWorkspaceKey(bot.folderWorkspaceId) })
   publishBots([bot], { threadReplies: true, webhooks: undefined }, 'runtime:team')
-  setBotSettingsPlace('panel', { botId: bot.id, page: 'connectors' })
+  setBotSettingsPlace('panel', { botKey: botSettingsKey(bot), page: 'connectors' })
   await act(async () => {
     render(
       <App>

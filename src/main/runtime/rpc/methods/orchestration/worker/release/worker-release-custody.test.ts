@@ -149,6 +149,7 @@ describe('worker release stays within its own custody', () => {
              auto_release_dispatch_id = owner_dispatch_id WHERE owner_dispatch_id = ?`
         )
         .run(dispatchId)
+      // ast-grep-ignore: test-no-wall-clock -- the row above is due by the real clock, SQLite's datetime('now')
       expect(db.terminalAutoRelease.claimDueWorkerTerminalAutoReleases(Date.now())).toBe(1)
       const closing = deferred<{ handle: string; tabId: string; ptyKilled: boolean }>()
       vi.mocked(runtime.parts.tabClose.closeTerminal).mockImplementationOnce(() => closing.promise)
@@ -208,6 +209,7 @@ describe('worker release stays within its own custody', () => {
              auto_release_dispatch_id = owner_dispatch_id WHERE owner_dispatch_id = ?`
         )
         .run(dispatchId)
+      // ast-grep-ignore: test-no-wall-clock -- the row above is due by the real clock, SQLite's datetime('now')
       expect(db.terminalAutoRelease.claimDueWorkerTerminalAutoReleases(Date.now())).toBe(1)
       const closing = deferred<{ handle: string; tabId: string; ptyKilled: boolean }>()
       vi.mocked(runtime.parts.tabClose.closeTerminal).mockImplementationOnce(() => closing.promise)
@@ -276,6 +278,7 @@ describe('worker release stays within its own custody', () => {
              auto_release_dispatch_id = owner_dispatch_id WHERE owner_dispatch_id = ?`
         )
         .run(dispatchId)
+      // ast-grep-ignore: test-no-wall-clock -- the row above is due by the real clock, SQLite's datetime('now')
       expect(db.terminalAutoRelease.claimDueWorkerTerminalAutoReleases(Date.now())).toBe(1)
       const closing = deferred<{ handle: string; tabId: string; ptyKilled: boolean }>()
       vi.mocked(runtime.parts.tabClose.closeTerminal).mockImplementationOnce(() => closing.promise)

@@ -122,6 +122,7 @@ async function showTab(kind: Kind, session: string, answer: Answer | null): Prom
       <TabStripTooltipProvider>
         <TabBarItemRow
           item={item}
+          bot={null}
           actions={actions}
           worktreeId={WORKTREE}
           groupId="group"

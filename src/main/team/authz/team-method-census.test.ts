@@ -85,7 +85,9 @@ it(
         )
       }
       for (const field of unchecked) {
-        const key = field.split('.').findLast((step) => step !== '[]' && step !== '{}') ?? ''
+        const steps = field.split('.').filter((step) => step !== '[]' && step !== '{}')
+        // `worktree.selector` names the workspace.
+        const key = steps.at(steps.length > 1 && steps.at(-1) === 'selector' ? -2 : -1) ?? ''
         if (!REFERENCE.test(key)) {
           continue
         }
@@ -133,7 +135,7 @@ const ENDS_SOMETHING =
 const ENDS_NO_TERMINAL_OF_OTHERS = names(
   `agentActivity.clear agentSession.* aiVault.deleteSession artifacts.delete automation.* bots.* browser.*
   emulator.closeTab emulator.kill files.delete git.cancelGenerate* github.* jira.cancelGenerateIssueSummary
-  linear.commentDelete mcpServers.* project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
+  linear.commentDelete mcpServers.* mobileWeb.bundle.packStream.cancel project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
   speech.dictation.cancel speech.models.delete team.* updater.restartImpact webhooks.delete workspaceSpace.cancel
   worktree.forceDeleteBranch
   projectGroup.delete projectHostSetup.delete terminal.* workspacePorts.*`
@@ -164,7 +166,7 @@ it("every call of a member that sounds as if it ends something is known to leave
 const MAKES_NO_PANE = names(
   `agentActivity.clear agentActivity.mark agentActivity.setRead agentSession.create agentSession.createSupport
   layout.apply markdown.readTab markdown.saveTab session.tabs.activate session.tabs.close
-  session.tabs.closeLifecycle session.tabs.movePaneToNewTab terminal.agentId terminal.recoverPane
+  session.tabs.closeLifecycle session.tabs.movePaneToNewTab notifications.setThreadSnooze terminal.agentId terminal.recoverPane
   terminal.resolvePane terminal.reveal ui.set`
 )
 

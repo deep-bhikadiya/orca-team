@@ -10,7 +10,8 @@ vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
   runtimeEnvironmentSupportsCapability: async () => true
 }))
 vi.mock('@/runtime/workspace-layout/server/server-layout-apply-routes', () => ({
-  redrawServerLayoutWorkspace: () => true
+  redrawServerLayoutWorkspace: () => true,
+  serverLayoutApplyRoute: () => null
 }))
 vi.mock(
   '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-message-sender',

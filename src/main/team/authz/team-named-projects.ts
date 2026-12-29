@@ -45,6 +45,10 @@ export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   // A chat's own folder, which stands in for a workspace.
   'scratchFolder'
 ])
+/** A workspace is named by its selector, or by one that only counts on the server it was read from. */
+export const selectorIn = (worktree: unknown): unknown =>
+  isRow(worktree) && typeof worktree.selector === 'string' ? worktree.selector : worktree
+
 const REPO_FIELDS: ReadonlySet<string> = new Set(['repo', 'repoId', 'repoIds'])
 const PAGE_FIELDS: ReadonlySet<string> = new Set(['page', 'browserPageId'])
 /** A computer that shows pages itself reports on them under its own lease. */
@@ -94,8 +98,9 @@ export function namedInCall(method: string, params: unknown): NamedInCall {
     }
     for (const [field, entry] of Object.entries(value)) {
       for (const item of Array.isArray(entry) ? entry : [entry]) {
-        if (typeof item === 'string') {
-          read(field, item)
+        const spelled = WORKSPACE_FIELDS.has(field) ? selectorIn(item) : item
+        if (typeof spelled === 'string') {
+          read(field, spelled)
         } else {
           walk(item, depth + 1)
         }

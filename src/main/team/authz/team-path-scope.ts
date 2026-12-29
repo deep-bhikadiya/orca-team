@@ -10,7 +10,12 @@ import { GIVEN_FILES, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-lau
 import { checkingFirst } from './team-first-checks'
 import { opensFolders } from './team-project-creation'
 import { scratchFolderAround, scratchFolderNamed, visualImagePaths } from './team-chat-scratch'
-import { WORKSPACE_FIELDS, reachesScratchFolder, type Reach } from './team-named-projects'
+import {
+  WORKSPACE_FIELDS,
+  reachesScratchFolder,
+  selectorIn,
+  type Reach
+} from './team-named-projects'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -45,7 +50,8 @@ function named(params: unknown): { paths: string[]; workspaces: string[] } {
       return
     }
     for (const [field, entry] of Object.entries(value)) {
-      for (const item of Array.isArray(entry) ? entry : [entry]) {
+      for (const given of Array.isArray(entry) ? entry : [entry]) {
+        const item = WORKSPACE_FIELDS.has(field) ? selectorIn(given) : given
         if (typeof item !== 'string') {
           walk(item, depth + 1)
         } else if (WORKSPACE_FIELDS.has(field)) {

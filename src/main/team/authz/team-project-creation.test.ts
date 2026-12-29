@@ -251,6 +251,7 @@ describe('calls that make or open a project', () => {
     'browser.download': 'Where a download goes.',
     'browser.extensionReload': 'A browser extension.',
     'desktopBrowserBridge.fileRead': "A file on the member's own computer.",
+    'emulator.addFile': 'The photo, video or certificate to put on the simulator.',
     'emulator.install': 'The app to install.',
     'environment.doctor': 'Looks at how a project that is there is set up.',
     'files.browseServerDir': 'Shows only where projects can be: team-project-places.ts.',

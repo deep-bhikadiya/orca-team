@@ -122,6 +122,8 @@ it('a member can not delete a workspace or project that a colleague has a termin
   const inside = [{ path: '/work/shop', head: 'a1', branch: 'main' }]
   const workspace = { worktree: `id:${WORKSPACE}`, force: true }
   expect(await call('mia', 'worktree.rm', workspace)).toBe(THEIRS)
+  const ofThisStart = { selector: `id:${WORKSPACE}`, runtimeId: 'runtime-1' }
+  expect(await call('mia', 'worktree.rm', { worktree: ofThisStart, hostId: 'local' })).toBe(THEIRS)
   expect(
     await call('mia', 'worktree.rm', {
       worktree: `id:${EMPTY_WORKSPACE}`,

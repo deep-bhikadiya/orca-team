@@ -4,13 +4,15 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { COMMIT_MESSAGE_AGENT_SPECS } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { agentSessionAttachmentStoreRoot } from '../../native-chat/agent-session-attachments/agent-session-attachment-references'
+import { MUSE_MSP_AGENT } from '../../muse/muse-msp-agent-definition'
+import { museMspLaunchPart } from '../../muse/msp/msp-launch'
 import { createNativeChatVisualsDelivery } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import {
   STRUCTURED_AGENT_RUNTIME_CATALOG,
   type StructuredAgentRuntimeCatalogEntry
 } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import { composeStructuredLaunch } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import {
   createAcpStructuredLaunchResolver,
   createClaudeStructuredLaunchResolver,
@@ -18,6 +20,8 @@ import {
   createPiRpcLaunchResolver
 } from '../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import { generateCommitMessageFromContext } from '../../text-generation/commit-message-text-generation'
+import { ZCODE_STRUCTURED_AGENT } from '../../zcode/structured/launch/zcode-structured-agent-definition'
+import { zcodeStructuredLaunchPart } from '../../zcode/structured/launch/zcode-structured-launch-resolution'
 import type * as OwnershipJournal from '../../provider-process/provider-ownership-journal'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import type * as AccountLaunch from './account-launch'
@@ -167,6 +171,21 @@ async function startChat(entry: StructuredAgentRuntimeCatalogEntry) {
     providerHandle: null
   }
   const spawnToken = 'spawn'
+  // Upstream has no ready-made launch for tests of these two.
+  const sources = {
+    ...shared,
+    store: {
+      ...shared.store,
+      selectWritableRecord: () => ({ kind: 'writable' as const, record }),
+      requireWritableRecord: () => record
+    },
+    resolveBaseEnvironment: resolveEnvironment,
+    resolveAgentEnvironment: resolveEnvironment,
+    resolveCommandSettings: () => ({
+      // Has to be a program that is there.
+      agentCmdOverrides: { [definition.agent]: join(disk.home, 'helper') }
+    })
+  }
   switch (entry.kind) {
     case 'claude':
       return createClaudeStructuredLaunchResolver({
@@ -174,8 +193,7 @@ async function startChat(entry: StructuredAgentRuntimeCatalogEntry) {
         resolveInheritedEnv: resolveEnvironment,
         resolveLaunchArgs: () => [],
         resolveCommand: async () => program('claude'),
-        resolveAuthPolicy: () => ({ account: 'system' }),
-        attachmentDirectory: agentSessionAttachmentStoreRoot(data)
+        resolveAuthPolicy: () => ({ account: 'system' })
       })({ identity, spawnToken })
     case 'codex':
       return createCodexStructuredLaunchResolver({
@@ -184,6 +202,18 @@ async function startChat(entry: StructuredAgentRuntimeCatalogEntry) {
         resolveLaunchArgs: () => [],
         resolveCommand: () => program('codex')
       })({ identity, spawnToken })
+    case 'muse':
+      return composeStructuredLaunch(
+        MUSE_MSP_AGENT,
+        sources,
+        museMspLaunchPart({ probeVersion: shared.probeVersion })
+      )({ identity, spawnToken })
+    case 'zcode':
+      return composeStructuredLaunch(
+        ZCODE_STRUCTURED_AGENT,
+        sources,
+        zcodeStructuredLaunchPart()
+      )({ identity, spawnToken })
     case 'pi':
       return createPiRpcLaunchResolver({
         ...shared,
@@ -232,12 +262,15 @@ const NOT_SET_UP_YET = [
   'kimi',
   'kiro',
   'mimo-code',
+  'minimax-code',
+  'muse',
   'omp',
   'opencode',
   'opencode2',
   'pi',
   'qoder-cn',
-  'qwen-code'
+  'qwen-code',
+  'zcode'
 ]
 
 it.skipIf(platform === 'win32')(
