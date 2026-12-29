@@ -10625,7 +10625,7 @@
       "removed": "Removed",
       "noProjects": "There are no projects yet.",
       "previewsHint": "See an app that runs in this project in your browser.",
-      "previewsEmpty": "No app is running yet. Start one in a terminal of this project, for example with npm run dev, then pull down to check again.",
+      "previewsEmpty": "No app is running yet. Start one in a terminal of this project, for example with npm run dev, and it shows here.",
       "appByYou": "Started by you, not shown yet",
       "appByChat": "Started by a chat, not shown yet",
       "linkNotCopied": "Couldn't copy the link.",
