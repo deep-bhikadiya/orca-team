@@ -7,6 +7,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileCopyFeedback } from '../platform/clipboard/use-mobile-copy-feedback'
 import { openExternalLink } from '../platform/external-links/external-link'
 import { SettingsEmptyRow, SettingsNote, SettingsSection } from '../settings/settings-screen-frame'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import {
@@ -30,6 +31,7 @@ type Picked = { port: number; preview: PhoneTeamPreview | null }
 
 export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; projectId: string }) {
   const t = useMobileTranslation()
+  const colors = useMobileColors()
   const previews = useTeamQuery(teamPreviewsQuery, page.server, { projectId })
   const [picked, setPicked] = useState<Picked | null>(null)
   const address = previews.data?.address
@@ -69,7 +71,9 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
             )
           }
           const mine = new Set(shown.flatMap((one) => (one.startedBy === null ? [one.port] : [])))
-          const startable = apps.filter(({ port }) => !mine.has(port))
+          const startable = apps.filter(({ port, hasPreview }) => !(hasPreview ?? mine.has(port)))
+          const isRunning = (one: PhoneTeamPreview) =>
+            one.isRunning ?? (one.startedBy !== null || apps.some(({ port }) => port === one.port))
           if (shown.length + startable.length === 0) {
             return (
               <SettingsEmptyRow key="none">
@@ -91,6 +95,14 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
                     : t('team.previews.by', 'Previewed by {{person}}', {
                         person: preview.startedBy
                       })
+                }
+                subtitleNote={
+                  isRunning(preview)
+                    ? undefined
+                    : {
+                        text: t('team.previews.notRunning', 'App not running'),
+                        color: colors.textMuted
+                      }
                 }
                 value={teamPreviewAudienceText(preview.audience, t).name}
                 navigates

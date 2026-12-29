@@ -35,6 +35,9 @@
   that file on another computer: people, projects, chats, terminals, sign-ins and settings. The old server then stays
   off, so that two copies never run side by side: [move.md](move.md).
 - New: the Docker server also runs on computers with an Intel or AMD processor. The same bundle works on both types.
+- Fixed: a member's desktop app that passes the server's workspaces on to a paired phone could also receive the name,
+  folder, branch and note of a workspace in a project the member doesn't have, when it changed. A project that is taken
+  away from someone now also leaves that list at once.
 
 ## v0.1.15
 

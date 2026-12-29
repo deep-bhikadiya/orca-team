@@ -38,6 +38,7 @@ import {
 import { phoneOf } from './team-member-phone.test-support'
 
 const CodeForPhone = z.object({ deviceId: z.string(), pairingUrl: z.string() })
+const PolledWorkspaces = z.looseObject({ snapshotId: z.string() })
 
 let team: TeamServer
 beforeEach(async () => {
@@ -199,14 +200,21 @@ describe("a member's phone", () => {
         phoneOf(team, mia),
         team.open(code.deviceId, pairedRuntimeConnectionFromOffer(link!))
       ]
-      const seen = (phone: Connection) => phone.call('worktree.ps', {}).then(JSON.stringify)
+      // As the app asks: everything once, then only what changed.
+      const poll = async (phone: Connection, afterSnapshotId: string | null) =>
+        PolledWorkspaces.parse(
+          await phone.call('worktree.ps', { afterSnapshotId, acceptRowDelta: true })
+        )
+      const held: string[] = []
       for (const phone of phones) {
-        expect(await seen(phone)).toContain('garden')
-        expect(await seen(phone)).not.toContain(CANARY)
+        const workspaces = await poll(phone, null)
+        held.push(workspaces.snapshotId)
+        expect(JSON.stringify(workspaces)).toContain('garden')
+        expect(JSON.stringify(workspaces)).not.toContain(CANARY)
       }
       team.setPeople([OLIVIA, SAM, MIA, BEN], [])
-      for (const phone of phones) {
-        expect(await seen(phone)).not.toContain('garden')
+      for (const [index, phone] of phones.entries()) {
+        expect(await poll(phone, held[index]!)).toMatchObject({ rowsFromBase: [] })
       }
       team.setPeople([OLIVIA, SAM, { ...MIA, status: 'suspended' }, BEN], team.gardenIds)
       for (const phone of phones) {

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Users } from 'lucide-react-native'
+import { LogOut, Users } from 'lucide-react-native'
 import { OptionPager, useOptionPager } from '../components/bottom-drawer/BottomDrawer'
 import {
   MobileLoadErrorState,
@@ -35,7 +35,7 @@ import { TeamProjectPage } from './TeamProjectPage'
 import { TeamRolesPage } from './TeamRolesPage'
 import { TeamSharePage } from './TeamSharePage'
 import { useTeamPage, type TeamPage } from './use-team-page'
-import { teamMembersQuery, useTeamMe, useTeamQuery } from './use-team'
+import { phoneAccessEndedIn, teamMembersQuery, useTeamMe, useTeamQuery } from './use-team'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 
 type Params = 'hostId' | 'project' | 'terminals' | 'name'
@@ -129,6 +129,33 @@ export function MobileTeamScreen() {
     </McpPageFrame>
   )
   const back = () => router.back()
+
+  // Before the rest: the last answer about the person is still there after they logged out.
+  const ended = state === 'auth-failed' ? 'signed-out' : phoneAccessEndedIn(me.error)
+  if (ended) {
+    return frame(
+      t('team.phone.title', 'Team'),
+      back,
+      <MobileStateView
+        icon={LogOut}
+        title={
+          ended === 'signed-out'
+            ? t('team.phone.signedOut', 'This phone is logged out')
+            : t('team.phone.accessEnded', 'You no longer have access')
+        }
+        message={
+          ended === 'signed-out'
+            ? t(
+                'team.phone.signedOutDetail',
+                "To use {{host}} again, open the server's sign-in page on this phone and sign in.",
+                { host: hostName }
+              )
+            : t('team.phone.accessEndedDetail', 'Ask a team admin of {{host}}.', { host: hostName })
+        }
+      />,
+      true
+    )
+  }
 
   if (!me.data) {
     const reading = online || state === 'connecting' || state === 'reconnecting'
