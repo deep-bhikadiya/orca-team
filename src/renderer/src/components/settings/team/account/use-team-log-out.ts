@@ -1,18 +1,53 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useAppStore } from '@/store/index'
 import { endTeamSignIn, leaveToTeamSignIn } from '@/web/team/team-browser-sign-in'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import {
+  endTeamServerSignIn,
+  forgetTeamServer,
+  hasUnsavedFilesOn
+} from '../app-sign-in/team-sign-in-session'
 
-/** Logs this browser out of its team server. Only the browser client has a sign-in of its own. */
-export function useTeamLogOut(): { logOut: () => Promise<void>; loggingOut: boolean } {
+type Leaving = {
+  hasUnsavedFiles: () => boolean
+  endSignIn: () => Promise<unknown>
+  leave: () => Promise<void>
+}
+
+/** A browser is signed in to the one server that serves it, and leaves its page. */
+const FROM_BROWSER: Leaving = {
+  hasUnsavedFiles: () => useAppStore.getState().openFiles.some((file) => file.isDirty),
+  endSignIn: endTeamSignIn,
+  leave: leaveToTeamSignIn
+}
+
+/** The app keeps this computer's own work and its other servers. */
+const fromApp = (environmentId: string): Leaving => ({
+  hasUnsavedFiles: () => hasUnsavedFilesOn(environmentId),
+  endSignIn: () => endTeamServerSignIn(environmentId),
+  leave: () => forgetTeamServer(environmentId)
+})
+
+/** Logs this browser or this computer out of a team server. */
+export function useTeamLogOut(): {
+  logOut: (target: RuntimeClientTarget) => Promise<void>
+  loggingOut: boolean
+} {
   const t = useTranslate()
   const confirm = useConfirmationDialog()
+  const mounted = useMountedRef()
   const [loggingOut, setLoggingOut] = useState(false)
 
-  const logOut = async (): Promise<void> => {
+  const run = async (target: RuntimeClientTarget): Promise<void> => {
+    const { hasUnsavedFiles, endSignIn, leave } =
+      target.kind === 'environment' ? fromApp(target.environmentId) : FROM_BROWSER
     if (
-      useAppStore.getState().openFiles.some((file) => file.isDirty) &&
+      hasUnsavedFiles() &&
       !(await confirm({
         title: t('settings.teamAccount.logOut.unsaved', 'Log out without saving?'),
         description: t(
@@ -25,11 +60,10 @@ export function useTeamLogOut(): { logOut: () => Promise<void>; loggingOut: bool
     ) {
       return
     }
-    setLoggingOut(true)
     try {
-      await endTeamSignIn()
+      await endSignIn()
     } catch {
-      const leave = await confirm({
+      const anyway = await confirm({
         title: t('settings.teamAccount.logOut.unreachable', "The server didn't answer"),
         description: t(
           'settings.teamAccount.logOut.unreachableDetail',
@@ -37,12 +71,35 @@ export function useTeamLogOut(): { logOut: () => Promise<void>; loggingOut: bool
         ),
         confirmLabel: t('settings.teamAccount.logOut.anyway', 'Log out here')
       })
-      if (!leave) {
-        setLoggingOut(false)
+      if (!anyway) {
         return
       }
     }
-    await leaveToTeamSignIn()
+    const server =
+      target.kind === 'environment' &&
+      useAppStore.getState().runtimeEnvironments.find(({ id }) => id === target.environmentId)?.name
+    await leave()
+    if (server) {
+      toast.success(t('settings.teamAccount.logOut.done', 'Logged out of {{server}}', { server }), {
+        description: t(
+          'settings.teamAccount.logOut.doneDetail',
+          'Your projects and running agents stay on the server.'
+        )
+      })
+    }
+  }
+
+  const logOut = async (target: RuntimeClientTarget): Promise<void> => {
+    setLoggingOut(true)
+    try {
+      await run(target)
+    } catch (error) {
+      toast.error(readIpcErrorDetail(error) ?? String(error))
+    } finally {
+      if (mounted.current) {
+        setLoggingOut(false)
+      }
+    }
   }
 
   return { logOut, loggingOut }

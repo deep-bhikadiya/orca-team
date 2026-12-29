@@ -84,16 +84,17 @@ it('a person can still log out here when the team server does not answer', async
   expect(localStorage.length).toBe(0)
 })
 
-it.each([
-  { app: 'desktop', role: 'member' },
-  { app: 'browser', role: null }
-] as const)(
-  'there is no log out in a $app where the role is $role (null: no team)',
-  async ({ app, role }) => {
-    startServer(app, role)
+it.each(['desktop', 'browser'] as const)(
+  'there is no log out in a %s that no team server lets in',
+  async (app) => {
+    startServer(app, null)
     await openAccountMenu(app)
     const items = await screen.findAllByRole('menuitem', {}, SLOWLY)
     expect(items.length).toBeGreaterThan(1)
     expect(screen.queryByRole('menuitem', LOG_OUT)).toBeNull()
+    // A browser signs in on the server's own page.
+    expect(screen.queryAllByRole('menuitem', { name: /^Sign in to a team server/ })).toHaveLength(
+      app === 'desktop' ? 1 : 0
+    )
   }
 )

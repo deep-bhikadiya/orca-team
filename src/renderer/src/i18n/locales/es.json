@@ -2442,7 +2442,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "Para un servidor de equipo, pega el código de su página de inicio de sesión.",
       "repair": {
         "steps": "{{name}} ya no acepta este equipo. Abre su página de inicio de sesión, inicia sesión y copia el código; luego pégalo aquí. Si no puedes iniciar sesión, pregunta a un administrador del equipo.",
         "openPage": "Abrir página de inicio de sesión",

@@ -35,7 +35,8 @@ afterEach(quitApp)
 it.each([
   { app: 'desktop', role: 'member', pages: ['Your account'] },
   { app: 'desktop', role: 'admin', pages: ['Your account', 'Team'] },
-  { app: 'desktop', role: null, pages: [] },
+  // Where the app signs in to a team server.
+  { app: 'desktop', role: null, pages: ['Your account'] },
   { app: 'browser', role: 'member', pages: ['Your account'] },
   { app: 'browser', role: 'owner', pages: ['Your account', 'Team'] },
   { app: 'browser', role: null, pages: [] }

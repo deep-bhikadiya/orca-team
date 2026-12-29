@@ -75,4 +75,7 @@ export const FloatingTerminalPanel = lazy(
 // Load the pet asset/overlay only when enabled.
 export const PetOverlay = lazy(() => import('../../components/pet/PetOverlay'))
 // Avoid fetching onboarding assets for users past first launch.
-export const OnboardingFlow = lazy(() => import('../../components/onboarding/OnboardingFlow'))
+// Orca Team: it asks for the team server first, then shows the guide.
+export const OnboardingFlow = lazy(
+  () => import('../../components/settings/team/app-sign-in/TeamFirstStart')
+)

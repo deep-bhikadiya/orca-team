@@ -3098,7 +3098,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}} : {{notice}}",
-      "addServer": "Pour un serveur d’équipe, collez le code de sa page de connexion.",
       "repair": {
         "steps": "{{name}} n’accepte plus cet ordinateur. Ouvrez sa page de connexion, connectez-vous et copiez le code, puis collez-le ici. Si vous n’arrivez pas à vous connecter, adressez-vous à un administrateur de l’équipe.",
         "openPage": "Ouvrir la page de connexion",

@@ -4528,7 +4528,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "Para um servidor de equipe, cole o código da página de login dele.",
       "repair": {
         "steps": "{{name}} não aceita mais este computador. Abra a página de login dele, entre e copie o código; depois cole-o aqui. Se não conseguir entrar, fale com um administrador da equipe.",
         "openPage": "Abrir página de login",

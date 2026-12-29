@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useTranslate } from '@/i18n/use-translate'
+import {
+  canSignInFromApp,
+  requestTeamSignIn
+} from '@/components/settings/team/app-sign-in/team-sign-in-request'
 import type { ParseHostAccessLinkResult } from '../../../../../../shared/remote-runtime/pairing/remote-pairing-address'
 import { RemoteServerFields } from './AddRemoteHostFields'
 
@@ -50,12 +53,20 @@ export function AddRemoteHostServerFormPanel({
             'auto.components.sidebar.AddRemoteHostDialog.serverDescription',
             'Pair with Orca on another computer on the same network.'
           )}{' '}
-          {isWebClientLocation()
-            ? null
-            : t(
-                'settings.teamAccount.addServer',
-                'For a team server, paste the code from its sign-in page.'
-              )}
+          {canSignInFromApp() ? (
+            <Button
+              type="button"
+              variant="link-underlined"
+              size="inlineInherit"
+              disabled={disabled}
+              onClick={() => {
+                onCancel()
+                requestTeamSignIn()
+              }}
+            >
+              {t('settings.teamAccount.signIn.instead', 'Sign in to a team server instead')}
+            </Button>
+          ) : null}
         </DialogDescription>
       </DialogHeader>
 

@@ -22,6 +22,7 @@ import { TelemetryFirstLaunchSurface } from '../components/onboarding/telemetry/
 import { ZoomOverlay } from './chrome/ZoomOverlay'
 import { HistorySwipeIndicator } from './chrome/HistorySwipeIndicator'
 import { TeamPreviewsDialogHost } from '../components/team-previews/TeamPreviewsDialogHost'
+import { TeamSignInDialogHost } from '../components/settings/team/app-sign-in/TeamSignInDialogHost'
 import { WslMoveDialogHost } from '../components/wsl-move/WslMoveDialog'
 import { AgentCliUpdateFailedDialogHost } from '../components/agent-cli-update/AgentCliUpdateFailedDialogHost'
 import { OrcaYamlTrustDialogHost } from '../components/sidebar/workspace-creation/hook-trust/OrcaYamlTrustDialogHost'
@@ -196,6 +197,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         {/* Own store, not activeModal: another modal must never evict a running move. */}
         <WslMoveDialogHost />
         <TeamPreviewsDialogHost />
+        <TeamSignInDialogHost />
         {/* Opened by toast, SSH host row and terminal pane. */}
         {activeModal === 'node-dist-mirror' ? (
           <ModalBoundary boundaryId="modal.node-dist-mirror" resetKey>

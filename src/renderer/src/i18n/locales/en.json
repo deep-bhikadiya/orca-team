@@ -3692,7 +3692,8 @@
         "logOut": "log out",
         "github": "github",
         "token": "token",
-        "devices": "devices"
+        "devices": "devices",
+        "signIn": "sign in"
       },
       "logOut": {
         "action": "Log out",
@@ -3700,7 +3701,9 @@
         "unsavedDetail": "Some open files have changes that are not saved. Logging out discards them.",
         "unreachable": "The server didn't answer",
         "unreachableDetail": "You can still log out here, but the server keeps this sign-in until it is ended there.",
-        "anyway": "Log out here"
+        "anyway": "Log out here",
+        "done": "Logged out of {{server}}",
+        "doneDetail": "Your projects and running agents stay on the server."
       },
       "github": {
         "notAToken": "That does not look like a GitHub token.",
@@ -3755,7 +3758,60 @@
         "codeHelp": "The code works once, for 10 minutes."
       },
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "For a team server, paste the code from its sign-in page."
+      "signIn": {
+        "menu": "Sign in to a team server…",
+        "action": "Sign in",
+        "title": "Sign in to your team server",
+        "description": "Your projects, terminals and agents run on the server, so they are the same on every computer you use.",
+        "withoutServer": "Use Orca without a team server",
+        "againTitle": "Sign in to {{name}} again",
+        "againDescription": "What you had open here stays as it is. If you can't sign in, ask a team admin.",
+        "useCode": "Use a code instead",
+        "name": {
+          "empty": "Enter your name.",
+          "label": "Your name"
+        },
+        "email": {
+          "empty": "Enter your email.",
+          "label": "Email"
+        },
+        "password": {
+          "empty": "Enter your password."
+        },
+        "create": "Create account",
+        "address": {
+          "empty": "Enter your team server's address.",
+          "code": "This is a one-time code, not an address. Paste it under Settings → Remote hosts → Add server.",
+          "invalid": "This isn't a server address. It looks like team.example.com.",
+          "label": "Server address or invite link"
+        },
+        "invited": "You have an invite to {{host}}. Choose the email and password for your new account.",
+        "invitedServer": "Signing in to {{host}}.",
+        "haveAccount": "I have an account",
+        "noAccount": "I need an account",
+        "unreachable": "Orca can't reach {{host}}. Check the address and your internet connection. If both are right, the server may be off.",
+        "notTeamServer": "There is no team server at {{host}}. Ask a team admin for the right address.",
+        "notSetUp": "This team server has no owner yet. Open {{address}} in a browser to set it up.",
+        "credentials": "The email or password is wrong, or the account can't be used right now. If you forgot your password, ask a team admin.",
+        "rateLimited": "Too many attempts. Try again in 15 minutes.",
+        "emailTaken": "There is already an account with this email. Sign in with it instead.",
+        "inviteHint": "If you need a new invite link, ask a team admin.",
+        "done": "Signed in to {{server}} as {{name}}",
+        "newProjectsThere": "New projects open there now. You can change that under Settings → Remote hosts.",
+        "otherPerson": "Sign in as someone else?",
+        "otherPersonDetail": "Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.",
+        "replacePerson": "Remove and sign in",
+        "instead": "Sign in to a team server instead"
+      },
+      "servers": {
+        "signedOut": "You are signed out.",
+        "connecting": "Connecting…",
+        "unreachable": "Orca can't reach this server right now. It keeps trying.",
+        "none": "You are not signed in",
+        "other": "Another team server",
+        "hint": "Use your team's address, or the invite link a team admin sent you.",
+        "title": "Team server"
+      }
     },
     "edgeAccess": {
       "menu": "Cloudflare Access token…",

@@ -6,10 +6,7 @@ import {
   openTeamEdgeWebSocket,
   withTeamEdgeHeaders
 } from '../../../shared/team/edge-access-headers'
-import {
-  edgeAccessRefusalIn,
-  edgeAccessRefusalText
-} from '../../../shared/team/edge-access-refusal'
+import { edgeAccessRefusalText } from '../../../shared/team/edge-access-refusal'
 import { mainSessionFetch } from '../../network/main-session-fetch'
 
 const LOOKUP_WAIT_MS = 10_000
@@ -64,9 +61,9 @@ function whatIsThere(origin: string): Promise<TeamAppSignInFailure> {
       resolve({ problem: 'not-team-server', origin })
     })
     socket.once('error', (error) => {
-      const refusal = edgeAccessRefusalIn(edgeAccessRefusalText(error, endpoint))
-      if (refusal) {
-        resolve({ problem: 'edge-access', endpoint, refusal })
+      const message = edgeAccessRefusalText(error, endpoint)
+      if (message) {
+        resolve({ problem: 'edge-access', endpoint, message })
         return
       }
       const status = Number(/^Unexpected server response: (\d+)/.exec(error.message)?.[1] ?? 0)

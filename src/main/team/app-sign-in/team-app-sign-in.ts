@@ -141,6 +141,7 @@ export async function signInToTeamServer(
   return {
     ok: true,
     environment: result.environment,
+    origin,
     displayName: user.displayName,
     updatedExisting
   }

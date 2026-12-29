@@ -28,10 +28,26 @@ const GOOD_NEWS_MS = 10_000
 const cursorKey = (target: RuntimeClientTarget, userId: string): string =>
   `orca.team.accessSeen.${getRuntimeTargetHostId(target)}.${userId}`
 
+const cursorPrefix = (environmentId: string): string =>
+  `orca.team.accessSeen.${toRuntimeExecutionHostId(environmentId)}.`
+
+/** The ids of everyone who signed in to this server here before. */
+export function knownTeamPeople(environmentId: string): string[] {
+  const prefix = cursorPrefix(environmentId)
+  return Object.keys(localStorage).flatMap((key) =>
+    key.startsWith(prefix) ? [key.slice(prefix.length)] : []
+  )
+}
+
 /** Whether someone signed in to this server as a team member or admin here before. */
 export function wasTeamServer(environmentId: string): boolean {
-  const prefix = `orca.team.accessSeen.${toRuntimeExecutionHostId(environmentId)}.`
-  return Object.keys(localStorage).some((key) => key.startsWith(prefix))
+  return knownTeamPeople(environmentId).length > 0
+}
+
+export function forgetTeamPeople(environmentId: string): void {
+  for (const person of knownTeamPeople(environmentId)) {
+    localStorage.removeItem(`${cursorPrefix(environmentId)}${person}`)
+  }
 }
 
 export function useTeamAccessNotices(enabled: boolean): void {

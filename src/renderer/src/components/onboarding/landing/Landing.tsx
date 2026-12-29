@@ -1,5 +1,13 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ExternalLink, FolderPlus, GitBranchPlus, Star, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ExternalLink,
+  FolderPlus,
+  GitBranchPlus,
+  LogIn,
+  Star,
+  X
+} from 'lucide-react'
 import { cn } from '../../../lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
@@ -26,6 +34,11 @@ import {
   type LandingShortcutItem
 } from './landing-layout'
 import { appStoreActions } from '@/store/actions'
+import {
+  canSignInFromApp,
+  requestTeamSignIn
+} from '@/components/settings/team/app-sign-in/team-sign-in-request'
+import { isListedRemoteServer } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { ORCA_TEAM_REPOSITORY_URL } from '../../../../../shared/team/repository-url'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.
@@ -256,6 +269,9 @@ export default function Landing(): React.JSX.Element {
   ])
 
   const projectScoped = isProjectWindow()
+  const hasServer = useAppStoreKey('runtimeEnvironments', (saved) =>
+    saved.some(isListedRemoteServer)
+  )
   const handleCreateWorkspace = (): void => {
     if (projectScoped && openProjectWindowCreateComposer('unknown')) {
       return
@@ -297,6 +313,13 @@ export default function Landing(): React.JSX.Element {
               <GitBranchPlus className="size-3.5" />
               {createActionLabel}
             </button>
+
+            {!projectScoped && !hasServer && canSignInFromApp() ? (
+              <button className={LANDING_ACTION_BUTTON_CLASS} onClick={() => requestTeamSignIn()}>
+                <LogIn className="size-3.5" />
+                {t('settings.teamAccount.signIn.menu', 'Sign in to a team server…')}
+              </button>
+            ) : null}
           </div>
 
           <LandingShortcutList shortcuts={shortcuts} />

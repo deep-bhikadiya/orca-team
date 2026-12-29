@@ -1,0 +1,219 @@
+// @vitest-environment happy-dom
+// Signing in to a team server and logging out of it, inside the desktop app.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { setRuntimeEnvironmentCatalogSource } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
+import { useAppStore } from '@/store'
+import { getDefaultOnboardingState } from '../../../../../../shared/onboarding/onboarding-defaults'
+import type {
+  TeamAppSignInRequest,
+  TeamAppSignInResult
+} from '../../../../../../shared/team/app-sign-in/team-app-sign-in'
+import { TeamLogOutMenuItem } from '../account/TeamLogOutMenuItem'
+import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu'
+import { SERVER, startServer } from '../team-server.test-support'
+import { connectApp, quitApp, settlePage, SLOWLY } from '../team-settings.test-support'
+import TeamFirstStart from './TeamFirstStart'
+import { TeamSignInForm } from './TeamSignInForm'
+
+vi.mock('@/components/onboarding/OnboardingFlow', () => ({
+  default: () => <p>Orca&apos;s own guide</p>
+}))
+
+afterEach(() => {
+  setRuntimeEnvironmentCatalogSource(null)
+  quitApp()
+})
+
+const show = (page: React.ReactNode): void => {
+  render(
+    <ConfirmationDialogProvider>
+      <TooltipProvider>{page}</TooltipProvider>
+    </ConfirmationDialogProvider>
+  )
+}
+const type = (label: string | RegExp, value: string): void => {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+const press = async (name: string): Promise<void> => {
+  await act(async () => {
+    fireEvent.click(await screen.findByRole('button', { name }))
+  })
+}
+
+const SIGNED_IN: TeamAppSignInResult = {
+  ok: true,
+  environment: SERVER,
+  origin: 'https://team.example.com',
+  displayName: 'Mia',
+  updatedExisting: false
+}
+
+/** The app's main process, which gives these answers one after the other. */
+function mainProcess(...answers: TeamAppSignInResult[]): {
+  asked: TeamAppSignInRequest[]
+  removed: string[]
+  defaults: (string | null)[]
+} {
+  const asked: TeamAppSignInRequest[] = []
+  const removed: string[] = []
+  const defaults: (string | null)[] = []
+  let saved = answers.length > 0 ? [] : [SERVER]
+  const own = {
+    teamSignIn: async (request: TeamAppSignInRequest) => {
+      asked.push(request)
+      const answer = answers.shift()
+      saved = answer?.ok ? [SERVER] : saved
+      return answer
+    },
+    list: async () => saved,
+    remove: async ({ selector }: { selector: string }) => {
+      removed.push(selector)
+      saved = []
+    }
+  }
+  const { api } = window
+  const runtimeEnvironments = new Proxy(api.runtimeEnvironments, {
+    get: (real, name) => Reflect.get(name in own ? own : real, name)
+  })
+  vi.stubGlobal(
+    'api',
+    new Proxy(api, {
+      get: (real, name) =>
+        name === 'runtimeEnvironments' ? runtimeEnvironments : Reflect.get(real, name)
+    })
+  )
+  setRuntimeEnvironmentCatalogSource({
+    list: own.list,
+    publish: (rows) => useAppStore.getState().setRuntimeEnvironments(rows)
+  })
+  useAppStore.setState({
+    setActiveRuntimeEnvironmentPreference: async (id) => {
+      defaults.push(id)
+      return true
+    }
+  })
+  return { asked, removed, defaults }
+}
+
+const form = (onSignedIn = (): void => {}): React.JSX.Element => (
+  <TeamSignInForm onSignedIn={onSignedIn} actions={(submit) => submit} />
+)
+
+it('signs in with an address, email and password, and opens new projects there from then on', async () => {
+  startServer('desktop', 'member')
+  const main = mainProcess({ ok: false, problem: 'credentials' }, SIGNED_IN)
+  const onSignedIn = vi.fn()
+  show(form(onSignedIn))
+  type('Server address or invite link', 'team.example.com')
+  type('Email', 'mia@example.com')
+  await press('Sign in')
+  expect(main.asked).toEqual([])
+  type('Password', 'wrong')
+  await press('Sign in')
+  await screen.findByText(/The email or password is wrong/)
+  expect(main.defaults).toEqual([])
+
+  type('Password', 'made-up-password')
+  await press('Sign in')
+  await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce())
+  expect(main.asked.at(-1)).toMatchObject({
+    address: 'team.example.com',
+    email: 'mia@example.com',
+    password: 'made-up-password'
+  })
+  expect(main.defaults).toEqual(['team'])
+  expect(JSON.stringify(localStorage)).not.toMatch(/made-up-password|mia@example/)
+})
+
+it('makes an account from an invite link, and only signs in once that account exists', async () => {
+  startServer('desktop', 'member')
+  const main = mainProcess(
+    {
+      ok: false,
+      problem: 'connection',
+      failure: { ok: false, kind: 'host-unreachable', message: 'No answer' },
+      accountCreated: true
+    },
+    SIGNED_IN
+  )
+  show(form())
+  type('Server address or invite link', 'https://team.example.com/team/join#invite=made-up')
+  type('Your name', 'Mia')
+  type('Email', 'mia@example.com')
+  type('Password', 'made-up-password')
+  await press('Create account')
+  expect(main.asked[0].displayName).toBe('Mia')
+  await press('Sign in')
+  expect(main.asked[1].displayName).toBeUndefined()
+})
+
+it('asks before it signs somebody in over what another person has open here', async () => {
+  startServer('desktop', 'member')
+  const main = mainProcess(
+    {
+      ok: false,
+      problem: 'other-person',
+      environmentId: 'team',
+      name: 'Team server',
+      accountCreated: false
+    },
+    SIGNED_IN
+  )
+  show(form())
+  type('Server address or invite link', 'team.example.com')
+  type('Email', 'sam@example.com')
+  type('Password', 'made-up-password')
+  await press('Sign in')
+  await screen.findByText('Sign in as someone else?')
+  expect(main.removed).toEqual([])
+  await press('Remove and sign in')
+  await waitFor(() => expect(main.asked).toHaveLength(2))
+  expect(main.removed).toEqual(['team'])
+})
+
+it('logs out of the server and takes it off this computer', async () => {
+  const calls = startServer('desktop', 'member', { 'team.account.signOut': {} })
+  const main = mainProcess()
+  connectApp('desktop')
+  useAppStore.setState(({ settings }) => ({
+    settings: settings && { ...settings, activeRuntimeEnvironmentId: 'team' }
+  }))
+  localStorage.setItem('orca.team.accessSeen.runtime:team.mia', '100')
+  localStorage.setItem('draft', 'on this computer')
+  show(
+    <DropdownMenu open>
+      <DropdownMenuContent>
+        <TeamLogOutMenuItem />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  await settlePage()
+  fireEvent.click(await screen.findByRole('menuitem', { name: /^Log out/ }, SLOWLY))
+  await waitFor(() => expect(useAppStore.getState().runtimeEnvironments).toEqual([]))
+  expect(calls.filter(({ method }) => method === 'team.account.signOut')).toHaveLength(1)
+  expect(main).toMatchObject({ removed: ['team'], defaults: [null] })
+  expect(Object.keys(localStorage)).toEqual(['draft'])
+})
+
+it.each([
+  { what: 'asks a fresh app for the team server first', saved: [], step: -1, asks: true },
+  { what: 'does not ask where a server is saved already', saved: [SERVER], step: -1, asks: false },
+  { what: "does not ask in the middle of Orca's guide", saved: [], step: 1, asks: false }
+])('$what', async ({ saved, step, asks }) => {
+  startServer('desktop', null)
+  useAppStore.setState({ runtimeEnvironments: saved, runtimeEnvironmentCatalogSettled: true })
+  show(
+    <TeamFirstStart
+      onboarding={{ ...getDefaultOnboardingState(), lastCompletedStep: step }}
+      onOnboardingChange={() => {}}
+    />
+  )
+  expect(screen.queryByText("Orca's own guide") === null).toBe(asks)
+  if (asks) {
+    await press('Use Orca without a team server')
+    await screen.findByText("Orca's own guide")
+  }
+})

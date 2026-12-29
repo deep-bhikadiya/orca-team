@@ -1,6 +1,5 @@
 import type { PublicKnownRuntimeEnvironment } from '../../remote-runtime/host-catalog/runtime-environments'
 import type { RemotePairingFailure } from '../../remote-runtime/pairing/remote-pairing-verification'
-import type { EdgeAccessRefusal } from '../edge-access-refusal'
 import type { TeamServerAddressProblem } from './team-server-address'
 
 /** Orca Team: signing in to a team server from inside the desktop app. */
@@ -20,7 +19,8 @@ export type TeamAppSignInRequest = {
 export type TeamAppSignInFailure =
   | { problem: 'address'; detail: TeamServerAddressProblem }
   | { problem: 'unreachable' | 'not-team-server' | 'not-set-up'; origin: string }
-  | { problem: 'edge-access'; endpoint: string; refusal: EdgeAccessRefusal }
+  /** `message` is a refusal that `edgeAccessRefusalIn` reads. */
+  | { problem: 'edge-access'; endpoint: string; message: string }
   | { problem: 'credentials' | 'rate-limited' | 'email-taken' }
   /** The server's own words. `invite`: the invite link can't be used. */
   | { problem: 'invite' | 'refused'; message: string }
@@ -34,6 +34,8 @@ export type TeamAppSignInResult =
   | {
       ok: true
       environment: PublicKnownRuntimeEnvironment
+      /** Where the server was found, to offer it again after logging out. */
+      origin: string
       displayName: string
       /** The server was saved before and kept its name. */
       updatedExisting: boolean

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cloud, Link2, Plus, TerminalSquare } from 'lucide-react'
+import { ArrowUpRight, Cloud, Link2, LogIn, Plus, TerminalSquare } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import {
@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { useRuntimeServersPage } from './runtime-servers-page-context'
 import { getManagedOrcadApi } from '../../../runtime/hosts/installation/managed-orcad-api-availability'
 import { appStoreActions } from '@/store/actions'
+import { canSignInFromApp, requestTeamSignIn } from '../team/app-sign-in/team-sign-in-request'
 
 /** Add server on the Servers row: one button whose menu holds every way to add a server. */
 export function RuntimeAddServerMenu(): React.JSX.Element {
@@ -47,6 +48,12 @@ export function RuntimeAddServerMenu(): React.JSX.Element {
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-48">
+        {canSignInFromApp() ? (
+          <DropdownMenuItem onSelect={() => requestTeamSignIn()}>
+            <LogIn />
+            {t('settings.teamAccount.signIn.menu', 'Sign in to a team server…')}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={() => setDialog('add', addButtonRef.current)}>
           <Link2 />
           {t('auto.components.settings.serverList.pasteAccessLink', 'Paste access link')}
