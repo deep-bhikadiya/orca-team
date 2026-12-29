@@ -77,7 +77,7 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
 
 - **A team server in use** (`.github/workflows/orca-team-e2e.yml`) builds the server of the PR and uses it as an
   owner and as members do: once over their own connections and in the browser, and once in Docker with separate
-  accounts. The tests are in `tests/orca-team-e2e`.
+  accounts. The tests are in `tests/orca-team-e2e`. At the end it moves the Docker server, as in [move.md](move.md).
 
 - **The team tests** in the usual PR checks run the features one by one:
 
@@ -89,6 +89,7 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | Chats, terminals and orchestration stay with their person                             | the other tests in `src/main/team/authz`                                                                       |
   | Programs run under the account of the person or the project                           | `src/main/team/accounts`, `config/scripts/orca-team/program-starts.test.mjs`                                   |
   | Who sees a preview of a running app                                                   | `src/main/team/previews`, `tests/orca-team-e2e/project-previews.spec.ts`                                       |
+  | A server moves to another computer whole, or not at all                               | `config/scripts/orca-team/move.test.mjs`, `config/scripts/orca-team/move-check.test.mjs`                       |
   | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
   | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
   | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |

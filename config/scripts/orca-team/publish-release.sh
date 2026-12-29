@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish one GitHub release with the desktop apps, the Linux arm64 server, the Docker bundle and one
+# Publish one GitHub release with the desktop apps, the Linux servers, the Docker bundle and one
 # SHA256SUMS.txt over all of them. The release appears only once every file is uploaded, because
 # installers follow releases/latest and must never find one that lacks their file.
 #
@@ -18,13 +18,13 @@ REPO=deep-bhikadiya/orca-team
 WORKFLOW=orca-team-mac-build.yml
 MAC_ZIP=orca-team-macos-arm64.zip
 MAC_DMG=orca-team-macos-arm64.dmg
-SERVER=orca-team-server-linux-arm64.tar.gz
+SERVERS=(orca-team-server-linux-arm64.tar.gz orca-team-server-linux-x64.tar.gz)
 BUNDLE=orca-team-docker.tar.gz
 # Each as <the upload it is in>/<file>. People download these by name from the latest release, so a
 # release without one of the required files would break their link.
 REQUIRED=(
-  "orca-team-linux-arm64/$SERVER"
-  "orca-team-linux-arm64/$BUNDLE"
+  "${SERVERS[@]/#/orca-team-linux-server/}"
+  "orca-team-linux-server/$BUNDLE"
   orca-team-windows-x64/orca-team-windows-x64-setup.exe
   orca-team-linux-desktop-x64/orca-team-linux-x64.{AppImage,deb,rpm}
   orca-team-linux-desktop-arm64/orca-team-linux-arm64.{AppImage,deb,rpm}
@@ -96,11 +96,15 @@ cd "$ASSETS/release"
 VERSION="$(unzip -p "$MAC_ZIP" Orca.app/Contents/Resources/app.asar.unpacked/out/package.json | jq -r .version)"
 [[ "$VERSION" == *"orcateam.$TAG" ]] || fail "$MAC_ZIP holds version $VERSION, not a build of $TAG"
 settings="$(tar -xzOf "$BUNDLE" orca-team-docker/.env.example)"
-server_sha="$(shasum -a 256 "$SERVER" | awk '{print $1}')"
 grep -qxF "ORCA_TEAM_VERSION=$TAG" <<<"$settings" || fail "$BUNDLE was packed for another version"
-grep -qxF "ORCA_TEAM_SERVER_URL=https://github.com/$REPO/releases/download/$TAG/$SERVER" <<<"$settings" ||
-  fail "$BUNDLE does not download the server from this release"
-grep -qxF "ORCA_TEAM_SERVER_SHA256=$server_sha" <<<"$settings" || fail "$BUNDLE expects a different $SERVER"
+for server in "${SERVERS[@]}"; do
+  suffix=""
+  if [[ "$server" == *-x64.tar.gz ]]; then suffix=_X64; fi
+  sha="$(shasum -a 256 "$server" | awk '{print $1}')"
+  grep -qxF "ORCA_TEAM_SERVER_URL$suffix=https://github.com/$REPO/releases/download/$TAG/$server" <<<"$settings" ||
+    fail "$BUNDLE does not download $server from this release"
+  grep -qxF "ORCA_TEAM_SERVER_SHA256$suffix=$sha" <<<"$settings" || fail "$BUNDLE expects a different $server"
+done
 
 files=(orca-team-*)
 shasum -a 256 "${files[@]}" >SHA256SUMS.txt
@@ -114,7 +118,7 @@ fi
 listed() { if [[ -f "$1" ]]; then echo ", $2"; fi; }
 DOCS="https://github.com/$REPO/blob/$TAG/docs/orca-team"
 gh release create "$TAG" "${files[@]}" SHA256SUMS.txt --repo "$REPO" --verify-tag --latest --title "$TAG" \
-  --notes "Orca Team desktop apps, and the server for Docker on Linux arm64.
+  --notes "Orca Team desktop apps, and the server for Docker on computers with an ARM, Intel or AMD processor.
 
 | System | File |
 | --- | --- |

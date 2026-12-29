@@ -1,6 +1,6 @@
 name: orca-team release build
 
-# This fork's release: the unsigned desktop apps for macOS, Windows and Linux, the Linux arm64 server
+# This fork's release: the unsigned desktop apps for macOS, Windows and Linux, the Linux servers
 # and the Docker bundle. The file keeps its first name because publish-release.sh finds runs by it.
 # The build jobs only upload artifacts. One last job publishes, so a release is never missing a file
 # that it needs. Intel Macs and Windows on ARM are extras: a release goes out without one that failed.
@@ -665,8 +665,7 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-  # Upstream's own workflow builds the server and starts it on three Linux images. It also builds x64,
-  # which we don't ship.
+  # Upstream's own workflow builds the server for x64 and arm64, and starts both on three Linux images.
   build-linux-server:
     needs: identity
     permissions:
@@ -677,10 +676,9 @@ jobs:
       ref: ${{ needs.identity.outputs.sha }}
 
   # Independent of the macOS job, so these files exist for publish-release.sh when no macOS runner does.
-  pack-linux-arm64:
+  pack-linux-server:
     needs: [identity, build-linux-server]
-    # Standard arm64 runner, free for public repos: it can start the server it packs.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -698,27 +696,95 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: orca-server-linux-arm64
+          pattern: orca-server-linux-{arm64,x64}
           path: linux-server
+          merge-multiple: true
 
-      - name: Pack the team server and the Docker bundle
+      - name: Pack the team servers and the Docker bundle
         run: >-
-          bash config/scripts/orca-team/pack-linux-server.sh
-          linux-server/orca-server-linux-arm64.tar.gz out/web "$TAG" release-assets
+          bash config/scripts/orca-team/pack-linux-server.sh out/web "$TAG" release-assets
+          linux-server/orca-server-linux-arm64.tar.gz linux-server/orca-server-linux-x64.tar.gz
+
+      # publish-release.sh takes every upload whose name starts with orca-team-, so this one gets such a name
+      # only after both servers passed their checks.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-server-unchecked
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # Starts the server on a runner of each type, which are free for public repositories, and moves it from
+  # the first to the second, as in docs/orca-team/move.md.
+  verify-linux-arm64:
+    needs: [identity, pack-linux-server]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: config/scripts/orca-team
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-server-unchecked
+          path: release-assets
 
       - name: Verify the server runs in a plain container
         run: bash config/scripts/orca-team/verify-linux-server.sh release-assets/orca-team-server-linux-arm64.tar.gz
 
+      - name: Start the Docker server and pack it
+        run: bash config/scripts/orca-team/verify-docker-move.sh pack release-assets packed/server.tar.gz
+
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-team-linux-arm64
+          name: packed-docker-server
+          path: packed/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify-linux-x64:
+    needs: [identity, pack-linux-server, verify-linux-arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: config/scripts/orca-team
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-server-unchecked
+          path: release-assets
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: packed-docker-server
+          path: packed
+
+      - name: Verify the server runs in a plain container
+        run: bash config/scripts/orca-team/verify-linux-server.sh release-assets/orca-team-server-linux-x64.tar.gz
+
+      - name: Unpack the Docker server and sign in to it
+        run: bash config/scripts/orca-team/verify-docker-move.sh unpack release-assets packed/server.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-team-linux-server
           path: release-assets/
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
 
   publish:
-    needs: [identity, build-mac, pack-linux-arm64, build-windows, build-linux-desktop]
+    needs:
+      [identity, build-mac, pack-linux-server, verify-linux-x64, build-windows, build-linux-desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

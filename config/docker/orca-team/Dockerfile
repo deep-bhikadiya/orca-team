@@ -1,16 +1,28 @@
 # The Orca Team server for Linux containers. Build it from the release bundle (see
 # docs/orca-team/docker.md); compose.yaml supplies the arguments.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS downloads
-
-ARG ORCA_TEAM_SERVER_URL
-ARG ORCA_TEAM_SERVER_SHA256
 ARG GH_VERSION=2.108.0
-ARG GH_SHA256=46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02
 
+# One stage for each type of processor. Docker names it TARGETARCH, and only that stage is downloaded.
 # A checksum mismatch stops the build.
-ADD --checksum=sha256:${GH_SHA256} \
-  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz /tmp/gh.tar.gz
-ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256} ${ORCA_TEAM_SERVER_URL} /tmp/server.tar.gz
+FROM scratch AS files-arm64
+ARG GH_VERSION ORCA_TEAM_SERVER_URL ORCA_TEAM_SERVER_SHA256
+ADD --checksum=sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02 \
+  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz /gh.tar.gz
+ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256} ${ORCA_TEAM_SERVER_URL} /server.tar.gz
+
+FROM scratch AS files-amd64
+ARG GH_VERSION ORCA_TEAM_SERVER_URL_X64 ORCA_TEAM_SERVER_SHA256_X64
+ADD --checksum=sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e \
+  https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz /gh.tar.gz
+ADD --checksum=sha256:${ORCA_TEAM_SERVER_SHA256_X64} ${ORCA_TEAM_SERVER_URL_X64} /server.tar.gz
+
+FROM files-${TARGETARCH} AS files
+
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS downloads
+# Emulating another processor is slow, and people's own accounts don't work in it.
+ARG BUILDARCH TARGETARCH
+RUN [ "$BUILDARCH" = "$TARGETARCH" ] || { echo "This would build for $TARGETARCH, but this computer has $BUILDARCH. Run: unset DOCKER_DEFAULT_PLATFORM" >&2; exit 1; }
+COPY --from=files /gh.tar.gz /server.tar.gz /tmp/
 RUN mkdir -p /out/bin /out/orca-server \
   && tar -xzf /tmp/gh.tar.gz -C /out --strip-components=1 --wildcards '*/bin/gh' \
   && tar -xzf /tmp/server.tar.gz -C /out/orca-server --strip-components=1 --no-same-owner \
@@ -21,7 +33,7 @@ RUN mkdir -p /out/bin /out/orca-server \
 # build for musl systems, which this image can't use.
 COPY agents/package.json agents/package-lock.json /opt/agents/
 RUN cd /opt/agents && npm ci --omit=dev --no-audit --no-fund \
-  && rm -rf node_modules/@anthropic-ai/claude-code-linux-arm64-musl
+  && rm -rf node_modules/@anthropic-ai/claude-code-linux-*-musl
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS account-helper
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev

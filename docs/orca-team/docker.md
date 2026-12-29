@@ -7,9 +7,10 @@ files, use its other services or take all of its memory. This is an alternative 
 By default the container does not separate members from each other. To do that, turn on
 [separate accounts](separate-accounts.md) after the setup. See [Limits](#limits) before you choose it.
 
-What you need: an Apple Silicon Mac, and [OrbStack](https://orbstack.dev) or
+What you need: a Mac, and [OrbStack](https://orbstack.dev) or
 [Docker Desktop](https://www.docker.com/products/docker-desktop/). Both need a paid licence for some
-business use, so check their terms. The commands below are the same for both.
+business use, so check their terms. The commands below are the same for both. The server runs on Apple Silicon and on
+Intel and AMD processors, and Docker takes the right one by itself.
 
 Members keep opening the same address. A Cloudflare Tunnel on the Mac keeps pointing at
 `http://127.0.0.1:6768`, and [cloudflare-access.md](cloudflare-access.md) applies unchanged.
@@ -376,10 +377,10 @@ server may change its data in a way the older one can't read.
    curl -fLO https://github.com/deep-bhikadiya/orca-team/releases/latest/download/orca-team-docker.tar.gz -O https://github.com/deep-bhikadiya/orca-team/releases/latest/download/SHA256SUMS.txt && grep ' orca-team-docker.tar.gz$' SHA256SUMS.txt | shasum -a 256 -c - && tar -xzf orca-team-docker.tar.gz && cd orca-team-docker
    ```
 
-2. Copy the three release lines from the new `.env.example` into your `.env`:
+2. Copy the release lines from the new `.env.example` into your `.env`:
 
    ```bash
-   (grep -vE '^ORCA_TEAM_(VERSION|SERVER_URL|SERVER_SHA256)=' .env; grep -E '^ORCA_TEAM_(VERSION|SERVER_URL|SERVER_SHA256)=' .env.example) > .env.new && mv .env.new .env && chmod 600 .env
+   (grep -vE '^ORCA_TEAM_(VERSION|SERVER_[A-Z0-9_]+)=' .env; grep -E '^ORCA_TEAM_(VERSION|SERVER_[A-Z0-9_]+)=' .env.example) > .env.new && mv .env.new .env && chmod 600 .env
    ```
 
 3. Build while the old version keeps running, then switch:
@@ -411,7 +412,7 @@ When the new version has proved itself, `docker image ls orca-team-server` shows
 ## Backup
 
 The backup holds every sign-in, the sealing key and all repositories in readable form. Keep it as
-carefully as the server itself.
+carefully as the server itself. To move the server to another computer, use [move.md](move.md) instead.
 
 Run all the steps in the same Terminal window, because the second one uses `IMAGE` from the first.
 
@@ -459,8 +460,9 @@ with your saved `.env` and run `docker compose build`, then start at step 2. The
    docker run --rm --user 0 --network none --entrypoint tar -v orca-team_home:/to/home -v orca-team_data:/to/data -v orca-team_workspaces:/to/workspaces -v ~/orca-team-backups:/backup:ro "$IMAGE" --acls --numeric-owner -xpzf /backup/BACKUP_FILE -C /to
    ```
 
-3. Start the server, sign in, and check that a member's GitHub account is still connected. That shows
-   the sealing key and the machine ID came back together:
+3. Start the server and sign in. Then run `gh auth status` in a new terminal as a member who connected GitHub. It
+   shows their account only if the sealing key and the machine ID came back together. The settings show the account
+   as connected even when they didn't:
 
    ```bash
    docker compose up -d --wait

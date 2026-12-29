@@ -9,7 +9,8 @@ services:
       args:
         ORCA_TEAM_SERVER_URL: ${ORCA_TEAM_SERVER_URL:?copy .env.example to .env first}
         ORCA_TEAM_SERVER_SHA256: ${ORCA_TEAM_SERVER_SHA256:?copy .env.example to .env first}
-    platform: linux/arm64
+        ORCA_TEAM_SERVER_URL_X64: ${ORCA_TEAM_SERVER_URL_X64:-}
+        ORCA_TEAM_SERVER_SHA256_X64: ${ORCA_TEAM_SERVER_SHA256_X64:-}
     hostname: orca-team
     restart: unless-stopped
     stop_grace_period: 30s
