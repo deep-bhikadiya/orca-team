@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## Unreleased
+
+- Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
+  helper app connection closed".
+
 ## v0.1.16
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:
