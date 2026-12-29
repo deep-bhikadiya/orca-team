@@ -22,6 +22,7 @@ import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts
 import { restoreChatWriters, setChatWriterServer } from './github/chat-writer'
 import { chatGithubEnv, writeChatGitFile } from './github/go-between-config'
 import { startProjectGithub } from './github/start-project-github'
+import { startAgentPreviews } from './previews/start-agent-previews'
 import { startPreviews } from './previews/start-previews'
 import { mkdir } from 'node:fs/promises'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
@@ -167,13 +168,15 @@ export function startOrcaTeamMode(
   )
   const github = new TeamGithubAccounts(store)
   const throttle = new TeamSignInThrottle()
+  const agentPreviews = startAgentPreviews({ previews, directory, accounts: serverAccounts })
+  const routes = createTeamHttpRoutes(
+    service,
+    throttle,
+    parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]),
+    github
+  )
   setTeamHttpHandler(
-    createTeamHttpRoutes(
-      service,
-      throttle,
-      parseTrustedProxies(env[TEAM_TRUSTED_PROXIES_ENV]),
-      github
-    )
+    (request, response) => agentPreviews(request, response) || routes(request, response)
   )
   const admin = new TeamAdminService({
     store,

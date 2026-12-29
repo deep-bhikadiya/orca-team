@@ -1,5 +1,5 @@
-// Orca Team: the web address of each preview. Every one has a host name of its own, so that the pages of a
-// previewed app can't read what the browser keeps for Orca or for another preview.
+// Orca Team: the web address of each preview. Every port of a project has a host name of its own, so that the pages
+// of a previewed app can't read what the browser keeps for Orca, for another project or for another port.
 import { randomBytes } from 'node:crypto'
 
 /** Such as `https://*.example.net`, where `*` stands for the preview. */
@@ -19,10 +19,13 @@ export type PreviewAddress = {
   idOf: (host: string | undefined) => string | null
 }
 
-/** 100 random bits: an "Everyone" link is protected by nothing else. */
-export function createPreviewId(): string {
-  return ID_START + [...randomBytes(20)].map((byte) => LETTERS[byte % LETTERS.length]).join('')
+/** 50 random bits, which nobody finds by trying: an "Everyone" link is protected by nothing else. */
+export function createPreviewCode(): string {
+  return [...randomBytes(10)].map((byte) => LETTERS[byte % LETTERS.length]).join('')
 }
+
+/** The port goes in the name: proxies such as Cloudflare pass on only a few ports. */
+export const previewIdOf = (code: string, port: number): string => `${ID_START}${code}-${port}`
 
 /** Null when nobody chose an address and the server's own can't have names under it. Throws on a bad one. */
 export function previewAddress(

@@ -5,7 +5,7 @@ import type { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import type { StoredPreview } from '../store/team-store-previews'
 import type { PreviewAddress } from './preview-address'
-import type { PreviewApps } from './preview-apps'
+import { placeOf, type PreviewApps } from './preview-apps'
 import type { PreviewGate, PreviewViewer } from './preview-gate'
 import { isOwnPage } from './preview-headers'
 import { sendPreviewPage, type PreviewPage } from './preview-page'
@@ -232,12 +232,6 @@ export class PreviewSite {
     }
   }
 }
-
-const placeOf = ({ projectId, port, createdBy }: StoredPreview) => ({
-  projectId,
-  port,
-  userId: createdBy
-})
 
 /** Someone opens it as a page of its own, rather than a page asking for it. */
 function isPageVisit({ headers }: IncomingMessage): boolean {

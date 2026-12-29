@@ -4,4 +4,7 @@
 !entrypoint.sh
 !firewall.sh
 !orca-team.mjs
+!orca-preview.mjs
+!keep-app.mjs
+!agent-notes.md
 !orca-as.c

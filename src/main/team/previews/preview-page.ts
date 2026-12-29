@@ -6,7 +6,7 @@ const PAGES = {
   ended: {
     status: 404,
     title: 'This preview has ended',
-    text: 'Ask whoever sent you the link for a new one.'
+    text: 'Ask whoever sent you the link to open it again.'
   },
   // 503, because Cloudflare puts a page of its own in the place of a 502 or 504.
   'not-running': {

@@ -1,10 +1,37 @@
 # Previews of running apps
 
 A member who starts an app in a project, such as `npm run dev`, can open it in a browser tab and choose who else
-sees it. Live reload works with Vite and most others ([exceptions](#live-reload)). Previews need the Docker server with [separate accounts](separate-accounts.md) on: the
+sees it. An agent can do both when asked. Live reload works with Vite and most others ([exceptions](#live-reload)). Previews need the Docker server with [separate accounts](separate-accounts.md) on: the
 account an app runs under tells the server whose app it is.
 
-## Showing an app
+## Asking an agent for a link
+
+Ask Claude or Codex, in a chat or a terminal of the project, for a preview or a link to what it made. It starts the
+app if nothing runs yet, and answers with the link. Only people with the project can open it, unless you ask for a
+link for everyone.
+
+Agents use the command `orca-preview` for this. You can use it in a project's terminal too:
+
+| Command                     | What it does                                                              |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `orca-preview -- <command>` | Starts the app, such as `orca-preview -- npm run dev`, and gives its link |
+| `orca-preview <port>`       | Gives a link to an app that runs already                                  |
+| `orca-preview`              | Lists what runs in the project, and its links                             |
+| `orca-preview stop <port>`  | Ends a preview, and the app if `orca-preview` started it                  |
+
+With `--everyone` whoever has the link can open it, and with `--project` only people with the project again.
+
+- An app started this way keeps running when the terminal closes or the chat ends. It ends with its preview, and when
+  the server restarts. Then start it again: the link is the same.
+- Each member and each project's chats can keep eight such apps running.
+- An agent in a chat can show only what the project's chats started. For an app in your own terminal, run
+  `orca-preview <port>` there or choose **Preview App**.
+- Codex in a terminal isn't told about the command if your own `~/.codex/config.toml` has `developer_instructions`.
+  Mention the command there.
+- Other agents, such as OpenCode, aren't told about the command, but can use it if you mention it. The same goes for
+  a Codex chat that was started before the update to this version.
+
+## Showing an app yourself
 
 1. Start the app in a terminal of the project, or let one of the project's chats start it.
 2. Choose **Preview App** in the project's **…** menu or in the **Ports** panel. In the browser, opening a
@@ -18,16 +45,42 @@ account an app runs under tells the server whose app it is.
 | **People with this project** | They sign in to Orca. Someone who loses the project loses the preview at once     |
 | **Everyone**                 | Only the link. They can use the app as the member can, so think of what it can do |
 
-The window lists the project's previews with their links. The member who started one, the owner and admins can change
-who sees it or stop it.
+The window lists the project's previews with their links. The member who started the app, the owner and admins can
+change who sees it or stop it. For an app that one of the project's chats started, everyone with the project can.
+
+## Links stay the same
+
+Each project has one code that never changes, and the link has the app's port after it:
+
+```text
+https://preview-k3x7m2qd5h-3000.example.net     the app on port 3000
+https://preview-k3x7m2qd5h-5173.example.net     another app of the same project, on port 5173
+```
+
+So a link works again whenever the same app runs on the same port, also after a restart of the app or the server.
+
+A link shows only the app it was opened for: the one that the same member, or the project's chats, run in the same
+folder, and with the same command if `orca-preview` started it. When another app takes the port, such as a teammate's
+or one in another worktree, the link says "The app isn't running" until someone opens a preview of that one. Who can
+see it then starts again at **People with this project**, unless they choose otherwise. The same goes for a preview
+that was stopped.
+
+Apps that follow each other on one port share what the browser keeps for that link, as on `localhost:3000`: cookies,
+saved sign-ins and offline copies of pages. If the new app shows something of the old one, clear the site's data in
+the browser, or use another port. Don't type a password for something important into a previewed app.
+
+Whoever has one link of a project can work out the links of its other ports. Those open only for people with the
+project, except where you chose **Everyone**. Stop such a preview when it is no longer needed.
+
+The port is part of the name, not `:3000` at the end, because Cloudflare and other proxies pass on only a few ports.
+Links from before v0.1.16 keep working until their preview is stopped.
 
 Good to know:
 
 - Members can preview their own apps and those the project's chats started, not an app a teammate started. A
   teammate previews their own and sends the link.
 - The app has to run in one of the project's folders. Debugger ports (9222, 9229 and 9230) are never listed.
-- A link stays the same when the app or the server restarts, and shows "The app isn't running" in between. The
-  server doesn't start the app again.
+- While the app isn't running, its link says so. The server doesn't start the app again.
 - A preview ends when it is stopped, or when the member who started it loses the project.
 - The activity log says who started, changed and stopped a preview.
 - Some dev servers answer only to names they know. Orca passes requests on as `localhost`, so they need no setting
@@ -50,7 +103,7 @@ Every preview has a host name of its own. That way a previewed app, which may ho
 elsewhere, can't read the visitor's sign-in to Orca or open another project's preview.
 
 **On the server's own computer** nothing has to be set. When `ORCA_TEAM_PUBLIC_ADDRESS` is `http://127.0.0.1:…`, links
-look like `http://preview-….localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such names;
+look like `http://preview-…-3000.localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such names;
 Safari may not.
 
 **For everybody else** the server needs a wildcard web address, and previews stay off until it has one:
@@ -60,7 +113,7 @@ Safari may not.
 ORCA_TEAM_PREVIEW_ADDRESS=https://*.example.net
 ```
 
-Links then look like `https://preview-….example.net`.
+Links then look like `https://preview-…-3000.example.net`.
 
 Then run `docker compose up -d --wait`. The server doesn't start with an address it can't use, and says why in its log.
 

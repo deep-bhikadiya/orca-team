@@ -116,8 +116,11 @@ Use an agent in a terminal for work that needs one of these. It keeps all of you
 - `$GH_TOKEN`: the agent never sees anyone's sign-in. Scripts that need it fail. Cargo's own Git and tools
   like pre-commit only reach public repositories.
 - Private repositories outside github.com.
-- A dev server that runs in a terminal: a chat can open it, but not stop it. The other way round is the same.
-- `orca` commands that need a person: those an agent in a chat runs stand for nobody.
+- A dev server that runs in a terminal: a chat can open it, but not stop it or give a preview link to it. The other
+  way round, everyone with the project can preview what a chat started, and end it if it was started with
+  `orca-preview`.
+- `orca` commands that need a person: those an agent in a chat runs stand for nobody. Only
+  [`orca-preview`](previews.md#asking-an-agent-for-a-link) counts for whoever wrote last in the chat.
 
 A chat outside a project, or in a folder that spans several, can't run at all: "This chat has no project
 folder of its own". Start it in a project, or use a terminal.

@@ -44,6 +44,13 @@ RUN ln -s /opt/agents/node_modules/.bin/claude /opt/agents/node_modules/.bin/cod
 
 COPY --chmod=755 entrypoint.sh firewall.sh /usr/local/lib/orca-team/
 COPY --chmod=755 orca-team.mjs /usr/local/bin/orca-team
+COPY --chmod=755 orca-preview.mjs /usr/local/bin/orca-preview
+COPY --chmod=644 keep-app.mjs agent-notes.md /usr/local/lib/orca-team/
+
+# What every Claude and Codex here is told, whoever runs it. Orca itself tells Codex in chats.
+RUN install -d /etc/claude-code /etc/codex \
+  && cp /usr/local/lib/orca-team/agent-notes.md /etc/claude-code/CLAUDE.md \
+  && { echo "developer_instructions = '''"; cat /usr/local/lib/orca-team/agent-notes.md; echo "'''"; } >/etc/codex/config.toml
 
 # One fixed, unprivileged account. Its home, the profile and the workspaces are volumes; the machine
 # id sits beside the key that seals saved secrets, because that key is bound to it.

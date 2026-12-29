@@ -2,6 +2,7 @@
 import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
+import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { isTeamMemberHost } from '@/runtime/team/team-admins-only'
 import { useAppStore } from '@/store'
 import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -34,6 +35,10 @@ export const opensPortsOnlyAsPreviews = (target: RuntimeClientTarget): boolean =
     BROWSER_SCREENCAST_RUNTIME_CAPABILITY
   )
 
+/** On a server without a web address for previews, their own links look like localhost ones. */
+const isPreviewLink = (url: string): boolean =>
+  /^preview-[^.]+\.localhost$/.test(new URL(url).hostname)
+
 /**
  * Shows the previews for a localhost link of a team server's workspace. False where a forward of the port
  * does it, as for the owner and admins in the desktop app, and on any other server.
@@ -49,6 +54,10 @@ export async function previewServerLoopbackLink(
     : { kind: 'environment', environmentId }
   if (!worktreeId || (target.kind !== 'local' && !isTeamMemberHost(target))) {
     return false
+  }
+  if (isPreviewLink(url)) {
+    await openSystemHttpLink(url)
+    return true
   }
   const me = await readTeamMe(target).catch(() => null)
   if (!me?.previewsApps) {
