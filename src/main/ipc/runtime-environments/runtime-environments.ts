@@ -55,6 +55,7 @@ import { watchRuntimeEnvironmentPreference } from './catalog/runtime-environment
 import { publishRuntimeEnvironmentCatalogChanged } from './catalog/runtime-environment-catalog-broadcast'
 import { isGatedOffWslHost } from '../../wsl/host-lifecycle/wsl-host-gate'
 import { resetDesktopBrowserBridgeEnvironment } from '../browser/desktop-browser-bridge-reconcile'
+import { registerTeamAppSignIn } from '../../team/app-sign-in/team-app-sign-in'
 import { registerEdgeAccess } from '../../team/edge-access/edge-access-ipc'
 import { registerPairingLinkAccount } from '../../team/pairing-link-account'
 
@@ -326,6 +327,7 @@ export async function registerRuntimeEnvironmentHandlers(
     }
   })
   registerPairingLinkAccount()
+  registerTeamAppSignIn(getUserDataPath, invalidateRuntimeEnvironmentTransport)
   await registerEdgeAccess(getUserDataPath())
   await startSavedRuntimeEnvironments(store, hostInitialization)
 }
