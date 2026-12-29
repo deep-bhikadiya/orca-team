@@ -5,6 +5,7 @@ import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-
 import type { CloneTargetCheck } from '../../../shared/git/clone/clone-target-check'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import type { RpcMethod } from '../../runtime/rpc/core'
+import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { requireTeamRuntime } from '../admin/team-runtime'
 import {
@@ -145,6 +146,7 @@ const REFUSAL =
   'That folder belongs to a project you do not have access to. Ask a team admin to add you.'
 const sharedFolder = (places: readonly string[]): string =>
   `This folder is in or around another project. Choose a different one in ${places.join(' or ')}.`
+const NEEDS_PROJECT = "A chat without a project can't run on this server. Choose a project for it."
 const NAME_TAKEN = 'A folder with that name is already there. Choose another name or parent folder.'
 
 /** True when a folder is in, around or the same as another project's, and in none of the member's. */
@@ -218,6 +220,13 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
   }
   const handler: RpcMethod['handler'] = async (params, context) => {
     const { runtime } = context
+    // Its folder is outside the folders that separate accounts can use, so no agent could start in it.
+    if (
+      isThreadHomeRequestOrGroup(text(row(params).projectGroupId) ?? '') &&
+      areTeamAccountsEnabled()
+    ) {
+      throw new TeamAdminError('forbidden', NEEDS_PROJECT)
+    }
     const opened = creation.opens?.(row(params), runtime) ?? []
     const madeIn = creation.makesIn?.(row(params)) ?? []
     await requireProjectPlace({ opened, madeIn }, runtime, has)
@@ -249,12 +258,10 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
       ...runtime.listFolderWorkspaces().map((workspace) => `folder:${workspace.id}`)
     ])
     const result = await method.handler(params, context)
-    const answered = projectsAnswered(method.name, result).filter((id) => !has(id))
-    if (answered.some((id) => before.has(id))) {
+    const own = projectsAnswered(method.name, result).filter((id) => !has(id))
+    if (own.some((id) => before.has(id))) {
       throw new TeamAdminError('forbidden', REFUSAL)
     }
-    // The shared home for chats that belong to no project stays everyone's and no one's.
-    const own = answered.filter((id) => !isThreadHome(id, runtime))
     if (own.length > 0) {
       const team = requireTeamRuntime()
       await team.access.grantCreatedProjects(userId, own)
@@ -263,9 +270,4 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
     return result
   }
   return { ...method, handler }
-}
-
-function isThreadHome(project: string, runtime: Runtime): boolean {
-  const workspace = runtime.listFolderWorkspaces().find((entry) => `folder:${entry.id}` === project)
-  return workspace !== undefined && isThreadHomeRequestOrGroup(workspace.projectGroupId)
 }

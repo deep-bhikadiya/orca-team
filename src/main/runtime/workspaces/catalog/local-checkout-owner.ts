@@ -27,6 +27,7 @@ import {
   readLocalFileBounded
 } from '../../../filesystem/local-file-io/local-regular-file-read'
 import { gitExecFileAsync } from '../../../git/command-runner/git-exec-file'
+import { activeTeamDirectory } from '../../../team/authz/team-directory'
 import { getWorktreeSharedLinkPathsAsync } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import { areWorktreePathsEqual } from '../../../git/worktrees/catalog/worktree-path-comparison'
 import { BACKGROUND_WORKTREE_FS_CONCURRENCY } from '../../../lib/worktree-background-fs-semaphore'
@@ -336,7 +337,10 @@ export async function matchTypedOrRealPath<T>(
       error instanceof Error &&
       [WORKSPACE_SELECTOR_NOT_FOUND, 'repo_not_found'].includes(error.message)
     const local = (requiredHostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
-    const real = missed && local && store ? await selectorAtRealPath(store, selector) : null
+    // Orca Team: a member could turn the link between the check of a call and the call itself.
+    const followsLinks = activeTeamDirectory() === null
+    const real =
+      missed && local && store && followsLinks ? await selectorAtRealPath(store, selector) : null
     if (real === null) {
       throw error
     }

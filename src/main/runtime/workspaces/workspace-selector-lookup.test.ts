@@ -11,6 +11,7 @@ import { partialRuntimeStore } from '../construction/test-context/runtime-store-
 import type { Repo } from '#shared/repository/repo-types'
 import type { FolderWorkspace } from '#shared/folder-workspaces/folder-workspace-types'
 import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import { TeamDirectory, setActiveTeamDirectory } from '../../team/authz/team-directory'
 import { WorkspaceSelectorLookup } from './workspace-selector-lookup'
 import type { ResolvedWorktree } from './catalog/runtime-worktree-path-identity'
 
@@ -135,6 +136,22 @@ describe('a path selector naming a symlink alias', () => {
         matchFolders: true
       })
     ).rejects.toThrow('selector_not_found')
+  })
+
+  it('follows no link on a team server, where a member could turn it after the check', async () => {
+    setActiveTeamDirectory(new TeamDirectory())
+    try {
+      await expect(
+        lookupFor({ worktrees: [worktreeRow(checkout, 'local')] }).resolveGitWorktree(
+          `path:${alias}`
+        )
+      ).rejects.toThrow('selector_not_found')
+      await expect(lookupFor({ repos: [repo(checkout)] }).resolveRepo(alias)).rejects.toThrow(
+        'repo_not_found'
+      )
+    } finally {
+      setActiveTeamDirectory(null)
+    }
   })
 
   it('never selects a row another host owns', async () => {

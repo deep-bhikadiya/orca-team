@@ -10,6 +10,7 @@ import {
 import type { AgentSessionSlashCommand } from '../../../shared/agent-session/agent-session-wire'
 import { structuredSlashCommands } from '../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import type { discoverSkills } from '../../skills/discovery/skill-native-discovery'
+import { areTeamAccountsEnabled } from '../../team/accounts/account-launch'
 import { scanClaudeCommandFolders } from './claude-command-folder-scan'
 import { supportsClaudeStructuredLocation } from '../structured/launch/claude-structured-location-support'
 import type { ClaudeCommandCatalogProbe } from './claude-command-catalog-probe'
@@ -93,7 +94,8 @@ async function scanClaudeAtRest(
           isCurrent,
           signal,
           // Older clients list every chat they show; only an opened menu needs the prompts.
-          mayContactMcpServers: () => demand.independent,
+          // Orca Team: with separate accounts it runs as the project, which must not get the server's sign-ins.
+          mayContactMcpServers: () => demand.independent && !areTeamAccountsEnabled(),
           listedEarly,
           ...(discovery
             ? { discovery: (launch: ClaudeCliLaunch) => discovery(record, launch) }

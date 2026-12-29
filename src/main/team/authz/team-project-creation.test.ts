@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
 import {
@@ -103,6 +103,40 @@ describe('projects a member creates', () => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: see above.
     return Promise.resolve(wrapped.handler(params as never, { runtime } as unknown as RpcContext))
   }
+
+  it('gives them the folder of a chat without a project, unless accounts are separate', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const made = vi.fn(async () => ({ folderWorkspace: { id: 'thread' } }))
+    const start = () => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a minimal unary method and the runtime reads it is given.
+      const method = { name: 'folderWorkspace.create', handler: made } as unknown as RpcMethod
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: see above.
+      const context = {
+        runtime: {
+          listFolderWorkspaces: () => [],
+          listProjectGroups: () => [],
+          getDefaultCreateProjectParent: () => usual,
+          parts: {
+            catalog: { listRepos: () => [], listManagedWorktrees: async () => ({ worktrees: [] }) }
+          }
+        }
+      } as unknown as RpcContext
+      const params = { projectGroupId: 'orca:thread-home', agentLaunchMode: 'structured' }
+      const wrapped = withTeamProjectCreation(method, 'user', () => false)
+      return Promise.resolve(wrapped.handler(params, context))
+    }
+    await start()
+    expect(granted).toEqual(['folder:thread'])
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
+    Object.defineProperty(process, 'platform', { ...platform, value: 'linux' })
+    try {
+      await expect(start()).rejects.toThrow('Choose a project for it.')
+      expect(made).toHaveBeenCalledOnce()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      vi.unstubAllEnvs()
+    }
+  })
 
   it('gives them the new project', async () => {
     await call('repo.add', { path: join(root, 'free') })
