@@ -5,11 +5,22 @@ import { getAutomationRunRepoId } from '../../../shared/automations/history/auto
 import { BROWSER_NETWORK_TUNNEL_RUNTIME_CAPABILITY } from '../../../shared/browser/runtime/browser-runtime-capabilities'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
+import {
+  githubRepoIdentityKey,
+  repoUpstreamIdentityKey
+} from '#shared/github/repositories/repository-identity-key'
+import type { Repo } from '#shared/repository/repo-types'
+import { resolveGitHubApiRepositoryCandidates } from '../../github/repositories/github-api-repository'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { endsAnothersSession, workspacesInUse } from './team-ended-sessions'
-import { namedInCall, namesOtherProject } from './team-named-projects'
+import {
+  GITHUB_CALL,
+  isGitHubRepository,
+  namedInCall,
+  namesOtherProject
+} from './team-named-projects'
 import { terminalOfPane } from './team-pane-person'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import { withoutOtherProjects, type SessionReach } from './team-session-content'
@@ -37,6 +48,8 @@ type Rule = {
   ) => string | undefined | Promise<string | undefined>
   /** The part of the answer that is about their projects. */
   keeps?: (result: Row, runtime: OrcaRuntimeService, member: SessionReach) => unknown
+  /** The same for an answer that is a bare list: whether an entry is about their projects. */
+  keepsRow?: (entry: Row, member: SessionReach) => boolean
 }
 
 const NOT_YOURS = 'You do not have access to that project. Ask a team admin to add you.'
@@ -56,6 +69,45 @@ function ownsWebhook(hookId: unknown, runtime: OrcaRuntimeService, member: Sessi
 const WEBHOOK: Rule = {
   refuses: ({ hookId }, runtime, member) =>
     ownsWebhook(hookId, runtime, member) ? undefined : NOT_YOURS
+}
+
+/** The project's repository on GitHub, and the one it was forked from, whether or not the clone names that. */
+async function repositoriesOnGitHub(project: Repo): Promise<ReadonlySet<string | null>> {
+  const { candidates, headRepo } = await resolveGitHubApiRepositoryCandidates(
+    project.path,
+    project.connectionId
+  ).catch(() => ({ candidates: [], headRepo: null }))
+  return new Set([
+    ...candidates.map(githubRepoIdentityKey),
+    repoUpstreamIdentityKey(project, headRepo && githubRepoIdentityKey(headRepo))
+  ])
+}
+
+/** A call may reach the GitHub repositories of the project it names, and of no other: it would do so with the
+ *  project's sign-in. An image for a comment can name only the repository, which any of their projects may have. */
+const ON_GITHUB: Rule = {
+  refuses: async (params, runtime, member) => {
+    const { target } = params
+    const asked = [params, row(target)]
+      .flatMap((part) => Object.entries(part))
+      .flatMap(([field, value]) => (isGitHubRepository(field, value) ? [value] : []))
+      .map(({ owner, repo, host }) =>
+        githubRepoIdentityKey({ owner: String(owner), repo: String(repo), host: text(host) })
+      )
+    if (asked.length === 0) {
+      return undefined
+    }
+    const isNamed = isGitHubRepository('target', target)
+      ? (project: Repo) => member.has(project.id)
+      : ({ id }: Repo) => id === text(params.repo ?? row(target).repo)?.replace(/^id:/, '')
+    for (const project of runtime.parts.catalog.listRepos().filter(isNamed)) {
+      const own = await repositoriesOnGitHub(project)
+      if (asked.every((repository) => own.has(repository))) {
+        return undefined
+      }
+    }
+    return 'That is not the GitHub repository of this project.'
+  }
 }
 
 /** Which project groups hold the member's projects, and which hold other people's, at any depth. */
@@ -218,6 +270,54 @@ const RULES: Readonly<Record<string, Rule>> = {
           }
         : status
   },
+  // The terminals that programs of an older version restored, with their folders and command lines.
+  'runtime.automaticWork.status': {
+    keeps: ({ automaticWork, ...result }) => {
+      const { legacyRestores: _everyones, ...work } = row(automaticWork)
+      return { ...result, automaticWork: isRow(automaticWork) ? work : automaticWork }
+    }
+  },
+  // What each session and project used, and the switch that turns the counting on. Sums say nothing about either.
+  'usage.call': {
+    refuses: ({ method }) =>
+      /:(?:getScanState|getDaily|getApiSpend)$/.test(String(method))
+        ? undefined
+        : 'Only team admins can see usage by project and session.'
+  },
+  'settings.getTerminalQuickCommands': {
+    keeps: (result, _runtime, member) => ({
+      ...result,
+      terminalQuickCommands: rows(result.terminalQuickCommands).filter(
+        ({ scope }) => row(scope).type !== 'repo' || member.has(text(row(scope).repoId))
+      )
+    })
+  },
+  'skills.listManagedInstalls': {
+    keepsRow: ({ scope, destination }, member) => {
+      const { worktreeId, folderWorkspaceId } = row(destination)
+      const folder = text(folderWorkspaceId)
+      return (
+        scope === 'global' || member.has(folder ? `folder:${folder}` : projectOf(text(worktreeId)))
+      )
+    }
+  },
+  // A shared agent can have skills of any project: for the others it says what it says for one that is gone.
+  'bots.skillProjects.scan': {
+    keeps: (result, _runtime, member) => ({
+      ...result,
+      projects: rows(result.projects).map((project) =>
+        member.has(text(project.repoId))
+          ? project
+          : {
+              repoId: project.repoId,
+              name: project.repoId,
+              status: 'missing',
+              skillsDir: null,
+              skills: []
+            }
+      )
+    })
+  },
   'webhooks.list': {
     keeps: (result, runtime, member) => ({
       ...result,
@@ -349,7 +449,9 @@ function ruleFor(method: string): Rule | undefined {
       ? WEBHOOK
       : method.startsWith('projectGroup.')
         ? GROUP
-        : undefined)
+        : GITHUB_CALL.test(method)
+          ? ON_GITHUB
+          : undefined)
   )
 }
 
@@ -376,7 +478,13 @@ export function withServerWideCalls<M extends RpcMethod | RpcStreamingMethod>(
     const run = method.handler as RpcStreamingMethod['handler']
     const asked = rule.asks ? await rule.asks(row(params), runtime) : params
     const result: unknown = await run(asked, context, emit)
-    const kept = rule.keeps && isRow(result) ? rule.keeps(result, runtime, member) : result
+    const { keeps, keepsRow } = rule
+    const kept =
+      keepsRow && Array.isArray(result)
+        ? rows(result).filter((entry) => keepsRow(entry, member))
+        : keeps && isRow(result)
+          ? keeps(result, runtime, member)
+          : result
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own result with less in it.
     return kept as undefined
   }

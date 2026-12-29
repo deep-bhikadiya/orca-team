@@ -1,6 +1,7 @@
 import type { TerminalHoldReason } from '#shared/telemetry/schemas/telemetry-automatic-account-switch-event-schemas'
 import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import { personWorkspacePartition } from '#shared/workspace-session/teammate-homes-session-partition'
+import { startSavedPane } from '../../team/attribution/team-saved-panes'
 import { stopAgentPaneWithOptionalCodexAccountPrep } from '../../pty/host-env/codex-restart-runtime'
 import { retireReplacedPaneBinding } from '../../ipc/pty/pane/pane-owner-replacement'
 import { SPLIT_PANE_START_TIMEOUT_MS } from '../terminal/launch/terminal-split-wait-timeout'
@@ -146,11 +147,15 @@ export class InPlacePaneRestarts {
         }
         attempt.assertMayCreate()
         const followup = attempt.followup(stop.keptOldAccount)
-        const created = await mobileTerminals.createRuntimeOwnedMobileSessionTerminal(
-          pty.worktreeId,
-          wasActive,
-          undefined,
-          attempt.createOptions(command, history.historySeed, followup)
+        const options = attempt.createOptions(command, history.historySeed, followup)
+        // Orca Team: it runs as the pane's person, also when the server restarts it by itself.
+        const created = await startSavedPane(paneRef, () =>
+          mobileTerminals.createRuntimeOwnedMobileSessionTerminal(
+            pty.worktreeId,
+            wasActive,
+            undefined,
+            options
+          )
         )
         const { status, ptyId: newPtyId } = created.tab
         if (newPtyId && attempt.isRunning(newPtyId) && status === 'ready') {

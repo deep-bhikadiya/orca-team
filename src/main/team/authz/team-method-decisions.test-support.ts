@@ -77,16 +77,16 @@ export const CALL_DECISIONS: readonly Decision[] = [
       managedRuntime.subscribe managedServer.status mcpServers.previewPaste mobileWeb.* orcaAccount.status
       orcaAccount.subscribe pairedServerAsks.list pairedServerAsks.servers plugins.list
       plugins.readPanelEntry preflight.* repo.defaultCreateParent repo.gitAvailable
-      runtime.automaticWork.status runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch settings.get
-      settings.getTerminalQuickCommands skills.planBundledOrca skills.getInstallProgress
-      skills.listManagedInstalls ssh.getState ssh.listTargets ssh.listTargetSummaries
+      runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch settings.get
+      skills.planBundledOrca skills.getInstallProgress
+      ssh.getState ssh.listTargets ssh.listTargetSummaries
       ssh.listRemovedTargetLabels ssh.listEditableTargets terminalDaemon.limit
       terminalDaemon.severedStatus updater.getStatus workspacePorts.probePage`
   },
   {
     about: "everyone's",
     why: 'Sizes and counts for the whole server.',
-    calls: `stats.summary usage.call workspaceCleanup.codexHistoryDiskUsage
+    calls: `stats.summary workspaceCleanup.codexHistoryDiskUsage
       workspaceCleanup.orcaChatHistoryDiskUsage`
   },
   {

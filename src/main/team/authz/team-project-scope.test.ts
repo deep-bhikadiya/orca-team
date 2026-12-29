@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { agentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import { nativeChatScratchFolderFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
 import { initOrcaProfilePaths } from '../../orca-profiles/profile-storage-paths'
 import type { RpcMethod } from '../../runtime/rpc/core'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
+import { WorkspaceSelectorAmbiguousError } from '../../runtime/workspaces/catalog/workspace-selector-candidates'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { namedInCall, namesOtherProject } from './team-named-projects'
@@ -34,7 +36,10 @@ const method = (name: string, answer: unknown): RpcMethod =>
   }) as unknown as RpcMethod
 
 describe('team project scope', () => {
-  afterEach(() => setActiveTeamDirectory(null))
+  afterEach(() => {
+    setActiveTeamDirectory(null)
+    vi.restoreAllMocks()
+  })
 
   function setUp(): void {
     const directory = new TeamDirectory()
@@ -113,6 +118,13 @@ describe('team project scope', () => {
         if (selector === 'branch:main') {
           throw new Error('selector_ambiguous')
         }
+        if (selector === 'name:shared') {
+          throw new WorkspaceSelectorAmbiguousError('Two workspaces are called shared.', {
+            selector,
+            candidates: [],
+            nextSteps: []
+          })
+        }
         if (selector === 'name:gone') {
           throw new Error('selector_not_found')
         }
@@ -130,6 +142,7 @@ describe('team project scope', () => {
     expect(await reaches('path:/w/a')).toBe(false)
     expect(await reaches('path:/w/b')).toBe(true)
     expect(await reaches('branch:main')).toBe(true)
+    expect(await reaches('name:shared')).toBe(true)
     expect(await reaches('name:gone')).toBe(false)
   })
 
@@ -221,6 +234,14 @@ describe('team project scope', () => {
       expect(await reaches(name, mine), name).toBe(false)
       expect(await reaches(name, theirs), name).toBe(true)
     }
+    // When the server can't look, the agent may well be someone else's. Its terminals say it is none of theirs.
+    vi.spyOn(agentHookServer, 'isTerminalAgentId').mockResolvedValue(false)
+    vi.spyOn(agentHookServer, 'terminalAgentIdsOfProviderSession').mockResolvedValue([])
+    expect(await reaches('agent.read', '33333333-3333-4333-8333-333333333333')).toBe(false)
+    host.openAgentSessionRecordStore = async () => {
+      throw new Error('The records are locked.')
+    }
+    expect(await reaches('agent.read', mine)).toBe(true)
   })
 
   it('refuses a member any call that names a project they were not granted', () => {
@@ -278,6 +299,24 @@ describe('team project scope', () => {
     expect(await run(adminScope)).toEqual({
       worktrees: [{ id: 'repo-a::/w/a' }, { id: 'repo-b::/w/b' }],
       totalCount: 2
+    })
+  })
+
+  it('sends the icons of only their projects, each for its new place in the list', async () => {
+    setUp()
+    const ICONS = {
+      repos: [{ id: 'repo-b' }, { id: 'repo-a' }],
+      deferredIcons: [
+        { index: 0, id: 'icon-b' },
+        { index: 1, id: 'icon-a' }
+      ]
+    }
+    const admitted = admitTeamProjectCall(memberScope, method('repo.list', ICONS), {})
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler ignores its context.
+    const answer = 'method' in admitted && (await admitted.method.handler({}, {} as never))
+    expect(answer).toEqual({
+      repos: [{ id: 'repo-a' }],
+      deferredIcons: [{ index: 0, id: 'icon-a' }]
     })
   })
 

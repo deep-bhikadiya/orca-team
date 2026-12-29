@@ -27269,7 +27269,8 @@
         "localOnlyNotice": "Plugins installed on this computer. {{host}} keeps its own plugins."
       },
       "team": {
-        "adminsOnly": "Only team admins can change this."
+        "adminsOnly": "Only team admins can change this.",
+        "usageAdminsOnly": "Only team admins can see usage by project and session."
       }
     },
     "agentChildRow": {
