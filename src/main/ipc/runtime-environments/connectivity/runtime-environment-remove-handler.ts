@@ -38,13 +38,17 @@ export function registerRuntimeEnvironmentRemoveHandler({
     'runtimeEnvironments:remove',
     async (
       _event,
-      args: { selector: string }
+      args: { selector: string; evenIfDefault?: boolean }
     ): Promise<RuntimeEnvironmentRemoval | Promise<RuntimeEnvironmentRemoval>> => {
       const environment = await resolveEnvironment(getUserDataPath(), args.selector)
       if (store.getSettings().activeRuntimeEnvironmentId === environment.id) {
-        throw new Error(
-          'This server is the default host for new projects. Make another host the default in Remote Orca servers settings before removing it.'
-        )
+        if (!args.evenIfDefault) {
+          throw new Error(
+            'This server is the default host for new projects. Make another host the default in Remote Orca servers settings before removing it.'
+          )
+        }
+        // Orca Team: after logging out of it, new projects open on this computer again.
+        store.updateSettings({ activeRuntimeEnvironmentId: null }, { notifyListeners: true })
       }
       // A closed gate leaves persisted WSL hosts untouched on disk.
       assertWslHostReachable(environment)

@@ -69,7 +69,12 @@ function mainProcess(...answers: TeamAppSignInResult[]): {
       return answer
     },
     list: async () => saved,
-    remove: async ({ selector }: { selector: string }) => {
+    remove: async (server: { selector: string; evenIfDefault?: boolean }) => {
+      const { selector, evenIfDefault } = server
+      const isDefault = useAppStore.getState().settings?.activeRuntimeEnvironmentId === selector
+      if (isDefault && !evenIfDefault) {
+        throw new Error('This server is the default host for new projects.')
+      }
       removed.push(selector)
       saved = []
     }
@@ -194,7 +199,7 @@ it('logs out of the server and takes it off this computer', async () => {
   fireEvent.click(await screen.findByRole('menuitem', { name: /^Log out/ }, SLOWLY))
   await waitFor(() => expect(useAppStore.getState().runtimeEnvironments).toEqual([]))
   expect(calls.filter(({ method }) => method === 'team.account.signOut')).toHaveLength(1)
-  expect(main).toMatchObject({ removed: ['team'], defaults: [null] })
+  expect(main.removed).toEqual(['team'])
   expect(Object.keys(localStorage)).toEqual(['draft'])
 })
 

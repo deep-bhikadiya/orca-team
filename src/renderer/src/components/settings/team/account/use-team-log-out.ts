@@ -95,10 +95,9 @@ export function useTeamLogOut(): {
       await run(target)
     } catch (error) {
       toast.error(readIpcErrorDetail(error) ?? String(error))
-    } finally {
-      if (mounted.current) {
-        setLoggingOut(false)
-      }
+    }
+    if (mounted.current) {
+      setLoggingOut(false)
     }
   }
 

@@ -11,22 +11,22 @@ import { useTeamLogOut } from './use-team-log-out'
 /** The rail menu's last row: out of the team server, or in to one from the app. */
 export function TeamLogOutMenuItem(): React.JSX.Element | null {
   const t = useTranslate()
-  const hosts = useTeamHosts(true)
+  const signedIn = useTeamHosts(true)
   const environments = useAppStoreKey('runtimeEnvironments')
   const { logOut } = useTeamLogOut()
   // Someone on several team servers has to see which one each row is about.
   const nameOf = ({ target, me }: TeamHost): string =>
-    (hosts.length > 1 &&
+    (signedIn.length > 1 &&
       target.kind === 'environment' &&
       environments.find(({ id }) => id === target.environmentId)?.name) ||
     me.user.displayName
-  if (hosts.length === 0 && !canSignInFromApp()) {
+  if (signedIn.length === 0 && !canSignInFromApp()) {
     return null
   }
   return (
     <>
       <DropdownMenuSeparator />
-      {hosts.map((host) => (
+      {signedIn.map((host) => (
         <DropdownMenuItem
           key={getRuntimeTargetHostId(host.target)}
           onSelect={() => void logOut(host.target)}
@@ -38,7 +38,7 @@ export function TeamLogOutMenuItem(): React.JSX.Element | null {
           </span>
         </DropdownMenuItem>
       ))}
-      {hosts.length === 0 ? (
+      {signedIn.length === 0 ? (
         <DropdownMenuItem onSelect={() => requestTeamSignIn()}>
           <LogIn className="size-3.5" />
           {t('settings.teamAccount.signIn.menu', 'Sign in to a team server…')}

@@ -68,12 +68,7 @@ export async function endTeamServerSignIn(environmentId: string): Promise<void> 
 export async function forgetTeamServer(environmentId: string): Promise<void> {
   setLeavingTeamServer(environmentId, true)
   try {
-    const { settings, setActiveRuntimeEnvironmentPreference } = useAppStore.getState()
-    if (settings?.activeRuntimeEnvironmentId === environmentId) {
-      // The main process keeps the default host from being removed.
-      await setActiveRuntimeEnvironmentPreference(null)
-    }
-    await window.api.runtimeEnvironments.remove({ selector: environmentId })
+    await window.api.runtimeEnvironments.remove({ selector: environmentId, evenIfDefault: true })
     forgetCachedRuntimeHostDetails(environmentId)
     forgetTeamPeople(environmentId)
     await refreshRuntimeEnvironmentCatalog()

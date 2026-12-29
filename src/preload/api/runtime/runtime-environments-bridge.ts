@@ -100,8 +100,10 @@ export const runtimeEnvironmentsApi = {
     save: (token) => ipcRenderer.invoke('teamEdgeAccess:save', token),
     remove: (endpoint) => ipcRenderer.invoke('teamEdgeAccess:remove', endpoint)
   } satisfies EdgeAccessApi,
-  remove: (args: { selector: string }): Promise<RuntimeEnvironmentRemoval> =>
-    ipcRenderer.invoke('runtimeEnvironments:remove', args),
+  remove: (args: {
+    selector: string
+    evenIfDefault?: boolean
+  }): Promise<RuntimeEnvironmentRemoval> => ipcRenderer.invoke('runtimeEnvironments:remove', args),
   disconnect: (args: {
     selector: string
   }): Promise<{ disconnected: PublicKnownRuntimeEnvironment }> =>
