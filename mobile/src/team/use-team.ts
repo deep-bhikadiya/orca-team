@@ -6,6 +6,7 @@ import {
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/folder-workspace-types'
+import { teamAccessEndedIn, type TeamAccessEnded } from '../../../src/shared/team/team-access'
 import {
   TEAM_ADMIN_CHOICES,
   TEAM_PEOPLE_READERS,
@@ -23,14 +24,28 @@ import * as team from './team-operations'
 
 const FRESH = { staleTime: 0, gcTime: 5 * 60_000, refetchOnWindowFocus: true } as const
 
-// Null on a server without a team: it refuses the question.
+// A server without a team refuses the question: this Orca with team mode off, or any other Orca.
+const NO_TEAM = /Team mode is not on|not available to mobile clients/
+const hasNoTeam = (error: unknown): boolean =>
+  error instanceof RpcRefusedError &&
+  (error.code === 'method_not_found' || NO_TEAM.test(error.message))
+
+/** Why this phone can no longer use the server, or null while it can. */
+export const phoneAccessEndedIn = (error: unknown): TeamAccessEnded | null =>
+  !(error instanceof RpcRefusedError)
+    ? null
+    : error.code === 'unauthorized'
+      ? 'signed-out'
+      : teamAccessEndedIn(error.message)
+
+// Null on a server without a team.
 export const teamMeQuery = defineHostQuery<typeof NO_HOST_LIST_INPUT, team.PhoneTeamMe | null>({
   family: 'team.me',
   fetch: async (client) => {
     try {
       return await runRpcOperation(client, team.teamMe)
     } catch (error) {
-      if (error instanceof RpcRefusedError) {
+      if (hasNoTeam(error)) {
         return null
       }
       throw error

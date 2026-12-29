@@ -68,7 +68,9 @@ const PreviewSchema = z.looseObject({
   audience: z.enum(TEAM_PREVIEW_AUDIENCES),
   url: z.string(),
   startedBy: z.string().nullable(),
-  canChange: z.boolean()
+  canChange: z.boolean(),
+  // Servers that give each app its own link say this about the app behind it.
+  isRunning: z.boolean().optional()
 })
 export type PhoneTeamPreview = z.output<typeof PreviewSchema>
 
@@ -173,7 +175,13 @@ export const teamPreviewsRead = operation(
   'team.previews.list',
   z.looseObject({
     address: z.enum(['web', 'this-computer', 'missing']),
-    apps: z.array(z.looseObject({ port: z.number(), startedBy: z.enum(['you', 'project']) })),
+    apps: z.array(
+      z.looseObject({
+        port: z.number(),
+        startedBy: z.enum(['you', 'project']),
+        hasPreview: z.boolean().optional()
+      })
+    ),
     previews: z.array(PreviewSchema)
   })
 )
