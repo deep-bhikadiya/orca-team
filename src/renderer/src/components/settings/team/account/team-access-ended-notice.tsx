@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
+import { isLeavingTeamServer } from '@/runtime/team/leaving-team-servers'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -12,7 +13,6 @@ import {
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
 import { requestTeamSignIn, type TeamSignInServer } from '../app-sign-in/team-sign-in-request'
-import { isLeavingTeamServer } from '../app-sign-in/team-sign-in-session'
 import { teamRefusal } from './team-server-sign-in'
 
 export function useTeamAccessEndedNotice(enabled: boolean): void {

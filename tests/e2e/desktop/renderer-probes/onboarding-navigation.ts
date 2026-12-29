@@ -4,6 +4,10 @@ export async function chooseOnboardingAgentSurface(
   page: Page,
   surface: 'chat' | 'terminal' = 'terminal'
 ): Promise<void> {
+  // Orca Team: a fresh app asks for the team server first.
+  await page.getByRole('button', { name: 'Use Orca without a team server' }).click({
+    timeout: 30_000
+  })
   await expect(
     page.getByRole('heading', { name: 'How do you want to work with agents?', exact: true })
   ).toBeVisible({ timeout: 30_000 })

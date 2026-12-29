@@ -87,8 +87,12 @@ function refuse(teamAccessEnded?: TeamAccessEnded): void {
 
 it('tells a member that a team admin suspended them', async () => {
   openOrca([])
+  await screen.findByText('Connect your GitHub account')
   refuse('suspended')
   await screen.findByText('Your account on Team server is suspended')
+  // That notice is for someone who is signed in. It comes back once they are.
+  await waitFor(() => expect(screen.queryByText('Connect your GitHub account')).toBeNull())
+  expect(localStorage.getItem('orca.team.githubNoticeSeen.user-mia')).toBeNull()
 })
 
 it('leads a signed-out member back in, with their password or with a code from the sign-in page', async () => {

@@ -1,12 +1,10 @@
 // The browsers and apps people are signed in on: a person's own, or everyone else's for an admin.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamDevice } from '../../../../../shared/team/team-records'
 import { teamDeviceName } from '../../../../../shared/team/words/team-device-name'
 import {
@@ -20,12 +18,6 @@ import type { TeamHost } from './use-team-host'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
-
-const stillSignedIn = (target: RuntimeClientTarget): Promise<boolean> =>
-  readTeamDevices(target).then(
-    () => true,
-    () => false
-  )
 
 export function TeamDevices({
   host,
@@ -72,9 +64,8 @@ export function TeamDevices({
 
   const end = async (device: TeamDevice): Promise<void> => {
     const confirmed = await confirm({
-      title: device.current
-        ? t('settings.team.devices.endThis', 'Sign out on this device?')
-        : device.person && whose === 'others'
+      title:
+        device.person && whose === 'others'
           ? t('settings.team.devices.endOther', 'Disconnect {{device}} of {{person}}?', {
               device: teamDeviceName(device, t),
               person: device.person
@@ -92,9 +83,7 @@ export function TeamDevices({
               'settings.team.devices.endDetail',
               'It is cut off at once. To use it again, sign in with the email and password.'
             ),
-      confirmLabel: device.current
-        ? t('settings.team.devices.signOut', 'Sign out')
-        : t('settings.team.devices.disconnect', 'Disconnect'),
+      confirmLabel: t('settings.team.devices.disconnect', 'Disconnect'),
       confirmVariant: 'destructive'
     })
     if (!confirmed) {
@@ -104,13 +93,9 @@ export function TeamDevices({
     try {
       await endTeamDevice(target, device.deviceId)
     } catch (error) {
-      // Ending this very device can cut off the answer, so ask whether it still gets in.
-      const cutOff = device.current && !(await stillSignedIn(target))
-      if (!cutOff) {
-        toast.error(messageOf(error))
-        setEndingId(null)
-        return
-      }
+      toast.error(messageOf(error))
+      setEndingId(null)
+      return
     }
     await reload()
     setEndingId(null)
@@ -141,8 +126,8 @@ export function TeamDevices({
             device={device}
             readAt={read.at}
             busy={endingId === device.deviceId}
-            // A browser logs out on Your account, which also clears what it keeps here.
-            onEnd={device.current && isWebClientLocation() ? null : () => void end(device)}
+            // Log out is for this one: it also clears what is kept here.
+            onEnd={device.current ? null : () => void end(device)}
           />
         ))}
     </SettingsGroupScrollRows>

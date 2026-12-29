@@ -48,17 +48,11 @@ export function TeamDeviceRow({
           size="sm"
           disabled={busy}
           onClick={onEnd}
-          aria-label={
-            device.current
-              ? undefined
-              : t('settings.team.devices.disconnectNamed', 'Disconnect {{device}}', {
-                  device: name
-                })
-          }
+          aria-label={t('settings.team.devices.disconnectNamed', 'Disconnect {{device}}', {
+            device: name
+          })}
         >
-          {device.current
-            ? t('settings.team.devices.signOut', 'Sign out')
-            : t('settings.team.devices.disconnect', 'Disconnect')}
+          {t('settings.team.devices.disconnect', 'Disconnect')}
         </Button>
       ) : null}
     </div>

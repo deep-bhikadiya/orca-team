@@ -2,6 +2,7 @@
 import { refreshRuntimeEnvironmentCatalog } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 import { clearRuntimeCompatibilityCache } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { setLeavingTeamServer } from '@/runtime/team/leaving-team-servers'
 import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-tab-host-ownership'
 import {
   flushRemovalPendingEdits,
@@ -47,14 +48,9 @@ export function hasUnsavedFilesOn(environmentId: string): boolean {
   return lastViewUnsavedFiles(useAppStore.getState(), filesThere).length > 0
 }
 
-const leaving = new Set<string>()
-
-/** Whether the person is logging out of this server right now: its refusal is no news to them. */
-export const isLeavingTeamServer = (environmentId: string): boolean => leaving.has(environmentId)
-
 /** Ends this computer's sign-in on the server, which refuses it from then on. */
 export async function endTeamServerSignIn(environmentId: string): Promise<void> {
-  leaving.add(environmentId)
+  setLeavingTeamServer(environmentId, true)
   try {
     await callRuntimeRpc(
       { kind: 'environment', environmentId },
@@ -63,14 +59,14 @@ export async function endTeamServerSignIn(environmentId: string): Promise<void> 
       { timeoutMs: 10_000 }
     )
   } catch (error) {
-    leaving.delete(environmentId)
+    setLeavingTeamServer(environmentId, false)
     throw error
   }
 }
 
 /** Takes the server and what the app kept of it off this computer. */
 export async function forgetTeamServer(environmentId: string): Promise<void> {
-  leaving.add(environmentId)
+  setLeavingTeamServer(environmentId, true)
   try {
     const { settings, setActiveRuntimeEnvironmentPreference } = useAppStore.getState()
     if (settings?.activeRuntimeEnvironmentId === environmentId) {
@@ -82,6 +78,6 @@ export async function forgetTeamServer(environmentId: string): Promise<void> {
     forgetTeamPeople(environmentId)
     await refreshRuntimeEnvironmentCatalog()
   } finally {
-    leaving.delete(environmentId)
+    setLeavingTeamServer(environmentId, false)
   }
 }

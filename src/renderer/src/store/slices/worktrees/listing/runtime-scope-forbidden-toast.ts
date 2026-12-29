@@ -1,11 +1,15 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { isRuntimeScopeForbiddenError } from '../../../../runtime/rpc/calls/runtime-rpc-result'
+import { isLeavingAnyTeamServer } from '../../../../runtime/team/leaving-team-servers'
 import { RUNTIME_SCOPE_FORBIDDEN_TOAST_ID } from './worktree-slice-constants'
 
 export function notifyRuntimeScopeForbiddenIfNeeded(error: unknown): boolean {
   if (!isRuntimeScopeForbiddenError(error)) {
     return false
+  }
+  if (isLeavingAnyTeamServer()) {
+    return true
   }
   toast.error(
     translate(

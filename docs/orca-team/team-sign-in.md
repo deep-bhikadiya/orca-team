@@ -70,7 +70,9 @@ GitHub at `/team/github`, and devices in Orca under **Settings › Team** (the o
 answers with a one-time pairing link valid for 10 minutes. Pairing with it links that device to the
 person:
 
-- Desktop app and CLI: open `https://team.example.com/team/sign-in?for=app` in a browser (the
+- Desktop app: enter the server's address, your email and your password in the app:
+  [desktop-apps.md](desktop-apps.md#connecting-to-your-team-server). The app uses up the link by itself.
+- Desktop app with a code, and CLI: open `https://team.example.com/team/sign-in?for=app` in a browser (the
   sign-in page links to it), sign in, and choose **Open in Orca**. The app shows the server's address and
   connects only after you choose **Add server**. Then it names the account the link is for: choose
   **Sign in** only if it is yours. Anyone on the server can send you a link for their own account, and what
@@ -87,8 +89,8 @@ person:
   opens already connected as you.
 
 New members open the invite link an admin sends them (`/team/join#invite=…`), choose a name and
-password, and land in Orca Web signed in. For the desktop app or the CLI, they choose **Using the Orca
-desktop app or CLI?** there first and get a one-time code instead. Admins create the
+password, and land in Orca Web signed in. In the desktop app they paste the link into the sign-in form instead. For the
+CLI, they choose **Using the Orca desktop app or CLI?** on the invite page first and get a one-time code. Admins create the
 link in Orca under **Settings › Team** (**Invite**), and manage people there afterwards.
 
 Ten failed attempts from one address or for one email within 15 minutes are refused with `429` until
@@ -104,6 +106,11 @@ owner resets theirs [on the server](#resetting-the-owners-password).
 In the browser, **Log out** is there and at the end of the menu on the Settings icon. It ends this
 sign-in on the server, so the old connection is refused, and clears everything Orca keeps in this
 browser, its display preferences included. Your other browsers and devices stay signed in.
+
+In the desktop app, **Log out** is in the same two places. It ends this computer's sign-in on the server and takes the
+server, with the tabs you had open there, off this computer. Your projects and running agents stay on the server. What
+the app has on this computer and on other servers stays too. If the server doesn't answer, you can still log out here,
+and end the sign-in later under **Your devices** in another browser or device.
 
 **Your devices** on the same page lists the browsers and apps you are signed in on. Disconnecting one
 ends its sign-in and cuts it off at once. Admins see everyone's under **Settings › Team** and can

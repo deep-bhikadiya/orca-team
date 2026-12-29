@@ -11,6 +11,9 @@ import { teamNoticeTitle } from './team-notice-title'
 const toastId = (userId: string): string => `team-github-notice-${userId}`
 const seenKey = (userId: string): string => `orca.team.githubNoticeSeen.${userId}`
 
+/** Whose notice is on screen, so that only the person closing it counts as having seen it. */
+const showing = new Set<string>()
+
 export const dismissTeamGithubNotice = (userId: string): void => {
   toast.dismiss(toastId(userId))
 }
@@ -20,6 +23,12 @@ export function useTeamGithubNotice(enabled: boolean): void {
   const hosts = useTeamHosts(enabled)
   useEffect(() => {
     let live = true
+    for (const userId of showing) {
+      if (!hosts.some(({ me }) => me.user.id === userId)) {
+        showing.delete(userId)
+        toast.dismiss(toastId(userId))
+      }
+    }
     for (const { target, me } of hosts) {
       const { id, role } = me.user
       // The owner's sessions fall back to the server's own GitHub setup.
@@ -42,6 +51,7 @@ export function useTeamGithubNotice(enabled: boolean): void {
 
 function showNotice(target: RuntimeClientTarget, userId: string): void {
   const title = translate('settings.teamAccount.github.dialogTitle', 'Connect your GitHub account')
+  showing.add(userId)
   toast(teamNoticeTitle(target, title), {
     id: toastId(userId),
     description: translate(
@@ -57,6 +67,10 @@ function showNotice(target: RuntimeClientTarget, userId: string): void {
         store.openSettingsPage()
       }
     },
-    onDismiss: () => localStorage.setItem(seenKey(userId), '1')
+    onDismiss: () => {
+      if (showing.delete(userId)) {
+        localStorage.setItem(seenKey(userId), '1')
+      }
+    }
   })
 }

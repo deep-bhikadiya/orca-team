@@ -1,5 +1,18 @@
 # Orca Team changelog
 
+## v0.1.17
+
+- New in the desktop app: sign in to your team server in the app itself. It asks for the server's address, your email
+  and your password on its first start, and later under **Sign in to a team server…** in the menu on the Settings icon,
+  on the start page and under **Settings › Your account**. You no longer need a code from the sign-in page, but a code
+  still works. After you sign in, new projects open on the team server. Servers need no update for this.
+- New in the desktop app: paste an invite link into the same form to create your account.
+- New in the desktop app: **Log out**, in the menu on the Settings icon and under **Settings › Your account**. It ends
+  the sign-in on the server and takes the server off this computer. Your projects and running agents stay on the
+  server, and your other devices stay signed in.
+- When the desktop app is signed out by the server, **Sign in again** asks for your email and password right there, and
+  keeps what you had open.
+
 ## v0.1.16
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:
