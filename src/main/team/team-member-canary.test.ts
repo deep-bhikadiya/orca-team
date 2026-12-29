@@ -95,7 +95,11 @@ async function startAgent(team: TeamServer, by: Caller, where: Project, task: st
   const tab = await team.openTerminal(by, where)
   // ast-grep-ignore: test-no-wall-clock -- the server compares it with the real clock
   const now = Date.now()
-  team.runtime.parts.ingestion.onPtyData(tab.ptyId, `\x1b]0;${task} title\x07${task} output\r\n`, now)
+  team.runtime.parts.ingestion.onPtyData(
+    tab.ptyId,
+    `\x1b]0;${task} title\x07${task} output\r\n`,
+    now
+  )
   team.hooks.ingestTerminalStatus({
     paneKey: `${tab.parentTabId}:${tab.leafId}`,
     worktreeId: where.workspace,

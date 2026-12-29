@@ -383,11 +383,7 @@ it.each([
   ],
   ['workspaceCleanup.oldOrcaChats', undefined, null],
   ['diagnostics.memory', {}, { worktrees: [{ worktreeId: LOGIN, repoId: 'login' }] }],
-  [
-    'emulator.listTabs',
-    {},
-    { tabs: [{ tabId: 'her-phone', worktreeId: LOGIN, title: 'Pixel' }] }
-  ],
+  ['emulator.listTabs', {}, { tabs: [{ tabId: 'her-phone', worktreeId: LOGIN, title: 'Pixel' }] }],
   ['layout.getRemoteSnapshots', undefined, { snapshots: {} }],
   ['mobileRelay.hosts.list', undefined, { hosts: [] }],
   ['mobileRelay.projectSections', undefined, { catalog: null }]

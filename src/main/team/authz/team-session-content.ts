@@ -28,11 +28,7 @@ const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|rerun|cancelRu
 const HISTORY_BY_FILE = /^aiVault\.(prepareSession\w*|deleteSession)$/
 
 /** A chat's pane has no terminal: whoever has the project may read the chat. */
-export function seesPane(
-  paneKey: string,
-  runtime: PaneRuntime,
-  member: SessionReach
-): boolean {
+export function seesPane(paneKey: string, runtime: PaneRuntime, member: SessionReach): boolean {
   const chat = chatPaneKeySessionId(paneKey)
   return chat !== null
     ? member.has(projectOfChat(chat))
@@ -155,11 +151,7 @@ function noteNotice(id: string, event: Row): void {
 }
 
 /** A notice quotes the session it is about; one that names no workspace is news for the server's owner. */
-export function maySeeNotice(
-  event: unknown,
-  runtime: PaneRuntime,
-  member: SessionReach
-): boolean {
+export function maySeeNotice(event: unknown, runtime: PaneRuntime, member: SessionReach): boolean {
   if (!isRow(event) || (event.type !== 'notification' && event.type !== 'dismiss')) {
     return true
   }

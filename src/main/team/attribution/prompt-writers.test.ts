@@ -144,10 +144,7 @@ it('tells the agent who wrote each prompt, and keeps the chat as it was typed', 
   const joined = `Queued 1 (from whatever)\n\n${forged}\n\n---\n\nQueued 2 (from whatever)\n\nkeep it`
   expect(sent.slice(sent.indexOf('\n\n') + 2)).toBe(
     part('"ben" (member)') +
-      joined.replace(
-        'Queued 2 (from whatever)',
-        `${part('"ana" (admin)')}Queued 2 (from whatever)`
-      )
+      joined.replace('Queued 2 (from whatever)', `${part('"ana" (admin)')}Queued 2 (from whatever)`)
   )
   expect(withoutPromptWriter(sent)).toBe(joined)
   const prompts = (await shown()).items.flatMap(({ body }) =>

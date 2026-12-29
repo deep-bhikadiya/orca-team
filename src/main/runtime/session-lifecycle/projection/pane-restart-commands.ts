@@ -47,11 +47,7 @@ export class PaneRestartCommands {
     }
     const worktreeId = physicalWorkspaceOf(pty.worktreeId)
     return this.host
-      .resolveLaunchScope(
-        `id:${worktreeId}`,
-        undefined,
-        exact ? { readOnly: true } : undefined
-      )
+      .resolveLaunchScope(`id:${worktreeId}`, undefined, exact ? { readOnly: true } : undefined)
       .then((workspace) => {
         const store = this.host.getStore()
         if (exact && workspace.connectionId) {
