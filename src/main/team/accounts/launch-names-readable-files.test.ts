@@ -239,7 +239,7 @@ type Started = Awaited<ReturnType<typeof startChat>>
 function namesClosedFile(launch: Started): boolean {
   const { cwd, env, envToDelete, ...told } = launch
   const command = 'command' in told ? told.command : told.pathToClaudeCodeExecutable
-  const args = 'args' in told ? told.args : []
+  const args = 'args' in told ? [...told.args] : []
   const own = providerLaunchForPerson({ command, args, cwd, env, envToDelete }, {})
   // The rest can reach the agent once it runs.
   const later = { ...told, args: undefined, ...ORCAS_OWN }

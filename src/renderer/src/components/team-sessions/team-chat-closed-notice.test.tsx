@@ -86,13 +86,17 @@ const WAYS = {
   'Mark as done': async (tab: Tab) => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what closing a chat reads of its thread.
     const thread = { paneKey: tab.id, tab: { id: tab.id } } as unknown as SidebarThread
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the saved fields that name the chat.
-    const saved = {
+    const saved: SavedThread = {
+      key: tab.id,
+      pane: tab.id,
       workspace: WORKTREE,
       host: 'runtime:team',
       chat: tab.entityId,
-      agent: 'claude'
-    } as SavedThread
+      agent: 'claude',
+      title: tab.label,
+      at: 0,
+      provider: null
+    }
     await prepareArchiveClose(thread, saved).run(
       () => true,
       () => {}
