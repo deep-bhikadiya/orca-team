@@ -1,8 +1,7 @@
 // Orca Team: the team server's people, invites and project grants, over its RPC.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
 import {
   TEAM_ADMIN_CHOICES,
   TEAM_PEOPLE_READERS,
@@ -132,13 +131,13 @@ export const readTeamProjectNames = async (
 
 async function listTeamProjects(target: RuntimeClientTarget): Promise<TeamProject[]> {
   const [{ repos }, { folderWorkspaces }] = await Promise.all([
-    callRuntimeRpc<{ repos: Repo[] }>(target, 'repo.list', { deferInlineIcons: true }, TIMEOUT),
-    callRuntimeRpc<{ folderWorkspaces: FolderWorkspace[] }>(
+    callRuntimeRpc<Extract<RpcResultByMethod['repo.list'], { repos: unknown }>>(
       target,
-      'folderWorkspace.list',
-      undefined,
+      'repo.list',
+      { deferInlineIcons: true },
       TIMEOUT
-    )
+    ),
+    callRuntimeRpc(target, 'folderWorkspace.list', undefined, TIMEOUT)
   ])
   return [
     ...repos.map((repo) => ({ id: repo.id, name: repo.displayName, path: repo.path })),

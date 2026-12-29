@@ -98,6 +98,15 @@ describe('session content a member may read', () => {
     expect(narrow('automation.runs', { run: runs[0] })).toEqual({ run: runs[0] })
   })
 
+  it("lists their projects' automations, and what only those used or waited for", () => {
+    const answer = (...ids: string[]) => ({
+      automations: ids.map((id) => ({ id, projectId: id === 'auto-a' ? 'repo-a' : 'repo-b' })),
+      items: ids.map((automationId) => ({ automationId, usageSummary: { totalTokens: 7 } })),
+      firedWaits: ids
+    })
+    expect(narrow('automation.list', answer('auto-a', 'auto-b'))).toEqual(answer('auto-a'))
+  })
+
   it('keeps lists and notices to their sessions and projects', () => {
     expect(
       narrow('aiVault.listSessions', {

@@ -1570,6 +1570,8 @@
 2 src/main/startup/wsl-startup/journaled-project-moves.ts # one-shot startup before the profile loads; one moved here from main-process-ready-foundation.ts and backend-wsl-startup.ts
 1 src/main/stats/collector.ts
 2 src/main/system/linux-rttime-limit.ts
+4 src/main/team/authz/team-orchestration-scope.ts # one indexed read of the run that a member names, as the call it guards makes itself
+1 src/main/team/authz/team-project-scope.ts # withTeamOrchestration: that read
 1 src/main/text-generation/agent-generation-request.ts
 1 src/main/text-generation/commit-message-text-generation.ts
 3 src/main/text-generation/execution/commit-message-agent-environment.ts

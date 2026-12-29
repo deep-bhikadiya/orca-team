@@ -1,4 +1,5 @@
 import type { ExecutionHostId } from '../execution-host/execution-host'
+import type { CloneProgress } from '../git/clone/clone-progress'
 import type { CloneTargetCheck } from '../git/clone/clone-target-check'
 import type { WslHostWindowsDriveRefusal } from '../remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
 import type { RepoCreateFailure } from '../repository/creation/repo-create-failure-copy'
@@ -56,6 +57,8 @@ export type RepoRpcResults = {
   'repo.baseRefDefault': BaseRefDefaultResult
   'repo.checkCloneTarget': { target: CloneTargetCheck }
   'repo.clone': { repo: Repo }
+  'repo.cloneCancellable': { repo: Repo } | { cancelled: true }
+  'repo.cloneProgress': { progress: CloneProgress | null }
   'repo.create':
     | { repo: Repo }
     | (RepoCreateFailure & { windowsDriveRefusal?: WslHostWindowsDriveRefusal })

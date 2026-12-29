@@ -24,6 +24,7 @@ import {
   throwIfAborted,
   type BunAotDownloadErrorCode
 } from './bun-aot-runtime-stream'
+import { isOrcaTeamForkBuild } from '../team/fork-build'
 
 export { BunAotDownloadError, type BunAotDownloadErrorCode }
 
@@ -58,7 +59,8 @@ export function resolveBunAotTarget(
 
 /** The published Windows file is unsigned, so Windows runs only the signed one inside the installer. */
 export function canDownloadBunAotRuntime(platform: NodeJS.Platform = process.platform): boolean {
-  return platform !== 'win32'
+  // Orca Team: it would be the original's program, without the team's changes.
+  return platform !== 'win32' && !isOrcaTeamForkBuild()
 }
 
 export function bunAotRuntimeInstallPath(

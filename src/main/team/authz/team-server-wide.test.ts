@@ -104,6 +104,8 @@ function serverOf() {
       { id: 'setup-billing', hostId: 'local', repoId: 'billing' }
     ],
     deleteProjectHostSetup: doing('delete setup'),
+    emulatorKill: doing('stop phone'),
+    emulatorShutdown: doing('shut down phone'),
     parts: {
       browser: noClientBrowserPages,
       catalog,
@@ -153,6 +155,12 @@ const PREPARED: Record<string, unknown> = {
     ]
   },
   'emulator.closeTab': { closedTabs: ['one'] },
+  'emulator.list': {
+    sessions: [
+      { deviceUdid: 'phone-1', worktreeId: LOGIN },
+      { deviceUdid: 'phone-2', worktreeId: BILLING }
+    ]
+  },
   'notifications.setThreadSnooze': { applied: true },
   'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
   'mobileRelay.hosts.list': { hosts: [{ hostId: 'runtime:home', label: 'At home' }] },
@@ -303,6 +311,15 @@ it('a member closes a phone tab only by naming a workspace of their project', as
   })
 })
 
+it("a member stops a shared phone without closing the tabs of others' projects", async () => {
+  const phone = { device: 'phone-1', closeTab: true }
+  await mia('emulator.kill', phone)
+  await mia('emulator.shutdown', phone)
+  expect(done).toEqual(['stop phone {"device":"phone-1"}', 'shut down phone {"device":"phone-1"}'])
+  await call('sam', 'emulator.kill', phone)
+  expect(done.at(-1)).toBe('stop phone {"device":"phone-1","closeTab":true}')
+})
+
 it('a member silences only sessions they may work in, and only such workers with them', async () => {
   signInTeam({
     projects: { mia: ['login'], ben: ['login', 'billing'] },
@@ -383,6 +400,7 @@ it.each([
   ],
   ['workspaceCleanup.oldOrcaChats', undefined, null],
   ['diagnostics.memory', {}, { worktrees: [{ worktreeId: LOGIN, repoId: 'login' }] }],
+  ['emulator.list', {}, { sessions: [{ deviceUdid: 'phone-1', worktreeId: LOGIN }] }],
   ['emulator.listTabs', {}, { tabs: [{ tabId: 'her-phone', worktreeId: LOGIN, title: 'Pixel' }] }],
   ['layout.getRemoteSnapshots', undefined, { snapshots: {} }],
   ['mobileRelay.hosts.list', undefined, { hosts: [] }],

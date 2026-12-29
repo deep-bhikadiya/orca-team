@@ -13,6 +13,7 @@ import type {
 } from '../terminal/layout/runtime-layout-apply'
 import type { WorkspaceChatRecords } from '../session-tabs/chat/workspace-chat-records'
 import type { WorkspaceLayoutsDeps } from './workspace-layouts-contract'
+import { takesChatOutOfProject } from '../../team/authz/team-tab-moves'
 
 type WorkspaceMove = CommandOf<'moveTabToWorkspace'>
 
@@ -127,7 +128,10 @@ export class TabWorkspaceMoves {
     if (!workspaceTakesTabs(this.deps, to)) {
       return 'workspace_not_found'
     }
-    if (window.windowOwnership.isBotHomeTab(catalog.resolveWorkspaceIdentity(from), tab)) {
+    if (
+      window.windowOwnership.isBotHomeTab(catalog.resolveWorkspaceIdentity(from), tab) ||
+      takesChatOutOfProject(tab.kind, from, to)
+    ) {
       return 'tab_stays'
     }
     const settling =

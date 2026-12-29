@@ -10,6 +10,7 @@ import {
   nativeChatUsesSidecarPromptSuggestions
 } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { sharedCodexServersEnabled } from '../../../codex/app-server/shared-servers/codex-shared-server-rollout'
+import { areTeamAccountsEnabled } from '../../../team/accounts/account-launch'
 
 /** Per-agent chat gates read from this host's current settings. */
 export function structuredAgentSettingGates(
@@ -50,7 +51,9 @@ export function structuredAgentSettingGates(
     },
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
     sidecarPromptSuggestions: {
-      isEnabled: () => nativeChatUsesSidecarPromptSuggestions(getSettings()),
+      // Orca Team: the helper knows no project, so it would run under the server's own account.
+      isEnabled: () =>
+        !areTeamAccountsEnabled() && nativeChatUsesSidecarPromptSuggestions(getSettings()),
       getSettings: () => getSettings(),
       ...(options?.onSettingsChanged ? { onSettingsChanged: options.onSettingsChanged } : {}),
       ...(options?.getAgentEnvResolvers

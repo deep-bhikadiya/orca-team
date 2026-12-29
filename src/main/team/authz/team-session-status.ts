@@ -259,14 +259,19 @@ export function narrowSessionStatus(
     case 'agent.list':
       return keep(result, 'agents', (row) => isRow(row) && sees.pane(String(row.paneKey)))
     case 'agentActivity.orchestration':
-      return isRow(result.contexts)
-        ? {
-            ...result,
-            contexts: Object.fromEntries(
-              Object.entries(result.contexts).filter(([paneKey]) => sees.pane(paneKey))
-            )
-          }
-        : result
+      // The second holds the work that ended.
+      return ['contexts', 'restoredContexts'].reduce(
+        (kept, field) =>
+          isRow(kept[field])
+            ? {
+                ...kept,
+                [field]: Object.fromEntries(
+                  Object.entries(kept[field]).filter(([paneKey]) => sees.pane(paneKey))
+                )
+              }
+            : kept,
+        result
+      )
     case 'runtime.clientEvents.subscribe':
       return clientEvent(result, sees)
   }

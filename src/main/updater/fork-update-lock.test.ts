@@ -255,6 +255,13 @@ describe('Orca Team never replaces itself with stock Orca', () => {
   })
 })
 
+it("runs without stock Orca's Bun runtime, unless the app brought one", async () => {
+  const { canDownloadBunAotRuntime } = await import('../bun-runtime/bun-aot-runtime-download')
+  expect(canDownloadBunAotRuntime('darwin')).toBe(true)
+  vi.stubGlobal('ORCA_TEAM_FORK_BUILD', true)
+  expect(canDownloadBunAotRuntime('darwin')).toBe(false)
+})
+
 describe('"Check for updates" in Orca Team', () => {
   const TEAM_RELEASE = 'https://github.com/deep-bhikadiya/orca-team/releases/tag/orca-team-v'
   const newer = { state: 'available', version: '0.1.10', releaseUrl: `${TEAM_RELEASE}0.1.10` }
@@ -295,7 +302,7 @@ const REACHES_STOCK_RELEASES = {
   'src/main/startup/main-process-preflight.ts': 'gives paired apps the updater that is tried above',
   'src/main/runtime/hosts/management/remote-server-updater.ts':
     'the same, for both kinds of server',
-  'src/main/bun-runtime/bun-aot-runtime-manager.ts': "asks for this build's own version only",
+  'src/main/bun-runtime/bun-aot-runtime-manager.ts': 'asks the lock tried above first',
   'src/main/bun-runtime/bun-aot-runtime-lifecycle.ts':
     'follows a finished update, and there is none',
   'src/main/bun-runtime/bun-aot-runtime-download.ts': 'the address for the files around it',

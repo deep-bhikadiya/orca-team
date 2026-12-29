@@ -1,5 +1,5 @@
 // Orca Team: calls that end what runs in a pane without naming its terminal: closing a tab or a workspace,
-// putting one to sleep, deleting a project. A member may not end a colleague's session that way, nor lose one
+// putting one to sleep, moving a tab to another workspace, deleting a project. A member may not end a colleague's session that way, nor lose one
 // that waits in its pane to start again since the server did.
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
@@ -80,6 +80,11 @@ export function terminalsEndedBy(method: string, params: unknown): NamedTerminal
 }
 
 function endedByLayoutCommand(command: Row): NamedTerminals | null {
+  if (command.type === 'moveTabToWorkspace') {
+    // A terminal goes along with its tab, to a workspace that its person may not have.
+    const moved = Array.isArray(command.tabs) ? command.tabs : []
+    return { panes: [], tabs: moved.flatMap((tab) => (isRow(tab) ? (text(tab.tabId) ?? []) : [])) }
+  }
   // Also when it only records, or forgets, how a pane resumes: that says what runs there, as whoever has the
   // pane. A wake that starts one leaves it its person's.
   const forgets = command.type === 'wake' && command.recordOnly === true

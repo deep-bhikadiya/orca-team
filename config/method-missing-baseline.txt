@@ -17,6 +17,7 @@
 1 mobile/src/settings/run-notification-display-test.ts
 1 mobile/src/source-control/changes/mobile-git-status.ts
 1 mobile/src/source-control/review/pull-request/mobile-gitlab-mr-rpc.ts
+1 mobile/src/team/use-team.ts
 1 mobile/src/transport/rpc/mobile-method-unavailable.ts
 1 mobile/src/transport/rpc/rpc-acceptance-policies.ts
 1 mobile/src/transport/web-bundle/mobile-web-bundle-pack-fetch.ts
@@ -29,6 +30,8 @@
 2 src/main/runtime/rpc/dispatch/bot-share-call-admission.ts
 2 src/main/runtime/rpc/dispatch/rpc-request-admission-prologue.ts
 1 src/main/runtime/workspace-layout/remote-server-upstream-session.ts
+1 src/main/team/pairing-link-account.ts
+1 src/renderer/src/components/sidebar/project-admission/dialog/use-server-clone.ts
 1 src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-create-call.ts
 1 src/renderer/src/lib/agent-session/resume/history/ai-vault-session-resume-preparation.ts
 1 src/renderer/src/lib/bot-read-retry.ts

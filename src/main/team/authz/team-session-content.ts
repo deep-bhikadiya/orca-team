@@ -201,11 +201,17 @@ const WORKSPACE_REPORT: Narrow = (result, _runtime, member) => {
 const NARROWED: Readonly<Record<string, Narrow>> = {
   'aiVault.listSessions': readableRows('sessions'),
   'aiVault.searchSessions': readableRows('hits'),
-  'automation.list': (result, _runtime, member) =>
-    keep(result, 'automations', (row) =>
+  'automation.list': (result, _runtime, member) => {
+    const own = keep(result, 'automations', (row) =>
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own rows; the helper reads optional fields.
       member.has(automationProject(row as Parameters<typeof automationProject>[0]))
-    ),
+    )
+    const listed = isRow(own) && Array.isArray(own.automations) ? own.automations : []
+    const ids = new Set(listed.map((row) => (isRow(row) ? row.id : undefined)))
+    // What each one used, and those whose wait is over.
+    const items = keep(own, 'items', (item) => isRow(item) && ids.has(item.automationId))
+    return keep(items, 'firedWaits', (id) => ids.has(id))
+  },
   // Without an automation it lists the runs of every one, with what their agents wrote.
   'automation.runs': (result, runtime, member) =>
     keep(result, 'runs', (run) => isRow(run) && member.has(projectOfRun(run, runtime))),

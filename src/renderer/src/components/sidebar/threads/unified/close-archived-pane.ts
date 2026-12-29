@@ -9,6 +9,7 @@ import { survivingTabIndex } from '@/store/slices/tabs/recently-closed-tab-posit
 import { closedChatRecording } from '@/store/slices/tabs/recently-closed-chat-tabs'
 import { closedTerminalTabSnapshot } from '@/store/terminals/tabs/recently-closed-terminal-tabs'
 import { shallow } from '@/store/shallow'
+import { teamChatClosedNotice } from '@/components/team-sessions/team-chat-closed-notice'
 import { probePtyRunningWork } from '@/components/terminal/tab-lifecycle/pty-running-work-probe'
 import { RUNNING_CLOSE_PROBE_TIMEOUT_MS } from '@/components/terminal/tab-lifecycle/terminal-close-ptys'
 import { threadSurface } from '../thread-surface'
@@ -109,7 +110,16 @@ function recordTerminalOnceClosed(
 /** Recorded only once its host confirms: a close still running would take a reopened chat with it. */
 function chatRecording({ workspace, chat, host }: SavedThread): () => void {
   const tab = chat && findChatTabOnHost(useAppStore.getState(), workspace, chat, host)
-  return tab ? closedChatRecording(useAppStore.getState, tab, 'archive') : () => {}
+  if (!tab) {
+    return () => {}
+  }
+  const recordClosed = closedChatRecording(useAppStore.getState, tab, 'archive')
+  // Orca Team: the tab was everyone's, so whoever marked it as done is told.
+  const tellClosed = teamChatClosedNotice(tab)
+  return () => {
+    recordClosed()
+    tellClosed()
+  }
 }
 
 /** Skipped panes stay open. Only a confirmed close needs a reopen on Undo. */

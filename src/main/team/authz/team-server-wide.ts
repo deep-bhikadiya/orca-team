@@ -156,6 +156,10 @@ const drivingPane = (paneOf: (params: Row) => unknown): Rule =>
     return paneKey && terminalOfPane(paneKey, runtime)
   })
 
+/** A phone is everyone's to stop. The tabs that showed it belong to their projects, and closing one is a call of
+ *  its own. */
+const KEEPS_PHONE_TABS: Rule = { asks: ({ closeTab: _everyones, ...params }) => params }
+
 const SNOOZED_PANE = drivingPane(({ paneKey }) => paneKey)
 /** Everyone who hears of a session, and of the workers it names, stops hearing of them. So it is for those who
  *  may work in each. */
@@ -272,10 +276,13 @@ const RULES: Readonly<Record<string, Rule>> = {
   },
   'diagnostics.memory': WORKSPACE_ROWS,
   // Without a workspace they list, or close, the phone tabs of every project.
+  'emulator.list': WORKSPACE_ROWS,
   'emulator.listTabs': WORKSPACE_ROWS,
   'emulator.closeTab': {
     refuses: ({ worktree }) => (worktree ? undefined : 'Name the workspace whose tab to close.')
   },
+  'emulator.kill': KEEPS_PHONE_TABS,
+  'emulator.shutdown': KEEPS_PHONE_TABS,
   'notifications.setThreadSnooze': SNOOZE,
   'workspaceCleanup.report': WORKSPACE_ROWS,
   // The app asks this on its own to offer deleting them, which is for the owner and admins.

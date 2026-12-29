@@ -40,9 +40,8 @@ export const REPO_CLONE_CANCEL_METHODS = [
       if (!pairedDeviceId) {
         throw new Error('authenticated_device_identity_missing')
       }
-      return {
-        progress: await runtime.repoCloneProgressForDevice(pairedDeviceId, params.operationId)
-      }
+      const { clones } = runtime.parts.projects.repositories
+      return { progress: await clones.progressForDevice(pairedDeviceId, params.operationId) }
     }
   }),
   defineMethod({
