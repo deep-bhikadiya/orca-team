@@ -63,8 +63,8 @@ export function TeamSignInAgain({
             <Button
               type="button"
               variant="link-muted"
-              size="sm"
-              className="sm:mr-auto sm:px-0"
+              size="inline"
+              className="sm:mr-auto"
               disabled={busy}
               onClick={() => setUsesCode(true)}
             >

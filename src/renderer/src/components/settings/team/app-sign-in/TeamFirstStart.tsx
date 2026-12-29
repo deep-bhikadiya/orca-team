@@ -76,10 +76,7 @@ function FirstSignIn({
       className="scrollbar-sleek fixed inset-0 z-40 overflow-y-auto bg-background text-foreground"
       data-team-first-start=""
     >
-      <div
-        className="absolute inset-x-0 top-0 h-8"
-        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
-      />
+      <div className="absolute inset-x-0 top-0 h-8 [-webkit-app-region:drag]" />
       <div className="flex min-h-full items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm space-y-6">
           <img src={logo} alt="" aria-hidden="true" className="h-9 w-auto invert dark:invert-0" />
@@ -101,8 +98,7 @@ function FirstSignIn({
                 <Button
                   type="button"
                   variant="link-muted"
-                  size="sm"
-                  className="px-0"
+                  size="inline"
                   disabled={busy}
                   onClick={onSkip}
                 >

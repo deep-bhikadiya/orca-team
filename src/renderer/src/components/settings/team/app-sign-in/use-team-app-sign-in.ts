@@ -75,32 +75,30 @@ export function useTeamAppSignIn({
     if ('accountCreated' in result && result.accountCreated) {
       onAccountCreated()
     }
-    switch (result.problem) {
-      case 'edge-access':
-        return { kind: 'edge-access', endpoint: result.endpoint, message: result.message }
-      case 'connection':
-        return { kind: 'connection', failure: result.failure }
-      case 'other-person': {
-        const { name } = result
-        const replace = await confirm({
-          title: t('settings.teamAccount.signIn.otherPerson', 'Sign in as someone else?'),
-          description: t(
-            'settings.teamAccount.signIn.otherPersonDetail',
-            'Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.',
-            { server: name }
-          ),
-          confirmLabel: t('settings.teamAccount.signIn.replacePerson', 'Remove and sign in')
-        })
-        if (!replace) {
-          return null
-        }
-        await forgetTeamServer(result.environmentId)
-        const { displayName, ...again } = entered
-        return attempt(result.accountCreated ? again : { ...again, displayName }, undefined)
-      }
-      default:
-        return { kind: 'problem', ...teamSignInProblem(result, t) }
+    if (result.problem === 'edge-access') {
+      return { kind: 'edge-access', endpoint: result.endpoint, message: result.message }
     }
+    if (result.problem === 'connection') {
+      return { kind: 'connection', failure: result.failure }
+    }
+    if (result.problem !== 'other-person') {
+      return { kind: 'problem', ...teamSignInProblem(result, t) }
+    }
+    const replace = await confirm({
+      title: t('settings.teamAccount.signIn.otherPerson', 'Sign in as someone else?'),
+      description: t(
+        'settings.teamAccount.signIn.otherPersonDetail',
+        'Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.',
+        { server: result.name }
+      ),
+      confirmLabel: t('settings.teamAccount.signIn.replacePerson', 'Remove and sign in')
+    })
+    if (!replace) {
+      return null
+    }
+    await forgetTeamServer(result.environmentId)
+    const { displayName, ...again } = entered
+    return attempt(result.accountCreated ? again : { ...again, displayName }, undefined)
   }
 
   const signIn = async (entered: Entered): Promise<void> => {
