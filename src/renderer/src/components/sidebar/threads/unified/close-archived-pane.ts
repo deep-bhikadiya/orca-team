@@ -115,7 +115,7 @@ function chatRecording({ workspace, chat, host }: SavedThread): () => void {
   }
   const recordClosed = closedChatRecording(useAppStore.getState, tab, 'archive')
   // Orca Team: the tab was everyone's, so whoever marked it as done is told.
-  const tellClosed = teamChatClosedNotice(tab)
+  const tellClosed = teamChatClosedNotice(tab, { agentStopped: true })
   return () => {
     recordClosed()
     tellClosed()

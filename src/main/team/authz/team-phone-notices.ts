@@ -24,8 +24,3 @@ export function mayNotifyPhone(
   const member = memberOfPhone(deviceId)
   return member ? maySeeNotice(event, runtime, member) : teamDevice(deviceId) !== undefined
 }
-
-/** The number on the app's icon counts what waits in every project, so a member's phone gets none. */
-export function hasWholeServerBadge(deviceId: string): boolean {
-  return memberOfPhone(deviceId) === null
-}

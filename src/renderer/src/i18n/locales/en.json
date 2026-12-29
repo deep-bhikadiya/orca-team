@@ -37509,6 +37509,7 @@
     "chatClosed": {
       "title": "Chat closed for everyone in this project",
       "description": "If its agent is working, it keeps going, and the tab comes back when it needs an answer. You can also open the chat again from Agent Session History.",
+      "agentStopped": "Its agent stopped too. You can also open the chat again from Agent Session History.",
       "reopen": "Open Again"
     },
     "share": {

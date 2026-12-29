@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { COMMIT_MESSAGE_AGENT_SPECS } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { MUSE_MSP_AGENT } from '../../muse/muse-msp-agent-definition'
-import { museMspLaunchPart } from '../../muse/msp/msp-launch'
+import { museMspLaunchPart, type MuseMspResolvedLaunch } from '../../muse/msp/msp-launch'
 import { createNativeChatVisualsDelivery } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import {
@@ -21,7 +21,10 @@ import {
 } from '../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import { generateCommitMessageFromContext } from '../../text-generation/commit-message-text-generation'
 import { ZCODE_STRUCTURED_AGENT } from '../../zcode/structured/launch/zcode-structured-agent-definition'
-import { zcodeStructuredLaunchPart } from '../../zcode/structured/launch/zcode-structured-launch-resolution'
+import {
+  zcodeStructuredLaunchPart,
+  type ZcodeStructuredResolvedLaunch
+} from '../../zcode/structured/launch/zcode-structured-launch-resolution'
 import type * as OwnershipJournal from '../../provider-process/provider-ownership-journal'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import type * as AccountLaunch from './account-launch'
@@ -203,13 +206,13 @@ async function startChat(entry: StructuredAgentRuntimeCatalogEntry) {
         resolveCommand: () => program('codex')
       })({ identity, spawnToken })
     case 'muse':
-      return composeStructuredLaunch(
+      return composeStructuredLaunch<MuseMspResolvedLaunch>(
         MUSE_MSP_AGENT,
         sources,
         museMspLaunchPart({ probeVersion: shared.probeVersion })
       )({ identity, spawnToken })
     case 'zcode':
-      return composeStructuredLaunch(
+      return composeStructuredLaunch<ZcodeStructuredResolvedLaunch>(
         ZCODE_STRUCTURED_AGENT,
         sources,
         zcodeStructuredLaunchPart()

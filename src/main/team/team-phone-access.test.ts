@@ -14,7 +14,7 @@ import { PushDispatcher } from '../runtime/push/push-dispatcher'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { teamPairingCreator } from './authz/team-pairing-creator'
 import { denyTeamPhone, isRefusedTeamPhone } from './authz/team-phone-gate'
-import { hasWholeServerBadge, mayNotifyPhone } from './authz/team-phone-notices'
+import { mayNotifyPhone } from './authz/team-phone-notices'
 import { TeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { TeamRuntimeRpcServer } from './team-runtime-rpc-server'
 import type { TeamUser } from './store/team-store-types'
@@ -266,7 +266,6 @@ it("tells a member's phone only of sessions they may open, and of news that ends
   expect(tell('colleagues', 'garden::/srv/garden', 'sam')).toEqual(toSam('colleagues'))
   expect(tell('elsewhere', 'canary::/srv/canary')).toEqual(toSam('elsewhere'))
   expect(tell('server-news')).toEqual(toSam('server-news'))
-  expect([mia, sam].map(({ id }) => hasWholeServerBadge(phones[id]!))).toEqual([false, true])
   // At once when an admin takes the project away.
   directory.replace(
     [mia, sam],

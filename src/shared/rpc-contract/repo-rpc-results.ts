@@ -57,7 +57,7 @@ export type RepoRpcResults = {
   'repo.baseRefDefault': BaseRefDefaultResult
   'repo.checkCloneTarget': { target: CloneTargetCheck }
   'repo.clone': { repo: Repo }
-  'repo.cloneCancellable': { repo: Repo } | { cancelled: true }
+  'repo.cloneCancellable': { repo: Repo } | { cancelled: boolean }
   'repo.cloneProgress': { progress: CloneProgress | null }
   'repo.create':
     | { repo: Repo }
