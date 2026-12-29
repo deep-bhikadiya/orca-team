@@ -230,6 +230,10 @@ for (const arm of ['control', 'treatment'] as const) {
 
     test('fresh profile opens a live Home terminal @golden', async ({ electronApp, orcaPage }) => {
       await waitForSessionReady(orcaPage)
+      // Orca Team: a fresh app asks for the team server first.
+      await orcaPage.getByRole('button', { name: 'Use Orca without a team server' }).click({
+        timeout: 30_000
+      })
       const modal = orcaPage.locator('[data-onboarding-modal]')
       const title = modal.getByRole('heading', { name: 'How do you want to work with agents?' })
       await expect(title).toBeVisible({ timeout: 30_000 })

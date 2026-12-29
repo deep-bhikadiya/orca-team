@@ -1,6 +1,6 @@
 // Orca Team: a fresh app asks for the team server before Orca's own first-run guide.
 import React, { useState } from 'react'
-import OnboardingFlow from '@/components/onboarding/OnboardingFlow'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { OnboardingLanguageLoading } from '@/components/onboarding/OnboardingLanguageLoading'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,8 +9,13 @@ import logo from '../../../../../../../resources/logo.svg'
 import { ONBOARDING_FLOW_VERSION } from '../../../../../../shared/onboarding/onboarding-defaults'
 import type { OnboardingState } from '../../../../../../shared/onboarding/onboarding-state-types'
 import { isListedRemoteServer } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { canSignInFromApp } from './team-sign-in-request'
+import { canSignInFromApp, rememberNoTeamServer, usesNoTeamServer } from './team-sign-in-request'
 import { TeamSignInForm } from './TeamSignInForm'
+
+// On its own, so that asking for the team server does not wait for the whole guide.
+const OnboardingFlow = lazyWithRetry(() => import('@/components/onboarding/OnboardingFlow'), {
+  reloadKey: 'onboarding-flow'
+})
 
 type FirstStartProps = {
   onboarding: OnboardingState
@@ -24,7 +29,9 @@ export default function TeamFirstStart(props: FirstStartProps): React.JSX.Elemen
   )
   // Decided once: signing in saves a server while the form is still finishing.
   const [asks, setAsks] = useState<boolean | null>(() =>
-    canSignInFromApp() && props.onboarding.lastCompletedStep < 0 ? null : false
+    canSignInFromApp() && !usesNoTeamServer() && props.onboarding.lastCompletedStep < 0
+      ? null
+      : false
   )
   if (asks === null && settled) {
     setAsks(!hasServer)
@@ -32,11 +39,11 @@ export default function TeamFirstStart(props: FirstStartProps): React.JSX.Elemen
   if (asks === null) {
     return <OnboardingLanguageLoading />
   }
-  return asks ? (
-    <FirstSignIn {...props} onSkip={() => setAsks(false)} />
-  ) : (
-    <OnboardingFlow {...props} />
-  )
+  const skip = (): void => {
+    rememberNoTeamServer()
+    setAsks(false)
+  }
+  return asks ? <FirstSignIn {...props} onSkip={skip} /> : <OnboardingFlow {...props} />
 }
 
 function FirstSignIn({

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Signing in to a team server and logging out of it, inside the desktop app.
+import { Suspense } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
@@ -210,15 +211,20 @@ it.each([
 ])('$what', async ({ saved, step, asks }) => {
   startServer('desktop', null)
   useAppStore.setState({ runtimeEnvironments: saved, runtimeEnvironmentCatalogSettled: true })
-  show(
-    <TeamFirstStart
-      onboarding={{ ...getDefaultOnboardingState(), lastCompletedStep: step }}
-      onOnboardingChange={() => {}}
-    />
-  )
-  expect(screen.queryByText("Orca's own guide") === null).toBe(asks)
+  const start = (): void =>
+    show(
+      <Suspense fallback={null}>
+        <TeamFirstStart
+          onboarding={{ ...getDefaultOnboardingState(), lastCompletedStep: step }}
+          onOnboardingChange={() => {}}
+        />
+      </Suspense>
+    )
+  start()
   if (asks) {
     await press('Use Orca without a team server')
-    await screen.findByText("Orca's own guide")
+    // The guide starts over after an error in it, and must not ask again.
+    start()
   }
+  await waitFor(() => expect(screen.getAllByText("Orca's own guide")).toHaveLength(asks ? 2 : 1))
 })

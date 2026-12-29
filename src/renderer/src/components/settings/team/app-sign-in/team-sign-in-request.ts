@@ -25,6 +25,12 @@ export function canSignInFromApp(): boolean {
   return window.api.runtimeEnvironments.teamSignIn !== undefined
 }
 
+const WITHOUT_SERVER_KEY = 'orca.team.withoutServer'
+
+/** Whether the person chose to use this app without a team server, which a fresh app asks only once. */
+export const usesNoTeamServer = (): boolean => localStorage.getItem(WITHOUT_SERVER_KEY) !== null
+export const rememberNoTeamServer = (): void => localStorage.setItem(WITHOUT_SERVER_KEY, '1')
+
 const LAST_ADDRESS_KEY = 'orca.team.lastServerAddress'
 
 /** The server that this computer used last, so that nobody types its address twice. */
