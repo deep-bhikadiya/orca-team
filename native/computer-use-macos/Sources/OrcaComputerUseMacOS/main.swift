@@ -4355,7 +4355,8 @@ private final class AgentRuntime: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
-            let timeout = DispatchWorkItem {
+            // orca-team fork: the listener's threads cancel it. A main-actor closure would trap there with Swift 6.0.
+            nonisolated(unsafe) let timeout = DispatchWorkItem {
                 fputs("computer-use agent received no authenticated session before its deadline\n", stderr)
                 NSApp.terminate(nil)
             }
@@ -5374,8 +5375,8 @@ private final class ButtonTarget: NSObject {
 private final class SocketListener: @unchecked Sendable {
     private let socketPath: String
     private let token: String?
-    private let onSessionClaimed: () -> Void
-    private let onSessionClosed: () -> Void
+    private let onSessionClaimed: @Sendable () -> Void
+    private let onSessionClosed: @Sendable () -> Void
     private let provider = Provider()
     private let providerLock = NSLock()
     private let sessionLock = NSLock()
@@ -5387,8 +5388,8 @@ private final class SocketListener: @unchecked Sendable {
     init(
         socketPath: String,
         token: String?,
-        onSessionClaimed: @escaping () -> Void,
-        onSessionClosed: @escaping () -> Void
+        onSessionClaimed: @escaping @Sendable () -> Void,
+        onSessionClosed: @escaping @Sendable () -> Void
     ) throws {
         self.socketPath = socketPath
         self.token = token

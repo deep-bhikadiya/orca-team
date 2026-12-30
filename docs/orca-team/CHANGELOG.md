@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## Unreleased
+
+- Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
+  helper app connection closed".
+
 ## v0.1.17
 
 - New in the desktop app: sign in to your team server in the app itself. It asks for the server's address, your email
