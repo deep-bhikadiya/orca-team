@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { runOwnHandle } from '../launch/automation-terminal-launch'
 import { closeEarlierStuckRunTerminals } from './hook-review-blocked-run-terminals'
+import { runOwnHandle } from './runtime-run-terminal-retention'
 
-vi.mock('../launch/automation-terminal-launch', () => ({ runOwnHandle: vi.fn() }))
+vi.mock('./runtime-run-terminal-retention', () => ({ runOwnHandle: vi.fn() }))
 
 const run = (id: string, createdAt: number, error: string | null): AutomationRun =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the function reads only these fields.
@@ -34,12 +34,16 @@ it('closes earlier runs that still ask about the folder, and none that a person 
       store: { listAutomationRuns: () => runs },
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the function uses only these members.
       runtime: {
-        readTerminalClientUse: (id: string) => (id === 'used' ? 'used' : 'unused'),
-        waitForTerminal: async (handle: string) => ({
-          satisfied: false,
-          ...(handle === 'went-on' ? {} : { blockedReason: 'agent-trust-workspace' })
-        }),
-        closeTerminal
+        parts: {
+          views: { readTerminalClientUse: (id: string) => (id === 'used' ? 'used' : 'unused') },
+          input: {
+            waitForTerminal: async (handle: string) => ({
+              satisfied: false,
+              ...(handle === 'went-on' ? {} : { blockedReason: 'agent-trust-workspace' })
+            })
+          },
+          tabClose: { closeTerminal }
+        }
       } as unknown as Parameters<typeof closeEarlierStuckRunTerminals>[0]['runtime'],
       markDispatchResult
     },

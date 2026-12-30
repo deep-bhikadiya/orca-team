@@ -1,5 +1,6 @@
 // Orca Team: calls that Orca answers for the whole server, or that name a webhook, group, setup, port or pane
 // without saying whose project it is in. A member gets what is about their projects; the rest is refused.
+import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
 import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { BROWSER_NETWORK_TUNNEL_RUNTIME_CAPABILITY } from '../../../shared/browser/runtime/browser-runtime-capabilities'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
@@ -8,6 +9,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { endsAnothersSession, workspacesInUse } from './team-ended-sessions'
+import { namedInCall, namesOtherProject } from './team-named-projects'
 import { terminalOfPane } from './team-pane-person'
 import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import { withoutOtherProjects, type SessionReach } from './team-session-content'
@@ -46,7 +48,7 @@ const projectOf = (id: string | undefined): string | undefined =>
 
 /** A webhook starts an automation, so it is in that automation's project. */
 function ownsWebhook(hookId: unknown, runtime: OrcaRuntimeService, member: SessionReach): boolean {
-  const service = runtime.getWebhooks()
+  const service = runtime.parts.commands.automations.getWebhooks()
   // Without webhooks here the call says so itself, as it does for one that is gone.
   return !service || member.has(getAutomationRunRepoId(service.automationOf(String(hookId))))
 }
@@ -74,7 +76,7 @@ function groupHolders(runtime: OrcaRuntimeService, member: SessionReach) {
   const others = new Set<string>()
   const folders: { project: string; groups: Set<string> }[] = []
   for (const [project, group] of [
-    ...runtime.listRepos().map((repo) => [repo.id, repo.projectGroupId] as const),
+    ...runtime.parts.catalog.listRepos().map((repo) => [repo.id, repo.projectGroupId] as const),
     ...runtime
       .listFolderWorkspaces()
       .map((workspace) => [`folder:${workspace.id}`, workspace.projectGroupId] as const)
@@ -153,6 +155,30 @@ const drivingPane = (paneOf: (params: Row) => unknown): Rule =>
     const paneKey = text(paneOf(params))
     return paneKey && terminalOfPane(paneKey, runtime)
   })
+
+/** A phone is everyone's to stop. The tabs that showed it belong to their projects, and closing one is a call of
+ *  its own. */
+const KEEPS_PHONE_TABS: Rule = { asks: ({ closeTab: _everyones, ...params }) => params }
+
+const SNOOZED_PANE = drivingPane(({ paneKey }) => paneKey)
+/** Everyone who hears of a session, and of the workers it names, stops hearing of them. So it is for those who
+ *  may work in each. */
+const SNOOZE: Rule = {
+  refuses: async ({ paneKey, snooze }, runtime, member) => {
+    const workers = rows(row(snooze).workerPrompts).map(({ pane }) => pane)
+    for (const pane of [paneKey, ...workers]) {
+      const sessionId = chatPaneKeySessionId(String(pane))
+      const chat = sessionId && namedInCall('notifications.setThreadSnooze', { sessionId })
+      const refusal = chat
+        ? (await namesOtherProject(chat, runtime, member)) && NOT_YOURS
+        : await SNOOZED_PANE.refuses?.({ paneKey: pane }, runtime, member)
+      if (refusal) {
+        return refusal
+      }
+    }
+    return undefined
+  }
+}
 
 /** The entries whose workspace, and the one it was started from, are the member's. */
 const theirEntries = (entries: unknown, member: SessionReach, parent = ''): unknown =>
@@ -249,6 +275,15 @@ const RULES: Readonly<Record<string, Rule>> = {
     })
   },
   'diagnostics.memory': WORKSPACE_ROWS,
+  // Without a workspace they list, or close, the phone tabs of every project.
+  'emulator.list': WORKSPACE_ROWS,
+  'emulator.listTabs': WORKSPACE_ROWS,
+  'emulator.closeTab': {
+    refuses: ({ worktree }) => (worktree ? undefined : 'Name the workspace whose tab to close.')
+  },
+  'emulator.kill': KEEPS_PHONE_TABS,
+  'emulator.shutdown': KEEPS_PHONE_TABS,
+  'notifications.setThreadSnooze': SNOOZE,
   'workspaceCleanup.report': WORKSPACE_ROWS,
   // The app asks this on its own to offer deleting them, which is for the owner and admins.
   'workspaceCleanup.oldOrcaChats': { keeps: () => null },
@@ -257,7 +292,8 @@ const RULES: Readonly<Record<string, Rule>> = {
   'workspacePorts.scanHost': PORTS,
   'workspacePorts.killHost': {
     refuses: async ({ worktree, pid, port }, runtime, member) => {
-      const { ports } = await runtime.scanWorkspacePortsOnHost(String(worktree))
+      const { workspacePorts } = runtime.parts.commands
+      const { ports } = await workspacePorts.scanOnHost(String(worktree))
       return ports.some(
         (found) => found.pid === pid && found.port === port && isTheirPort(row(found), member)
       )

@@ -17,14 +17,18 @@ afterAll(() => rmSync(server, { recursive: true, force: true }))
 
 const runtime = {
   getDefaultCreateProjectParent: () => place,
-  listRepos: () => [
-    { id: 'mine', path: join(place, 'mine') },
-    { id: 'secret', path: join(place, 'secret') }
-  ],
   listFolderWorkspaces: () => [],
-  listManagedWorktrees: async () => ({
-    worktrees: [{ repoId: 'secret', path: join(place, 'worktrees/secret-branch') }]
-  })
+  parts: {
+    catalog: {
+      listRepos: () => [
+        { id: 'mine', path: join(place, 'mine') },
+        { id: 'secret', path: join(place, 'secret') }
+      ],
+      listManagedWorktrees: async () => ({
+        worktrees: [{ repoId: 'secret', path: join(place, 'worktrees/secret-branch') }]
+      })
+    }
+  }
 }
 
 async function names(path: string): Promise<string[]> {

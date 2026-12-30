@@ -76,7 +76,7 @@ function showServer({
           activeRuntimeEnvironmentId={null}
           remoteServerUpdates={new Map()}
           remoteServerUpdatesRunning={false}
-          connectingId={null}
+          connectingIds={new Set()}
           switchingValue={null}
           disconnectingId={null}
           removingId={null}

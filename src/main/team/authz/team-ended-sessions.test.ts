@@ -31,41 +31,52 @@ afterEach(() => setActiveTeamDirectory(null))
 const owners: Owner[] = ['mia', 'ben']
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the tabs, the terminals and a named workspace are read.
 const runtime = {
-  subscribeWorkspaceLayouts: () => ({
-    snapshot: (hasTabs ? owners : []).map((name) => ({
-      layout: {
-        worktreeId: workspaces[name],
-        tabs: [
-          // Moving a tab into another group gives it a new place in the bar and keeps its terminals' tab.
-          {
-            id: `bar-${name}`,
-            entityId: `tab-${name}`,
-            terminal: {
-              panes: [{ leafId: LEAF[name] }, ...(name === 'ben' ? [{ leafId: HER_SPLIT }] : [])]
-            }
-          },
-          { id: 'file', entityId: 'file' }
+  parts: {
+    layout: {
+      subscribeWorkspaceLayouts: () => ({
+        snapshot: (hasTabs ? owners : []).map((name) => ({
+          layout: {
+            worktreeId: workspaces[name],
+            tabs: [
+              // Moving a tab into another group gives it a new place in the bar and keeps its terminals' tab.
+              {
+                id: `bar-${name}`,
+                entityId: `tab-${name}`,
+                terminal: {
+                  panes: [
+                    { leafId: LEAF[name] },
+                    ...(name === 'ben' ? [{ leafId: HER_SPLIT }] : [])
+                  ]
+                }
+              },
+              { id: 'file', entityId: 'file' }
+            ]
+          }
+        })),
+        unsubscribe: () => {}
+      })
+    },
+    catalog: {
+      showManagedWorktree: async (selector: string) => ({
+        id: selector === 'branch:main' ? workspaces.ben : workspaces.mia
+      })
+    },
+    queries: {
+      listTerminals: async (worktree?: string) => ({
+        terminals: [
+          ...owners.map((name) => ({ name, handle: `term_${name}`, leafId: LEAF[name] })),
+          { name: 'ben' as const, handle: 'term_split', leafId: HER_SPLIT }
         ]
-      }
-    })),
-    unsubscribe: () => {}
-  }),
-  showManagedWorktree: async (selector: string) => ({
-    id: selector === 'branch:main' ? workspaces.ben : workspaces.mia
-  }),
-  listTerminals: async (worktree?: string) => ({
-    terminals: [
-      ...owners.map((name) => ({ name, handle: `term_${name}`, leafId: LEAF[name] })),
-      { name: 'ben' as const, handle: 'term_split', leafId: HER_SPLIT }
-    ]
-      .filter(({ name }) => running && (!worktree || worktree === `id:${workspaces[name]}`))
-      .map(({ name, handle, leafId }) => ({
-        handle,
-        tabId: `tab-${name}`,
-        leafId,
-        worktreeId: workspaces[name]
-      }))
-  })
+          .filter(({ name }) => running && (!worktree || worktree === `id:${workspaces[name]}`))
+          .map(({ name, handle, leafId }) => ({
+            handle,
+            tabId: `tab-${name}`,
+            leafId,
+            worktreeId: workspaces[name]
+          }))
+      })
+    }
+  }
 } as unknown as OrcaRuntimeService
 
 async function ends(method: string, params: object): Promise<boolean> {

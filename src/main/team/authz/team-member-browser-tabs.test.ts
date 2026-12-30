@@ -6,7 +6,8 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import { eraseRpcMethods, type RpcResponse } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import {
   BROWSER_CLIENT_HOSTING_RUNTIME_CAPABILITIES,
   expectsBrowserClientHosting
@@ -15,6 +16,8 @@ import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../shared/browser/r
 import { NETWORK_PORT_FORWARD_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/workspace-ports-runtime-capabilities'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const CAPABILITIES = [
   ...BROWSER_CLIENT_HOSTING_RUNTIME_CAPABILITIES,
@@ -37,12 +40,23 @@ afterEach(() => setActiveTeamDirectory(null))
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what these calls read of the server.
 const runtime = {
-  getRuntimeId: () => 'server',
-  getGraphStatus: () => 'ready',
-  machineNameReady: async () => {},
-  agentCliAutoUpdate: () => ({ loaded: undefined }),
-  getStatus: () => ({ runtimeId: 'server', capabilities: CAPABILITIES }),
-  answerLayoutWrite: async (write: () => Promise<object>) => ({ ...(await write()), frameSeq: 1 }),
+  parts: {
+    browser: noClientBrowserPages,
+    // No agent program was updated here.
+    chats: { structuredAgentSessionLaunchContinuation: { continued: new Promise(() => {}) } },
+    host: {
+      getRuntimeId: () => 'server',
+      machineNameReady: async () => {},
+      getStatus: () => ({ runtimeId: 'server', capabilities: CAPABILITIES })
+    },
+    layout: {
+      answerLayoutWrite: async (write: () => Promise<object>) => ({
+        ...(await write()),
+        frameSeq: 1
+      })
+    },
+    window: { getGraphStatus: () => 'ready' }
+  },
   browserTabCreate: async ({ worktree }: { worktree: string }) => {
     drawn.push(worktree)
     return { browserPageId: 'page-new' }

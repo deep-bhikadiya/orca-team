@@ -49,21 +49,24 @@ const hermes: SaveConversation = async (folder, prompt) => {
   return saved(dbPath)
 }
 
-const opencode: SaveConversation = async (folder, prompt) => {
-  const dbPath = join(folder, 'opencode.db')
-  writeOpenCodeSqliteDatabase(dbPath, [
-    {
-      id: SAVED_ID,
-      title: prompt,
-      directory: SAVED_CWD,
-      turns: [
-        { role: 'user', parts: [prompt] },
-        { role: 'assistant', parts: ['Done.'] }
-      ]
-    }
-  ])
-  return saved(dbPath)
-}
+/** ZCode kept OpenCode's tables, in a file of another name. */
+const opencodeTables =
+  (fileName: string): SaveConversation =>
+  async (folder, prompt) => {
+    const dbPath = join(folder, fileName)
+    writeOpenCodeSqliteDatabase(dbPath, [
+      {
+        id: SAVED_ID,
+        title: prompt,
+        directory: SAVED_CWD,
+        turns: [
+          { role: 'user', parts: [prompt] },
+          { role: 'assistant', parts: ['Done.'] }
+        ]
+      }
+    ])
+    return saved(dbPath)
+  }
 
 const opencode2: SaveConversation = async (folder, prompt) => {
   const dbPath = join(folder, 'opencode-next.db')
@@ -89,7 +92,13 @@ const opencode2: SaveConversation = async (folder, prompt) => {
   return saved(dbPath)
 }
 
-export const SAVED_IN_DATABASES = { devin, hermes, opencode, opencode2 }
+export const SAVED_IN_DATABASES = {
+  devin,
+  hermes,
+  opencode: opencodeTables('opencode.db'),
+  opencode2,
+  zcode: opencodeTables('db.sqlite')
+}
 
 /** The database reader's real code, without the worker file that only a build makes. */
 export async function readDatabasesInThisProcess() {

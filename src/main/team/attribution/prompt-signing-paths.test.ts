@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { z } from 'zod'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { EVERY_AGENT_CHAT } from '../../../shared/native-chat/every-agent-chat.test-fixture'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   HOST_TEST_LOCATION,
@@ -31,9 +32,18 @@ beforeEach(async () => {
     location: { ...HOST_TEST_LOCATION, workspaceId: 'repo-a::/work/tree' }
   })
   setStructuredAgentSessionHost(rig.host)
+  const settings = { nativeChatProviders: EVERY_AGENT_CHAT }
   server = dispatcher({
-    openAgentSessionRecordStore: async () => rig.store,
-    pairedDeviceAccount: () => ({ id: 'team:olivia', name: 'Olivia', computer: 'Desk' })
+    parts: {
+      host: {
+        openAgentSessionRecordStore: async () => rig.store,
+        getRuntimeId: () => 'server',
+        pairedDeviceName: () => null,
+        pairedDeviceAccount: () => ({ id: 'team:olivia', name: 'Olivia', computer: 'Desk' }),
+        getClientSettings: () => settings,
+        requireStore: () => ({ getSettings: () => settings })
+      }
+    }
   })
 })
 afterEach(async () => {

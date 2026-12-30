@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
 import {
@@ -84,13 +84,17 @@ describe('projects a member creates', () => {
       }
     }
     const runtime = {
-      listRepos: () => repos,
       listFolderWorkspaces: () => [],
       listProjectGroups: () => [],
       getDefaultCreateProjectParent: () => usual,
-      listManagedWorktrees: async () => ({
-        worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
-      })
+      parts: {
+        catalog: {
+          listRepos: () => repos,
+          listManagedWorktrees: async () => ({
+            worktrees: [{ repoId: 'secret', path: join(root, 'secret-worktree') }]
+          })
+        }
+      }
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a minimal unary method and the runtime reads it is given.
     const wrapped = withTeamProjectCreation(method as unknown as RpcMethod, 'user', (project) =>
@@ -99,6 +103,40 @@ describe('projects a member creates', () => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: see above.
     return Promise.resolve(wrapped.handler(params as never, { runtime } as unknown as RpcContext))
   }
+
+  it('gives them the folder of a chat without a project, unless accounts are separate', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const made = vi.fn(async () => ({ folderWorkspace: { id: 'thread' } }))
+    const start = () => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a minimal unary method and the runtime reads it is given.
+      const method = { name: 'folderWorkspace.create', handler: made } as unknown as RpcMethod
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: see above.
+      const context = {
+        runtime: {
+          listFolderWorkspaces: () => [],
+          listProjectGroups: () => [],
+          getDefaultCreateProjectParent: () => usual,
+          parts: {
+            catalog: { listRepos: () => [], listManagedWorktrees: async () => ({ worktrees: [] }) }
+          }
+        }
+      } as unknown as RpcContext
+      const params = { projectGroupId: 'orca:thread-home', agentLaunchMode: 'structured' }
+      const wrapped = withTeamProjectCreation(method, 'user', () => false)
+      return Promise.resolve(wrapped.handler(params, context))
+    }
+    await start()
+    expect(granted).toEqual(['folder:thread'])
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
+    Object.defineProperty(process, 'platform', { ...platform, value: 'linux' })
+    try {
+      await expect(start()).rejects.toThrow('Choose a project for it.')
+      expect(made).toHaveBeenCalledOnce()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      vi.unstubAllEnvs()
+    }
+  })
 
   it('gives them the new project', async () => {
     await call('repo.add', { path: join(root, 'free') })
@@ -120,6 +158,16 @@ describe('projects a member creates', () => {
   it('lets them add a folder inside their own project', async () => {
     await call('repo.add', { path: join(root, 'mine/sub') })
     expect(granted).toEqual(['new:sub'])
+  })
+
+  it("says which repository a folder is in, but not for a project they can't see", async () => {
+    await call('repo.enclosingGitRepo', { path: '', parentPath: join(root, 'mine/sub') })
+    for (const folder of ['secret/sub', 'secret-worktree', 'alias/sub']) {
+      await expect(
+        call('repo.enclosingGitRepo', { path: '', parentPath: ` ${join(root, folder)}` })
+      ).rejects.toThrow(/do not have access/)
+    }
+    expect(granted).toEqual([])
   })
 
   it('refuses a folder where projects are not kept', async () => {
@@ -177,6 +225,8 @@ describe('projects a member creates', () => {
     const clone = { path: '', url, destination: root }
     for (const [name, params] of [
       ['repo.clone', clone],
+      // Orca clones the repository a pasted web page is about.
+      ['repo.clone', { ...clone, url: 'https://github.com/team/secret/tree/main' }],
       ['repo.create', { path: '', parentPath: root, name: 'secret' }]
     ] as const) {
       await expect(call(name, params)).rejects.toThrow('A folder with that name is already there')
@@ -235,6 +285,7 @@ describe('calls that make or open a project', () => {
     'browser.download': 'Where a download goes.',
     'browser.extensionReload': 'A browser extension.',
     'desktopBrowserBridge.fileRead': "A file on the member's own computer.",
+    'emulator.addFile': 'The photo, video or certificate to put on the simulator.',
     'emulator.install': 'The app to install.',
     'environment.doctor': 'Looks at how a project that is there is set up.',
     'files.browseServerDir': 'Shows only where projects can be: team-project-places.ts.',

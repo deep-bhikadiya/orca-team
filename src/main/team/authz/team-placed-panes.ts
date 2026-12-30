@@ -1,7 +1,7 @@
 // Orca Team: an app picks the id of each pane it makes, and that id says whose the pane is. So a member can't
 // make or move a pane under the id of a colleague's, open or closed: what they chose for it to run would start
 // as that colleague.
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RuntimeParts } from '../../runtime/parts/runtime-part-list'
 import { activeTeamDirectory } from './team-directory'
 import type { TerminalReach } from './team-terminal-scope'
 
@@ -24,6 +24,7 @@ const PLACES_PANE: ReadonlySet<string> = new Set([
   'applyDefaultTabs',
   'createTerminalTab',
   'movePaneToNewTab',
+  'movePaneToTab',
   'splitPane'
 ])
 /** `callerPaneKey` is the pane a new tab opens next to, which nothing starts in. */
@@ -65,11 +66,15 @@ export function isAnothersPane(leafId: string, reach: Reach): boolean {
   return terminal !== undefined && reach.isAnothers(terminal)
 }
 
+type LayoutRuntime = {
+  parts: { layout: Pick<RuntimeParts['layout'], 'subscribeWorkspaceLayouts'> }
+}
+
 /** Every terminal tab, those whose terminals have not started again included. */
 export function savedTabs(
-  runtime: Pick<OrcaRuntimeService, 'subscribeWorkspaceLayouts'>
+  runtime: LayoutRuntime
 ): { ids: string[]; worktreeId: string; leafIds: string[] }[] {
-  const { snapshot, unsubscribe } = runtime.subscribeWorkspaceLayouts(() => {})
+  const { snapshot, unsubscribe } = runtime.parts.layout.subscribeWorkspaceLayouts(() => {})
   unsubscribe()
   return snapshot.flatMap(({ layout: { worktreeId, tabs } }) =>
     tabs.flatMap(({ id, entityId, terminal }) =>
@@ -84,7 +89,7 @@ export function savedTabs(
 /** Whether a call would place a colleague's pane, or leave one out of its tab. */
 export function placesAnothersPane(
   { leafIds, allOfTab }: PlacedPanes,
-  runtime: Pick<OrcaRuntimeService, 'subscribeWorkspaceLayouts'>,
+  runtime: LayoutRuntime,
   reach: Reach
 ): boolean {
   const placed = leafIds.filter((leafId) => isAnothersPane(leafId, reach))

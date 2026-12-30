@@ -38,7 +38,7 @@ async function admitRestartIds(
   if (isRow(params) && Array.isArray(params.sessionIds)) {
     return { ...params, sessionIds: params.sessionIds.filter(mine) }
   }
-  const audience = structuredAgentsReadBy(context, host.knownAgentIds())
+  const audience = structuredAgentsReadBy(context, host.reads.knownAgentIds())
   const offered = [
     ...(await host.restartResume.list(audience)),
     // Continuing without ids leaves failed ones alone; dismissing clears them too.

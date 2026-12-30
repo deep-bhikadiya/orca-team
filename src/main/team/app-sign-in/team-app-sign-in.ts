@@ -19,8 +19,8 @@ import { parseTeamServerAddress } from '../../../shared/team/app-sign-in/team-se
 import {
   verifyAndAddRuntimeEnvironmentFromPairingCode,
   verifyAndRepairRuntimeEnvironmentFromPairingCode
-} from '../../ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
-import { publishVerifiedPairing } from '../../ipc/runtime-environments/pairing/runtime-environment-verified-pairing-publish'
+} from '../../runtime/environments/pairing/runtime-environment-pairing-verification'
+import { publishVerifiedPairing } from '../../runtime/environments/pairing/runtime-environment-verified-pairing-publish'
 import {
   MACHINE_NAME_PUBLISH_WAIT_MS,
   RuntimeMachineName

@@ -1,7 +1,7 @@
 // An agent that worked for another one in Mia's terminal, and comes back in a new one: with the settings she
 // chose only for her, and after a restart of the server as hers, whoever brings it back.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getLocalPtyProvider } from '../../ipc/pty/provider/registry'
+import { getLocalPtyProvider } from '../../providers/pty/registry'
 import { restoreOrcadTerminalAuthority } from '../../orcad/host-runtime/orcad-restored-terminal-authority'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
@@ -25,8 +25,9 @@ const HERS = {
     cwd: '/home/mia/elsewhere'
   }
 }
+// Without a recipe of its own, it starts with the server's settings.
 const PLAIN = {
-  recipe: { agentArgs: '', agentEnv: {} },
+  recipe: null,
   session: { key: 'session_id', id: 'conversation-1' }
 }
 
@@ -45,19 +46,19 @@ beforeEach(() => {
   signIn(['shop'])
   comesBackWith = []
   db = new OrchestrationDb(':memory:')
-  const run = db.createRun({
+  const run = db.runs.createRun({
     objective: 'tidy up',
     coordinatorHandle: 'term_coordinator',
     coordinatorPaneKey: 'tab:coordinator'
   })
-  const { dispatch } = db.createStartingWorkerDispatch({
+  const { dispatch } = db.workerStarts.createStartingWorkerDispatch({
     creator: { kind: 'system' },
     maxDepth: 5,
-    taskId: db.createTask({ spec: 'sweep the floor', runId: run.id }).id,
+    taskId: db.tasks.createTask({ spec: 'sweep the floor', runId: run.id }).id,
     startOptions: { topology: 'current', agent: 'claude' }
   })
   dispatchId = dispatch.id
-  db.prepareStartingWorkerAuthority({
+  db.workerAuthority.prepareStartingWorkerAuthority({
     dispatchId,
     handle: 'term_worker',
     paneKey: `tab:${LEAF}`,
@@ -67,7 +68,7 @@ beforeEach(() => {
     effects: [],
     terminalOwnership: 'created'
   })
-  db.markWorkerDispatchReady(dispatchId)
+  db.workerDispatches.markWorkerDispatchReady(dispatchId)
   setWorker(
     'resume_session',
     JSON.stringify({
@@ -92,15 +93,19 @@ const setWorker = (column: 'resume_session' | 'ownership_state' | 'release_state
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what a closed worker is looked up with, and the start that this is about.
 const runtime = {
-  getLiveTerminalPaneKey: () => null,
-  getAgentRowsForProviderSession: () => [],
-  showManagedTerminalWorkspace: async () => ({}),
-  resumeAgentSessionInWorkspace: async (
-    _workspace: string,
-    { launchConfig, providerSession }: { launchConfig: unknown; providerSession: unknown }
-  ) => {
-    comesBackWith.push({ recipe: launchConfig, session: providerSession })
-    return { ok: true, handle: 'term_new', paneKey: 'tab:new', ptyId: 'pty-new' }
+  parts: {
+    records: { getLiveTerminalPaneKey: () => null },
+    agents: { getAgentRowsForProviderSession: () => [] },
+    catalog: { showManagedTerminalWorkspace: async () => ({}) },
+    mobileTerminals: {
+      resumeAgentSessionInWorkspace: async (
+        _workspace: string,
+        { launchConfig, providerSession }: { launchConfig: unknown; providerSession: unknown }
+      ) => {
+        comesBackWith.push({ recipe: launchConfig, session: providerSession })
+        return { ok: true, handle: 'term_new', paneKey: 'tab:new', ptyId: 'pty-new' }
+      }
+    }
   }
 } as unknown as OrcaRuntimeService
 
@@ -110,8 +115,8 @@ it.each<[string, () => Promise<unknown>]>([
     'gets more work',
     async () => {
       const [latest, worker] = [
-        db.getDispatchContextById(dispatchId)!,
-        db.getWorkerTerminalResourceByHandle('term_worker')
+        db.dispatches.getDispatchContextById(dispatchId)!,
+        db.workerTerminals.getWorkerTerminalResourceByHandle('term_worker')
       ]
       const release = { admit: () => {}, requested: () => {} }
       const placed = await chooseWorkerFollowUpPlacement(runtime, db, latest, worker, release)
@@ -178,12 +183,18 @@ it('what goes on by itself when the Docker server starts waits until the server 
   setActiveTeamDirectory(null)
   let chat: Promise<Record<string, string>> | undefined
   const starting = {
-    refreshRestoredOrchestrationAuthority: async () => {
-      chat = teamChatEnv('chat_1')
-    },
-    reconcileLegacyWorkerTerminals: async () => {},
-    reportWorkerStopsAcrossRestartOnce: async () => void afterRestart(true),
-    agentTransitions: { seedRestoredRows: () => {} }
+    parts: {
+      recovery: {
+        refreshRestoredOrchestrationAuthority: async () => {
+          chat = teamChatEnv('chat_1')
+        },
+        reconcileLegacyWorkerTerminals: async () => {},
+        reportWorkerStopsAcrossRestartOnce: async () => void afterRestart(true)
+      },
+      queries: {},
+      agents: { agentTransitions: { seedRestoredRows: () => {} } },
+      sidebar: {}
+    }
   }
   await restoreOrcadTerminalAuthority(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the steps of this part of the start.

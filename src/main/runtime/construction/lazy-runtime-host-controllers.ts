@@ -151,6 +151,9 @@ export class LazyRuntimeRepositoryRegistrationController {
   create: RuntimeRepositoryRegistrationController['create'] = async (...args) =>
     (await this.load()).create(...args)
 
+  findGitRepoRoot: RuntimeRepositoryRegistrationController['findGitRepoRoot'] = async (...args) =>
+    (await this.load()).findGitRepoRoot(...args)
+
   defaultCreateParent: RuntimeRepositoryRegistrationController['defaultCreateParent'] = () => {
     const store = this.deps.getStore()
     if (!store) {
@@ -190,7 +193,7 @@ export class LazyRuntimeRepositorySettingsController {
 
   reorder: RuntimeRepositorySettingsController['reorder'] = (orderedIds) => {
     const store = this.deps.getStore()
-    if (!store?.reorderRepos) {
+    if (!store) {
       throw new Error('runtime_unavailable')
     }
     if (!store.reorderRepos(orderedIds)) {
@@ -243,5 +246,11 @@ export class LazyRuntimeRepositoryForkBackfill {
     ...args: Parameters<RuntimeRepositoryForkBackfill['resolve']>
   ): ReturnType<RuntimeRepositoryForkBackfill['resolve']> {
     return (await this.load()).resolve(...args)
+  }
+
+  async proveOriginIsNotFork(
+    ...args: Parameters<RuntimeRepositoryForkBackfill['proveOriginIsNotFork']>
+  ): ReturnType<RuntimeRepositoryForkBackfill['proveOriginIsNotFork']> {
+    return (await this.load()).proveOriginIsNotFork(...args)
   }
 }

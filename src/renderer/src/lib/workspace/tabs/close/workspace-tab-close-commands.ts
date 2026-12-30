@@ -1,11 +1,12 @@
 import { isListedThreadChat } from './listed-thread-chats'
+import { showsThreadListOnly } from '#shared/settings/unified-sidebar-view'
 import { editorContentIsReferenced } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '../../../../store/index'
 import { needsSavePromptOnClose } from '@/store/slices/editor/buffers/editor-buffer-close-rule'
-import { requestEditorFileClose } from '../../../../components/editor/autosave/editor-autosave'
-import { runAfterEditorFramesFlush } from '../../../../components/editor/save/flush/editor-pending-flush'
+import { requestEditorFileClose } from '@/lib/editor/autosave/editor-autosave'
+import { runAfterEditorFramesFlush } from '@/store/slices/editor/buffers/editor-pending-flush'
 import { closeTerminalTab } from '../../../../components/terminal/tab-lifecycle/terminal-tab-actions'
 import { closeWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-close'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
@@ -17,7 +18,7 @@ import {
 import { resolveStructuredChatTabName } from '@/runtime/native-chat/naming/structured-chat-tab-name'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import { isBotChatTab } from '@/components/bots/bot-workspace'
+import { isBotChatTab } from '@/lib/bots/workspaces/bot-workspace'
 import { teamChatClosedNotice } from '@/components/team-sessions/team-chat-closed-notice'
 
 export function createWorkspaceTabCloseCommands({
@@ -35,15 +36,13 @@ export function createWorkspaceTabCloseCommands({
     whenEmptied: (() => void) | null
   ) => {
     const otherReference = editorContentIsReferenced(useAppStore.getState(), entityId, closingTabId)
-    if (!otherReference) {
-      if (needsSavePromptOnClose(useAppStore.getState(), entityId)) {
-        // Why: route through Terminal.tsx so the unsaved-confirmation save/discard queue stays centralized across all close paths.
-        requestEditorFileClose(entityId, {
-          tabId: closingTabId,
-          ...(whenEmptied ? { onClosed: whenEmptied } : {})
-        })
-        return false
-      }
+    if (!otherReference && needsSavePromptOnClose(useAppStore.getState(), entityId)) {
+      // Why: route through Terminal.tsx so the unsaved-confirmation save/discard queue stays centralized across all close paths.
+      requestEditorFileClose(entityId, {
+        tabId: closingTabId,
+        ...(whenEmptied ? { onClosed: whenEmptied } : {})
+      })
+      return false
     }
     return true
   }
@@ -51,7 +50,11 @@ export function createWorkspaceTabCloseCommands({
   /** `whenEmptied` is captured by the caller when the close is requested, before any prompt. */
   const closeItem = (
     itemId: string,
-    opts?: { whenEmptied?: () => void; skipRunningProcessConfirm?: boolean }
+    opts?: {
+      whenEmptied?: () => void
+      skipRunningProcessConfirm?: boolean
+      beforeClose?: () => boolean
+    }
   ) => {
     const item = groupTabs.find((candidate) => candidate.id === itemId)
     if (!item) {
@@ -68,7 +71,7 @@ export function createWorkspaceTabCloseCommands({
           return
         }
         const tellClosed = teamChatClosedNotice(item)
-        if (state.closeUnifiedTab(item.id)) {
+        if (state.closeUnifiedTab(item.id, { recordClose: 'user' })) {
           tellClosed()
           whenEmptied?.()
         }
@@ -105,8 +108,13 @@ export function createWorkspaceTabCloseCommands({
               }
               const chat = live ?? item
               const current = useAppStore.getState()
+              // Only skip confirmation when the sidebar currently lists threads (not Workspaces mode).
+              const threadsListed =
+                current.settings?.experimentalUnifiedSidebar === true
+                  ? showsThreadListOnly(current.settings)
+                  : current.settings?.showThreadsSection === true
               if (
-                current.settings?.experimentalThreadsView &&
+                threadsListed &&
                 isListedThreadChat(
                   current.activeOrcaProfileId,
                   chat,
@@ -122,7 +130,7 @@ export function createWorkspaceTabCloseCommands({
                 copyKind: 'chat-agent',
                 agent: chat.agentSessionAgent,
                 worktreeId,
-                chat: { label: savedName ?? chat.label, owner },
+                chat: { tabId: chat.id, label: savedName ?? chat.label, owner },
                 onConfirm: confirmed,
                 onCancel: resolve
               })
@@ -138,6 +146,7 @@ export function createWorkspaceTabCloseCommands({
       closeTerminalTab(item.entityId, {
         reason: 'user',
         ...(opts?.skipRunningProcessConfirm ? { skipRunningProcessConfirm: true } : {}),
+        ...(opts?.beforeClose ? { beforeClose: opts.beforeClose } : {}),
         ...(whenEmptied ? { onClosed: whenEmptied } : {})
       })
       return

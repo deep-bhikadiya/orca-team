@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { createListenerSet } from '../../../../../shared/collections/listener-set'
 
 export function getProviderRuntimeContextKey(
   settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
@@ -33,27 +34,11 @@ export function runtimeContextKeyOwner(key: string | null | undefined): RuntimeC
     : { kind: 'local' }
 }
 
-export function hasRemoteProviderRuntime(
-  settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
-): boolean {
-  return Boolean(settings?.activeRuntimeEnvironmentId?.trim())
-}
-
 let providerRuntimeSessionGeneration = 0
-const providerRuntimeSessionGenerationListeners = new Set<() => void>()
+const providerRuntimeSessionGenerationListeners = createListenerSet()
 
-function notifyProviderRuntimeSessionGeneration(): void {
-  for (const listener of providerRuntimeSessionGenerationListeners) {
-    listener()
-  }
-}
-
-export function subscribeProviderRuntimeSessionGeneration(listener: () => void): () => void {
-  providerRuntimeSessionGenerationListeners.add(listener)
-  return () => {
-    providerRuntimeSessionGenerationListeners.delete(listener)
-  }
-}
+export const subscribeProviderRuntimeSessionGeneration =
+  providerRuntimeSessionGenerationListeners.subscribe
 
 export function getProviderRuntimeSessionGeneration(): number {
   return providerRuntimeSessionGeneration
@@ -74,11 +59,11 @@ export function useEnvironmentRuntimeContextKey(environmentId: string | null): s
 
 export function bumpProviderRuntimeSessionGeneration(): number {
   providerRuntimeSessionGeneration += 1
-  notifyProviderRuntimeSessionGeneration()
+  providerRuntimeSessionGenerationListeners.notify()
   return providerRuntimeSessionGeneration
 }
 
 export function resetProviderRuntimeSessionGenerationForTests(): void {
   providerRuntimeSessionGeneration = 0
-  notifyProviderRuntimeSessionGeneration()
+  providerRuntimeSessionGenerationListeners.notify()
 }

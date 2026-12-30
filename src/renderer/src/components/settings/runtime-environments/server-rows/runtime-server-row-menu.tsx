@@ -31,6 +31,7 @@ type RuntimeServerRowMenuProps = {
   onEdgeAccess?: () => void
   detailsExpanded: boolean
   actionBusy: boolean
+  disconnectDisabled: boolean
   isBusy: boolean
   connectDisabled: boolean
   /** Managed-server lifecycle items, placed between setup and removal. */
@@ -43,7 +44,7 @@ type RuntimeServerRowMenuProps = {
   onCheckForUpdates?: (options: UpdateCheckOptions) => void
   onSshAccess: () => void
   onToggleDetails: () => void
-  onRemove: () => void
+  onRemove?: () => void
 }
 
 export function RuntimeServerRowMenuItems({
@@ -57,6 +58,7 @@ export function RuntimeServerRowMenuItems({
   onEdgeAccess,
   detailsExpanded,
   actionBusy,
+  disconnectDisabled,
   isBusy,
   connectDisabled,
   managedItems,
@@ -80,7 +82,7 @@ export function RuntimeServerRowMenuItems({
         </DropdownMenuItem>
       ) : null}
       {showDisconnect ? (
-        <DropdownMenuItem disabled={actionBusy} onSelect={onDisconnect}>
+        <DropdownMenuItem disabled={disconnectDisabled} onSelect={onDisconnect}>
           <ServerOff />
           {t('auto.components.settings.RuntimeEnvironmentsPane.disconnect', 'Disconnect')}
         </DropdownMenuItem>
@@ -136,12 +138,14 @@ export function RuntimeServerRowMenuItems({
           ? t('auto.components.settings.serverList.hideDetails', 'Hide details')
           : t('auto.components.settings.serverList.details', 'Details')}
       </DropdownMenuItem>
-      <DropdownMenuSeparator />
+      {managedItems || onRemove ? <DropdownMenuSeparator /> : null}
       {managedItems}
-      <DropdownMenuItem variant="destructive" disabled={isBusy} onSelect={onRemove}>
-        <Trash2 />
-        {t('auto.components.settings.serverList.remove', 'Remove…')}
-      </DropdownMenuItem>
+      {onRemove ? (
+        <DropdownMenuItem variant="destructive" disabled={isBusy} onSelect={onRemove}>
+          <Trash2 />
+          {t('auto.components.settings.serverList.remove', 'Remove…')}
+        </DropdownMenuItem>
+      ) : null}
     </>
   )
 }

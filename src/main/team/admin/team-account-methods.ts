@@ -1,8 +1,8 @@
 // Orca Team: a signed-in person's own account over RPC. Every role may call these; they only ever
 // act on the caller.
-import { defineMethod, defineStreamingMethod } from '../../runtime/rpc/core'
 import { bindStructuredAgentSessionStream } from '../../runtime/rpc/methods/structured-sessions/subscriptions/structured-agent-session-status-stream'
 import { TeamChangePasswordParams } from '../../../shared/rpc-contract/team/team-account-params'
+import { defineTeamMethod, defineTeamStreamingMethod } from './team-method-callers'
 import {
   callerTeamDeviceId,
   requireTeamRuntime,
@@ -11,7 +11,7 @@ import {
 } from './team-runtime'
 
 export const TEAM_ACCOUNT_METHODS = [
-  defineMethod({
+  defineTeamMethod({
     name: 'team.account.changePassword',
     permission: 'workspace',
     share: 'not-shared',
@@ -23,7 +23,7 @@ export const TEAM_ACCOUNT_METHODS = [
       return { changed: true }
     }
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.account.signOut',
     permission: 'workspace',
     share: 'not-shared',
@@ -40,7 +40,7 @@ export const TEAM_ACCOUNT_METHODS = [
     }
   }),
   // What changed in the caller's own access, first what they missed and then as it happens.
-  defineStreamingMethod({
+  defineTeamStreamingMethod({
     name: 'team.account.watchAccess',
     permission: 'workspace',
     share: 'not-shared',

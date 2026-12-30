@@ -28,8 +28,13 @@ export const canPress = (element: Element): boolean =>
 
 const shell = (): Element | null => document.querySelector('.settings-view-shell')
 const page = (): Element | null => document.querySelector('[data-settings-active-section]')
-const pageName = (): string =>
-  document.querySelector('[data-settings-sidebar] [data-current="true"]')?.textContent ?? ''
+/** The button for Project Settings is only an icon with a label. */
+const titleOf = (button: Element): string =>
+  button.textContent || button.getAttribute('aria-label') || ''
+const pageName = (): string => {
+  const current = document.querySelector('[data-settings-sidebar] [data-current="true"]')
+  return current ? titleOf(current) : ''
+}
 
 /** What a person can reach on the page, and in the menu, list or dialog it opened. */
 export const controls = (): HTMLElement[] =>
@@ -82,15 +87,14 @@ async function press(element: HTMLElement): Promise<void> {
 
 const pages = (): HTMLElement[] =>
   [...document.querySelectorAll<HTMLElement>('[data-settings-sidebar] button')].filter(
-    ({ textContent }) =>
-      !/^(Back to app|Skip to settings content)$|checklist/.test(textContent ?? '')
+    (button) => !/^(Back to app|Skip to settings content)$|checklist/.test(titleOf(button))
   )
 
 /** The pages in the sidebar, as this person sees them. */
-export const pageNames = (): string[] => pages().map(({ textContent }) => textContent ?? '')
+export const pageNames = (): string[] => pages().map(titleOf)
 
 export async function openPage(name: string): Promise<void> {
-  const button = pages().find(({ textContent }) => textContent === name)
+  const button = pages().find((page) => titleOf(page) === name)
   if (!button) {
     throw new Error(`The sidebar has no page "${name}".`)
   }

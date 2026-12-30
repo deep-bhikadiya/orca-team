@@ -80,14 +80,18 @@ const context = {
   caller: { kind: 'paired-device', deviceId: 'laptop' },
   clientKind: 'mobile',
   runtime: {
-    openAgentSessionRecordStore: async () => store,
-    getTerminalHandleForPaneKey: () => undefined,
-    // A worker of Sam's chat, in a terminal.
-    getExistingOrchestrationDb: () => ({
-      getWorkerDispatch: () => worker,
-      getDispatchContextById: () => null,
-      getRemoteDispatchAttachment: () => worker
-    })
+    parts: {
+      host: { openAgentSessionRecordStore: async () => store },
+      records: { getTerminalHandleForPaneKey: () => undefined },
+      // A worker of Sam's chat, in a terminal.
+      orchestration: {
+        getExistingOrchestrationDb: () => ({
+          workerDispatches: { getWorkerDispatch: () => worker },
+          dispatches: { getDispatchContextById: () => null },
+          remoteAttachments: { getRemoteDispatchAttachment: () => worker }
+        })
+      }
+    }
   }
 }
 

@@ -14,7 +14,6 @@ const FOLDERS = ['src/main', 'src/shared', 'src/packages/process-host/src']
 const DECIDED = {
   // It asks the team code for the account: inFolderAccount, launchAsPerson or spawnInShell.
   'under an account': {
-    'src/main/automations/dispatch/precheck-runner.ts': "a project's precheck",
     'src/main/daemon/pty-subprocess/native-pty-spawn.ts': 'terminals',
     'src/main/git/command-runner/git-stream-child-spawn.ts': 'Git',
     'src/main/git/command-runner/host-routing/wsl-aware-spawn.ts': 'text search and file lists',
@@ -35,13 +34,11 @@ const DECIDED = {
       'asks about processes',
     'src/main/ai-vault/scan-service/session-scanner-service-spawn.ts': "Orca's history reader",
     'src/main/bots/bot-tools-sign-in.ts': "opens the sign-in page of a bot's tool",
-    'src/main/browser/agent-browser/helper-process/agent-browser-bridge-execution.ts':
-      "Orca's browser",
-    'src/main/browser/agent-browser/helper-process/agent-browser-bridge-raw-process.ts':
+    'src/main/browser/agent-browser/helper-process/agent-browser-helper-process.ts':
       "Orca's browser",
     'src/main/codex-accounts/service.ts': "the team's shared Codex sign-in",
     'src/main/computer/desktop-script/desktop-script-provider-bridge.ts': "Orca's screen helper",
-    'src/main/computer/sidecar-transport/computer-sidecar-process.ts': "Orca's screen helper",
+    'src/main/computer/sidecar-transport/computer-sidecar-launch.ts': "Orca's screen helper",
     'src/main/daemon/endpoint/identity/daemon-process-identity-query.ts': 'asks about processes',
     'src/main/daemon/endpoint/identity/daemon-process-inspection.ts': 'asks about processes',
     'src/main/daemon/launch/daemon-launched-child-spawn.ts': "Orca's terminal service",
@@ -50,6 +47,7 @@ const DECIDED = {
     'src/main/ipc/filesystem/watcher-process/child-lifecycle/parcel-watcher-child-launch.ts':
       "Orca's file watcher",
     'src/main/ipc/preflight/preflight-command-exec.ts': 'asks which tools are installed',
+    'src/main/orcad/launcher.cjs': 'the server itself, on the runtime it came with',
     'src/main/plugins/workers/parent-process/plugin-host-process.ts':
       "the server's plugins, which only the owner and admins install",
     'src/main/ports/port-scan-command-execution.ts': 'asks which ports are open',
@@ -60,6 +58,8 @@ const DECIDED = {
     'src/main/speech/stt-worker-utility-process.ts': "Orca's dictation",
     'src/main/startup/linux-display/ensure-virtual-display.ts': "the browser's screen",
     'src/main/utility-worker-host/utility-worker-host-process.ts': "Orca's own workers",
+    'src/main/worker-thread-child-process/child-process-helper-transport.ts':
+      "Orca's starter, which starts everything through @orca/process-host",
     'src/packages/process-host/src/process-tree-termination.ts': 'asks about processes',
     'src/shared/process-observation/tables/process-table-ps-capture.ts': 'asks about processes',
     'src/shared/terminal/pty/native-process/pty-slave-line-discipline-echo.ts':

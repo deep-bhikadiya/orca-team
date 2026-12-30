@@ -84,7 +84,7 @@ it('names every writer when "Send all" goes to two agents, and in what the secon
     messageIds: cards.map(({ messageId }) => messageId)
   }
   const before = current.dispatch.mock.calls.length
-  await current.host.queuedMessagesSendAll(QUEUED_RIG_CALLER, {
+  await current.host.queued.queuedMessagesSendAll(QUEUED_RIG_CALLER, {
     envelope: {
       ...current.envelope({ batch }, 'agentSession.queuedMessagesSendAll', hostTestOperationId()),
       expectedRuntimeFence: current.store.getConversation(CHAT)?.currentFence ?? null
@@ -97,11 +97,11 @@ it('names every writer when "Send all" goes to two agents, and in what the secon
   const body = current.dispatch.mock.calls[before + 1]?.[0].body
   const told = body ? messageWords(body) : ''
   expect(told).toMatch(/^\[Orca: this message has parts by different writers/)
-  expect(told).toMatch(/written by "ana" \(admin\)\.\]\n\nQueued #1[^\n]*\n\nCodex one/)
-  expect(told).toMatch(/written by "ben" \(member\)\.\]\n\nQueued #2[^\n]*\n\nCodex two/)
+  expect(told).toMatch(/written by "ana" \(admin\)\.\]\n\nQueued 1[^\n]*\n\nCodex one/)
+  expect(told).toMatch(/written by "ben" \(member\)\.\]\n\nQueued 2[^\n]*\n\nCodex two/)
   // The conversation so far goes along, and others wrote in it.
   expect(told).toMatch(/\[user\] \[Written by an agent or a program[^\]]*\] work on this/)
   expect(told).toMatch(
-    /\[user\] \[Messages sent as one[^\]]*\] Queued #1 \(from ana\)\n\nClaude one/
+    /\[user\] \[Messages sent as one[^\]]*\] Queued 1 \(from ana\)\n\nClaude one/
   )
 })

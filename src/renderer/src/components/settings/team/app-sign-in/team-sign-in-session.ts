@@ -7,7 +7,7 @@ import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-ta
 import {
   flushRemovalPendingEdits,
   lastViewUnsavedFiles
-} from '@/components/editor/save/flush/removal-unsaved-editor-files'
+} from '@/lib/editor/unsaved-files/removal-unsaved-editor-files'
 import { forgetCachedRuntimeHostDetails } from '@/components/settings/runtime-environments/catalog/use-runtime-environment-catalog'
 import { useAppStore } from '@/store/index'
 import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'

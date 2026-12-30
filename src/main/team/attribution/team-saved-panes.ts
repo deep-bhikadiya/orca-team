@@ -66,9 +66,13 @@ export function savedForCaller<T extends SavedAgent>(
   return mayTakeSettings(paneKey) ? saved : onlyConversation(saved, worktreeId)
 }
 
+/** Whether an agent that starts in its own pane again may take the settings that pane last ran with. */
+export const mayKeepPaneSettings = ({ paneKey, worktreeId }: SavedIn): boolean =>
+  mayTakeSettings(paneKey, { worktreeId })
+
 /** The same for one that goes on in its own pane. */
-export function savedForPane<T extends SavedAgent>(saved: T, { paneKey, worktreeId }: SavedIn): T {
-  return mayTakeSettings(paneKey, { worktreeId }) ? saved : onlyConversation(saved, worktreeId)
+export function savedForPane<T extends SavedAgent>(saved: T, pane: SavedIn): T {
+  return mayKeepPaneSettings(pane) ? saved : onlyConversation(saved, pane.worktreeId)
 }
 
 function onlyConversation<T extends SavedAgent>(saved: T, worktreeId: string): T {

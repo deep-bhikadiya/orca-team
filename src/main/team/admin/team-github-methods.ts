@@ -1,17 +1,17 @@
 // Orca Team: each person's own GitHub account over Orca's RPC. Everyone manages only their own.
-import { defineMethod } from '../../runtime/rpc/core'
 import { TeamGithubConnectParams } from '../../../shared/rpc-contract/team/team-admin-params'
+import { defineTeamMethod } from './team-method-callers'
 import { withActor } from './team-runtime'
 
 export const TEAM_GITHUB_METHODS = [
-  defineMethod({
+  defineTeamMethod({
     name: 'team.github.status',
     permission: 'workspace',
     share: 'not-shared',
     params: null,
     handler: async (_params, ctx) => withActor(ctx, (team, actor) => team.github.status(actor))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.github.connect',
     permission: 'workspace',
     share: 'not-shared',
@@ -19,7 +19,7 @@ export const TEAM_GITHUB_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.github.connect(actor, params.token))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.github.disconnect',
     permission: 'workspace',
     share: 'not-shared',
