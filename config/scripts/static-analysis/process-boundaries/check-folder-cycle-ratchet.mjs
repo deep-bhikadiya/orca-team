@@ -1,9 +1,7 @@
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-import {
-  readChangedSources,
-  resolveComparisonBase
-} from '../../git/pr-diff-base/changed-sources.mjs'
+// orca-team: not resolveComparisonBase, because in a sync our hooks follow the folders upstream renames.
+import { readChangedSources, resolveMainBase } from '../../git/pr-diff-base/changed-sources.mjs'
 import { sourceImportPath } from '../../workspace/source-imports/source-import-path.mjs'
 import {
   isProductTypeScriptPath,
@@ -97,7 +95,7 @@ function collectFolderImports(root) {
     record(file, text, false)
   }
   // Read the diff after the scan so it includes edits made while reading the files.
-  const changes = readChangedSources(root, resolveComparisonBase(root), isCheckedSource)
+  const changes = readChangedSources(root, resolveMainBase(root), isCheckedSource)
   const changed = new Set(changes.map(({ file }) => file))
   for (const { file, baseImports, edge, line } of current) {
     if (!changed.has(file)) {
