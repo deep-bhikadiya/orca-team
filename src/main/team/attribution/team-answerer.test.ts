@@ -1,38 +1,65 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import { ownApprovalRecord } from '../../../shared/agent-session/requests/prompts/agent-session-approval-record'
-import { ORCHESTRATION_PERSON_APPROVAL_CALLER_PREFIX } from '../../../shared/orchestration/approvals/worker-approval-payload'
-import { sayNativeChatApprovalEnglish } from '../../../shared/native-chat/input/native-chat-interactive-prompt'
+import type { AgentJournalRenderItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import { ownApprovalRecord } from '#shared/agent-session/requests/prompts/agent-session-approval-record'
+import { ORCHESTRATION_PERSON_APPROVAL_CALLER_PREFIX } from '#shared/orchestration/approvals/worker-approval-payload'
+import { sayNativeChatApprovalEnglish } from '#shared/native-chat/input/native-chat-interactive-prompt'
 import { projectReceiptDeviceItem } from '../../runtime/rpc/methods/structured-sessions/subscriptions/structured-agent-session-receipt-devices'
 import type { TeamDeviceLink, TeamRole, TeamUser } from '../store/team-store-types'
 import { setTeamDeviceLookup, type TeamDevice } from '../authz/team-device-ids'
 import { setActiveTeamDirectory, TeamDirectory } from '../authz/team-directory'
 
-const user = (id: string, role: TeamRole) =>
-  ({ id, role, status: 'active', email: `${id}@example.com`, displayName: id }) as TeamUser
-const link = (deviceId: string, userId: string, revokedAt: number | null = null) =>
-  ({ deviceId, userId, revokedAt }) as TeamDeviceLink
+type ReceiptReader = Parameters<typeof projectReceiptDeviceItem>[1]
+
+const user = (id: string, role: TeamRole): TeamUser => ({
+  id,
+  email: `${id}@example.com`,
+  displayName: id,
+  gitName: null,
+  gitEmail: null,
+  role,
+  status: 'active',
+  hasPassword: true,
+  createdAt: 1,
+  updatedAt: 1,
+  lastSignInAt: null
+})
+const link = (
+  deviceId: string,
+  userId: string,
+  revokedAt: number | null = null
+): TeamDeviceLink => ({ deviceId, userId, label: null, linkedAt: 1, linkedBy: null, revokedAt })
 
 /** What someone on `reader` reads about a prompt that `resolvedBy` allowed. */
 function record(resolvedBy: string, reader: string, devices: Record<string, string> = {}) {
-  const item = {
+  const item: AgentJournalRenderItem = {
+    itemId: 'ask',
+    revision: 1,
+    sequence: 1,
+    observedAt: 1,
     body: {
       kind: 'approval',
+      title: 'Bash',
       toolName: 'Bash',
+      detail: null,
       options: [{ id: 'yes', label: 'Yes', intent: 'allow_once' }],
       resolution: { state: 'resolved', selectedOptionId: 'yes', resolvedBy, resolvedAt: 1 }
     }
-  } as unknown as AgentJournalRenderItem
+  }
   const host = {
     pairedDeviceName: (id: string) => devices[id] ?? null,
     readMachineName: () => 'the server'
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: who answered is read from these two names only.
+  const runtime = { parts: { host } } as unknown as ReceiptReader['runtime']
   const { body } = projectReceiptDeviceItem(item, {
-    runtime: { parts: { host } },
+    runtime,
     clientKind: 'runtime',
     caller: { kind: 'paired-device', deviceId: reader }
-  } as never)
-  const { sentence, person } = ownApprovalRecord(body as never, sayNativeChatApprovalEnglish)
+  })
+  if (body.kind !== 'approval') {
+    throw new Error('The approval turned into something else.')
+  }
+  const { sentence, person } = ownApprovalRecord(body, sayNativeChatApprovalEnglish)
   return person ? `${person}: ${sentence}` : sentence
 }
 

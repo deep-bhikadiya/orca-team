@@ -1,8 +1,8 @@
 import React from 'react'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import { TeamPreviewsMenuItem } from '../team-previews/TeamPreviewsMenuItem'
-import { TeamProjectGithubMenuItem } from './TeamProjectGithubMenuItem'
-import { TeamProjectPeopleMenuItem } from './TeamProjectPeopleMenuItem'
+import type { Repo } from '#shared/repository/repo-types'
+import { TeamPreviewsMenuItem } from '@/components/team-previews/TeamPreviewsMenuItem'
+import { TeamProjectGithubMenuItem } from '@/components/team-projects/TeamProjectGithubMenuItem'
+import { TeamProjectPeopleMenuItem } from '@/components/team-projects/TeamProjectPeopleMenuItem'
 
 /** What a team server offers for a project, in the menu of the project and of its workspaces. */
 export function TeamProjectMenuItems(props: {

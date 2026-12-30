@@ -33,7 +33,7 @@ import {
   WorktreeProjectGroupSubMenu
 } from './WorktreeContextMenuSubMenus'
 import { shouldRevealWorktreeDeveloperMenu } from './worktree-context-menu-policy'
-import { TeamProjectMenuItems } from '@/components/team-projects/TeamProjectMenuItems'
+import { TeamProjectMenuItems } from '../../worktree-list/rows/TeamProjectMenuItems'
 import { WorktreeHandToBotMenuItem } from '@/components/bots/hand-to-bot/WorktreeHandToBotMenuItem'
 import {
   shouldShowWorktreeContextMenuDeleteShortcut,

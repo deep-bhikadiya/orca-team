@@ -74,7 +74,10 @@ it("an agent that the server restarts by itself runs on as its pane's person", a
     Object.assign(runtime.parts.screens, {
       captureAgentRestartHistorySeed: async () => ({ busy: false })
     })
-    const restarted = await runtime.parts.restarts.restartAgentPaneInPlace(PTY_ID, pane.session)
+    const restarted = await runtime.parts.restarts.restartAgentPaneInPlace(PTY_ID, {
+      agent: 'claude',
+      providerSession: pane.session
+    })
     expect(people, JSON.stringify(restarted)).toEqual(['mia'])
   } finally {
     db.close()

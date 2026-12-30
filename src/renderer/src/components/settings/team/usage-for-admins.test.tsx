@@ -19,6 +19,7 @@ async function openUsage(app: App, role: TeamRole): Promise<ServerCall[]> {
 
 afterEach(quitApp)
 
+// Opens all of Settings, which a busy machine takes long to load.
 it.each(['desktop', 'browser'] as const)(
   'tells a member in the %s why there is no usage, and asks the server for none',
   async (app) => {
@@ -31,6 +32,7 @@ it.each(['desktop', 'browser'] as const)(
   120_000
 )
 
+// Opens all of Settings, which a busy machine takes long to load.
 it('shows an admin the usage', async () => {
   const asked = await openUsage('desktop', 'admin')
   expect(screen.queryByText(NOTE)).toBeNull()
@@ -39,6 +41,7 @@ it('shows an admin the usage', async () => {
   expect(asked.length).toBeGreaterThan(0)
 }, 120_000)
 
+// Opens all of Settings, which a busy machine takes long to load.
 it("leaves a member in a browser the credits of the server's Grok sign-in", async () => {
   await openUsage('browser', 'member')
   expect(screen.queryByTestId('grok-usage-pane')).toBeNull()

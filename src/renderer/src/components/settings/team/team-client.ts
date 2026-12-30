@@ -1,6 +1,6 @@
 // Orca Team: the team server's people, invites and project grants, over its RPC.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { isThreadHomeRequestOrGroup } from '../../../../../shared/folder-workspaces/thread-home'
+import { isThreadHomeRequestOrGroup } from '#shared/folder-workspaces/thread-home'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
 import {
