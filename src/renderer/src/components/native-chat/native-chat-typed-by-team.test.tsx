@@ -12,6 +12,15 @@ import { deriveNativeChatRowContent } from '../../../../shared/native-chat/trans
 import { NativeChatUserMessageRow } from './messages/rows/NativeChatUserMessageRow'
 import { NativeChatQueuedMessageCard } from './queue/NativeChatQueuedMessageCard'
 
+/** The text without what is only there to look at, such as the face beside a name. */
+function readOut(element: HTMLElement): string | null {
+  const copy = element.cloneNode(true)
+  if (copy instanceof HTMLElement) {
+    copy.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove())
+  }
+  return copy.textContent
+}
+
 const typedByBen = (text: string): AgentJournalMessageItem => ({
   kind: 'message',
   role: 'user',
@@ -106,9 +115,10 @@ it.each([
   const sent = screen.getByRole('region', { name: 'sent' })
   expect(sent.textContent).toContain('ship it')
   // The whole tag: a computer's name would stand behind the person's.
-  expect(within(sent).getByTitle('Written by Ben').textContent).toBe('Ben')
+  expect(readOut(within(sent).getByTitle('Written by Ben'))).toBe('Ben')
+  expect(sent.querySelector('[data-team-face]')?.textContent).toBe('B')
 
   const waiting = screen.getByRole('list', { name: 'waiting' })
   expect(waiting.textContent).toContain('then tell Mia')
-  expect(within(waiting).getByTitle('Written by Ben').textContent).toBe('FromBen')
+  expect(readOut(within(waiting).getByTitle('Written by Ben'))).toBe('FromBen')
 })

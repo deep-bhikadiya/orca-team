@@ -17,6 +17,7 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 import type { TeamUser } from '../../../../shared/team/team-records'
 import { teamRoleLabel } from '../../../../shared/team/words/team-role-labels'
 import { readTeamProjectPeople, setTeamProjectAccess } from '../settings/team/team-client'
+import { TeamFace } from '../team-people/TeamFace'
 import { useAccessSwitches } from '../settings/team/use-access-switches'
 
 const SEARCH_FROM = 8
@@ -100,6 +101,12 @@ export function TeamProjectPeopleDialog({
             <ul className="scrollbar-sleek max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
               {shown.map((person) => (
                 <li key={person.id} className="flex min-h-12 items-center gap-3 px-3 py-2">
+                  <TeamFace
+                    target={target}
+                    userId={person.id}
+                    name={person.displayName}
+                    className="size-7"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-sm font-medium">{person.displayName}</span>

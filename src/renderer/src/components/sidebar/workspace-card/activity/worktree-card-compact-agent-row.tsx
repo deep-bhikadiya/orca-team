@@ -293,7 +293,12 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           +{childAgentCount}
         </span>
       )}
-      <TeamSessionOwnerName tabId={agent.tab.id} className="text-3xs" />
+      <TeamSessionOwnerName
+        tabId={agent.tab.id}
+        paneKey={agent.paneKey}
+        worktreeId={agent.tab.worktreeId}
+        className="text-3xs"
+      />
       {cacheTimer && <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />}
     </>
   )

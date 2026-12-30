@@ -22,6 +22,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamSessionAccessLevel, TeamUser } from '../../../../shared/team/team-records'
 import { readTeamSharing, setTeamSessionAccess } from '../settings/team/team-client'
+import { TeamFace } from '../team-people/TeamFace'
 import type { TeamSession } from './team-terminals'
 
 type Level = TeamSessionAccessLevel | 'none'
@@ -131,6 +132,12 @@ export function TeamShareDialog({
               const reaches = sharing.inProject.has(member.id)
               return (
                 <li key={member.id} className="flex items-center gap-3 px-3 py-2">
+                  <TeamFace
+                    target={target}
+                    userId={member.id}
+                    name={member.displayName}
+                    className="size-7"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{member.displayName}</span>
                     <span className="block truncate text-xs text-muted-foreground">

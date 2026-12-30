@@ -16,6 +16,7 @@ import {
 } from './team-store-accounts'
 import * as grants from './team-store-grants'
 import * as terminals from './team-store-terminals'
+import * as pictures from './team-store-pictures'
 import * as previews from './team-store-previews'
 import * as projectGithub from './team-store-project-github'
 import { TEAM_STORE_MIGRATIONS } from './team-store-schema'
@@ -222,6 +223,15 @@ export class TeamStore {
   }
   listChatWriters() {
     return listChatWriters(this.db)
+  }
+  setUserPicture(userId: string, picture: pictures.TeamPictureImage) {
+    pictures.setUserPicture(this.db, userId, picture, this.clock())
+  }
+  removeUserPicture(userId: string) {
+    pictures.removeUserPicture(this.db, userId)
+  }
+  listUserPictures(userIds: readonly string[]) {
+    return pictures.listUserPictures(this.db, userIds)
   }
   linkProjectRepository(link: Omit<projectGithub.LinkedRepository, 'addedAt'>) {
     projectGithub.linkProjectRepository(this.db, link, this.clock())

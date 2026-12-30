@@ -3900,7 +3900,10 @@
         "logOut": "log out",
         "github": "github",
         "token": "token",
-        "devices": "devices"
+        "devices": "devices",
+        "picture": "picture",
+        "photo": "photo",
+        "avatar": "avatar"
       },
       "logOut": {
         "action": "Log out",
@@ -3963,7 +3966,14 @@
         "codeHelp": "The code works once, for 10 minutes."
       },
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "For a team server, paste the code from its sign-in page."
+      "addServer": "For a team server, paste the code from its sign-in page.",
+      "picture": {
+        "title": "Profile picture",
+        "hint": "People you share a project with see it beside your name.",
+        "remove": "Remove",
+        "change": "Change picture",
+        "upload": "Upload picture"
+      }
     },
     "edgeAccess": {
       "menu": "Cloudflare Access token…",
@@ -37572,6 +37582,12 @@
       "tabBlocked": "Your browser blocked the new tab. Allow pop-ups for Orca, or copy the link.",
       "cantOpenPort": "Couldn't open port {{port}}",
       "cantOpenPortWhy": "This server can't show previews yet, and only team admins can forward its ports."
+    },
+    "workspace": {
+      "madeByYou": "Made by you",
+      "madeBy": "Made by {{name}}",
+      "alsoHere": "Also here: {{people}}",
+      "sessionsOf": "Terminals and chats of: {{people}}"
     }
   },
   "agentHooks": {

@@ -1,12 +1,13 @@
 // A project on a team server: previews of its apps, who can open it, and its GitHub repositories.
 import type { ReactNode } from 'react'
-import { ListRow } from '../components/list/ListRow'
+import { LIST_FACE_INSET, ListRow } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-frame'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { TeamAccessRow } from './TeamAccessRow'
+import { TeamFace } from './TeamFace'
 import { teamRepositoryLink, teamRepositoryUnlink } from './team-operations'
 import { TeamPreviewsSection } from './TeamPreviewsSection'
 import { teamReadRows } from './team-read-rows'
@@ -16,6 +17,7 @@ import {
   teamGrantsQuery,
   teamMembersQuery,
   teamRepositoriesQuery,
+  useTeamPictures,
   useTeamQuery
 } from './use-team'
 
@@ -36,6 +38,7 @@ function ProjectPeople({ page, projectId }: { page: TeamPage; projectId: string 
   const t = useMobileTranslation()
   const members = useTeamQuery(teamMembersQuery, page.server, NO_HOST_LIST_INPUT)
   const grants = useTeamQuery(teamGrantsQuery, page.server, NO_HOST_LIST_INPUT)
+  const pictures = useTeamPictures(page, members.data?.map(({ id }) => id) ?? [])
   const read = {
     data: grants.data ? members.data : undefined,
     error: members.error ?? grants.error,
@@ -47,6 +50,7 @@ function ProjectPeople({ page, projectId }: { page: TeamPage; projectId: string 
   return (
     <SettingsSection
       title={t('settings.team.people', 'People')}
+      separatorInset={LIST_FACE_INSET}
       footer={t(
         'team.projectPeople.description',
         'Members see this project only when they are turned on here.'
@@ -58,6 +62,13 @@ function ProjectPeople({ page, projectId }: { page: TeamPage; projectId: string 
             <TeamAccessRow
               key={person.id}
               page={page}
+              leading={
+                <TeamFace
+                  userId={person.id}
+                  name={person.displayName}
+                  picture={pictures.get(person.id)}
+                />
+              }
               title={person.displayName}
               subtitle={person.email}
               userId={person.id}
@@ -71,6 +82,13 @@ function ProjectPeople({ page, projectId }: { page: TeamPage; projectId: string 
           ) : (
             <ListRow
               key={person.id}
+              leading={
+                <TeamFace
+                  userId={person.id}
+                  name={person.displayName}
+                  picture={pictures.get(person.id)}
+                />
+              }
               title={person.displayName}
               subtitle={t('team.projectPeople.always', '{{role}} · always has access', {
                 role: teamRoleLabel(person.role, t)
@@ -86,6 +104,10 @@ function ProjectPeople({ page, projectId }: { page: TeamPage; projectId: string 
 function ProjectRepositories({ page, projectId }: { page: TeamPage; projectId: string }) {
   const t = useMobileTranslation()
   const repositories = useTeamQuery(teamRepositoriesQuery, page.server, { projectId })
+  const pictures = useTeamPictures(
+    page,
+    repositories.data?.linked.map(({ addedById }) => addedById) ?? []
+  )
   const needsAdmin = repositories.data?.found.some((repository) => !repository.canLink) === true
   const link = (fullName: string) =>
     void page.change((client) =>
@@ -128,10 +150,20 @@ function ProjectRepositories({ page, projectId }: { page: TeamPage; projectId: s
               </SettingsEmptyRow>
             ]
           : [
-              ...linked.flatMap(({ repoId, fullName, canPush, addedBy }) => [
+              ...linked.flatMap(({ repoId, fullName, canPush, addedBy, addedById }) => [
                 <ListRow
                   key={fullName}
                   title={fullName}
+                  subtitleIcon={
+                    addedBy && addedById ? (
+                      <TeamFace
+                        userId={addedById}
+                        name={addedBy}
+                        picture={pictures.get(addedById)}
+                        size={16}
+                      />
+                    ) : undefined
+                  }
                   subtitle={[
                     addedBy
                       ? t('team.projectGithub.linkedBy', 'Linked by {{person}}', {

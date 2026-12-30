@@ -86,7 +86,9 @@ describe('who may link what', () => {
     remotes = [remote('origin', 'other/app')]
     await expect(repositories.link(mia, 'app', 'other/app')).rejects.toThrow(/manage projects/)
     expect(await repositories.view(mia, 'app')).toEqual({
-      linked: [{ repoId: 1, fullName: 'example/app', canPush: true, addedBy: 'mia' }],
+      linked: [
+        { repoId: 1, fullName: 'example/app', canPush: true, addedBy: 'mia', addedById: 'mia' }
+      ],
       found: [{ remote: 'origin', fullName: 'other/app', canLink: false }],
       canUnlink: false
     })

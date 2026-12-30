@@ -126,7 +126,8 @@ export class ProjectRepositories {
         repoId,
         fullName,
         canPush,
-        addedBy: this.deps.directory.user(addedBy)?.displayName ?? null
+        addedBy: this.deps.directory.user(addedBy)?.displayName ?? null,
+        addedById: addedBy
       })),
       found: open.map((found) => ({
         remote: found.remote,

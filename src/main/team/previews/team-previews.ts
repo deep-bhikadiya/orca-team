@@ -263,6 +263,7 @@ export class TeamPreviews {
       url: this.requireAddress(id).url,
       startedBy:
         createdBy === actor.id ? null : (this.deps.directory.user(createdBy)?.displayName ?? ''),
+      startedById: createdBy,
       canChange: mayChange(actor, preview),
       isRunning: await this.deps.apps.isRunning(placeOf(preview))
     }

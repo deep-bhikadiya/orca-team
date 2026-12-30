@@ -65,11 +65,17 @@ const DECLARED_PAGE_ROUTES = [
     optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
   },
   // Orca Team: navigate/storage as MCP servers has them, externalLink for previews and GitHub's token page,
-  // the clipboard for invite and preview links.
+  // the clipboard for invite and preview links, the photo library for a profile picture.
   {
     pathname: '/h/[hostId]/team',
     grants: ['navigate', 'storage', 'externalLink', 'haptics'],
-    optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
+    optionalGrants: [
+      DEVICE_STORE_GRANT,
+      'native.clipboard.write',
+      'native.media.pick',
+      'native.media.read',
+      'native.media.release'
+    ]
   },
   // Create Workspace overlay needs navigate to close/open session; shared form/layout supply other grants. Its mic dictates as a chat's.
   {
