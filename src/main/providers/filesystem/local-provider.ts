@@ -25,6 +25,7 @@ import type {
   FileWriteResult
 } from '../../../shared/file-write/file-write-disk-precondition'
 import { writeLocalTextFileWithDiskPrecondition } from '../../filesystem/local-file-io/local-disk-write-precondition'
+import { importedFileMode } from '../../team/accounts/account-launch'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 
 export type LocalFilesystemProviderOptions = {
@@ -91,7 +92,8 @@ export function createLocalFilesystemProvider(
       return
     }
     // An exclusive-open failure leaves the existing file alone; only a partial this call created is removed.
-    const mode = createMode === undefined ? undefined : (createMode | 0o200) & 0o777
+    const asked = importedFileMode(createMode)
+    const mode = asked === undefined ? undefined : (asked | 0o200) & 0o777
     const handle = await open(authorizedPath, 'wx', mode)
     try {
       await handle.writeFile(content)

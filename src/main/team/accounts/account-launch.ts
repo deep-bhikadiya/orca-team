@@ -45,6 +45,16 @@ export async function makeProjectTemp(prefix: string): Promise<string> {
 export const newProjectFolderMode = (): number | undefined =>
   areTeamAccountsEnabled() ? 0o755 : undefined
 
+/** The mode to make a file with that someone imports. It becomes the server's own, so one that is private on their
+ *  computer would be closed to everyone here. The project's folder decides who can open it, and anywhere else the
+ *  server's umask keeps it private. */
+export function importedFileMode(ownMode: number | undefined): number | undefined {
+  if (ownMode === undefined || !areTeamAccountsEnabled()) {
+    return ownMode
+  }
+  return ownMode & 0o100 ? 0o777 : 0o666
+}
+
 /** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
  *  name, so only whoever is told a file's name can open it. */
 export const GIVEN_FILES = {
