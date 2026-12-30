@@ -3679,7 +3679,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "Ekip sunucusu için oturum açma sayfasındaki kodu yapıştırın.",
       "repair": {
         "steps": "{{name}} artık bu bilgisayarı kabul etmiyor. Oturum açma sayfasını açın, oturum açıp kodu kopyalayın, ardından buraya yapıştırın. Oturum açamıyorsanız bir ekip yöneticisine sorun.",
         "openPage": "Oturum açma sayfasını aç",

@@ -238,6 +238,10 @@ for (const arm of ['control', 'treatment'] as const) {
 
     test('fresh profile starts its first task without a project @golden', async ({ orcaPage }) => {
       await waitForSessionReady(orcaPage)
+      // Orca Team: a fresh app asks for the team server first.
+      await orcaPage.getByRole('button', { name: 'Use Orca without a team server' }).click({
+        timeout: 30_000
+      })
       const modal = orcaPage.locator('[data-onboarding-modal]')
       const title = modal.getByRole('heading', { name: 'How do you want to work with agents?' })
       await expect(title).toBeVisible({ timeout: 30_000 })

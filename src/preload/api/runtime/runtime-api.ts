@@ -29,6 +29,10 @@ import type {
   BrowserClientHostViewerChangedEvent
 } from '../../../shared/browser/client-hosting/browser-client-host-placement'
 import type { RemoteRuntimeSharedConnectionDiagnostics } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
+import type {
+  TeamAppSignInRequest,
+  TeamAppSignInResult
+} from '#shared/team/app-sign-in/team-app-sign-in'
 import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
 import type { PairingLinkAccount } from '../../../shared/team/pairing-link-account'
 import type { WslOrcadAccountNotAppliedEvent } from '../../../shared/remote-runtime/wsl-hosts/wsl-orcad-account-notice'
@@ -128,6 +132,8 @@ export type RuntimeApi = {
     }) => Promise<VerifyAndAddRuntimeEnvironmentResult>
     /** Orca Team: whose account a link signs in to; saves nothing. Absent in the browser, which opens no links. */
     linkAccount?: (pairingCode: string) => Promise<PairingLinkAccount>
+    /** Orca Team: signs in to a team server and saves it. Absent in the browser, which signs in on a page. */
+    teamSignIn?: (request: TeamAppSignInRequest) => Promise<TeamAppSignInResult>
     /** Orca Team: Cloudflare Access tokens; absent in the browser, which signs in to Access itself. */
     edgeAccess?: EdgeAccessApi
     /** Replaces a revoked pairing in place; refuses a link for a different server. */
@@ -138,7 +144,10 @@ export type RuntimeApi = {
     /** Names the paired server hosting the agent of a teammate view this window opens. */
     bindTeammateView: (args: { view: string; environmentId: string }) => Promise<void>
     resolve: (args: { selector: string }) => Promise<PublicKnownRuntimeEnvironment>
-    remove: (args: { selector: string }) => Promise<RuntimeEnvironmentRemoval>
+    remove: (args: {
+      selector: string
+      evenIfDefault?: boolean
+    }) => Promise<RuntimeEnvironmentRemoval>
     disconnect: (args: {
       selector: string
     }) => Promise<{ disconnected: PublicKnownRuntimeEnvironment }>

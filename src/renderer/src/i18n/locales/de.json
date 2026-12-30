@@ -3679,7 +3679,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}}: {{notice}}",
-      "addServer": "Bei einem Team-Server den Code von der Anmeldeseite einfügen.",
       "repair": {
         "steps": "{{name}} akzeptiert diesen Computer nicht mehr. Öffne die Anmeldeseite, melde dich an, kopiere den Code und füge ihn hier ein. Wenn du dich nicht anmelden kannst, frage einen Team-Admin.",
         "openPage": "Anmeldeseite öffnen",

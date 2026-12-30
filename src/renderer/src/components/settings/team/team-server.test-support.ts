@@ -157,6 +157,7 @@ function desktopApi(call: Call, subscribe: Subscribe): unknown {
     'runtimeEnvironments.getStatus': async () => status(),
     'runtimeEnvironments.getStatusSnapshots': async () => [],
     'runtimeEnvironments.list': async () => [SERVER],
+    'session.listUnsavedServerFiles': async () => [],
     'settings.set': async () => APP_SETTINGS,
     'pty.management.restart': async () => ({ success: true })
   }

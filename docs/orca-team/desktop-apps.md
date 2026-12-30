@@ -56,11 +56,21 @@ The command line tool is called `orca-ide` on Linux, because `orca` is the GNOME
 
 ## Connecting to your team server
 
-1. Open `https://team.example.com/team/sign-in?for=app` in a browser, with your server's address, and sign in.
-2. Copy the code. It works once, for 10 minutes.
-3. In the app, go to **Settings › Remote hosts › Add server › Paste access link** and paste it.
+The app asks for your team server when you open it for the first time. Enter its address, such as `team.example.com`,
+with your email and password. If an admin sent you an invite link, paste that instead of the address, and choose the
+name, email and password for your new account.
 
-If the server is behind Cloudflare Access, the app asks for a token: [cloudflare-access.md](cloudflare-access.md).
+If you skipped that, or want to sign in to another server, choose **Sign in to a team server…** in the menu on the
+Settings icon.
+
+After you sign in, new projects open on the team server. You can change that under **Settings › Remote hosts**. If the
+server is behind Cloudflare Access, the app asks for a token: [cloudflare-access.md](cloudflare-access.md).
+
+**Log out** is in the same menu and under **Settings › Your account**. It takes the server and what the app kept of it
+off this computer. Your projects, chats and running agents stay on the server.
+
+The app never saves your password, and sends it only to the address you entered. It doesn't send it over plain `http`,
+except to an address in your own network.
 
 ## Updating
 

@@ -11,10 +11,12 @@ import {
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AppShellDeferredServices from '@/app-shell/AppShellDeferredServices'
+import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { useTeamMemberHosts } from '@/runtime/team/team-admins-only'
 import { useTeamProjectPlaces } from '@/runtime/team/team-project-places'
 import { useAppStore } from '@/store'
+import { TeamSignInDialogHost } from '../app-sign-in/TeamSignInDialogHost'
 import type { TeamAccessEnded, TeamAccessNotice } from '../../../../../../shared/team/team-access'
 import {
   closeWindow,
@@ -41,10 +43,11 @@ function openOrca(notices: TeamAccessNotice[]): void {
   })
   useAppStore.setState({ workspaceSessionReady: true })
   render(
-    <>
+    <ConfirmationDialogProvider>
       <Toaster />
       <AppShellDeferredServices />
-    </>
+      <TeamSignInDialogHost />
+    </ConfirmationDialogProvider>
   )
 }
 
@@ -84,11 +87,15 @@ function refuse(teamAccessEnded?: TeamAccessEnded): void {
 
 it('tells a member that a team admin suspended them', async () => {
   openOrca([])
+  await screen.findByText('Connect your GitHub account')
   refuse('suspended')
   await screen.findByText('Your account on Team server is suspended')
+  // That notice is for someone who is signed in. It comes back once they are.
+  await waitFor(() => expect(screen.queryByText('Connect your GitHub account')).toBeNull())
+  expect(localStorage.getItem('orca.team.githubNoticeSeen.user-mia')).toBeNull()
 })
 
-it('leads a signed-out member back in through the sign-in page of that server', async () => {
+it('leads a signed-out member back in, with their password or with a code from the sign-in page', async () => {
   openOrca([])
   const opened: string[] = []
   const shell = { openUrl: async (url: string) => opened.push(url) }
@@ -101,6 +108,9 @@ it('leads a signed-out member back in through the sign-in page of that server', 
   // A server that no longer knows the device gives no reason.
   refuse()
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }))
+  await screen.findByRole('dialog', { name: 'Sign in to Team server again' }, { timeout: 10_000 })
+  expect(screen.getByLabelText('Password')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Use a code instead' }))
   await screen.findByRole('dialog', { name: 'Re-pair Team server' })
   expect(screen.queryByText(/Share this computer|orca pair/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Open sign-in page' }))

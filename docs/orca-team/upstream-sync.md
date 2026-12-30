@@ -93,6 +93,7 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
   | Whose workspace is whose in the side bar, and who may see a person's picture          | `src/renderer/src/components/team-sessions`, `src/main/team/admin/team-pictures.test.ts`                       |
   | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
+  | Signing in and logging out inside the desktop app, and its first start                | `src/main/team/app-sign-in`, `src/renderer/src/components/settings/team/app-sign-in`                           |
   | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |
   | The usual checks leave out upstream's own lines in a sync, and nothing else           | `config/scripts/orca-team/sync-comparison-base.test.mjs`                                                       |
   | The app and the server never update to the original Orca, and builds contain the team | `src/main/updater/fork-update-lock.test.ts`, `src/main/orcad/updates`, `config/scripts/orca-team`              |

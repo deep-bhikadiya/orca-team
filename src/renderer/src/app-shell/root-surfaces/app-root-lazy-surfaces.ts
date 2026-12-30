@@ -104,7 +104,10 @@ export const FloatingTerminalPanel = lazy(
 // Load the pet asset/overlay only when enabled.
 export const PetSurface = lazy(() => import('../../components/pet/PetSurface'))
 // Avoid fetching onboarding assets for users past first launch.
-export const OnboardingFlow = lazy(() => import('../../components/onboarding/OnboardingFlow'))
+// Orca Team: it asks for the team server first, then shows the guide.
+export const OnboardingFlow = lazy(
+  () => import('../../components/settings/team/app-sign-in/TeamFirstStart')
+)
 // Headless toast driver over async-loaded restart offers.
 export const NativeChatResumeToasts = lazy(() =>
   import('../../components/native-chat-recovery/toast/NativeChatResumeToastHost').then(

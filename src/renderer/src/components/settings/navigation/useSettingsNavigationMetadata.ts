@@ -45,6 +45,7 @@ import {
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
+import { canSignInFromApp } from '@/components/settings/team/app-sign-in/team-sign-in-request'
 import { canManageTeam } from '@/components/settings/team/team-client'
 import { useTeamHosts } from '@/components/settings/team/use-team-host'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
@@ -192,7 +193,7 @@ export function useSettingsNavigationMetadata(
     isWebClient ? undefined : pickedHost
   )
   const teamHosts = useTeamHosts(enabled)
-  const teamAccountAvailable = teamHosts.length > 0
+  const teamAccountAvailable = teamHosts.length > 0 || canSignInFromApp()
   const teamAvailable = teamHosts.some((host) => canManageTeam(host.me))
   const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
     isWindows,

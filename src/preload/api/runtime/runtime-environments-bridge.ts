@@ -1,5 +1,9 @@
 import type { RelayedWslHostMachine } from '../../../shared/remote-runtime/relay/relayed-wsl-host-view'
 import { ipcRenderer } from 'electron'
+import type {
+  TeamAppSignInRequest,
+  TeamAppSignInResult
+} from '#shared/team/app-sign-in/team-app-sign-in'
 import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
 import type { PairingLinkAccount } from '../../../shared/team/pairing-link-account'
 import { subscribeToIpc } from '../subscribe-to-ipc'
@@ -89,13 +93,17 @@ export const runtimeEnvironmentsApi = {
     ipcRenderer.invoke('runtimeEnvironments:resolve', args),
   linkAccount: (pairingCode: string): Promise<PairingLinkAccount> =>
     ipcRenderer.invoke('teamPairingLink:account', pairingCode),
+  teamSignIn: (request: TeamAppSignInRequest): Promise<TeamAppSignInResult> =>
+    ipcRenderer.invoke('teamSignIn:signIn', request),
   edgeAccess: {
     read: (endpoint) => ipcRenderer.invoke('teamEdgeAccess:read', endpoint),
     save: (token) => ipcRenderer.invoke('teamEdgeAccess:save', token),
     remove: (endpoint) => ipcRenderer.invoke('teamEdgeAccess:remove', endpoint)
   } satisfies EdgeAccessApi,
-  remove: (args: { selector: string }): Promise<RuntimeEnvironmentRemoval> =>
-    ipcRenderer.invoke('runtimeEnvironments:remove', args),
+  remove: (args: {
+    selector: string
+    evenIfDefault?: boolean
+  }): Promise<RuntimeEnvironmentRemoval> => ipcRenderer.invoke('runtimeEnvironments:remove', args),
   disconnect: (args: {
     selector: string
   }): Promise<{ disconnected: PublicKnownRuntimeEnvironment }> =>

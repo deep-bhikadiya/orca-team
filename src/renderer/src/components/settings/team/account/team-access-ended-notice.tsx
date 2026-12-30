@@ -1,10 +1,10 @@
 // Orca Team: tells someone in the desktop app that a team server no longer lets them in, and why.
 // The browser has a page of its own for this (`web/team`).
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { RuntimeRepairDialog } from '@/components/runtime-access/RuntimeRepairDialog'
 import { translate } from '@/i18n/i18n'
+import { isLeavingTeamServer } from '@/runtime/team/leaving-team-servers'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -12,39 +12,25 @@ import {
   type RuntimeEnvironmentStatus
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { TeamAccessEnded } from '../../../../../../shared/team/team-access'
+import { requestTeamSignIn, type TeamSignInServer } from '../app-sign-in/team-sign-in-request'
 import { teamRefusal } from './team-server-sign-in'
 
-type Server = { id: string; name: string }
-
-/** The dialog that its button opens, for the caller to show. */
-export function useTeamAccessEndedNotice(enabled: boolean): React.JSX.Element | null {
+export function useTeamAccessEndedNotice(enabled: boolean): void {
   const statuses = useRuntimeStatusByEnvironmentId()
   const environments = useAppStoreKey('runtimeEnvironments')
   const shown = useRef(new Map<string, TeamAccessEnded>())
-  const [signingInTo, setSigningInTo] = useState<Server | null>(null)
   useEffect(() => {
     if (!enabled || isWebClientLocation()) {
       return
     }
-    syncNotices(shown.current, environments, statuses, setSigningInTo)
+    syncNotices(shown.current, environments, statuses)
   }, [enabled, environments, statuses])
-  return (
-    signingInTo && (
-      <RuntimeRepairDialog
-        open
-        onOpenChange={(open) => !open && setSigningInTo(null)}
-        environmentId={signingInTo.id}
-        name={signingInTo.name}
-      />
-    )
-  )
 }
 
 function syncNotices(
   shown: Map<string, TeamAccessEnded>,
-  environments: readonly Server[],
-  statuses: ReadonlyMap<string, RuntimeEnvironmentStatus>,
-  onSignIn: (server: Server) => void
+  environments: readonly TeamSignInServer[],
+  statuses: ReadonlyMap<string, RuntimeEnvironmentStatus>
 ): void {
   const ended = new Map(
     environments.flatMap(({ id, name }) => {
@@ -61,7 +47,7 @@ function syncNotices(
   for (const [id, { name, reason }] of ended) {
     if (shown.get(id) !== reason) {
       shown.set(id, reason)
-      showEnded({ id, name }, reason, onSignIn)
+      showEnded({ id, name }, reason)
     }
   }
 }
@@ -72,17 +58,16 @@ function endedReason(
   environmentId: string,
   entry: RuntimeEnvironmentStatus | undefined
 ): TeamAccessEnded | null {
+  if (isLeavingTeamServer(environmentId)) {
+    return null
+  }
   if (!isRuntimeHostPairingRefused(entry) || entry?.snapshot?.blockedReason !== 'access-revoked') {
     return null
   }
   return teamRefusal(environmentId, entry.snapshot.teamAccessEnded)
 }
 
-function showEnded(
-  target: Server,
-  reason: TeamAccessEnded,
-  onSignIn: (server: Server) => void
-): void {
+function showEnded(target: TeamSignInServer, reason: TeamAccessEnded): void {
   const server = target.name
   const copy = {
     suspended: [
@@ -121,7 +106,7 @@ function showEnded(
       reason === 'signed-out'
         ? {
             label: translate('settings.teamAccount.ended.signInAgain', 'Sign in again'),
-            onClick: () => onSignIn(target)
+            onClick: () => requestTeamSignIn(target)
           }
         : undefined
   })

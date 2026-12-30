@@ -2,6 +2,16 @@
 
 ## v0.1.17
 
+- New in the desktop app: sign in to your team server in the app itself. It asks for the server's address, your email
+  and your password on its first start, and later under **Sign in to a team server…** in the menu on the Settings icon,
+  on the start page and under **Settings › Your account**. You no longer need a code from the sign-in page, but a code
+  still works. After you sign in, new projects open on the team server. Servers need no update for this.
+- New in the desktop app: paste an invite link into the same form to create your account.
+- New in the desktop app: **Log out**, in the menu on the Settings icon and under **Settings › Your account**. It ends
+  the sign-in on the server and takes the server off this computer. Your projects and running agents stay on the
+  server, and your other devices stay signed in.
+- When the desktop app is signed out by the server, **Sign in again** asks for your email and password right there, and
+  keeps what you had open.
 - New: a profile picture for everyone. Choose **Upload picture** under **Settings › Your account**, or under **Team** on
   the phone, where you can also change or remove it. Without one, people show with their initials in a color of their own.
 - New: each workspace in the side bar shows the picture and name of whoever made it, and the pictures of others with an
@@ -24,7 +34,7 @@
   is for the owner and admins.
 - Fixed, with separate accounts on: an agent that the server restarts by itself runs on under the account of the person
   whose terminal it is in.
-- Update the server for this, and desktop apps too.
+- Everything here except signing in from the app needs the new server: update the server, and desktop apps too.
 
 ## v0.1.16
 

@@ -6,8 +6,10 @@ import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtim
 import type { SettingsSearchEntry } from '../../search/settings-search'
 import { SettingsSection } from '../../section-layout/SettingsSection'
 import { TeamServerBadge } from '../TeamServerBadge'
+import { canSignInFromApp } from '../app-sign-in/team-sign-in-request'
 import { pickTeamHost, useTeamHosts } from '../use-team-host'
 import { TeamAccountPane } from './TeamAccountPane'
+import { TeamSignedOutGroup } from './TeamSignedOutGroup'
 
 export function TeamAccountSettingsSection({
   mounted,
@@ -33,6 +35,8 @@ export function TeamAccountSettingsSection({
     >
       {!mounted ? null : host ? (
         <TeamAccountPane key={getRuntimeTargetHostId(host.target)} host={host} />
+      ) : canSignInFromApp() ? (
+        <TeamSignedOutGroup />
       ) : (
         <LoadingSpinner className="size-4" />
       )}

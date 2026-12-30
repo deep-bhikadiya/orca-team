@@ -26,7 +26,7 @@ export const APP_SECTIONS = `
     <textarea id="pairing" readonly aria-label="Sign-in code"></textarea>
     <button id="copy" type="button" class="secondary">Copy code</button>
     <ol>
-      <li>Desktop app: Settings → Remote hosts → Add server → Paste access link, then paste the code.</li>
+      <li>Desktop app: Settings → Remote hosts → Add server → Paste access link, then paste the code. Newer apps can also sign in themselves: choose Sign in to a team server in the menu on the Settings icon.</li>
       <li>CLI: <code><span id="cli">orca</span> environment add --name team --pairing-code "&lt;code&gt;"</code></li>
     </ol>
   </section>

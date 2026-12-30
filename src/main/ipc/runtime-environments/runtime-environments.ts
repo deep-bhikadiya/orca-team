@@ -25,6 +25,7 @@ import {
   savedRuntimeEnvironmentsStarted,
   startSavedRuntimeEnvironments
 } from '../../runtime/environments/saved-runtime-environments'
+import { registerTeamAppSignIn } from '../../team/app-sign-in/team-app-sign-in'
 import { registerEdgeAccess } from '../../team/edge-access/edge-access-ipc'
 import { registerPairingLinkAccount } from '../../team/pairing-link-account'
 
@@ -93,6 +94,7 @@ export async function registerRuntimeEnvironmentHandlers(
     }
   })
   registerPairingLinkAccount()
+  registerTeamAppSignIn(getUserDataPath, invalidateRuntimeEnvironmentTransport)
   await registerEdgeAccess(getUserDataPath())
   await startSavedRuntimeEnvironments(
     store,

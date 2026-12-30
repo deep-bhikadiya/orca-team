@@ -19,6 +19,7 @@ import {
   type LandingShortcutItem
 } from './landing-layout'
 import { appStoreActions } from '@/store/actions'
+import { TeamSignInStartButton } from '@/components/settings/team/app-sign-in/TeamSignInStartButton'
 import { ORCA_TEAM_REPOSITORY_URL } from '../../../../../shared/team/repository-url'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.
@@ -213,6 +214,8 @@ export default function Landing(): React.JSX.Element {
               <GitBranchPlus className="size-3.5" />
               {createActionLabel}
             </button>
+
+            <TeamSignInStartButton />
           </div>
 
           <LandingShortcutList shortcuts={shortcuts} />

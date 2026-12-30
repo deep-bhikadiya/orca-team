@@ -22,6 +22,7 @@ import { clearRuntimeCompatibilityCache } from '@/runtime/rpc/compatibility/runt
 import { useAppStore } from '@/store/index'
 import { useClosesForPairingLink } from '../settings/runtime-environments/pairing/team-pairing-link'
 import { useTeamRepairSteps } from '../settings/team/account/TeamRepairSteps'
+import { TeamSignInAgain } from '../settings/team/app-sign-in/TeamSignInAgain'
 import {
   RuntimeHostAccessFailureAlert,
   type RuntimeHostAccessFailure
@@ -49,14 +50,26 @@ export function RuntimeRepairDialog({
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         {/* Unmount form content on close so reopening starts with an empty link. */}
-        <RuntimeRepairForm
+        <TeamSignInAgain
           environmentId={environmentId}
           name={name}
           busy={busy}
           setBusy={setBusy}
-          onRepaired={onRepaired}
+          onSignedIn={() => {
+            onRepaired?.()
+            onOpenChange(false)
+          }}
           onClose={() => onOpenChange(false)}
-        />
+        >
+          <RuntimeRepairForm
+            environmentId={environmentId}
+            name={name}
+            busy={busy}
+            setBusy={setBusy}
+            onRepaired={onRepaired}
+            onClose={() => onOpenChange(false)}
+          />
+        </TeamSignInAgain>
       </DialogContent>
     </Dialog>
   )

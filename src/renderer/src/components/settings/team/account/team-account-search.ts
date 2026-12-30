@@ -20,6 +20,7 @@ export function getTeamAccountPaneSearchEntries(t: Translate = translate): Setti
           ['settings.teamAccount.search.email', 'email'],
           ['settings.teamAccount.search.role', 'role'],
           ['settings.teamAccount.search.signedIn', 'signed in'],
+          ['settings.teamAccount.search.signIn', 'sign in'],
           ['settings.teamAccount.search.logOut', 'log out'],
           ['settings.teamAccount.search.github', 'github'],
           ['settings.teamAccount.search.token', 'token'],

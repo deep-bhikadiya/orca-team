@@ -2503,7 +2503,6 @@
     },
     "teamAccount": {
       "noticeFrom": "{{server}}：{{notice}}",
-      "addServer": "如果是团队服务器，请粘贴其登录页面上的代码。",
       "repair": {
         "steps": "{{name}} 不再接受此电脑。请打开其登录页面，登录并复制代码，然后粘贴到这里。如果无法登录，请联系团队管理员。",
         "openPage": "打开登录页面",

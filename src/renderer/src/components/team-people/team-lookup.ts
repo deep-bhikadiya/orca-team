@@ -4,6 +4,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
+import { onRuntimeEnvironmentsRetired } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -47,7 +48,10 @@ export class TeamLookup<T> {
   private turn = 0
   private watchesWindow = false
 
-  constructor(private readonly options: LookupOptions<T>) {}
+  constructor(private readonly options: LookupOptions<T>) {
+    // Someone who logged out here leaves no names and pictures behind.
+    onRuntimeEnvironmentsRetired((ids) => ids.forEach((id) => this.hosts.delete(id)))
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
