@@ -18,7 +18,7 @@
   open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
 - Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
   people and what they may open.
-- Update the server for this, and desktop apps too.
+- Everything here except signing in from the app needs the new server: update the server, and desktop apps too.
 
 ## v0.1.16
 

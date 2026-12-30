@@ -7,13 +7,20 @@ import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/co
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { setRuntimeEnvironmentCatalogSource } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 import { useAppStore } from '@/store'
+import {
+  appendToNativeChatComposerDraft,
+  readNativeChatComposerDraft
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { getDefaultOnboardingState } from '#shared/onboarding/onboarding-defaults'
 import type {
   TeamAppSignInRequest,
   TeamAppSignInResult
 } from '#shared/team/app-sign-in/team-app-sign-in'
+import type { PersistedOpenFile } from '#shared/workspace-session/workspace-session-state-types'
 import { TeamLogOutMenuItem } from '../account/TeamLogOutMenuItem'
 import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu'
+import { APP_SETTINGS } from '../team-server-answers.test-support'
 import { SERVER, startServer } from '../team-server.test-support'
 import { connectApp, quitApp, settlePage, SLOWLY } from '../team-settings.test-support'
 import TeamFirstStart from './TeamFirstStart'
@@ -178,6 +185,71 @@ it('asks before it signs somebody in over what another person has open here', as
   await press('Remove and sign in')
   await waitFor(() => expect(main.asked).toHaveLength(2))
   expect(main.removed).toEqual(['team'])
+})
+
+it('starts the first task on the server, on the page that was open before the sign-in too', async () => {
+  startServer('desktop', 'member')
+  mainProcess(SIGNED_IN)
+  const { settings, openModal } = useAppStore.getState()
+  const saved: unknown[] = []
+  useAppStore.setState({
+    activeView: 'terminal',
+    settings: { ...APP_SETTINGS, ...settings, experimentalUnifiedSidebar: true },
+    updateSettings: async (updates) => {
+      saved.push(updates)
+    }
+  })
+  openModal('new-workspace-composer', { telemetrySource: 'unknown' })
+  const [before] = useAppStore.getState().startPages
+  show(form())
+  type('Server address or invite link', 'team.example.com')
+  type('Email', 'mia@example.com')
+  type('Password', 'made-up-password')
+  await press('Sign in')
+  await waitFor(() => expect(saved).toEqual([{ defaultWorktreeHostId: 'runtime:team' }]))
+  const pages = useAppStore.getState().startPages
+  expect(pages).toHaveLength(1)
+  expect(pages[0]).toMatchObject({ shown: true, data: before.data })
+  expect(pages[0].id).not.toBe(before.id)
+})
+
+it('asks about text that only another window has, and leaves nothing of it or of unsent messages', async () => {
+  startServer('desktop', 'member', { 'team.account.signOut': {} })
+  const main = mainProcess()
+  connectApp('desktop')
+  const file = { relativePath: 'a.md', language: 'markdown', dirtyDraftContent: 'not saved' }
+  const waiting = (id: string, runtimeEnvironmentId: string | null): PersistedOpenFile => ({
+    ...file,
+    filePath: `/srv/${id}/a.md`,
+    worktreeId: id,
+    runtimeEnvironmentId
+  })
+  const own = waiting('own', null)
+  useAppStore.setState({ strandedEditorDrafts: { there: [waiting('there', 'team')], own: [own] } })
+  const write = (scope: string, executionHostId: ExecutionHostId): boolean =>
+    appendToNativeChatComposerDraft(
+      scope,
+      { text: 'not sent' },
+      { workspaceId: scope, executionHostId }
+    )
+  write('chat there', 'runtime:team')
+  write('chat here', 'local')
+  show(
+    <DropdownMenu open>
+      <DropdownMenuContent>
+        <TeamLogOutMenuItem />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  await settlePage()
+  fireEvent.click(await screen.findByRole('menuitem', { name: /^Log out/ }, SLOWLY))
+  await screen.findByText('Log out without saving?', {}, SLOWLY)
+  expect(main.removed).toEqual([])
+  await press('Log out')
+  await waitFor(() => expect(main.removed).toEqual(['team']))
+  expect(useAppStore.getState().strandedEditorDrafts).toEqual({ own: [own] })
+  await waitFor(() => expect(readNativeChatComposerDraft('chat there').text).toBe(''))
+  expect(readNativeChatComposerDraft('chat here').text).toBe('not sent')
 })
 
 it('logs out of the server and takes it off this computer', async () => {

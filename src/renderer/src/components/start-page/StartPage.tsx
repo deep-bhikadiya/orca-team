@@ -46,6 +46,7 @@ import type { StartPageTaskBoxProps } from '@/lib/workspace/creation/start-page-
 import { StartPageTaskBox } from './StartPageTaskBox'
 import { registerDictationInputOwner } from '../dictation/dictation-insertion-target'
 import { LandingSetupIssues } from '../onboarding/landing/LandingSetupIssues'
+import { TeamSignInStartButton } from '../settings/team/app-sign-in/TeamSignInStartButton'
 import { useGroupIdBehindStartPage } from '@/lib/workspace/creation/use-start-page-group'
 
 type StartPageProps = {
@@ -197,8 +198,9 @@ function StartPageContent({
                   <div className="w-full max-w-[calc(var(--chat-content-max-width)*0.92)] shrink-0 animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
                     {form}
                     {shown && showsSetupIssues ? (
-                      <div className="@container mt-6 flex justify-center empty:hidden">
+                      <div className="@container mt-6 flex flex-col items-center gap-4 empty:hidden">
                         <LandingSetupIssues />
+                        <TeamSignInStartButton />
                       </div>
                     ) : null}
                   </div>

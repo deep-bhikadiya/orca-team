@@ -3907,7 +3907,7 @@
       "logOut": {
         "action": "Log out",
         "unsaved": "Log out without saving?",
-        "unsavedDetail": "Some open files have changes that are not saved. Logging out discards them.",
+        "unsavedDetail": "Some of your work here is not saved or not sent yet. Logging out discards it.",
         "unreachable": "The server didn't answer",
         "unreachableDetail": "You can still log out here, but the server keeps this sign-in until it is ended there.",
         "anyway": "Log out here",
@@ -4009,11 +4009,14 @@
         "newProjectsThere": "New projects open there now. You can change that under Settings → Remote hosts.",
         "otherPerson": "Sign in as someone else?",
         "otherPersonDetail": "Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.",
+        "otherPersonUnsaved": "Another person used {{server}} on this computer. Orca first removes what they had open here. Some of it is not saved or not sent yet, and is lost.",
         "replacePerson": "Remove and sign in",
         "instead": "Sign in to a team server instead"
       },
       "servers": {
         "signedOut": "You are signed out.",
+        "disconnected": "Disconnected.",
+        "connect": "Connect",
         "connecting": "Connecting…",
         "unreachable": "Orca can't reach this server right now. It keeps trying.",
         "none": "You are not signed in",

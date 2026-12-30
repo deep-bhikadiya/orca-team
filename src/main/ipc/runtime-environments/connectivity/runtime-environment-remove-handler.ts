@@ -7,6 +7,7 @@ import {
   redactRuntimeEnvironment,
   type RuntimeEnvironmentRemoval
 } from '#shared/remote-runtime/host-catalog/runtime-environments'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { removeThroughOwningService } from '../../../runtime/environments/connectivity/runtime-environment-host-service-ops'
 import { retireRemovedRuntimeEnvironment } from '../../../runtime/environments/catalog/runtime-environment-removal-cleanup'
 import { runBeforeRuntimeEnvironmentRemoval } from '../../../runtime/environments/catalog/runtime-environment-removal-hooks'
@@ -49,6 +50,10 @@ export function registerRuntimeEnvironmentRemoveHandler({
         }
         // Orca Team: after logging out of it, new projects open on this computer again.
         store.updateSettings({ activeRuntimeEnvironmentId: null }, { notifyListeners: true })
+      }
+      // Orca Team: signing in sets this too, and new threads can't start on a server that is gone.
+      if (store.getSettings().defaultWorktreeHostId === toRuntimeExecutionHostId(environment.id)) {
+        store.updateSettings({ defaultWorktreeHostId: null }, { notifyListeners: true })
       }
       // A closed gate leaves persisted WSL hosts untouched on disk.
       assertWslHostReachable(environment)

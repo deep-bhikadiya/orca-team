@@ -6,6 +6,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type { TeamAppSignInRequest } from '#shared/team/app-sign-in/team-app-sign-in'
+import { unsavedWorkOn } from './team-server-leftovers'
 import type { TeamSignInServer } from './team-sign-in-request'
 import { teamSignInProblem, type TeamSignInProblem } from './team-sign-in-problem'
 import { adoptTeamServer, forgetTeamServer, knownPeopleByServer } from './team-sign-in-session'
@@ -84,19 +85,26 @@ export function useTeamAppSignIn({
     if (result.problem !== 'other-person') {
       return { kind: 'problem', ...teamSignInProblem(result, t) }
     }
+    const discards = await unsavedWorkOn(result.environmentId)
     const replace = await confirm({
       title: t('settings.teamAccount.signIn.otherPerson', 'Sign in as someone else?'),
-      description: t(
-        'settings.teamAccount.signIn.otherPersonDetail',
-        'Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.',
-        { server: result.name }
-      ),
+      description: discards
+        ? t(
+            'settings.teamAccount.signIn.otherPersonUnsaved',
+            'Another person used {{server}} on this computer. Orca first removes what they had open here. Some of it is not saved or not sent yet, and is lost.',
+            { server: result.name }
+          )
+        : t(
+            'settings.teamAccount.signIn.otherPersonDetail',
+            'Another person used {{server}} on this computer. Orca first removes what they had open here. Nothing changes on the server.',
+            { server: result.name }
+          ),
       confirmLabel: t('settings.teamAccount.signIn.replacePerson', 'Remove and sign in')
     })
     if (!replace) {
       return null
     }
-    await forgetTeamServer(result.environmentId)
+    await forgetTeamServer(result.environmentId, discards)
     const { displayName, ...again } = entered
     return attempt(result.accountCreated ? again : { ...again, displayName }, undefined)
   }

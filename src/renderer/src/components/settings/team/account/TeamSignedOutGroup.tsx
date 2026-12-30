@@ -3,6 +3,7 @@ import React from 'react'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
+import { connectRuntimeHostAndReloadProjects } from '@/runtime/hosts/connections/runtime-environment-explicit-connect'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isRuntimeHostPairingRefused } from '#shared/remote-runtime/host-status/runtime-host-status'
@@ -21,6 +22,8 @@ export function TeamSignedOutGroup(): React.JSX.Element {
       {servers.map(({ id, name }) => {
         const entry = statuses.get(id)
         const refused = isRuntimeHostPairingRefused(entry)
+        // Orca tries again on its own only while the person has not disconnected it.
+        const disconnected = !refused && entry?.snapshot?.retired === true
         const connecting =
           !entry?.snapshot || ['unknown', 'connecting', 'ready'].includes(entry.snapshot.transport)
         return (
@@ -30,29 +33,38 @@ export function TeamSignedOutGroup(): React.JSX.Element {
               <span className="block text-xs text-muted-foreground">
                 {refused
                   ? t('settings.teamAccount.servers.signedOut', 'You are signed out.')
-                  : connecting
-                    ? t('settings.teamAccount.servers.connecting', 'Connecting…')
-                    : t(
-                        'settings.teamAccount.servers.unreachable',
-                        "Orca can't reach this server right now. It keeps trying."
-                      )}
+                  : disconnected
+                    ? t('settings.teamAccount.servers.disconnected', 'Disconnected.')
+                    : connecting
+                      ? t('settings.teamAccount.servers.connecting', 'Connecting…')
+                      : t(
+                          'settings.teamAccount.servers.unreachable',
+                          "Orca can't reach this server right now. It keeps trying."
+                        )}
               </span>
             </span>
             {refused ? (
               <Button size="sm" onClick={() => requestTeamSignIn({ id, name })}>
                 {t('settings.teamAccount.ended.signInAgain', 'Sign in again')}
               </Button>
-            ) : connecting ? (
+            ) : connecting && !disconnected ? (
               <LoadingSpinner className="size-4" />
             ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={loggingOut}
-                onClick={() => void logOut({ kind: 'environment', environmentId: id })}
-              >
-                {t('settings.teamAccount.logOut.action', 'Log out')}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loggingOut}
+                  onClick={() => void logOut({ kind: 'environment', environmentId: id })}
+                >
+                  {t('settings.teamAccount.logOut.action', 'Log out')}
+                </Button>
+                {disconnected ? (
+                  <Button size="sm" onClick={() => void connectRuntimeHostAndReloadProjects(id)}>
+                    {t('settings.teamAccount.servers.connect', 'Connect')}
+                  </Button>
+                ) : null}
+              </>
             )}
           </div>
         )
