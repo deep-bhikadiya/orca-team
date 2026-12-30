@@ -9,6 +9,7 @@ import {
 } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { chatPaneKeySessionId } from '#shared/agent-session/view/chat-pane-address'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   parseRemoteRuntimePtyId,
@@ -146,12 +147,50 @@ export function useTeamTabChat(tabId: string, worktreeId: string): TeamSession |
   )
 }
 
+/** The chat a side bar row is about, open in a tab or not; undefined for a terminal's row. */
+export function useTeamRowChat(paneKey: string, worktreeId: string): TeamSession | undefined {
+  const sessionId = chatPaneKeySessionId(paneKey)
+  const host = useAppStoreFields(workspaceOwnerKeys, (state) =>
+    sessionId ? structuredAgentSessionOwnerForTab(state, { worktreeId }) : null
+  )
+  return useTeamSession(
+    sessionId ? chatKey(structuredAgentSessionTargetForHost(host), sessionId) : null
+  )
+}
+
 const NONE: readonly TeamSession[] = []
 
 /** The sessions in a tab's panes, once the team server has answered. */
 export function useTeamTabSessions(tabId: string): readonly TeamSession[] {
-  const ptyIds = useAppStoreEntry('ptyIdsByTabId', tabId)
-  const key = ptyIds?.join('\n') ?? ''
+  return useTeamSessions(useAppStoreEntry('ptyIdsByTabId', tabId, joined))
+}
+
+/** The sessions in all of a workspace's open tabs: its terminals and its chats. */
+export function useTeamWorkspaceSessions(worktreeId: string): readonly TeamSession[] {
+  const terminals = useAppStoreFields(['tabsByWorktree', 'ptyIdsByTabId'], (state) =>
+    joined(
+      (state.tabsByWorktree[worktreeId] ?? []).flatMap(({ id }) => state.ptyIdsByTabId[id] ?? [])
+    )
+  )
+  const tabs = useAppStoreEntry('unifiedTabsByWorktree', worktreeId)
+  const chats = useAppStoreFields(workspaceOwnerKeys, (state) =>
+    joined(
+      (tabs ?? []).flatMap((tab) => {
+        const target =
+          tab.contentType === 'agent-session'
+            ? structuredAgentSessionTargetForHost(structuredAgentSessionOwnerForTab(state, tab))
+            : null
+        return chatKey(target, tab.entityId) ?? []
+      })
+    )
+  )
+  return useTeamSessions(joined([terminals, chats].filter(Boolean)))
+}
+
+const joined = (ids: readonly string[] | undefined): string => ids?.join('\n') ?? ''
+
+/** `key`: the sessions' ids, one on each line. */
+function useTeamSessions(key: string): readonly TeamSession[] {
   const sessions = useSyncExternalStore(
     useCallback(
       (listener) => {

@@ -3,9 +3,8 @@
 // to take out, or when a new list is born that no filter knows.
 import { expect, it, vi } from 'vitest'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
-import classes from '../runtime/rpc/callers/teammate-method-classes.json'
 import { eraseRpcMethods, isStreamingMethod } from '../runtime/rpc/core'
-import { ALL_RPC_METHODS } from '../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../runtime/rpc/methods/rpc-method-registry'
 import { MOBILE_RPC_METHOD_ALLOWLIST } from '../runtime/rpc/server/runtime-rpc-mobile-method-allowlist'
 import {
   CANARY,
@@ -18,6 +17,8 @@ import {
   type TeamServer
 } from './team-server-people.test-support'
 import { phoneOf } from './team-member-phone.test-support'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 type Project = TeamServer['projects']['garden']
 type Caller = Pick<Connection, 'call' | 'request' | 'socket'>
@@ -68,7 +69,8 @@ const DISK_SCAN = 'workspaceSpace.analyzeStream'
 /** Upstream's own review calls a method "filtered" when its answer spans workspaces. */
 const spansWorkspaces = eraseRpcMethods(ALL_RPC_METHODS).filter(
   (method) =>
-    classes.filtered.includes(method.name) &&
+    typeof method.callers.teammate === 'object' &&
+    method.callers.teammate.class === 'filtered' &&
     (method.permission === 'workspace' || method.permission === 'device-self') &&
     (method.params === null || method.params.safeParse({}).success)
 )
@@ -93,7 +95,11 @@ async function startAgent(team: TeamServer, by: Caller, where: Project, task: st
   const tab = await team.openTerminal(by, where)
   // ast-grep-ignore: test-no-wall-clock -- the server compares it with the real clock
   const now = Date.now()
-  team.runtime.onPtyData(tab.ptyId, `\x1b]0;${task} title\x07${task} output\r\n`, now)
+  team.runtime.parts.ingestion.onPtyData(
+    tab.ptyId,
+    `\x1b]0;${task} title\x07${task} output\r\n`,
+    now
+  )
   team.hooks.ingestTerminalStatus({
     paneKey: `${tab.parentTabId}:${tab.leafId}`,
     worktreeId: where.workspace,
@@ -114,7 +120,7 @@ async function diskScan(by: Caller): Promise<unknown[]> {
 }
 
 const agentFinished = (team: TeamServer, where: Project): void =>
-  void team.runtime.dispatchMobileNotification({
+  void team.runtime.parts.events.mobileNotifications.dispatch({
     type: 'notification',
     source: 'agent-task-complete',
     title: `Finished in ${where.folder.name}`,

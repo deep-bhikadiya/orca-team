@@ -1,12 +1,13 @@
 // Sharing a terminal: who else may see it or type in it. Each choice saves on its own.
 import { useState } from 'react'
-import { ListRow } from '../components/list/ListRow'
+import { LIST_FACE_INSET, ListRow } from '../components/list/ListGroup'
 import { PickerModal } from '../components/sheets/PickerModal'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-frame'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import type { TeamSessionAccessLevel } from '../../../src/shared/team/team-records'
+import { TeamFace } from './TeamFace'
 import {
   teamSessionAccessGrant,
   teamSessionAccessRevoke,
@@ -19,6 +20,7 @@ import {
   teamMembersQuery,
   teamSessionAccessQuery,
   teamTerminalsQuery,
+  useTeamPictures,
   useTeamQuery
 } from './use-team'
 
@@ -40,6 +42,7 @@ export function TeamSharePage({
   const members = useTeamQuery(teamMembersQuery, server, NO_HOST_LIST_INPUT)
   const projects = useTeamQuery(teamGrantsQuery, server, NO_HOST_LIST_INPUT)
   const access = useTeamQuery(teamSessionAccessQuery, server, NO_HOST_LIST_INPUT)
+  const pictures = useTeamPictures(page, members.data?.map(({ id }) => id) ?? [])
   const [picking, setPicking] = useState<PhoneTeamUser | null>(null)
   const panes = sessions.data?.terminals ?? []
   const reads = [sessions, members, projects, access]
@@ -90,6 +93,7 @@ export function TeamSharePage({
     <>
       <SettingsSection
         first
+        separatorInset={LIST_FACE_INSET}
         footer={t(
           'team.share.description',
           'Only the person who started it, the owner and admins can use a session until you share it.'
@@ -109,6 +113,13 @@ export function TeamSharePage({
               return (
                 <ListRow
                   key={member.id}
+                  leading={
+                    <TeamFace
+                      userId={member.id}
+                      name={member.displayName}
+                      picture={pictures.get(member.id)}
+                    />
+                  }
                   title={member.displayName}
                   subtitle={
                     hasProject

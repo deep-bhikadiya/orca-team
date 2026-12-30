@@ -22,7 +22,7 @@ export const REFUSED_CALLS = {
     accounts.antigravityChatAuthDetect accounts.antigravityChatAuthGet
     accounts.antigravityChatSignInSubscribe accounts.antigravityLoginSubscribe
     agentCliUpdate.consentGet bots.discord.state bots.github.state bots.lark.state bots.linear.state
-    bots.slack.state bots.telegram.state team.providerKeys`),
+    bots.slack.state bots.teams.offered bots.teams.state bots.telegram.state team.providerKeys`),
 
   /** Next to those in Settings: other states of the same control, and the steps that follow it. */
   behindThose: list(`
@@ -38,7 +38,7 @@ export const REFUSED_CALLS = {
     accounts.selectClaude accounts.selectData accounts.zcodePlanClearApiKey
     accounts.zcodePlanSaveApiKey agentCliUpdate.consentSet bots.connect.* bots.discord.*
     bots.github.setDefaultBot bots.github.users bots.lark.* bots.linear.members
-    bots.linear.setDefaultBot bots.links.* bots.slack.* bots.telegram.* google.client.import
+    bots.linear.setDefaultBot bots.links.* bots.slack.* bots.teams.* bots.telegram.* google.client.import
     google.disconnect google.finishSignIn google.signIn.* jira.connect mcpServers.agentFiles.allow
     mcpServers.connect mcpServers.sessions.* mcpServers.setSharedProcess orcaAccount.selectOrg
     orcaAccount.signIn.* orcaAccount.signOut updater.check updater.download updater.install
@@ -50,7 +50,8 @@ export const REFUSED_CALLS = {
     accounts.consumeCodexResetCredit accounts.selectCodexForTarget accounts.useClaudeResetGrant
     bots.imessage.setup google.bot.* jira.selectSite layout.reopenHeldPanes layout.startWslHeldPanes
     linear.selectWorkspace managedRuntime.cancel managedRuntime.install managedRuntime.remove
-    pairedServerAsks.decide runtime.automaticWork.resume settings.mutateNativeChatSessionOptions
+    pairedServerAsks.decide runtime.automaticWork.resume runtimeEnvironment.reconnectWslHost
+    runtimeEnvironment.unsavedFiles settings.mutateNativeChatSessionOptions
     settings.updatePRBotAuthorOverride sidebarInputs.read skills.autoUpdateBundledOrca skills.delete
     ssh.addTarget ssh.connect ssh.removeTarget ssh.updateTarget window.*
     workspaceCleanup.deleteOldOrcaChats`),
@@ -59,13 +60,14 @@ export const REFUSED_CALLS = {
   notByTheirApp: list(`
     accounts.addClaudeFromConfigDir accounts.addCodexFromHome accounts.addDataFromHome
     accounts.beginClaudeSignIn accounts.cancelClaudeSignIn accounts.finishClaudeSignIn
-    accounts.setHostLaunchEnv agentCliUpdate.auto* agentTeams.* botShare.* computer.click
+    accounts.continueLimitedAgents accounts.setHostLaunchEnv accounts.usageLimitedAgents
+    agentCliUpdate.auto* agentTeams.* botShare.* computer.click
     computer.drag computer.getAppState computer.hotkey computer.launchApp computer.listApps
     computer.listWindows computer.pasteText computer.performSecondaryAction computer.permissions
     computer.pressKey computer.scroll computer.setValue computer.typeText connector.act
     connector.leaveThread connector.postOwner connector.react connector.reply
     connector.wakeReplyPlace desktop.* google.calendar.* google.contacts.* google.docs.*
-    google.drive.* google.gmail.* google.sheets.* managedServer.cancelStop managedServer.forget
+    google.drive.* google.gmail.* google.readDownload google.sheets.* managedServer.cancelStop managedServer.forget
     managedServer.recover managedServer.rollback managedServer.stop managedServer.update
     mobileRelay.hosts.unwatchRows mobileRelay.hosts.worktrees network.*
     notifications.registerPush notifications.testPush notifications.unregisterPush orcad.*
@@ -90,12 +92,14 @@ export const SERVER_SETTINGS = {
   /** Settings turns these off for a member. The walk through Settings tries each, as an admin and a member. */
   offInSettings: list(`
     agentDefaultSurface agentSkillSharingEnabled antigravityChatNaming artifactSharingEnabled
-    automaticAccountSwitching botsEnabled branchPrefix branchPrefixCustom
-    codexShareHistoryAcrossAccounts deleteOrcaChatsWithWorkspace experimentalSlackQuestionCards
+    automaticAccountSwitching botCodeWork botQuestions botsEnabled branchPrefix branchPrefixCustom
+    codexShareHistoryAcrossAccounts codexTerminalServerIsolation deleteOrcaChatsWithWorkspace
+    experimentalShallowCloneRepack experimentalSlackQuestionCards
     giteaApiBaseUrl hostNotifications minimaxEndpoint minimaxGroupId minimaxUsageModels
     nativeChatAutoContinueAfterUsageLimit nativeChatAutoName nativeChatBackgroundCompaction
     nativeChatClaudeArtifactTool nativeChatIdleCompaction nativeChatIdleStopMinutes
-    nativeChatInheritShellEnvironment nestWorkspaces nestedWorkerMaxDepth
+    nativeChatInheritShellEnvironment nativeChatPromptSuggestionsFallback
+    nativeChatResumeWorkOnRestart nestWorkspaces nestedWorkerMaxDepth
     orchestrationCoordinatorApprovalsEnabled orchestrationWorkerAutoReleaseEnabled prAutoRefresh
     refreshLocalBaseRefOnWorktreeCreate terminalScopeHistoryByWorktree terminalUseSeparateLightTheme
     workspaceCleanupPolicy workspaceDir worktreeVisibilityDefaults`),
@@ -104,7 +108,8 @@ export const SERVER_SETTINGS = {
   behindThose: list(`
     agentDefaultArgs agentDefaultEnv antigravityGoogleSignIn antigravityServerAutoUpdateEnabled
     chatNaming defaultTuiAgent deleteAgentTranscriptsWithWorkspace deleteChatHistoryWithWorkspace
-    disabledTuiAgents nativeChatShellEnvironmentVariables pausedAccounts providerAccountOrder
+    disabledTuiAgents nativeChatPromptSuggestionPredictor nativeChatShellEnvironmentVariables
+    pausedAccounts providerAccountOrder
     terminalThemeDark terminalThemeLight zcodePlanSite`),
 
   /** How a person's own app looks. A browser offers these to its server too, and goes on without it. */
@@ -117,6 +122,9 @@ export const SERVER_SETTINGS = {
     agentStatusHooksEnabled botFollowUps claudeSubagentNavigationEnabled defaultLinearTeamSelection
     defaultRepoSelection defaultTaskSource defaultTaskViewPreset experimentalAccountSwitching
     floatingTerminalNewTabMenuLayout githubProjects localBaseRefSuggestionDismissed machineName
-    nativeChatCiResultLines nativeChatPermissionMode nativeChatQueueFollowUps
-    nativeChatResumeWorkOnRestart newTabMenuLayout visibleTaskProviders`)
+    nativeChatCiResultLines nativeChatPermissionMode nativeChatQueueFollowUps newTabMenuLayout
+    visibleTaskProviders`),
+
+  /** Saved outside Settings, by an app that goes on without the server's answer. */
+  elsewhere: list('botWorkIntro')
 } as const

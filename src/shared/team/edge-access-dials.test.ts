@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nacl from 'tweetnacl'
 import { afterAll, afterEach, beforeEach, expect, it } from 'vitest'
-import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../../main/ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
+import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../../main/runtime/environments/pairing/runtime-environment-pairing-verification'
 import { RemoteRuntimeSharedControlConnection } from '../remote-runtime/control/remote-runtime-shared-control-connection'
 import { listEnvironments } from '../remote-runtime/host-store/runtime-environment-store'
 import {
@@ -129,9 +129,9 @@ it('adding a server behind Cloudflare Access asks for the token and saves nothin
 // Written by hand on purpose: a new file here means that Orca opens a new kind of connection. If it goes
 // to an Orca server, it must use openTeamEdgeWebSocket, or it can't pass Cloudflare Access.
 const NOT_TO_AN_ORCA_SERVER = [
-  'src/main/browser/identity/wire-probes/browser-session-ua-cdp-collector.ts', // a browser on this computer
   'src/main/connector-cloud/connector-wake-socket.ts', // Orca's connector cloud
   'src/main/emulator/emulator-gesture-sender.ts', // a phone emulator on this computer
+  'src/main/emulator/serve-sim-keyboard-controls.ts', // a phone emulator on this computer
   'src/main/lark/lark-ws-client.ts', // Lark
   'src/main/orcad/browser-providers/chromium/external-chromium-page-cdp.ts', // a browser on this computer
   'src/shared/network/websocket/env-proxy-websocket-agent.ts', // Orca's relay

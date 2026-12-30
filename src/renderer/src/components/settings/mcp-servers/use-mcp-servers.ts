@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMcpServersLocked } from './McpServersLock'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { BotToolProblem } from '../../../../../shared/bot-tools'
+import { sameBotToolSettings, type BotToolProblem } from '#shared/bot-tools'
 import type { DiscoveredMcpServer } from '../../../../../shared/mcp-servers/mcp-servers'
 import { onMcpServersChanged } from '@/lib/mcp-servers-changed-window-event'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
@@ -14,7 +14,7 @@ import {
   readMcpServerProblems,
   type McpServerList
 } from '@/runtime/mcp-servers/mcp-servers-client'
-import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
+import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
 
 export type McpServersState = {
   list: McpServerList | null
@@ -26,6 +26,8 @@ export type McpServersState = {
   reload: () => void
   refresh: () => void
   checkProblems: (ids?: readonly string[]) => Promise<Record<string, BotToolProblem> | null>
+  /** Drops what a check found, or is still finding, for a server whose saved values changed. */
+  forgetProblem: (id: string) => void
 }
 
 type HostScopedState = {
@@ -49,16 +51,14 @@ function pruneStaleProblems(
   if (keys.length === 0) {
     return problems
   }
-  const previousDetailById = new Map(
-    (previousList?.servers ?? []).map((server) => [server.id, server.detail])
-  )
+  const previousById = new Map((previousList?.servers ?? []).map((server) => [server.id, server]))
   const nextById = new Map(nextList.servers.map((server) => [server.id, server]))
   let changed = false
   const kept: Record<string, BotToolProblem> = {}
   for (const id of keys) {
     const server = nextById.get(id)
-    const previousDetail = previousDetailById.get(id)
-    if (server && (previousDetail === undefined || previousDetail === server.detail)) {
+    const previous = previousById.get(id)
+    if (server && (!previous || sameBotToolSettings(previous, server))) {
       kept[id] = problems[id]!
     } else {
       changed = true
@@ -100,18 +100,23 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     const current = ++generation.current
     return Promise.all([
       readMcpServerList(host),
-      withChecks ? discoverMcpServers(host).catch(() => []) : []
+      withChecks
+        ? discoverMcpServers(host).then(
+            (discovered) => ({ discovered, error: null }),
+            (caught: unknown) => ({ discovered: null, error: botToolErrorMessage(caught) })
+          )
+        : { discovered: [], error: null }
     ]).then(
-      ([nextList, nextDiscovered]) => {
+      ([nextList, scan]) => {
         if (mountedRef.current && generation.current === current) {
           setState((prev) => {
             const base = prev.hostId === hostId ? prev : emptyState(hostId)
             return {
               hostId,
               list: nextList,
-              discovered: nextDiscovered,
+              discovered: scan.discovered ?? base.discovered,
               problems: pruneStaleProblems(base.list, nextList, base.problems),
-              error: null
+              error: scan.error
             }
           })
         }
@@ -182,6 +187,22 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     [cancelActiveProblemsCheck, host, hostId]
   )
 
+  const forgetProblem = useCallback(
+    (id: string) => {
+      cancelActiveProblemsCheck()
+      setCheckingProblems(false)
+      setState((prev) => {
+        if (prev.hostId !== hostId || !prev.problems[id]) {
+          return prev
+        }
+        const problems = { ...prev.problems }
+        delete problems[id]
+        return { ...prev, problems }
+      })
+    },
+    [cancelActiveProblemsCheck, hostId]
+  )
+
   const refresh = useCallback(() => {
     setRefreshing(true)
     setState((prev) => ({
@@ -239,7 +260,8 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     checkingProblems,
     reload,
     refresh,
-    checkProblems
+    checkProblems,
+    forgetProblem
   }
 }
 

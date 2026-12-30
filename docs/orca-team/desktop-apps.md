@@ -41,6 +41,7 @@ macOS asks this once for each version you install. It needs macOS 13.4 or newer.
 
 1. Run the `setup.exe`. Windows may say **Windows protected your PC**.
 2. Choose **More info**, then **Run anyway**.
+3. Choose the folder to install Orca in, or keep the one it suggests.
 
 If the message has no **Run anyway**, Smart App Control or your company's settings block apps like this one, and
 there is no exception for a single app. Use Orca in the browser on that computer.

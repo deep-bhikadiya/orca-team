@@ -66,7 +66,7 @@ async function approvedForWorker({ params, context, since }: Call): Promise<bool
   }
   const worker = structuredMailboxCustody(
     `dispatch:${String(params.dispatch)}`,
-    context.runtime.getExistingOrchestrationDb()
+    context.runtime.parts.orchestration.getExistingOrchestrationDb()
   )
   // One in a terminal takes only one answer. A chat also says ok to the same answer again.
   const prompt =
@@ -78,9 +78,9 @@ async function approvedForWorker({ params, context, since }: Call): Promise<bool
 }
 
 function projectOfWorker({ params, context }: Call): string | undefined {
-  const workspace = context.runtime
+  const workspace = context.runtime.parts.orchestration
     .getExistingOrchestrationDb()
-    ?.getWorkerDispatch(String(params.dispatch))?.worktree_id
+    ?.workerDispatches.getWorkerDispatch(String(params.dispatch))?.worktree_id
   return workspace ? (projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)) : undefined
 }
 

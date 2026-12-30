@@ -14,7 +14,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
     about: 'their projects',
     why: 'Any project, chat, terminal or folder it names is checked; naming none, it reaches nobody.',
     calls: `automation.create folderWorkspace.getPathStatus agentSession.readVisualImage
-      terminal.resolveActive skills.previewInstall worktree.resolveCallerParent`
+      terminal.resolveActive terminal.submitInput skills.previewInstall worktree.resolveCallerParent`
   },
   {
     about: 'their projects',
@@ -42,8 +42,8 @@ export const CALL_DECISIONS: readonly Decision[] = [
   {
     about: 'their own things',
     why: 'Goes on with something this person started, by a long id only they were given.',
-    calls: `agent.wait agentSessionAttachment.* clipboard.* files.saveChunk files.saveCommit
-      files.uploadCommit files.saveAbort repo.cloneProgress repo.cloneCancel mcpServers.signIn.wait
+    calls: `agent.wait agentSessionAttachment.* clientWrite.answer clipboard.* files.saveChunk
+      files.saveCommit files.uploadCommit files.saveAbort repo.cloneProgress repo.cloneCancel mcpServers.signIn.wait
       mcpServers.signIn.finish mcpServers.signIn.cancel mcpServers.cancelProblems browser.pagePromptAnswer
       browser.fileChooserAnswer browser.readPrintPdf browser.releasePrintPdf browser.downloadCopyStream
       browser.releaseDownloadCopy terminal.ensureAgentSession project.readInlineIcons
@@ -123,9 +123,24 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
       agent.launchReplay files.resolveTerminalPath browser.tabCreate browser.openUrl`
   },
   {
+    why: 'A phone tab in the workspace the call names. Without one the call is refused.',
+    keys: 'tab',
+    calls: 'emulator.closeTab'
+  },
+  {
+    why: "Only where a simulator's tab opens in the server's own window.",
+    keys: 'terminal',
+    calls: 'emulator.attach'
+  },
+  {
+    why: "Read only for the server's own window. Anyone else is told the usual keys.",
+    keys: 'ptyId',
+    calls: 'terminal.submitInput'
+  },
+  {
     why: 'Only compared with the session the call names beside it.',
-    keys: 'expectedTerminal expectedPtyIds closingPaneKeys leafUuid ifParentWorkspace',
-    calls: 'terminal.* agentSession.* worktree.set'
+    keys: 'expectedTerminal expectedPtyId expectedPtyIds closingPaneKeys leafUuid ifParentWorkspace',
+    calls: 'terminal.* agentSession.* worktree.set layout.apply'
   },
   {
     why: 'Who made the call or what it grew out of, kept with it as a note.',
@@ -142,7 +157,7 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
     why: 'The answer is kept to what the member may see.',
     keys: 'handles workspaces paneKey skipGitWorktreeIds projectKey terminals',
     calls: `terminal.list terminal.resolvePane layout.subscribe workspaceCleanup.* aiVault.searchSessions
-      team.terminals.describe`
+      team.terminals.describe team.workspaces.describe`
   },
   {
     why: 'What is shown, marked or folded in lists that everyone shares.',

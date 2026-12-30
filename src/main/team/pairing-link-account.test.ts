@@ -10,7 +10,7 @@ import {
 } from '../../shared/remote-runtime/host-store/runtime-environment-store-worker-client'
 import { encodePairingOffer, parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
 import { removeTempDirs } from '../../shared/testing/remove-temp-dirs.test-support'
-import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
+import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../runtime/environments/pairing/runtime-environment-pairing-verification'
 import {
   newProfile,
   post,

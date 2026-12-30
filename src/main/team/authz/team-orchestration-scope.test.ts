@@ -40,20 +40,31 @@ const dispatched = (id: string) =>
   }
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the reads the checks make.
 const runtime = {
-  getTerminalHandleForPaneKey: () => null,
-  openAgentSessionRecordStore: async () => ({
-    getConversation: (id: string) =>
-      id === THEIR_CHAT ? { sessionId: id, location: { workspaceId: 'repo-a::/work/a' } } : null,
-    latestClearedFrom: () => null
-  }),
-  getExistingOrchestrationDb: () => ({
-    getRun: (id: string) => [...RUNS, CHAT_RUN].find((row) => row.id === id),
-    getTask: (id: string) => ({ run_id: id.replace('task', 'run') }),
-    getDispatchContextById: dispatched,
-    getWorkerDispatch: (id: string) => (id === 'finished' ? { state: 'succeeded' } : undefined),
-    listHelperDispatchIds: (id: string) => HELPERS[id] ?? [],
-    getRemoteDispatchAttachment: () => undefined
-  })
+  parts: {
+    records: { getTerminalHandleForPaneKey: () => null },
+    host: {
+      openAgentSessionRecordStore: async () => ({
+        getConversation: (id: string) =>
+          id === THEIR_CHAT
+            ? { sessionId: id, location: { workspaceId: 'repo-a::/work/a' } }
+            : null,
+        latestClearedFrom: () => null
+      })
+    },
+    orchestration: {
+      getExistingOrchestrationDb: () => ({
+        runs: { getRun: (id: string) => [...RUNS, CHAT_RUN].find((row) => row.id === id) },
+        tasks: { getTask: (id: string) => ({ run_id: id.replace('task', 'run') }) },
+        dispatches: { getDispatchContextById: dispatched },
+        workerDispatches: {
+          getWorkerDispatch: (id: string) =>
+            id === 'finished' ? { state: 'succeeded' } : undefined
+        },
+        workerStops: { listHelperDispatchIds: (id: string) => HELPERS[id] ?? [] },
+        remoteAttachments: { getRemoteDispatchAttachment: () => undefined }
+      })
+    }
+  }
 } as unknown as OrcaRuntimeService
 
 const member: Parameters<typeof workReach>[1] = {

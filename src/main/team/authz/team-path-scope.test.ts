@@ -46,19 +46,25 @@ const member = {
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the scope reads only these fields.
 const context = {
   runtime: {
-    showManagedWorktree: async (selector: string) => {
-      if (selector !== 'id:a::/x') {
-        throw new Error('selector_not_found')
-      }
-      return { path: alpha }
-    },
-    resolveRuntimeFileTarget: async (selector: string) => {
-      if (selector !== 'id:global-floating-terminal') {
-        throw new Error('selector_not_found')
-      }
-      return { worktree: { path: base } }
-    },
-    openAgentSessionRecordStore: async () => store
+    parts: {
+      catalog: {
+        showManagedWorktree: async (selector: string) => {
+          if (selector !== 'id:a::/x') {
+            throw new Error('selector_not_found')
+          }
+          return { path: alpha }
+        }
+      },
+      commands: {
+        resolveRuntimeFileTarget: async (selector: string) => {
+          if (selector !== 'id:global-floating-terminal') {
+            throw new Error('selector_not_found')
+          }
+          return { worktree: { path: base } }
+        }
+      },
+      host: { openAgentSessionRecordStore: async () => store }
+    }
   }
 } as unknown as RpcContext
 

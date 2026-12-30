@@ -3,15 +3,17 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { SettingsSection } from '../settings/settings-screen-frame'
 import { teamDeviceRows } from './team-device-rows'
+import { TeamFace } from './TeamFace'
 import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import type { TeamPage } from './use-team-page'
-import { teamDevicesQuery, useTeamQuery } from './use-team'
+import { teamDevicesQuery, useTeamPictures, useTeamQuery } from './use-team'
 
 export function TeamOtherDevicesPage({ page }: { page: TeamPage }) {
   const t = useMobileTranslation()
   const dateTime = useTeamDateTime()
   const devices = useTeamQuery(teamDevicesQuery, page.server, NO_HOST_LIST_INPUT)
   const others = devices.data?.filter((device) => device.userId !== page.me.user.id)
+  const pictures = useTeamPictures(page, others?.map(({ userId }) => userId) ?? [])
   if (!others || others.length === 0) {
     return (
       <SettingsSection first>
@@ -26,6 +28,16 @@ export function TeamOtherDevicesPage({ page }: { page: TeamPage }) {
       <SettingsSection
         key={userId ?? 'paired'}
         first={index === 0}
+        trailing={
+          userId === null ? undefined : (
+            <TeamFace
+              userId={userId}
+              name={list[0]?.person ?? ''}
+              picture={pictures.get(userId)}
+              size={20}
+            />
+          )
+        }
         title={
           userId === null
             ? t('settings.team.devices.paired', 'Paired without signing in')

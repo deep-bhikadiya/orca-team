@@ -74,6 +74,16 @@ it.each<[string, string, (owner: Owner) => object]>([
     (owner) => layout({ type: 'restartPane', tabId: TABS[owner], paneKey: paneOf(owner) })
   ],
   [
+    'move its tab to another workspace',
+    'layout.apply',
+    (owner) =>
+      layout({
+        type: 'moveTabToWorkspace',
+        toWorkspace: 'worktree:shop::/work/copy',
+        tabs: [{ tabId: TABS[owner], newTabId: TABS[owner], newEntityId: TABS[owner] }]
+      })
+  ],
+  [
     'say what it goes on with after a sleep',
     'layout.apply',
     (owner) =>
@@ -122,6 +132,8 @@ it('a member can not delete a workspace or project that a colleague has a termin
   const inside = [{ path: '/work/shop', head: 'a1', branch: 'main' }]
   const workspace = { worktree: `id:${WORKSPACE}`, force: true }
   expect(await call('mia', 'worktree.rm', workspace)).toBe(THEIRS)
+  const ofThisStart = { selector: `id:${WORKSPACE}`, runtimeId: 'runtime-1' }
+  expect(await call('mia', 'worktree.rm', { worktree: ofThisStart, hostId: 'local' })).toBe(THEIRS)
   expect(
     await call('mia', 'worktree.rm', {
       worktree: `id:${EMPTY_WORKSPACE}`,
@@ -178,7 +190,7 @@ it('a member can not find a pane of a project they do not have, nor move a tab t
 // team-ended-sessions.ts or PLACES_PANE in team-placed-panes.ts.
 const LEAVES_SESSIONS_ALONE = `
   clearEditorFileUntitled closeBrowserPage closeEmptyGroup createEmptyGroup equalizePanes movePane
-  moveTab moveTabToWorkspace moveTabs openAgentSessionTab openBrowserPage openBrowserTab
+  moveTab moveTabs openAgentSessionTab openBrowserPage openBrowserTab
   openEditorTab openRoomTab openSimulatorTab promotePreviewTab renameEditorFiles renamePane
   renameTab renameTabs replaceTabContent setBrowserTabProfile setChatPane setDefaultTabsApplied
   setDrawnGroupRatios setGroupRatios setPaneRatios setTabProps splitGroup startPane wake`

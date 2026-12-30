@@ -10,7 +10,7 @@ more if the projects are large.
 
 | Moves along                                                             | Doesn't move                                                                                   |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| People, passwords, roles, project access, invites, the activity log     | Programs that are running: terminals, dev servers, agents in the middle of an answer           |
+| People, pictures, passwords, roles, project access, invites, activity   | Programs that are running: terminals, dev servers, agents in the middle of an answer           |
 | Projects with all their files, uncommitted work, branches and worktrees | Anything in `/tmp` inside the container                                                        |
 | Agent chats, terminal tabs with their earlier output, automations       | The Cloudflare Tunnel or other proxy on the old computer: [step 4](#4-move-the-address)        |
 | Claude, Codex and GitHub sign-ins, API keys, MCP servers, settings      | Docker itself, and the old container's log                                                     |

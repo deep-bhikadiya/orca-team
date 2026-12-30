@@ -50,14 +50,14 @@ export class TeamAccessNotices {
 }
 
 type ProjectNames = {
-  listRepos: () => readonly { id: string; displayName: string }[]
+  parts: { catalog: { listRepos: () => readonly { id: string; displayName: string }[] } }
   listFolderWorkspaces: () => readonly { id: string; name: string }[]
 }
 
 /** What people call a project (a repo id, or `folder:<id>`); null for one that is gone. */
 export function teamProjectName(runtime: ProjectNames, projectId: string): string | null {
   return (
-    runtime.listRepos().find((repo) => repo.id === projectId)?.displayName ??
+    runtime.parts.catalog.listRepos().find((repo) => repo.id === projectId)?.displayName ??
     runtime.listFolderWorkspaces().find((folder) => `folder:${folder.id}` === projectId)?.name ??
     null
   )

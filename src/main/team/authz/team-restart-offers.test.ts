@@ -43,16 +43,22 @@ const store = {
     WORKSPACES[id] ? { location: { workspaceId: WORKSPACES[id] } } : null
 }
 const runtime = {
-  openAgentSessionRecordStore: async () => store,
-  terminalWorkerRestartOffers: workers,
-  answerLayoutWrite: async (answer: () => Promise<object>) => ({
-    ...(await answer()),
-    frameSeq: 1
-  }),
-  structuredAgentSessionLaunchContinuation: {
-    taken: Promise.resolve(['mine', 'elsewhere'].map(row)),
-    done: Promise.resolve({ continued: new Set(['mine', 'elsewhere']) }),
-    markAnswered: () => {}
+  parts: {
+    host: { openAgentSessionRecordStore: async () => store },
+    recovery: { terminalWorkerRestartOffers: workers },
+    layout: {
+      answerLayoutWrite: async (answer: () => Promise<object>) => ({
+        ...(await answer()),
+        frameSeq: 1
+      })
+    },
+    chats: {
+      structuredAgentSessionLaunchContinuation: {
+        taken: Promise.resolve(['mine', 'elsewhere'].map(row)),
+        done: Promise.resolve({ continued: new Set(['mine', 'elsewhere']) }),
+        markAnswered: () => {}
+      }
+    }
   }
 }
 
@@ -81,7 +87,7 @@ beforeEach(() => {
   )
   setActiveTeamDirectory(directory)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only what the restart calls read.
-  const host = { restartResume, knownAgentIds: () => [], deps: { store } } as unknown
+  const host = { restartResume, reads: { knownAgentIds: () => [] }, deps: { store } } as unknown
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: as above.
   setStructuredAgentSessionHost(host as StructuredAgentSessionHost)
 })

@@ -8,7 +8,7 @@ import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../shared/remote
 import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { PairingLinkAccount } from '../../shared/team/pairing-link-account'
-import { classifyPairingVerificationError } from '../ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
+import { classifyPairingVerificationError } from '../runtime/environments/pairing/runtime-environment-pairing-verification'
 import { TEAM_MODE_OFF } from './admin/team-runtime'
 
 const Me = lazyZodSchema(() => z.object({ user: z.object({ email: z.string() }) }))

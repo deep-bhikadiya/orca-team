@@ -23,6 +23,9 @@ const SHARED_SETUP: ReadonlySet<string> = new Set([
   // Which other servers' agents may write to the agents here.
   'pairedServerAsks.decide',
   'pairedServerAsks.setServerAccess',
+  // About the other servers this one is connected to, which are its owner's.
+  'runtimeEnvironment.reconnectWslHost',
+  'runtimeEnvironment.unsavedFiles',
   // Stops the terminal service everyone's held terminals run in, then starts those.
   'layout.reopenHeldPanes',
   'layout.startWslHeldPanes'

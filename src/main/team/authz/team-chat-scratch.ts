@@ -10,9 +10,9 @@ import {
 } from '../../native-chat/conversation-files/native-chat-scratch-folder'
 import { candidatePaths } from '../../native-chat/conversation-files/native-chat-visual-image-read'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RuntimeParts } from '../../runtime/parts/runtime-part-list'
 
-type RecordStore = Awaited<ReturnType<OrcaRuntimeService['openAgentSessionRecordStore']>>
+type RecordStore = Awaited<ReturnType<RuntimeParts['host']['openAgentSessionRecordStore']>>
 type Chats = Pick<RecordStore, 'getConversation' | 'listConversations'>
 
 /** The chat folder a workspace selector names. Only the spelling Orca's file calls accept counts. */

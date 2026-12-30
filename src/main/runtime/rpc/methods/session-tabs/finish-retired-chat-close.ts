@@ -1,10 +1,10 @@
-import { agentSessionRowId } from '../../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
-import { hostSnapshotAffirmsAgentSessions } from '../../../../../shared/remote-runtime/session-graph/host-session-snapshot-authority'
+import { agentSessionRowId } from '#shared/agent-session/view/structured-agent-session-host-tab-id'
+import { hostSnapshotAffirmsAgentSessions } from '#shared/remote-runtime/session-graph/host-session-snapshot-authority'
 import type {
   RuntimeMobileSessionTabCloseResult,
   RuntimeMobileSessionTabsResult
-} from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { botOfSession } from '../../../../bots/bot-session-tabs'
+} from '#shared/remote-runtime/session-graph/runtime-session-contracts'
+import { botOfSession } from '../../../../bots/chats/bot-session-tabs'
 import { teamChatCanOutliveTab } from '../../../../team/authz/team-chat-tabs'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredSessionCloseSettled } from '../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
@@ -28,9 +28,9 @@ export async function finishRetiredChatClose(
     getStructuredAgentSessionHost() === host &&
     store.getConversation(sessionId)?.location.workspaceId === snapshot.worktree &&
     (store.isSessionExplicitlyClosed(sessionId) || outlivesTab()) &&
-    runtime.currentLocalStructuredSessionPresentation(sessionId) === null &&
-    runtime.chatTabPeople(sessionId).every((person) => person === 'owner') &&
-    botOfSession(runtime.bots, sessionId) === null
+    runtime.parts.chats.currentLocalStructuredSessionPresentation(sessionId) === null &&
+    runtime.parts.chats.chatTabPeople(sessionId).every((person) => person === 'owner') &&
+    botOfSession(runtime.parts.bots.records, sessionId) === null
   if (
     agentSessionRowId(sessionId, tabId) !== tabId ||
     !hostSnapshotAffirmsAgentSessions(snapshot) ||
@@ -42,7 +42,7 @@ export async function finishRetiredChatClose(
     return refusedMobileSessionTabClose('retirement-owner')
   }
   if (outlivesTab()) {
-    await host.setSessionTabVisibility(sessionId, false, undefined, {
+    await host.tabs.setSessionTabVisibility(sessionId, false, undefined, {
       check: () => {
         if (!retired()) {
           throw new Error('Chat tab was replaced')
@@ -56,7 +56,9 @@ export async function finishRetiredChatClose(
     structuredSessionCloseSettled(sessionId)
   if (!stopped()) {
     // Recheck in the session's serialized close, after any concurrent reopen.
-    await host.close(sessionId, 'user-close', (work) => work.sessionId === sessionId && retired())
+    await host.close(sessionId, 'user-close', {
+      admit: (work) => work.sessionId === sessionId && retired()
+    })
   }
   return retired() && stopped()
     ? { closed: true, retirementConfirmed: true, agentStopped: true }

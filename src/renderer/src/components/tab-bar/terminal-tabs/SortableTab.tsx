@@ -1,7 +1,9 @@
+import { useMemberChatReason } from '@/lib/bots/use-bot-member-limit'
+import { useBotForWorkspace } from '@/lib/bots/workspaces/bot-workspace'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { chatPaneAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import React, { useCallback, useEffect } from 'react'
-import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { useLatchedOpen } from '@/hooks/use-latched-open'
 import { Minimize2 } from 'lucide-react'
 import { stripLeadingAgentTitleDecoration } from '../../../../../shared/agent-status/title/agent-title-decoration'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -33,6 +35,7 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
+import { forkMarkedNameText } from '../../native-chat/fork/fork-marked-name-text'
 import {
   TEAM_TAB_LABEL_CLASSES,
   TeamSessionTabOwner
@@ -47,6 +50,7 @@ import {
 
 export default function SortableTab({
   tab,
+  titleIsUserNamed = false,
   signalTitle,
   agent: tabAgent,
   unifiedTabId,
@@ -114,7 +118,8 @@ export default function SortableTab({
 
   // Why: with a provider icon shown, strip the agent's own leading glyph so the tab doesn't show two icons for one agent.
   const displayTitle =
-    tab.customTitle ?? (tabAgent ? stripLeadingAgentTitleDecoration(tab.title) : tab.title)
+    tab.customTitle ??
+    (tabAgent && !titleIsUserNamed ? stripLeadingAgentTitleDecoration(tab.title) : tab.title)
 
   // Why: no transform/transition/opacity so tabs stay anchored during drag, only the insertion bar moves (see TabBar.tsx).
   const {
@@ -124,6 +129,10 @@ export default function SortableTab({
     onComplete
   } = useSortableTabContextMenu()
   const hasOpenedMenu = useLatchedOpen(menuOpen)
+  const renameBlockedReason = useMemberChatReason(
+    useBotForWorkspace(tab.worktreeId),
+    nativeChat?.sessionId ?? null
+  )
   const {
     isEditing,
     renameValue,
@@ -137,7 +146,7 @@ export default function SortableTab({
     title: tab.title,
     customTitle: tab.customTitle,
     onSetCustomTitle,
-    renamable: closable
+    renamable: closable && renameBlockedReason === null
   })
   const { renameOwnerRef, onRenameKeyDown } = useTabRenameReturnFocus({
     commitRename,
@@ -192,7 +201,11 @@ export default function SortableTab({
     onActivate: handleActivate,
     disabled: isEditing
   })
-  const handleMenuOpenChange = useTabContextMenuOpening(setMenuOpen, retirePendingActivation)
+  const handleMenuOpenChange = useTabContextMenuOpening(
+    dragData.worktreeId,
+    setMenuOpen,
+    retirePendingActivation
+  )
   const slotProps = useTabStripSlotProps(tab.id, isActive)
   const tabTitle = tab.customTitle ?? tab.title
   const titleNode = fork ? <ForkMarkedName name={displayTitle} iconMark /> : displayTitle
@@ -310,7 +323,7 @@ export default function SortableTab({
       )}
       {!isEditing && closable && (
         <SortableTabCloseButton
-          tabTitle={fork?.markedTitle ?? tabTitle}
+          tabTitle={fork ? forkMarkedNameText(t, displayTitle) : tabTitle}
           isActive={isActive}
           isPinned={isPinned}
           onClose={() => onClose(tab.id)}
@@ -338,9 +351,8 @@ export default function SortableTab({
           ) : (
             <TabHoverCard
               title={displayTitle}
-              showWhenUnclipped={identityDetail !== undefined}
               programNameIsProse={identityDetail !== undefined}
-              {...(fork && { description: fork.describeSource, showWhenUnclipped: true })}
+              description={fork?.describeSource}
               programName={
                 identityDetail ??
                 (tabAgent
@@ -392,6 +404,7 @@ export default function SortableTab({
             onCloseToLeft={onCloseToLeft}
             onCloseSplitPane={onCloseSplitPane}
             onRenameOpen={handleRenameOpen}
+            renameBlockedReason={renameBlockedReason}
             onSetTabColor={onSetTabColor}
             onTogglePin={onTogglePin}
             canToggleViewMode={canToggleViewMode}

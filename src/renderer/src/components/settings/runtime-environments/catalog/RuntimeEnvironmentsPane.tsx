@@ -82,7 +82,7 @@ export function RuntimeEnvironmentsPane({
     )
   }
   const {
-    connectingId,
+    connectingIds,
     switchingValue,
     disconnectingId,
     switchError,
@@ -160,7 +160,6 @@ export function RuntimeEnvironmentsPane({
   const isBusy =
     isSaving ||
     linkAccount.asking ||
-    connectingId !== null ||
     switchingValue !== null ||
     removingId !== null ||
     disconnectingId !== null
@@ -225,7 +224,7 @@ export function RuntimeEnvironmentsPane({
           activeRuntimeEnvironmentId={settings.activeRuntimeEnvironmentId}
           remoteServerUpdates={remoteServerUpdates}
           remoteServerUpdatesRunning={remoteServerUpdatesRunning}
-          connectingId={connectingId}
+          connectingIds={connectingIds}
           switchingValue={switchingValue}
           disconnectingId={disconnectingId}
           removingId={removingId}

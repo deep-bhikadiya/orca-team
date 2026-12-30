@@ -15,6 +15,7 @@ import {
   type TeamPreviewAudience
 } from '../../../src/shared/team/team-previews'
 import { teamPreviewAudienceText } from '../../../src/shared/team/words/team-preview-audience-text'
+import { TeamFace } from './TeamFace'
 import {
   teamPreviewAudienceSet,
   teamPreviewOpen,
@@ -24,7 +25,7 @@ import {
 } from './team-operations'
 import { teamReadRows } from './team-read-rows'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
-import { teamPreviewsQuery, useTeamQuery } from './use-team'
+import { teamPreviewsQuery, useTeamPictures, useTeamQuery } from './use-team'
 
 const REREAD_MS = 5000
 
@@ -41,6 +42,10 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
     { projectId },
     true,
     page.canSave && REREAD_MS
+  )
+  const pictures = useTeamPictures(
+    page,
+    previews.data?.previews.map(({ startedById }) => startedById) ?? []
   )
   const [picked, setPicked] = useState<Picked | null>(null)
   const address = previews.data?.address
@@ -97,6 +102,16 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
             ...shown.map((preview) => (
               <ListRow
                 key={preview.id}
+                subtitleIcon={
+                  preview.startedBy && preview.startedById ? (
+                    <TeamFace
+                      userId={preview.startedById}
+                      name={preview.startedBy}
+                      picture={pictures.get(preview.startedById)}
+                      size={16}
+                    />
+                  ) : undefined
+                }
                 title={portName(preview.port)}
                 subtitle={
                   preview.startedBy === null

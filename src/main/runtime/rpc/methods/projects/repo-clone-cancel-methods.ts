@@ -1,15 +1,14 @@
 import { defineMethod, notShared } from '../../core'
 import { RepositoryCloneCancelled } from '../../../repositories/repository-clone-operations'
-import {
-  RepoCloneCancel,
-  RepoCloneCancellable
-} from '../../../../../shared/rpc-contract/projects/repo-params'
+import { RepoCloneCancel, RepoCloneCancellable } from '#shared/rpc-contract/projects/repo-params'
 import { projectRepoVisibilityForClient } from '../../workspace-client-views/repo-visibility-projection'
 
 export const REPO_CLONE_CANCEL_METHODS = [
   defineMethod({
     name: 'repo.cloneCancellable',
     ...notShared('workspace'),
+    // Add project from the phone (mobile.project-admission.v1): the host's own clone rules.
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: RepoCloneCancellable,
     handler: async (params, context) => {
       if (!context.pairedDeviceId) {
@@ -35,19 +34,20 @@ export const REPO_CLONE_CANCEL_METHODS = [
   defineMethod({
     name: 'repo.cloneProgress',
     ...notShared('workspace'),
+    callers: { phone: 'refused', teammate: 'refused' },
     params: RepoCloneCancel,
     handler: async (params, { pairedDeviceId, runtime }) => {
       if (!pairedDeviceId) {
         throw new Error('authenticated_device_identity_missing')
       }
-      return {
-        progress: await runtime.repoCloneProgressForDevice(pairedDeviceId, params.operationId)
-      }
+      const { clones } = runtime.parts.projects.repositories
+      return { progress: await clones.progressForDevice(pairedDeviceId, params.operationId) }
     }
   }),
   defineMethod({
     name: 'repo.cloneCancel',
     ...notShared('workspace'),
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: RepoCloneCancel,
     handler: async (params, context) => {
       if (!context.pairedDeviceId) {

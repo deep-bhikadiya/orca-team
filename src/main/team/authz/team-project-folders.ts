@@ -1,17 +1,14 @@
 // Orca Team: every folder the server's projects use.
 import { realpath } from 'node:fs/promises'
 import type { RpcContext } from '../../runtime/rpc/core'
+import type { WorkspaceLookupsPart } from '../../runtime/workspaces/catalog/workspace-lookups-part'
 import { PROJECT_ROOTS, PROJECT_SHELVES } from '../accounts/account-launch'
 import { holdsPlaces } from '../accounts/team-folder-plan'
 
 export type Runtime = Pick<
   RpcContext['runtime'],
-  | 'listRepos'
-  | 'listFolderWorkspaces'
-  | 'listProjectGroups'
-  | 'listManagedWorktrees'
-  | 'getDefaultCreateProjectParent'
->
+  'listFolderWorkspaces' | 'listProjectGroups' | 'getDefaultCreateProjectParent'
+> & { parts: { catalog: Pick<WorkspaceLookupsPart, 'listRepos' | 'listManagedWorktrees'> } }
 export type Has = (project: string | undefined) => boolean
 
 /** Such as the folder all projects are in, which someone added as a project of its own. It must not stand in
@@ -27,11 +24,12 @@ export async function spellings(path: string): Promise<string[]> {
 /** Every folder a project already uses, by project. `own` is the very folder a person added; the others are
  *  worktrees and what links lead to. */
 export async function projectFolders(
-  runtime: Pick<Runtime, 'listRepos' | 'listFolderWorkspaces' | 'listManagedWorktrees'>
+  runtime: Pick<Runtime, 'listFolderWorkspaces' | 'parts'>
 ): Promise<{ project: string; path: string; own: boolean }[]> {
-  const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
+  const { catalog } = runtime.parts
+  const { worktrees } = await catalog.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
   const known = [
-    ...runtime.listRepos().map((repo) => ({ project: repo.id, path: repo.path, own: true })),
+    ...catalog.listRepos().map((repo) => ({ project: repo.id, path: repo.path, own: true })),
     ...runtime.listFolderWorkspaces().map((workspace) => ({
       project: `folder:${workspace.id}`,
       path: workspace.folderPath,

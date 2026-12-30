@@ -3,14 +3,11 @@ import { readObservedFileSync as readFileSync } from '../../../filesystem/file-c
 import type {
   AgentHookInstallStatus,
   AgentHookTarget
-} from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
+} from '#shared/agent-hook-listener/configuration/agent-hook-types'
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import type { HooksConfig } from './hook-config-schema'
 import { readCrashNulFilledHookConfigBackup } from './crash-nul-filled-hook-config-backup'
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import { isPlainRecord } from '#shared/validation/plain-record'
 
 export type HooksJsonSnapshot = {
   /** null when the file does not exist or could not be read. */
@@ -25,7 +22,7 @@ export function parseHooksJson(raw: string): Pick<HooksJsonSnapshot, 'config' | 
   const content = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
   try {
     const parsed = JSON.parse(content)
-    return { config: isPlainObject(parsed) ? parsed : null, unparsable: false }
+    return { config: isPlainRecord(parsed) ? parsed : null, unparsable: false }
   } catch {
     return { config: null, unparsable: true }
   }
@@ -42,7 +39,9 @@ export function readHooksJsonWithRaw(configPath: string): HooksJsonSnapshot {
   try {
     raw = readFileSync(configPath, 'utf-8')
   } catch (error) {
-    return isDefinitiveAbsence(error) ? { raw: null, config: {} } : { raw: null, config: null }
+    return isDefinitiveAbsence(error)
+      ? { raw: null, config: {} }
+      : { raw: null, config: null, unparsable: false }
   }
   // raw stays the blank bytes on disk, so the write that follows replaces them.
   const backup = readCrashNulFilledHookConfigBackup(configPath, raw, parseHooksJsonText)?.config
@@ -57,7 +56,7 @@ export function hooksJsonErrorStatus(
   agent: AgentHookTarget,
   configPath: string,
   detail: string,
-  unparsable = false
+  unparsable?: boolean
 ): AgentHookInstallStatus {
   return {
     agent,
@@ -65,6 +64,7 @@ export function hooksJsonErrorStatus(
     configPath,
     managedHooksPresent: false,
     detail,
-    ...(unparsable ? { failureKind: 'parse' } : {})
+    // Undefined when the failure is not about reading this file.
+    ...(unparsable === undefined ? {} : { failureKind: unparsable ? 'parse' : 'read' })
   }
 }

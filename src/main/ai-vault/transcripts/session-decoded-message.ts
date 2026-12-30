@@ -1,11 +1,11 @@
-import type { AiVaultSessionPreviewMessage } from '../../../shared/ai-vault/contracts/ai-vault-types'
-import { blocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
+import type { AiVaultSessionPreviewMessage } from '#shared/ai-vault/contracts/ai-vault-types'
+import { blocksWithoutPromptWriter } from '#shared/team/prompt-writer-line'
 import { asRecord } from '../parsing/session-record-fields'
 import {
   isClaudeToolUseContent,
   isClaudeToolResultContent,
   claudeToolResultTextParts
-} from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
+} from '#shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 
 export type DecodedToolCall = {
   kind: 'tool_call'

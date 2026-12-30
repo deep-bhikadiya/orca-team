@@ -1,7 +1,7 @@
 import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { skillPlanHasDetails } from '@/lib/skills/presentation/skill-freshness-display-status'
 import { SkillSetupRow } from './SkillSetupRow'
-import { bundledSkillSetupActionLabel } from './bundled-skill-setup-copy'
+import { bundledSkillSetupActionLabel } from '@/lib/skills/presentation/bundled-skill-setup-copy'
 import { useActiveProjectSkillRuntime } from '@/hooks/skills/runtime/useActiveProjectSkillRuntime'
 import { buildAgentFeatureSkillInstallCommand } from '@/lib/skills/installation/agent-feature-install-commands'
 import { buildSkillCommandForRuntime } from '../../../lib/skills/runtime/skill-runtime-command'
@@ -15,6 +15,7 @@ import {
 } from '../freshness/SkillFreshnessStatusPill'
 import { BundledSkillInstallStatus } from './BundledSkillInstallStatus'
 import { BundledSkillReplaceHint } from './BundledSkillReplaceHint'
+import type { BundledSkillTarget } from '@/lib/skills/runtime/bundled-skill-target'
 import type { AgentSkillSetupPanelProps } from './agent-skill-setup-panel-props'
 import { Button } from '../../ui/button'
 import {
@@ -34,6 +35,7 @@ function BundledAgentSkillSetupPanel({
   description,
   skillNames,
   target,
+  installTarget,
   installedSkillNames,
   installed,
   loading,
@@ -48,31 +50,24 @@ function BundledAgentSkillSetupPanel({
   showInstallWhenInstalled = true,
   showRecheckWhenInstalled = true,
   installLabel,
-  installedInstallLabel,
   installVariant = 'outline',
-  actionHint,
   footer,
   onRecheck,
   freshnessSkillName
-}: AgentSkillSetupPanelProps): React.JSX.Element {
+}: AgentSkillSetupPanelProps & { installTarget: BundledSkillTarget | null }): React.JSX.Element {
   const checklist = variant === 'checklist'
   const isRow = variant === 'row' || checklist
   const t = useTranslate()
   const resolvedInstallLabel =
     installLabel ?? t('auto.components.settings.AgentSkillSetupPanel.installLabel', 'Install')
-  const resolvedInstalledInstallLabel =
-    installedInstallLabel ??
-    t('auto.components.settings.AgentSkillSetupPanel.updateLabel', 'Update')
   const recheckAfterInstall = useCallback(
     () => recheckSurfacesAfterAgentSkillInstall(onRecheck, freshnessSkillName),
     [freshnessSkillName, onRecheck]
   )
   const skillInstall = useBundledSkillInstall({
     onFinished: recheckAfterInstall,
-    target
+    target: installTarget
   })
-  const activeTarget = useActiveProjectSkillRuntime().bundledSkillTarget
-  const installTarget = target === undefined ? activeTarget : target
   const adminsOnly = useTeamAdminsOnlyNote({
     target: installTarget?.kind === 'environment' ? installTarget : undefined,
     onServer: true
@@ -83,7 +78,7 @@ function BundledAgentSkillSetupPanel({
   const action = useBundledSkillInstallAction(activeSkillNames, {
     enabled: true,
     refreshKey: state.kind,
-    target
+    target: installTarget
   })
   const effectivelyInstalled = installed || action.kind === 'none'
   const unsupported = action.kind === 'unsupported' ? action.reason : undefined
@@ -114,13 +109,18 @@ function BundledAgentSkillSetupPanel({
     if (installing) {
       return
     }
+    if (action.kind === 'replace') {
+      const setup = onBeforeInstall ? { run: onBeforeInstall } : undefined
+      void install(activeSkillNames, action.paths, setup)
+      return
+    }
     void (async () => {
       try {
         await onBeforeInstall?.()
       } catch {
         return
       }
-      await install(activeSkillNames, action.kind === 'replace' ? action.paths : undefined)
+      await install(activeSkillNames)
     })()
   }
 
@@ -163,7 +163,7 @@ function BundledAgentSkillSetupPanel({
                 : action.kind === 'run' && action.changes
                   ? bundledSkillSetupActionLabel(action.changes, t)
                   : installed
-                    ? resolvedInstalledInstallLabel
+                    ? t('auto.components.settings.AgentSkillSetupPanel.updateLabel', 'Update')
                     : resolvedInstallLabel}
           </Button>
         </BundledSkillReplaceHint>
@@ -229,7 +229,6 @@ function BundledAgentSkillSetupPanel({
           }
           className="mt-2"
         />
-        {actionHint}
         {footerContent}
       </SkillSetupRow>
     )
@@ -313,7 +312,6 @@ function BundledAgentSkillSetupPanel({
             }
             className="mt-2"
           />
-          {actionHint ? <div className="mt-2">{actionHint}</div> : null}
         </div>
         {footerContent ? (
           <div className="mt-5 border-t border-border/60 pt-5">{footerContent}</div>
@@ -361,5 +359,6 @@ export function AgentSkillSetupPanel(props: AgentSkillSetupPanelProps): React.JS
       />
     )
   }
-  return <BundledAgentSkillSetupPanel {...props} />
+  const installTarget = props.target === undefined ? activeRuntime.bundledSkillTarget : props.target
+  return <BundledAgentSkillSetupPanel {...props} installTarget={installTarget} />
 }

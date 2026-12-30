@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { endTeamSignIn, leaveToTeamSignIn } from '@/web/team/team-browser-sign-in'

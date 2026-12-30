@@ -12,12 +12,12 @@ import { projectStructuredItemsToNativeChat } from '../../../shared/agent-sessio
 import { parseAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
 import { catchUpAcpHistory } from '../../acp/history/acp-history-catch-up'
 import type { AcpLoadHistoryFrame } from '../../acp/history/acp-history-replay'
-import { acpLaunchSpecFor } from '../../acp/launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../../agent-acp/acp-launch-registry'
 import { ACP_HANDLE_TRANSPORT } from '../../acp/session/acp-structured-agent-definitions'
 import { acpNamedTextKey } from '../../acp/timeline/acp-turn-messages'
 import { constrainSavedHistoryItem } from '../../codex/history/journal-views/codex-history-saved-constraints'
 import { codexItemBody } from '../../codex/structured/items/codex-structured-item-translation'
-import { readTestJournalItems } from '../../native-chat/agent-session-journal/journal-observation.test-support'
+import { readTestJournalItems } from '../../native-chat/agent-session-journal/chat-reads/journal-observation.test-support'
 import { createTrackedJournalOpener } from '../../native-chat/agent-session-journal/store-lifecycle/journal-host-database-test-support'
 import { journalLifecycleItemMutation } from '../../native-chat/agent-session-journal/writing/journal-lifecycle-mutation'
 import { createLegacyProviderTimelineIdentityScheme } from '../../native-chat/agent-session-timeline/provider-timeline-identity'
@@ -42,7 +42,11 @@ afterEach(async () => {
   }
 })
 
-it('shows only what was typed when an agent repeats its conversation after a restart', async () => {
+// A prompt without an answer is known again only by its words.
+it.each([
+  { what: 'its conversation after a restart', answered: true },
+  { what: 'a prompt that it never answered', answered: false }
+])('shows only what was typed when an agent repeats $what', async ({ answered }) => {
   folder = await mkdtemp(join(tmpdir(), 'orca-line-in-catch-up-'))
   const journal = await journals.open({
     identity: {
@@ -62,7 +66,7 @@ it('shows only what was typed when an agent repeats its conversation after a res
   const deferred = createDeferredStructuredAgentSessionEventSink(testEventSinkLogging())
   deferred.bind({ journal, fence: 1, publish: () => {} })
 
-  // The chat already holds one prompt that Ben sent from Orca, and its answer.
+  // The chat already holds one prompt that Ben sent from Orca, and its answer if there was one.
   const scheme = createLegacyProviderTimelineIdentityScheme({ agent: 'opencode', sessionId: CHAT })
   const turn = { namespace: AT_THE_AGENT, key: providerKey('turn-1') }
   const prompt = { provider: 'orca', clientMessageId: 'ben-1' } as const
@@ -84,16 +88,20 @@ it('shows only what was typed when an agent repeats its conversation after a res
       role: 'user',
       blocks: [{ type: 'text', text: 'ship it' }]
     }),
-    journalLifecycleItemMutation(
-      inTurn,
-      scheme.item({
-        namespace: AT_THE_AGENT,
-        family: 'item',
-        thread: AT_THE_AGENT,
-        key: providerKey(acpNamedTextKey('a1', 'assistant'))
-      }),
-      { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: 'Shipped.' }] }
-    )
+    ...(answered
+      ? [
+          journalLifecycleItemMutation(
+            inTurn,
+            scheme.item({
+              namespace: AT_THE_AGENT,
+              family: 'item',
+              thread: AT_THE_AGENT,
+              key: providerKey(acpNamedTextKey('a1', 'assistant'))
+            }),
+            { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: 'Shipped.' }] }
+          )
+        ]
+      : [])
   ])
   expect(await deferred.sink.written?.()).toEqual({ ok: true })
 
@@ -116,7 +124,7 @@ it('shows only what was typed when an agent repeats its conversation after a res
     identity: 'user-message-id',
     frames: [
       said('user', 'u1', SENT),
-      said('agent', 'a1', 'Shipped.'),
+      ...(answered ? [said('agent', 'a1', 'Shipped.')] : []),
       said('user', 'u2', `${LINE}\n\nand tell Mia`),
       said('agent', 'a2', 'Told her.')
     ],
@@ -129,7 +137,9 @@ it('shows only what was typed when an agent repeats its conversation after a res
   deferred.close()
 
   expect(shown).toEqual(
-    ['ship it', 'Shipped.', 'and tell Mia', 'Told her.'].map((text) => [{ type: 'text', text }])
+    ['ship it', ...(answered ? ['Shipped.'] : []), 'and tell Mia', 'Told her.'].map((text) => [
+      { type: 'text', text }
+    ])
   )
 })
 

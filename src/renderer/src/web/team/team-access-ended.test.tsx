@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import nacl from 'tweetnacl'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { encodePairingOffer } from '../../../../shared/remote-runtime/pairing/pairing'
 import { teamAccessEndedMessage } from '../../../../shared/team/team-access'
 
 vi.mock('../../App', () => ({ default: () => <p>Orca is open</p> }))
@@ -24,6 +25,13 @@ const { DesktopMobileE2EEV2Session } = await vi.importActual<{
 }>('../../../../main/runtime/rpc/mobile/e2ee/mobile-e2ee-v2-desktop-session')
 
 const HOST_KEYS = nacl.box.keyPair()
+const OFFER = {
+  v: 2,
+  endpoint: 'wss://team.example.com/runtime',
+  deviceToken: 'made-up-device',
+  publicKeyB64: Buffer.from(HOST_KEYS.publicKey).toString('base64'),
+  scope: 'runtime'
+} as const
 const ACCESS_API = '/team/api/access'
 
 /** A team server that lets the browser in and then refuses every call with `refusal`. */
@@ -98,16 +106,7 @@ afterEach(() => {
 async function storeConnection(): Promise<void> {
   const stored = await import('../pairing/web-runtime-environment')
   stored.saveStoredWebRuntimeEnvironment(
-    stored.createStoredWebRuntimeEnvironment({
-      name: 'Team',
-      offer: {
-        v: 2,
-        endpoint: 'wss://team.example.com/runtime',
-        deviceToken: 'made-up-device',
-        publicKeyB64: Buffer.from(HOST_KEYS.publicKey).toString('base64'),
-        scope: 'runtime'
-      }
-    })
+    stored.createStoredWebRuntimeEnvironment({ name: 'Team', offer: OFFER })
   )
 }
 
@@ -185,6 +184,20 @@ it('a person whose browser is disconnected while Orca is open reads why', async 
 
   await screen.findByRole('heading', { name: 'Your account was removed' })
   expect(screen.queryByText('Orca is open')).toBeNull()
+})
+
+it('someone who signs in for a preview while this browser is still connected is not sent back to sign in', async () => {
+  await storeConnection()
+  sessionStorage.setItem('orca.team.openPreview', '?preview=p-shop&path=%2F')
+  history.replaceState(
+    null,
+    '',
+    `/web-index.html#pairing=${encodeURIComponent(encodePairingOffer(OFFER))}`
+  )
+  RefusingServer.refusal = 'Not now.'
+  await openOrcaWeb()
+  expect(await screen.findAllByRole('textbox')).not.toEqual([])
+  expect(leave.replace).not.toHaveBeenCalled()
 })
 
 it('logging out in one tab takes the other tabs to the sign-in page', async () => {
