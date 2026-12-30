@@ -19,6 +19,7 @@ import { TerminalPaneProcessExitPortals } from '../process-exit/TerminalPaneProc
 import { TerminalPaneSshReconnectPortals } from '../pty-transport/recovery/ssh/TerminalPaneSshReconnectPortals'
 import { TerminalPaneRecoveryPortals } from '../pty-transport/remote-runtime/recovery/TerminalPaneRecoveryPortals'
 import { TeamSessionPanePortals } from '../../team-sessions/TeamSessionPanePortals'
+import { useTeamTabClosable } from '../../team-sessions/team-terminals'
 import { TerminalUrlHover } from '../links/http/TerminalUrlHover'
 import { TerminalLinkTooltip } from '../links/TerminalLinkTooltip'
 import { TerminalPaneLazyOverlays } from './TerminalPaneLazyOverlays'
@@ -54,7 +55,9 @@ export function TerminalPaneSurface({ groups }: { groups: TerminalPaneGroups }):
     setContainerRef,
     setRenameValue
   } = groups.rename
-  const { isTabPinned } = groups.savedTab
+  const closable = useTeamTabClosable(tabId)
+  // The server keeps another person's terminal running, so its tab offers no close, like a pinned one.
+  const isTabPinned = groups.savedTab.isTabPinned || !closable
   const { effectiveChatViewMode, handleToggleNativeChat } = groups.chat
   const { keybindings } = groups.config
   const { expectedLayoutLeafIdsAttr } = groups.launch

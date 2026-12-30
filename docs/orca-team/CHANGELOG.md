@@ -8,6 +8,22 @@
   open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
 - Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
   people and what they may open.
+- New: a preview link says whose it is. It starts with the project and the first name of whoever started the preview,
+  such as `https://shop-mia-k3x7m2qd5h-3000.example.net`. One for **Everyone** has only the project's name, because it
+  goes to people outside the team. Links that were shared before keep working, and those from v0.1.16 lead to the new
+  ones: [previews.md](previews.md#what-a-link-says). If you gave a previewed app its own address, such as in `AUTH_URL`
+  or a list of allowed origins, or gave it to a sign-in service, put the new one there.
+- **People**, **GitHub repositories** and **Preview App** are now in the menu of each workspace too, so you reach them
+  when the side bar shows no project headings.
+- Fixed: a shared chat told everyone "You allowed" or "You denied". It now names the person, such as "Olivia allowed".
+- Fixed on the phone: a teammate's terminal says whose it is and whether you can type in it. One that isn't shared with
+  you says so, instead of staying empty.
+- Fixed: members were offered updates of agent tools that only the owner and admins may run, and a close button on
+  terminals they may only watch. Lists of projects no longer show chats without a project.
+- Members can work on pull requests of the repository that their project was forked from. Usage by project and session
+  is for the owner and admins.
+- Fixed, with separate accounts on: an agent that the server restarts by itself runs on under the account of the person
+  whose terminal it is in.
 - Fixed, with separate accounts on: a `.env` file that a chat's agent made private gave everyone else in the project
   "Permission denied", in terminals and in Orca's editor. These files now open to everyone who has the project, once
   the agent stops or a terminal starts there. Agents are also told to leave them open. A file that a person made

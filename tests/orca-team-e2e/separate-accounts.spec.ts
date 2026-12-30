@@ -1,8 +1,12 @@
 // With separate accounts, the operating system itself keeps people and projects apart. These tests need the
 // Docker image: its account helper, folder rights and own view don't exist in a plain server.
 import { randomBytes } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@stablyai/playwright-test'
 import { newChat, readChat, say, startChat } from './people-and-server/team-chat'
+import { importFile } from './people-and-server/team-files'
 import {
   addProject,
   grantProject,
@@ -91,6 +95,29 @@ test.describe('@accounts', () => {
     const found = JSON.stringify(await mia.call('files.search', search))
     expect(found).toContain(alpha.name)
     expect(found).not.toContain(beta.name)
+  })
+
+  test('a private file that someone imports opens to the project, and to nobody else', async () => {
+    const onHerComputer = await mkdtemp(join(tmpdir(), 'orca-import-'))
+    try {
+      const file = join(onHerComputer, '.env.imported')
+      await writeFile(file, 'IMPORTED=1\n', { mode: 0o600 })
+      await importFile(mia, shared, file)
+      await importFile(mia, alpha, file)
+    } finally {
+      await rm(onHerComputer, { recursive: true })
+    }
+
+    const miasTerminal = await openTerminal(mia, shared)
+    expect(await runInTerminal(mia, miasTerminal, 'cat .env.imported')).toBe('IMPORTED=1')
+    const bensTerminal = await openTerminal(ben, shared)
+    const change = 'echo CHANGED=1 >> .env.imported && cat .env.imported'
+    expect(await runInTerminal(ben, bensTerminal, change)).toMatch(/^IMPORTED=1\s+CHANGED=1$/)
+    const chat = await startChat(mia, shared)
+    await say(mia, chat, 'RUN: cat .env.imported', /^DONE IMPORTED=1\s+CHANGED=1/)
+
+    const closed = `cat ${alpha.folder}/.env.imported && echo OPENED`
+    expect(await runInTerminal(ben, bensTerminal, closed)).toMatch(/No such file|denied/)
   })
 
   test('a chat works as its project, for everyone who has it, and names who wrote', async () => {

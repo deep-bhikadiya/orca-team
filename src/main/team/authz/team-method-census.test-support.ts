@@ -277,7 +277,8 @@ const MIAS_THINGS: Readonly<Record<string, string>> = {
   repoId: 'repo-a',
   projectId: 'repo-a',
   setupId: 'setup-a',
-  hookId: 'webhook-a'
+  hookId: 'webhook-a',
+  method: 'claudeUsage:getDaily'
 }
 
 /** The call with only things of Mia's own in it, or null when it is refused even so. A call that is refused for

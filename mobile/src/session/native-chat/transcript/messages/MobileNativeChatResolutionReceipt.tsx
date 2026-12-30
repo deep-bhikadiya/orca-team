@@ -120,7 +120,7 @@ function ApprovalRecord({
   const t = useMobileTranslation()
   const record = ownApprovalRecord(body, mobileNativeChatApprovalSay(t))
   const Icon = TONE_ICON[record.tone]
-  const parts = recordSentenceParts(approvalSentence(t, record.sentence), {
+  const parts = recordSentenceParts(approvalSentence(t, record.sentence, record.person), {
     tool: record.tool,
     answer: record.answer ?? nativeChatReceiptCopy(t).unavailable
   })
@@ -194,6 +194,9 @@ function QuestionRecord({
   const subject = nativeChatReceiptSubject(body)
   const answers = nativeChatReceiptAnswers(body)
   const cancelled = body.resolution.state === 'cancelled'
+  const device = body.resolution.resolvedByDevice
+  // Someone else on the team, whose answer the reader would otherwise find as their own.
+  const person = device?.kind === 'named' ? device.person?.trim() : undefined
   if (!cancelled && answers.length === 0) {
     return (
       <MobileNativeChatAwaitingInputRow
@@ -214,16 +217,24 @@ function QuestionRecord({
       : (answer.answer ?? copy.unavailable)
   const parts = cancelled
     ? [{ text: copy.questionCancelled, name: null }]
-    : answers.length === 1
+    : person
       ? recordSentenceParts(
-          t(
-            'chat.receipt.youAnswered',
-            'You answered: <answer>{{answer}}</answer>',
-            RECORD_SENTENCE_KEEP
-          ),
-          { answer: answerText(answers[0]!) }
+          t('chat.receipt.personAnswered', '{{name}} answered: <answer>{{answer}}</answer>', {
+            ...RECORD_SENTENCE_KEEP,
+            name: person
+          }),
+          { answer: answers.map(answerText).join(', ') }
         )
-      : recordSentenceParts(copy.answeredCount(answers.length), {})
+      : answers.length === 1
+        ? recordSentenceParts(
+            t(
+              'chat.receipt.youAnswered',
+              'You answered: <answer>{{answer}}</answer>',
+              RECORD_SENTENCE_KEEP
+            ),
+            { answer: answerText(answers[0]!) }
+          )
+        : recordSentenceParts(copy.answeredCount(answers.length), {})
   const type = chatMetaType(fontScale)
   const subjectText = subject?.kind === 'question' ? subject.text : null
   return (
@@ -328,7 +339,7 @@ function PlanReceipt({
   )
 }
 
-function approvalSentence(t: Translate, sentence: OwnApprovalRecordSentence): string {
+function approvalSentence(t: Translate, sentence: OwnApprovalRecordSentence, name = ''): string {
   switch (sentence) {
     case 'cancelled':
       return t(
@@ -383,6 +394,28 @@ function approvalSentence(t: Translate, sentence: OwnApprovalRecordSentence): st
         'chat.approvalRecord.youAnswered',
         'You answered <tool>{{tool}}</tool>: <answer>{{answer}}</answer>',
         RECORD_SENTENCE_KEEP
+      )
+    case 'personAllowed':
+      return t('chat.approvalRecord.personAllowed', '{{name}} allowed <tool>{{tool}}</tool>', {
+        ...RECORD_SENTENCE_KEEP,
+        name
+      })
+    case 'personAllowedForSession':
+      return t(
+        'chat.approvalRecord.personAllowedForSession',
+        '{{name}} allowed <tool>{{tool}}</tool> for this session',
+        { ...RECORD_SENTENCE_KEEP, name }
+      )
+    case 'personDenied':
+      return t('chat.approvalRecord.personDenied', '{{name}} denied <tool>{{tool}}</tool>', {
+        ...RECORD_SENTENCE_KEEP,
+        name
+      })
+    case 'personAnswered':
+      return t(
+        'chat.approvalRecord.personAnswered',
+        '{{name}} answered <tool>{{tool}}</tool>: <answer>{{answer}}</answer>',
+        { ...RECORD_SENTENCE_KEEP, name }
       )
   }
 }

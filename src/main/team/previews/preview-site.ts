@@ -9,7 +9,7 @@ import { placeOf, type PreviewApps } from './preview-apps'
 import type { PreviewGate, PreviewViewer } from './preview-gate'
 import { isOwnPage } from './preview-headers'
 import { sendPreviewPage, type PreviewPage } from './preview-page'
-import { joinSockets, passRequest, refuse, type RelayedApp } from './preview-relay'
+import { joinSockets, passRequest, refuse } from './preview-relay'
 import { PREVIEW_ENTER_PATH, type TeamPreviews } from './team-previews'
 
 /** On top of what Orca's own connections may use, so that a busy preview locks nobody out of Orca. */
@@ -19,7 +19,7 @@ const MOST_PER_PREVIEW = 256
 type Deps = {
   previews: Pick<
     TeamPreviews,
-    'load' | 'live' | 'maySee' | 'isSignedIn' | 'isStarting' | 'onChanged'
+    'load' | 'live' | 'linkTo' | 'open' | 'maySee' | 'isSignedIn' | 'isStarting' | 'onChanged'
   >
   address: PreviewAddress
   /** Orca's web app, which gives signed-in people a ticket. */
@@ -29,6 +29,7 @@ type Deps = {
 }
 
 type Refusal = Extract<PreviewPage, 'elsewhere' | 'no-access' | 'sign-in'>
+type Asked = NonNullable<ReturnType<PreviewAddress['askedAt']>>
 type Visit = {
   previewId: string
   viewer: PreviewViewer | null
@@ -49,11 +50,11 @@ export class PreviewSite {
 
   /** False for a request to Orca itself. */
   answer(request: IncomingMessage, response: ServerResponse): boolean {
-    const id = this.deps.address.idOf(request.headers.host)
-    if (id === null) {
+    const asked = this.deps.address.askedAt(request.headers.host)
+    if (asked === null) {
       return false
     }
-    this.serve(id, request, response).catch((error: unknown) => {
+    this.serve(asked, request, response).catch((error: unknown) => {
       console.warn('[team] could not show a preview:', error)
       sendPreviewPage(response, 'not-running')
     })
@@ -62,17 +63,17 @@ export class PreviewSite {
 
   /** The same for a request to change to another protocol. Pages of a preview may not connect to Orca. */
   upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): boolean {
-    const id = this.deps.address.idOf(request.headers.host)
-    if (id === null && !this.isFromPreview(request.headers.origin)) {
+    const asked = this.deps.address.askedAt(request.headers.host)
+    if (asked === null && !this.isFromPreview(request.headers.origin)) {
       return false
     }
     // Node takes its own listener off first, and an error nobody listens to stops the server.
     socket.on('error', () => socket.destroy())
-    if (id === null) {
+    if (asked === null) {
       refuse(socket, 403)
       return true
     }
-    this.connect(id, request, socket, head).catch((error: unknown) => {
+    this.connect(asked, request, socket, head).catch((error: unknown) => {
       console.warn('[team] could not connect to a preview:', error)
       socket.destroy()
     })
@@ -80,7 +81,7 @@ export class PreviewSite {
   }
 
   private async serve(
-    id: string,
+    { id, url }: Asked,
     request: IncomingMessage,
     response: ServerResponse
   ): Promise<void> {
@@ -91,20 +92,20 @@ export class PreviewSite {
       return sendPreviewPage(response, this.deps.previews.isStarting ? 'not-running' : 'ended')
     }
     if (path.startsWith(`${PREVIEW_ENTER_PATH}?`)) {
-      return this.enter(id, path, response)
+      return this.enter({ id, url }, path, response)
     }
     const viewer = this.deps.gate.viewerOf(id, request.headers.cookie)
     const refused = this.refusal(preview, viewer, request)
-    if (refused === 'sign-in' && request.method === 'GET' && isPageVisit(request)) {
-      response.writeHead(302, {
-        location: `${this.deps.orcaUrl}?${new URLSearchParams({ preview: id, path })}`,
-        'cache-control': 'no-store'
-      })
-      response.end()
-      return
+    const isPage = request.method === 'GET' && isPageVisit(request)
+    if (refused === 'sign-in' && isPage) {
+      return leadTo(response, `${this.deps.orcaUrl}?${new URLSearchParams({ preview: id, path })}`)
     }
     if (refused) {
       return sendPreviewPage(response, refused)
+    }
+    // One from before a name changed, or from someone else's app on this port: its names may be wrong by now.
+    if (isPage && url !== this.deps.previews.linkTo(preview)) {
+      return leadTo(response, await this.deps.previews.open(viewer, id, path))
     }
     const visit = this.visit(id, viewer, request.socket, (page) => sendPreviewPage(response, page))
     if (!visit) {
@@ -120,11 +121,11 @@ export class PreviewSite {
     if (!app) {
       return sendPreviewPage(response, 'not-running')
     }
-    passRequest(app, this.siteOf(preview), request, response)
+    passRequest(app, { port: preview.port, url, gate: this.deps.gate }, request, response)
   }
 
   private async connect(
-    id: string,
+    { id, url }: Asked,
     request: IncomingMessage,
     socket: Duplex,
     head: Buffer
@@ -150,12 +151,12 @@ export class PreviewSite {
       app?.destroy()
       return refuse(socket, 502)
     }
-    joinSockets(app, this.siteOf(preview), request, request.socket, head)
+    const site = { port: preview.port, url, gate: this.deps.gate }
+    joinSockets(app, site, request, request.socket, head)
   }
 
   /** Changes a ticket for the cookie, then shows the page the visitor came for. */
-  private enter(id: string, path: string, response: ServerResponse): void {
-    const url = this.deps.address.urlOf(id)
+  private enter({ id, url }: Asked, path: string, response: ServerResponse): void {
     const ticket = new URL(path, url).searchParams.get('ticket') ?? ''
     const entered = this.deps.gate.enter(id, ticket)
     response.writeHead(303, {
@@ -191,12 +192,10 @@ export class PreviewSite {
     return viewer && this.deps.previews.isSignedIn(viewer) ? 'no-access' : 'sign-in'
   }
 
-  private siteOf({ id, port }: StoredPreview): RelayedApp {
-    return { port, url: this.deps.address.urlOf(id), gate: this.deps.gate }
-  }
-
   private isFromPreview(origin: string | undefined): boolean {
-    return !!origin && URL.canParse(origin) && this.deps.address.idOf(new URL(origin).host) !== null
+    return (
+      !!origin && URL.canParse(origin) && this.deps.address.askedAt(new URL(origin).host) !== null
+    )
   }
 
   /** Null when the preview, or all of them together, have as many visits open as they may. */
@@ -231,6 +230,11 @@ export class PreviewSite {
       }
     }
   }
+}
+
+function leadTo(response: ServerResponse, location: string): void {
+  response.writeHead(302, { location, 'cache-control': 'no-store' })
+  response.end()
 }
 
 /** Someone opens it as a page of its own, rather than a page asking for it. */

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
-import type { TeamPreviews } from '../../../../shared/team/team-previews'
+import type { TeamPreviewAudience, TeamPreviews } from '../../../../shared/team/team-previews'
 import {
   openTeamPreview,
   readTeamPreviews,
@@ -48,6 +48,14 @@ export function TeamPreviewsDialog({
     [target, projectId]
   )
   useEffect(() => void run(), [run])
+  const changeAudience = async (id: string, audience: TeamPreviewAudience): Promise<void> => {
+    const changed = await setTeamPreviewAudience(target, projectId, id, audience)
+    // At once, also if the list can't be read again: its link is another one now.
+    setShown(
+      (was) =>
+        was && { ...was, previews: was.previews.map((one) => (one.id === id ? changed : one)) }
+    )
+  }
 
   const pathOf = (port: number): string => (link?.port === port ? link.path : '/')
   const mine = shown?.previews.filter((preview) => preview.startedBy === null) ?? []
@@ -133,9 +141,7 @@ export function TeamPreviewsDialog({
                 }
                 busy={busy}
                 onOpen={() => void run(openTeamPreview(target, preview.id, pathOf(preview.port)))}
-                onAudience={(audience) =>
-                  void run(setTeamPreviewAudience(target, projectId, preview.id, audience))
-                }
+                onAudience={(audience) => void run(changeAudience(preview.id, audience))}
                 onStop={() => void run(stopTeamPreview(target, projectId, preview.id))}
               />
             ))}

@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { realPath } from '@orca/process-host/folder-accounts'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
+import { resolveSessionTabTarget } from '../../runtime/rpc/methods/session-tabs/session-tab-target'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { GIVEN_FILES, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-launch'
 import { checkingFirst } from './team-first-checks'
@@ -39,6 +40,8 @@ const LINK_ITSELF = /^(?:git\.(?!\w*diff)|files\.(?:delete|rename)$)/i
 const IN_WORKSPACE = /^(?:files|git)\.(?!\w*Terminal|hostPathsExist$)/
 /** Names its file in a field of its own, and in more than one spelling. */
 const VISUAL_IMAGE = 'agentSession.readVisualImage'
+/** Names a tab, and the server opens the file that whoever made the tab said it shows. */
+const MARKDOWN_TAB = /^markdown\.(?:read|save)Tab$/
 const MAX_DEPTH = 6
 
 const REFUSAL = 'That file is not in a project folder that is open to you on this server.'
@@ -94,10 +97,11 @@ async function rootOf(
 async function check(
   method: string,
   params: unknown,
-  runtime: RpcContext['runtime'],
+  context: RpcContext,
   member: Member,
   folders: OpenFolders
 ): Promise<void> {
+  const { runtime } = context
   const { paths, workspaces } = named(params)
   const spelled = paths.map(spelledOut)
   const roots: string[] = []
@@ -112,6 +116,15 @@ async function check(
   )
   if (method === VISUAL_IMAGE && isRow(params)) {
     asked.push(...visualImagePaths(params, await runtime.parts.host.openAgentSessionRecordStore()))
+  }
+  if (MARKDOWN_TAB.test(method) && isRow(params)) {
+    const { selector } = await resolveSessionTabTarget(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the call's own params, already read by its schema.
+      params as Parameters<typeof resolveSessionTabTarget>[0],
+      context
+    )
+    const { mobileMarkdownTabs } = runtime.parts.commands
+    asked.push(resolve(await mobileMarkdownTabs.filePath(selector, String(params.tabId))))
   }
   if (asked.length + roots.length === 0) {
     return
@@ -169,8 +182,8 @@ export function withTeamPathScope<M extends RpcMethod | RpcStreamingMethod>(
   if (!folders || NOT_FILES.test(method.name)) {
     return method
   }
-  const settle = (params: unknown, { runtime }: RpcContext): Promise<void> =>
-    check(method.name, params, runtime, member, folders)
+  const settle = (params: unknown, context: RpcContext): Promise<void> =>
+    check(method.name, params, context, member, folders)
   const denies = method.name === VISUAL_IMAGE
   if (!denies && !READS.test(method.name)) {
     return checkingFirst(method, settle)
@@ -188,4 +201,5 @@ export function withTeamPathScope<M extends RpcMethod | RpcStreamingMethod>(
   return { ...method, handler } as M
 }
 
-const READS = /^files\.(?:read|stat|browse|list|search)|diff$|^agentSession\.readVisualImage$/i
+const READS =
+  /^files\.(?:read|stat|browse|list|search)|diff$|^(?:agentSession\.readVisualImage|markdown\.readTab)$/i

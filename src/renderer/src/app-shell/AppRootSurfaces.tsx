@@ -23,6 +23,7 @@ import { isPairedWebClientWindow } from './chrome/desktop-window-chrome'
 import { ZoomOverlay } from './chrome/ZoomOverlay'
 import { HistorySwipeIndicator } from './chrome/HistorySwipeIndicator'
 import { TeamPreviewsDialogHost } from '../components/team-previews/TeamPreviewsDialogHost'
+import { TeamProjectDialogHost } from '../components/team-projects/TeamProjectDialogHost'
 import { WindowDropSurfaces } from './WindowDropSurfaces'
 import { WslHostSetAsideDialogHost } from '../components/wsl-host-set-aside/WslHostSetAsideDialogHost'
 import { SidebarModalHost } from '../components/sidebar/SidebarModalHost'
@@ -205,6 +206,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         <WslMoveDialogHost />
         <WslHostSetAsideDialogHost />
         <TeamPreviewsDialogHost />
+        <TeamProjectDialogHost />
         {/* Opened by toast, SSH host row and terminal pane. */}
         {activeModal === 'node-dist-mirror' ? (
           <ModalBoundary boundaryId="modal.node-dist-mirror" resetKey>

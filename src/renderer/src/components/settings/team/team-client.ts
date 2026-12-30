@@ -1,5 +1,6 @@
 // Orca Team: the team server's people, invites and project grants, over its RPC.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { isThreadHomeRequestOrGroup } from '#shared/folder-workspaces/thread-home'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
 import {
@@ -36,7 +37,13 @@ export type TeamMe = {
   keepsPictures?: boolean
 }
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
-export type TeamProject = { id: string; name: string; path: string }
+export type TeamProject = {
+  id: string
+  name: string
+  path: string
+  /** A chat without a project: it has a folder on the server, and nobody chooses who opens it. */
+  isThread?: boolean
+}
 export type AssignableTeamRole = Exclude<TeamRole, 'owner'>
 
 export const teamAllows = (me: TeamMe, permission: TeamRoleChoice): boolean =>
@@ -147,7 +154,8 @@ async function listTeamProjects(target: RuntimeClientTarget): Promise<TeamProjec
     ...folderWorkspaces.map((folder) => ({
       id: `folder:${folder.id}`,
       name: folder.name,
-      path: folder.folderPath
+      path: folder.folderPath,
+      isThread: isThreadHomeRequestOrGroup(folder.projectGroupId)
     }))
   ].toSorted((a, b) => a.name.localeCompare(b.name))
 }
@@ -167,7 +175,7 @@ export async function readTeamProjects(
     )
   ])
   return {
-    projects,
+    projects: projects.filter((project) => !project.isThread),
     granted: new Set(grants.map((grant) => grant.projectId))
   }
 }

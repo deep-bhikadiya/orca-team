@@ -6,6 +6,7 @@ import { parseAgentSessionAttachmentStorePath } from '../../../native-chat/agent
 import type { AgentSessionAttachmentStore } from '../../../native-chat/agent-session-attachments/agent-session-attachment-store'
 import { agentSessionContextSnapshotPath } from '../../../native-chat/conversation-context/agent-session-context-snapshots'
 import { isSafeOwnedDirectory } from '#shared/secure-storage/owned-private-directory'
+import { areTeamAccountsEnabled } from '../../../team/accounts/account-launch'
 import { getAgentSessionAttachmentStore } from '../../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 
 export type ClaudeAttachmentReadStore = Pick<
@@ -52,7 +53,11 @@ export async function ownContextSnapshotRealPath(
     const [folder, file, realRoot] = await Promise.all([lstat(root), lstat(path), realpath(root)])
     const real = join(realRoot, basename(path))
     const named = [path, real].includes(resolve(filePath))
-    return named && isSafeOwnedDirectory(folder) && file.isFile() ? real : null
+    // Orca Team: with separate accounts others may pass through the folder, but only the server writes in it.
+    const isOurs = areTeamAccountsEnabled()
+      ? folder.isDirectory() && folder.uid === process.getuid?.()
+      : isSafeOwnedDirectory(folder)
+    return named && isOurs && file.isFile() ? real : null
   } catch {
     return null
   }

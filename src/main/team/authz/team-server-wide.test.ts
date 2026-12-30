@@ -2,6 +2,7 @@
 // Mia has the project `login`, Ben has `billing`.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { chatPaneKey } from '../../../shared/agent-session/view/chat-pane-address'
+import type * as GitHubRepositories from '../../github/repositories/github-api-repository'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { eraseRpcMethods } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
@@ -9,6 +10,15 @@ import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry
 import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
+
+/** Git's remotes, without a clone to read them from: each names the project's own repository and no other. */
+vi.mock('../../github/repositories/github-api-repository', async (original) => ({
+  ...(await original<typeof GitHubRepositories>()),
+  resolveGitHubApiRepositoryCandidates: async (path: string) => {
+    const own = { owner: 'team', repo: path.split('/').at(-1)! }
+    return { candidates: [own], headRepo: own }
+  }
+}))
 
 const ALL_RPC_METHODS = await loadAllRpcMethods()
 
@@ -52,8 +62,13 @@ function serverOf() {
   ]
   const catalog = {
     listRepos: () => [
-      { id: 'login', projectGroupId: 'web' },
-      { id: 'billing', projectGroupId: 'finance' },
+      {
+        id: 'login',
+        projectGroupId: 'web',
+        path: '/work/login',
+        upstream: { owner: 'upstream', repo: 'login' }
+      },
+      { id: 'billing', projectGroupId: 'finance', path: '/work/billing' },
       { id: 'ideas', projectGroupId: 'both' }
     ],
     listCrossStoreLineage: () => ({ [LOGIN]: { comment: 'a' }, [BILLING]: { comment: 'b' } }),
@@ -162,6 +177,40 @@ const PREPARED: Record<string, unknown> = {
     ]
   },
   'notifications.setThreadSnooze': { applied: true },
+  'runtime.automaticWork.status': {
+    automaticWork: { mode: 'paused', legacyRestores: [{ cwd: '/work/billing', command: 'claude' }] }
+  },
+  'usage.call': { totalTokens: 7 },
+  'agentCliUpdate.check': {
+    updates: [{ agent: 'claude', latestVersion: '2.0.0', runnable: true }],
+    current: ['codex']
+  },
+  'github.mergePR': { ok: true },
+  'github.submitPRReview': { ok: true },
+  'github.uploadAttachment': { url: 'https://example.com/a.png' },
+  'settings.getTerminalQuickCommands': {
+    terminalQuickCommands: [
+      { id: 'all', scope: { type: 'global' } },
+      { id: 'hers', scope: { type: 'repo', repoId: 'login' } },
+      { id: 'his', scope: { type: 'repo', repoId: 'billing' } }
+    ]
+  },
+  'skills.listManagedInstalls': [
+    { name: 'all', scope: 'global', destination: { scope: 'global' } },
+    { name: 'hers', scope: 'workspace', destination: { worktreeId: LOGIN } },
+    { name: 'her-notes', scope: 'workspace', destination: { folderWorkspaceId: 'notes' } },
+    { name: 'his', scope: 'workspace', destination: { worktreeId: BILLING } },
+    { name: 'his-taxes', scope: 'workspace', destination: { folderWorkspaceId: 'taxes' } }
+  ],
+  'bots.skillProjects.scan': {
+    projects: ['login', 'billing'].map((repoId) => ({
+      repoId,
+      name: `Our ${repoId}`,
+      status: 'local',
+      skillsDir: `/work/${repoId}/skills`,
+      skills: [{ name: 'deploy', description: null }]
+    }))
+  },
   'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
   'mobileRelay.hosts.list': { hosts: [{ hostId: 'runtime:home', label: 'At home' }] },
   'mobileRelay.projectSections': { catalog: { repos: [{ id: 'billing' }] } },
@@ -302,6 +351,81 @@ it('a member stops a port of a workspace only when it is of their own project', 
   expect(done).toHaveLength(1)
 })
 
+it("a member sees no one else's usage, commands, skills or restored terminals", async () => {
+  const usage = (person: Person, action: string) =>
+    call(person, 'usage.call', { method: `claudeUsage:${action}`, params: {} })
+  for (const action of ['getSnapshot', 'getBreakdown', 'getRecentSessions', 'setEnabled']) {
+    expect(await usage('mia', action), action).toBe(
+      'Only team admins can see usage by project and session.'
+    )
+    expect(await usage('sam', action), action).toEqual({ totalTokens: 7 })
+  }
+  expect(await usage('mia', 'getDaily')).toEqual({ totalTokens: 7 })
+
+  expect(await mia('runtime.automaticWork.status')).toEqual({ automaticWork: { mode: 'paused' } })
+  expect(await call('sam', 'runtime.automaticWork.status')).toEqual(
+    PREPARED['runtime.automaticWork.status']
+  )
+  expect(await mia('settings.getTerminalQuickCommands')).toMatchObject({
+    terminalQuickCommands: [{ id: 'all' }, { id: 'hers' }]
+  })
+  expect(await mia('skills.listManagedInstalls')).toMatchObject([
+    { name: 'all' },
+    { name: 'hers' },
+    { name: 'her-notes' }
+  ])
+  // The list of an agent they share names both projects; hers is described, his is not.
+  expect(await mia('bots.skillProjects.scan', { repoIds: ['login', 'billing'] })).toEqual({
+    projects: [
+      expect.objectContaining({ name: 'Our login', status: 'local' }),
+      { repoId: 'billing', name: 'billing', status: 'missing', skillsDir: null, skills: [] }
+    ]
+  })
+})
+
+it("a member works on pull requests of their project's own repository on GitHub, and of no other", async () => {
+  const merge = (repo: string, owner?: string, name = 'login') =>
+    mia('github.mergePR', {
+      repo,
+      prNumber: 7,
+      ...(owner ? { prRepo: { owner, repo: name } } : {})
+    })
+  for (const owner of ['Team', 'upstream', undefined]) {
+    expect(await merge('login', owner), owner).toEqual({ ok: true })
+  }
+  const notIts = 'That is not the GitHub repository of this project.'
+  expect(await merge('id:login', 'team', 'billing')).toBe(notIts)
+  expect(await merge('login', 'someone')).toBe(notIts)
+  expect(await merge('billing', 'team', 'billing')).toBe(NOT_HERS)
+  const review = {
+    prNumber: 7,
+    reviewEvent: 'APPROVE',
+    body: 'Good',
+    prRepo: { owner: 'team', repo: 'login' }
+  }
+  expect(await mia('github.submitPRReview', { repo: 'login', ...review })).toEqual({ ok: true })
+
+  // An image for a comment names the repository in its target, with or without the project.
+  const upload = (target: object) =>
+    mia('github.uploadAttachment', {
+      uploadId: 'u1',
+      fileName: 'a.png',
+      contentType: 'image/png',
+      target
+    })
+  const sent = { url: 'https://example.com/a.png' }
+  const login = { owner: 'team', repo: 'login' }
+  const billing = { owner: 'team', repo: 'billing' }
+  const inProject = { kind: 'repo', repo: 'login', source: 'origin' }
+  expect(await upload(inProject)).toEqual(sent)
+  expect(await upload({ ...inProject, ownerRepo: login })).toEqual(sent)
+  expect(await upload({ kind: 'slug', ...login })).toEqual(sent)
+  expect(await upload({ ...inProject, ownerRepo: billing })).toBe(notIts)
+  expect(await upload({ kind: 'slug', ...billing })).toBe(notIts)
+  // Dressed up as a repository on GitHub, a project still counts as one.
+  expect(await upload({ ...inProject, repo: 'billing', owner: 'team' })).toBe(NOT_HERS)
+})
+
 it('a member closes a phone tab only by naming a workspace of their project', async () => {
   const close = (params: object) => mia('emulator.closeTab', params)
   expect(await close({ tab: 'his-phone' })).toBe('Name the workspace whose tab to close.')
@@ -352,6 +476,12 @@ it("asks about the owner's other servers only for the owner and admins", async (
       `Only team admins can do this (${method}).`
     )
   }
+})
+
+it("only the owner and admins are offered updates of the server's agents", async () => {
+  const check = (person: Person) => call(person, 'agentCliUpdate.check', {})
+  expect(await check('mia')).toEqual({ updates: [], current: ['codex'] })
+  expect(await check('sam')).toEqual(PREPARED['agentCliUpdate.check'])
 })
 
 it('only the owner and admins approve set-up scripts that may run without asking', async () => {

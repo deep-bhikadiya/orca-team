@@ -19,6 +19,7 @@ import {
   SLOWLY,
   type ServerCall
 } from './team-server-window.test-support'
+import { TeamTerminalUsableOnly } from './TeamTabClosableOnly'
 
 const WORKTREE = 'shop::/srv/projects/shop'
 const SAM = { id: 'user-sam', displayName: 'Sam' }
@@ -212,6 +213,16 @@ it.each<[string, Kind, Answer | null, Awaited<ReturnType<typeof offers>>]>([
     expect(await offers(tab)).toEqual(offered)
   }
 )
+
+it.each<[TeamTerminal['access'], boolean]>([
+  ['view', false],
+  ['control', true]
+])("a teammate's terminal can be fitted to one's own window: %s", async (access, offered) => {
+  await showTab('terminal', `fit-${access}`, { owner: SAM, access })
+  const ptyId = toRemoteRuntimePtyId(`fit-${access}`, 'team')
+  render(<TeamTerminalUsableOnly ptyId={ptyId}>Fit here</TeamTerminalUsableOnly>)
+  expect(screen.queryByText('Fit here') !== null).toBe(offered)
+})
 
 it('sharing a terminal from its tab opens the dialog with the teammates', async () => {
   const tab = await showTab('terminal', 'shared-terminal', {

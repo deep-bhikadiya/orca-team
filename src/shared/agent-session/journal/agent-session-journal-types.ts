@@ -160,7 +160,10 @@ export type AgentJournalResolution = {
   /** Opaque client identity of the resolver, for "answered on <device>". */
   resolvedBy: string | null
   /** Read-time device description; never written back into the journal. */
-  resolvedByDevice?: { kind: 'current' } | { kind: 'named'; name: string }
+  resolvedByDevice?:
+    | { kind: 'current' }
+    // `person`: on a team server, whoever answered when that is not the reader; '' when nobody knows.
+    | { kind: 'named'; name: string; person?: string }
   resolvedAt: number | null
   /** Why a cancelled prompt went unanswered. Absent on rows written before hosts recorded it. */
   cancelCause?: AgentJournalPromptCancelCause
