@@ -35,6 +35,8 @@ denied".
   delete.
 - **A terminal, and the agent in it:** the person who started it, the owner and admins, and members an admin
   shared it with.
+- **A file that someone imports into a project with the app:** everyone who has the project, even if it was private on
+  that person's computer.
 - **The files that chats leave in their home folder:** every chat of the same project.
 - **What was said in a terminal's agent:** the same people as the terminal. Once its person opens it as a chat,
   everyone who has the project.
