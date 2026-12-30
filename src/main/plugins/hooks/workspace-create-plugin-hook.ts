@@ -3,6 +3,7 @@ import { shortPluginBranchName } from '../../../shared/plugins/events/plugin-eve
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { noteWorkspaceMade } from '../../team/attribution/team-workspaces'
 import { notifyPluginHook, pluginHookWanted, runPluginHook } from './plugin-hook-dispatch'
 
 type WorkspaceCreateRequest = { name: string; branchNameOverride?: string; baseBranch?: string }
@@ -78,6 +79,7 @@ export async function createFolderWorkspaceWithPluginHooks<
     }
   }
   const workspace = create(request)
+  noteWorkspaceMade(folderWorkspaceKey(workspace.id))
   notifyWorkspaceCreatedPluginHook({
     worktreeId: folderWorkspaceKey(workspace.id),
     path: workspace.folderPath,

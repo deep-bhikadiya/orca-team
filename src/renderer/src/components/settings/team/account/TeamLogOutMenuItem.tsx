@@ -1,5 +1,6 @@
 import React from 'react'
 import { LogIn, LogOut } from 'lucide-react'
+import { TeamFace } from '@/components/team-people/TeamFace'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -33,8 +34,13 @@ export function TeamLogOutMenuItem(): React.JSX.Element | null {
         >
           <LogOut className="size-3.5" />
           {t('settings.teamAccount.logOut.action', 'Log out')}
-          <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">
-            {nameOf(host)}
+          <span className="ml-auto flex min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
+            <TeamFace
+              target={host.target}
+              userId={host.me.user.id}
+              name={host.me.user.displayName}
+            />
+            <span className="min-w-0 truncate">{nameOf(host)}</span>
           </span>
         </DropdownMenuItem>
       ))}

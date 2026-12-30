@@ -13,6 +13,9 @@ export function getTeamAccountPaneSearchEntries(t: Translate = translate): Setti
       ),
       keywords: searchKeywords(
         [
+          ['settings.teamAccount.search.picture', 'picture'],
+          ['settings.teamAccount.search.photo', 'photo'],
+          ['settings.teamAccount.search.avatar', 'avatar'],
           ['settings.teamAccount.search.password', 'password'],
           ['settings.teamAccount.search.email', 'email'],
           ['settings.teamAccount.search.role', 'role'],

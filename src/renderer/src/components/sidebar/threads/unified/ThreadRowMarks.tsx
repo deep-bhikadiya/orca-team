@@ -27,7 +27,12 @@ export function ThreadRowMarks({
   const { repo, worktree } = thread
   return (
     <>
-      <TeamSessionOwnerName tabId={thread.tab.id} className="text-3xs" />
+      <TeamSessionOwnerName
+        tabId={thread.tab.id}
+        paneKey={thread.paneKey}
+        worktreeId={worktree.id}
+        className="text-3xs"
+      />
       {wslMark ? <ThreadRowWslMark mark={wslMark} worktree={worktree} repo={repo} /> : null}
       {view.reviews && repo && worktree.branch ? (
         <ThreadReviewMark worktree={worktree} repo={repo} />

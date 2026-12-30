@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ListRow } from '../components/list/ListRow'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
@@ -7,6 +8,7 @@ import { TEAM_WRITE, type TeamPage } from './use-team-page'
 /** Whether one member has one project. Each switch saves on its own, and their open Orca follows it. */
 export function TeamAccessRow({
   page,
+  leading,
   title,
   subtitle,
   userId,
@@ -14,6 +16,7 @@ export function TeamAccessRow({
   granted
 }: {
   page: TeamPage
+  leading?: ReactNode
   title: string
   subtitle: string
   userId: string
@@ -22,6 +25,7 @@ export function TeamAccessRow({
 }) {
   return (
     <ListRow
+      leading={leading}
       title={title}
       subtitle={subtitle}
       subtitleLines={1}

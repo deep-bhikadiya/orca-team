@@ -1215,6 +1215,11 @@ import {
 } from './team/team-admin-params'
 import { TeamAuditListParams } from './team/team-audit-params'
 import {
+  TeamPicturesReadParams,
+  TeamSetPictureParams,
+  TeamWorkspacesDescribeParams
+} from './team/team-people-params'
+import {
   TeamPreviewAudienceParams,
   TeamPreviewListParams,
   TeamPreviewOpenParams,
@@ -2658,6 +2663,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'stats.summary': null,
   'status.get': StatusGetParams,
   'team.account.changePassword': TeamChangePasswordParams,
+  'team.account.removePicture': null,
+  'team.account.setPicture': TeamSetPictureParams,
   'team.account.signOut': null,
   'team.account.watchAccess': null,
   'team.audit.list': TeamAuditListParams,
@@ -2676,6 +2683,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.members.setStatus': TeamSetStatusParams,
   'team.owner.resetPassword': TeamOwnerPasswordParams,
   'team.owner.setupCode': null,
+  'team.pictures.read': TeamPicturesReadParams,
   'team.previews.list': TeamPreviewListParams,
   'team.previews.open': TeamPreviewOpenParams,
   'team.previews.setAudience': TeamPreviewAudienceParams,
@@ -2698,6 +2706,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.settings.get': null,
   'team.settings.set': TeamSetSettingParams,
   'team.terminals.describe': TeamTerminalsDescribeParams,
+  'team.workspaces.describe': TeamWorkspacesDescribeParams,
   'terminal.ackOutput': TerminalAckOutput,
   'terminal.adoptOrphans': TerminalAdoptOrphans,
   'terminal.agentId': TerminalAgentId,

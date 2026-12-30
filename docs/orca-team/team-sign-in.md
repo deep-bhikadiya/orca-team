@@ -103,6 +103,10 @@ asks for the current one, and signs you out on your other browsers and devices. 
 toward the same limit as sign-in. If you forgot your password, ask an admin to reset your access; the
 owner resets theirs [on the server](#resetting-the-owners-password).
 
+**Upload picture** on the same page gives you a profile picture. Orca cuts it to a small square before it sends it, and
+keeps it on your server only. The owner and admins see everyone's. Members with a project see those of the owner, the
+admins and the people they share a project with. Your picture is deleted when you remove it, or when you are removed from the server.
+
 In the browser, **Log out** is there and at the end of the menu on the Settings icon. It ends this
 sign-in on the server, so the old connection is refused, and clears everything Orca keeps in this
 browser, its display preferences included. Your other browsers and devices stay signed in.
@@ -124,7 +128,7 @@ person paired with their own desktop app works too, and is managed in that app u
 
 What the app has for the team, once it is connected:
 
-- The server's **⋯** menu has **Team**: your account (password, GitHub, devices, **Log out**) and, for those who may
+- The server's **⋯** menu has **Team**: your account (picture, password, GitHub, devices, **Log out**) and, for those who may
   manage them, people and their projects, invites, roles, everyone's devices and the activity list.
 - Press and hold a workspace for its project's previews, people and GitHub repositories.
 - The **⋯** menu of an open tab says who started it. The owner and admins can share a terminal there.
@@ -205,6 +209,12 @@ otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA
 team audit log. With [separate accounts](separate-accounts.md#agent-chats) on, a chat has none of these
 variables, and its commits carry the name of whoever wrote the last message. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
+
+In the side bar, each workspace shows who made it, then who else has a terminal or chat open in it. The server notes the
+maker when a workspace is made. For one from before v0.1.17 it goes by the device it was made on, and names nobody if
+that device is gone. With separate accounts on, a workspace has no maker either when an agent made it, or the `orca`
+command in a terminal or chat on the server. Without a maker there is no name, only the pictures of people with something
+open in it.
 
 **Settings › Team** has an **Activity** list for people who may read it: who signed in, invited or changed
 someone, gave access to a project, started a session, approved something in a chat or deleted one, newest

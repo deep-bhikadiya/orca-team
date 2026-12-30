@@ -1,11 +1,12 @@
 // Team › People: everyone on the server and the invites nobody has used yet.
 import { useState } from 'react'
-import { ListRow } from '../components/list/ListRow'
+import { LIST_FACE_INSET, ListRow } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-frame'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
+import { TeamFace } from './TeamFace'
 import { TeamInviteSheet } from './TeamInviteSheet'
 import { teamInviteRevoke, type PhoneTeamInvite } from './team-operations'
 import { teamReadRows, useTeamDateTime } from './team-read-rows'
@@ -15,6 +16,7 @@ import {
   teamAllows,
   teamInvitesQuery,
   teamMembersQuery,
+  useTeamPictures,
   useTeamQuery
 } from './use-team'
 
@@ -32,6 +34,7 @@ export function TeamPeoplePage({
   const canInvite = teamAllows(me, 'members.invite')
   const members = useTeamQuery(teamMembersQuery, server, NO_HOST_LIST_INPUT, canList)
   const invites = useTeamQuery(teamInvitesQuery, server, NO_HOST_LIST_INPUT, canInvite)
+  const pictures = useTeamPictures(page, members.data?.map(({ id }) => id) ?? [])
   const [inviting, setInviting] = useState(false)
 
   const withdraw = (invite: PhoneTeamInvite) =>
@@ -65,11 +68,22 @@ export function TeamPeoplePage({
         </SettingsSection>
       ) : null}
       {canList ? (
-        <SettingsSection first={!canInvite} title={t('settings.team.people', 'People')}>
+        <SettingsSection
+          first={!canInvite}
+          title={t('settings.team.people', 'People')}
+          separatorInset={LIST_FACE_INSET}
+        >
           {teamReadRows(members, t, (list) =>
             list.map((member) => (
               <ListRow
                 key={member.id}
+                leading={
+                  <TeamFace
+                    userId={member.id}
+                    name={member.displayName}
+                    picture={pictures.get(member.id)}
+                  />
+                }
                 title={
                   member.id === me.user.id
                     ? t('team.phone.personYou', '{{name}} (you)', { name: member.displayName })
