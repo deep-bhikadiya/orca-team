@@ -34,6 +34,10 @@
   is for the owner and admins.
 - Fixed, with separate accounts on: an agent that the server restarts by itself runs on under the account of the person
   whose terminal it is in.
+- Fixed, with separate accounts on: a `.env` file that a chat's agent made private gave everyone else in the project
+  "Permission denied", in terminals and in Orca's editor. These files now open to everyone who has the project, once
+  the agent stops or a terminal starts there. Agents are also told to leave them open. A file that a person made
+  private stays private: [separate-accounts.md](separate-accounts.md#when-something-is-wrong).
 - Everything here except signing in from the app needs the new server: update the server, and desktop apps too.
 
 ## v0.1.16

@@ -15,7 +15,7 @@ import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-lau
 import { setProjectChats } from './accounts/project-chats'
 import { setProviderLaunchAccount } from './accounts/provider-account'
 import { providerLaunchForPerson } from './accounts/provider-launch'
-import { setReadyFolder } from './accounts/ready-folder'
+import { readyProjectFolders } from './accounts/shared-env-files'
 import { TeamAccounts } from './accounts/team-accounts'
 import { setConversationAccounts } from './authz/team-adoption'
 import { setTeamOpenFolders } from './authz/team-path-scope'
@@ -152,7 +152,7 @@ export function startOrcaTeamMode(
     setProviderLaunchAccount(providerLaunchForPerson)
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
-    setReadyFolder((folder, account) => serverAccounts.readyFolder(folder, account))
+    readyProjectFolders(serverAccounts)
     setProjectChats({
       projectOf: projectOfChat,
       accountFor: (project) => serverAccounts.chatAccount(project),

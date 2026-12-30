@@ -25,3 +25,9 @@ If a port is taken, choose another one. If `orca-preview` fails, fix what it rep
 person what it says, and don't give them another kind of link instead. Only if it says that previews are off or need
 separate accounts, start the app the usual way, tell the person why there is no link, and give its
 `http://localhost:<port>` address: the server's owner and admins can open that in the desktop app.
+
+# `.env` files
+
+Leave the `.env` files of a project as they are made, without `chmod 600` or the like. The project's folder is closed
+to everyone who doesn't have the project. A private file in it shuts out the people who do, their agents and Orca's
+own editor: they get "Permission denied".

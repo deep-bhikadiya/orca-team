@@ -139,6 +139,27 @@ test.describe('@accounts', () => {
     expect(await sam.refusal('agentSession.create', newChat(shared))).toContain('that project')
   })
 
+  test("a chat's private .env file opens to the project's people, and a person's stays theirs", async () => {
+    // Both terminals are open before there is a file.
+    const terminal = await openTerminal(mia, shared)
+    const bens = await openTerminal(ben, shared)
+    await runInTerminal(ben, bens, 'echo BEN=1 > .env.ben && chmod 600 .env.ben')
+    const chat = await startChat(mia, shared)
+    const make = 'for f in .env.local key.pem; do echo MADE=1 > $f; chmod 600 $f; done; echo made'
+    await say(mia, chat, `RUN: ${make}`, /^DONE made/)
+    for (const [person, open] of [
+      [mia, terminal],
+      [ben, bens]
+    ] as const) {
+      await expect.poll(() => runInTerminal(person, open, 'cat .env.local')).toBe('MADE=1')
+    }
+    await runInTerminal(mia, terminal, 'echo MIA=1 >> .env.local')
+    expect(await runInTerminal(ben, bens, 'cat .env.local')).toContain('MIA=1')
+    expect(await runInTerminal(mia, terminal, 'cat .env.ben key.pem')).toMatch(
+      /\.env\.ben: Permission denied\s+cat: key\.pem: Permission denied/
+    )
+  })
+
   test('taking a project away ends what the person still runs in it', async () => {
     const terminal = await openTerminal(ben, shared)
     const seconds = `4${Math.floor(Math.random() * 9000) + 1000}`

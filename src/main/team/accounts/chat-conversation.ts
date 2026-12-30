@@ -16,6 +16,7 @@ import { codexChatFiles, type CodexFile } from './codex-chat-files'
 import { chatProjectAccount } from './project-chats'
 import { repairHome } from './home-repair'
 import { leadsToAccount, readyTeamFolder } from './ready-folder'
+import { noteChatFolder } from './shared-env-files'
 import { followNewestCodexFiles, handOverTranscript, lendTranscript } from './transcript-mirror'
 
 export type ChatRecord = Pick<
@@ -49,6 +50,7 @@ export async function handOverChatConversation(
   if (!(await leadsToAccount(cwd, uid))) {
     throw new Error("This chat's folder leads out of its project, so nothing can run in it.")
   }
+  noteChatFolder(record.sessionId, cwd)
   try {
     await moveConversation(record, cwd, uid)
   } catch (error) {
