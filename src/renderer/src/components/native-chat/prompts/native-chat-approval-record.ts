@@ -14,7 +14,7 @@ export type NativeChatApprovalRecordTone = 'allowed' | 'denied' | 'open' | 'clos
 export type NativeChatApprovalRecordLine = {
   tone: NativeChatApprovalRecordTone
   sentence: string
-  values: { tool: string; task?: string; answer?: string }
+  values: { tool: string; task?: string; answer?: string; name?: string }
   detail: string | null
   reason?: { label: string; text: string }
   /** The person's words sent with the answer, shown under the line. */
@@ -47,6 +47,7 @@ export function ownApprovalRecordLine(
     at: body.resolution.resolvedAt,
     ...(body.resolution.feedback ? { said: body.resolution.feedback } : {})
   }
+  const name = record.person ?? ''
   switch (record.sentence) {
     case 'cancelled':
       return {
@@ -129,6 +130,48 @@ export function ownApprovalRecordLine(
         ),
         values: {
           tool,
+          answer:
+            record.answer ??
+            t('components.native-chat.receipt.unavailable', 'Selected answer unavailable')
+        }
+      }
+    case 'personAllowed':
+      return {
+        ...line,
+        sentence: t(
+          'components.native-chat.approval.record.personAllowed',
+          '{{name}} allowed <tool>{{tool}}</tool>'
+        ),
+        values: { tool, name }
+      }
+    case 'personAllowedForSession':
+      return {
+        ...line,
+        sentence: t(
+          'components.native-chat.approval.record.personAllowedForSession',
+          '{{name}} allowed <tool>{{tool}}</tool> for this session'
+        ),
+        values: { tool, name }
+      }
+    case 'personDenied':
+      return {
+        ...line,
+        sentence: t(
+          'components.native-chat.approval.record.personDenied',
+          '{{name}} denied <tool>{{tool}}</tool>'
+        ),
+        values: { tool, name }
+      }
+    case 'personAnswered':
+      return {
+        ...line,
+        sentence: t(
+          'components.native-chat.approval.record.personAnswered',
+          '{{name}} answered <tool>{{tool}}</tool>: {{answer}}'
+        ),
+        values: {
+          tool,
+          name,
           answer:
             record.answer ??
             t('components.native-chat.receipt.unavailable', 'Selected answer unavailable')

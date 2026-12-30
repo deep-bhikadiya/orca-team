@@ -570,17 +570,92 @@ it("never shows a teammate's app, another project's, or whatever took the port s
 
 it('takes only an address that leaves room for a name of its own', () => {
   const chosen = previewAddress('https://*-preview.example.com', 'https://team.example.com')
-  expect(chosen?.urlOf('p-abc')).toBe('https://p-abc-preview.example.com')
-  expect(chosen?.idOf('P-abc-preview.example.com:443')).toBe('p-abc')
+  expect(chosen?.askedAt('P-abc-preview.example.com:443')).toEqual({
+    id: 'p-abc',
+    url: 'https://p-abc-preview.example.com'
+  })
   const wide = previewAddress('https://*.example.com', 'https://team.example.com')
   for (const host of ['team.example.com', 'team.example.com:443', '127.0.0.1:6768', undefined]) {
-    expect([chosen?.idOf(host), wide?.idOf(host)], host).toEqual([null, null])
+    expect([chosen?.askedAt(host), wide?.askedAt(host)], host).toEqual([null, null])
   }
-  expect(wide?.idOf('other.example.com.')).toBe('other')
+  expect(wide?.askedAt('other.example.com.')?.id).toBe('other')
   expect(previewAddress(undefined, 'https://team.example.com')).toBeNull()
   for (const wrong of ['https://example.com', 'https://a.*.com/x', '*.example.com', 'https://*']) {
     expect(() => previewAddress(wrong, 'https://team.example.com'), wrong).toThrow('must look like')
   }
+})
+
+it('puts names into a link that fit there, and finds the preview without them', () => {
+  const address = previewAddress('https://*.example.net', 'https://team.example.com')
+  const id = 'preview-k3x7m2qd5h-3000'
+  const named = (project: string, person: string | null): string => {
+    const url = address?.urlOf(id, { project, person }) ?? ''
+    expect(address?.askedAt(hostOf(url)), url).toEqual({ id, url })
+    expect(hostOf(url).split('.')[0].length).toBeLessThanOrEqual(63)
+    return url.slice('https://'.length, -'-k3x7m2qd5h-3000.example.net'.length)
+  }
+  expect(named('Shop', 'Mia Jones')).toBe('shop-mia')
+  expect(named('Shop', null)).toBe('shop')
+  expect(named("Ben's Café_2.0", 'søren.b@example.com')).toBe('bens-cafe-2-0-soren-b')
+  expect(named('магазин', 'Міа')).toBe('preview')
+  expect(named(`${'long '.repeat(20)}`, 'Bartholomew-Maximilian')).toBe(
+    'long-long-long-long-long-long-bartholomew-maxi'
+  )
+  // Where they don't fit, and for a link from before links were fixed, there are none.
+  const narrow = previewAddress(`https://${'x'.repeat(36)}-*.example.net`, 'https://example.com')
+  const names = { project: 'Shop', person: 'Mia' }
+  expect(narrow?.urlOf(id, names)).toBe(`https://${'x'.repeat(36)}-${id}.example.net`)
+  expect(address?.urlOf('preview-old', names)).toBe('https://preview-old.example.net')
+})
+
+it('says whose a preview is only to people with the project, and leads old links to it', async () => {
+  signIn({ mia: ['shop'], sam: ['shop'], ben: ['bank'] })
+  const { id, url } = await previews.start(actor('mia'), 'shop', appPort)
+  const fixed = id.slice('preview-'.length)
+  const at = (name: string): string => `http://${name}${fixed}.localhost:6768`
+  expect(url).toBe(at('shop-mia-'))
+
+  // Without her name in the link, nobody else hears it.
+  for (const old of [at('preview-'), at('shop-sam-')]) {
+    const stranger = await visit(`${old}/cart`)
+    expect(stranger.status).toBe(302)
+    const told = JSON.stringify([stranger.headers, stranger.text]).replaceAll(fixed, '')
+    expect(told).not.toMatch(/mia/i)
+  }
+  const pass = async (person: Person, name: string): Promise<string> => {
+    const entered = await visit((await previews.open(viewer(person), id, '/')).replace(url, name))
+    return entered.headers['set-cookie']?.[0].split(';')[0] ?? ''
+  }
+  const cookie = await pass('sam', at('preview-'))
+  const led = await visit(`${at('preview-')}/cart?x=1`, { cookie })
+  expect(led.headers.location).toContain(`${url}/.orca-preview/enter?ticket=`)
+  const entered = await visit(led.headers.location ?? '')
+  expect(entered.headers.location).toBe(`${url}/cart?x=1`)
+  // What a page that is still open there asks for goes on.
+  const kept = await visit(`${at('preview-')}/data`, { cookie, accept: '*/*' })
+  expect(kept.text).toBe('the shop at /data')
+
+  const open = await previews.setAudience(actor('mia'), 'shop', id, 'everyone')
+  expect(open.url).toBe(at('shop-'))
+  for (const old of [at('preview-'), url]) {
+    expect((await visit(`${old}/cart?x=1`)).headers.location).toBe(`${open.url}/cart?x=1`)
+  }
+  expect((await visit(`${open.url}/cart`)).text).toBe('the shop at /cart')
+})
+
+it('asks for a new sign-in after 12 hours, however often a link leads on to another', () => {
+  let hours = 0
+  const gate = new PreviewGate(false, () => hours * 60 * 60_000)
+  const enter = (who: Parameters<typeof gate.ticket>[1]): string =>
+    gate.enter('preview-a', gate.ticket('preview-a', who, '/'))?.cookie.split(';')[0] ?? ''
+  let cookie = enter(viewer('mia'))
+  for (hours of [5, 11]) {
+    const known = gate.viewerOf('preview-a', cookie)
+    expect(known, String(hours)).toMatchObject(viewer('mia'))
+    cookie = known ? enter(known) : ''
+  }
+  hours = 12
+  expect(gate.viewerOf('preview-a', cookie)).toBeNull()
 })
 
 it('gives a port of a project the same link for good, and nobody can guess it', async () => {
@@ -593,7 +668,8 @@ it('gives a port of a project the same link for good, and nobody can guess it', 
   restart()
   expect((await visit(url)).status).toBe(404)
   // Stopped, so it is not for everyone any more.
-  expect(await start()).toMatchObject({ id, url, audience: 'project' })
+  expect(await start()).toMatchObject({ id, audience: 'project' })
+  expect((await visit(url)).status).toBe(302)
 
   const other = await listen(createServer((_, answer) => answer.end('the admin page')))
   listeners.push({ host: '127.0.0.1', port: other, uid: SHOP_CHATS, inode: 8 })

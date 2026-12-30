@@ -24576,6 +24576,10 @@
           "youAllowedForSession": "You allowed <tool>{{tool}}</tool> for this session",
           "youDenied": "You denied <tool>{{tool}}</tool>",
           "youAnswered": "You answered <tool>{{tool}}</tool>: {{answer}}",
+          "personAllowed": "{{name}} allowed <tool>{{tool}}</tool>",
+          "personAllowedForSession": "{{name}} allowed <tool>{{tool}}</tool> for this session",
+          "personDenied": "{{name}} denied <tool>{{tool}}</tool>",
+          "personAnswered": "{{name}} answered <tool>{{tool}}</tool>: {{answer}}",
           "youAllowedFor": "You allowed <tool>{{tool}}</tool> for <task>{{task}}</task>",
           "youDeniedFor": "You denied <tool>{{tool}}</tool> for <task>{{task}}</task>",
           "coordinatorAllowed": "Coordinator allowed <tool>{{tool}}</tool> for <task>{{task}}</task>",
@@ -27336,7 +27340,8 @@
         "localOnlyNotice": "Plugins installed on this computer. {{host}} keeps its own plugins."
       },
       "team": {
-        "adminsOnly": "Only team admins can change this."
+        "adminsOnly": "Only team admins can change this.",
+        "usageAdminsOnly": "Only team admins can see usage by project and session."
       }
     },
     "agentChildRow": {

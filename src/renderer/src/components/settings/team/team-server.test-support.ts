@@ -65,7 +65,8 @@ let asked = 0
 /** Grows with every call, so that a test can wait until the app is done. */
 export const callCount = (): number => asked
 
-/** What the real server refuses a member: see team-rpc-gate.ts, and team-mcp-servers.ts for MCP servers. */
+/** What the real server refuses a member: see team-rpc-gate.ts, team-mcp-servers.ts for MCP servers, and
+ *  team-server-wide.ts for usage. */
 export function isRefused({ method, params }: ServerCall): boolean {
   if (method === 'mcpServers.add') {
     const places = isObject(params) ? params.workspaces : undefined
@@ -73,6 +74,10 @@ export function isRefused({ method, params }: ServerCall): boolean {
   }
   if (/^mcpServers\.(update|remove|set|sign(In\.start|Out))/.test(method)) {
     return !JSON.stringify(params ?? {}).includes(MIAS_MCP_SERVER)
+  }
+  if (method === 'usage.call') {
+    const asked = isObject(params) ? String(params.method) : ''
+    return !/:(getScanState|getDaily|getApiSpend)$/.test(asked)
   }
   return isRefusedToMembers(method)
 }

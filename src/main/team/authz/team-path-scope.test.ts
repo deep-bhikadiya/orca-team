@@ -5,6 +5,7 @@ import { afterAll, afterEach, expect, it } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { nativeChatScratchFolderFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
 import { initOrcaProfilePaths } from '../../orca-profiles/profile-storage-paths'
+import { MobileMarkdownTabs } from '../../runtime/files/paths/runtime-markdown-tab-operations'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { setTeamOpenFolders, withTeamPathScope } from './team-path-scope'
 
@@ -43,6 +44,28 @@ const member = {
   has: (project?: string) => project === 'a',
   terminal: () => null
 }
+/** Tabs that the member's own app made, each with the file it was told to show. */
+const MARKDOWN_TABS = [
+  'README.md',
+  '../beta/notes.txt',
+  '../beta/none.md',
+  'link.txt',
+  '../../../etc/passwd'
+].map((id) => ({
+  id,
+  type: 'markdown',
+  mode: 'edit',
+  language: 'markdown',
+  filePath: join(alpha, id)
+}))
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a tab's file is looked up in these fields alone.
+const mobileMarkdownTabs = new MobileMarkdownTabs({
+  resolveWorktreeId: async () => 'a::/x',
+  getSnapshot: () => ({ tabs: MARKDOWN_TABS }),
+  disk: {
+    getWorkspaceSessionForWorktree: () => ({ openFilesByWorktree: { 'a::/x': MARKDOWN_TABS } })
+  }
+} as unknown as ConstructorParameters<typeof MobileMarkdownTabs>[0])
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the scope reads only these fields.
 const context = {
   runtime: {
@@ -61,9 +84,11 @@ const context = {
             throw new Error('selector_not_found')
           }
           return { worktree: { path: base } }
-        }
+        },
+        mobileMarkdownTabs
       },
-      host: { openAgentSessionRecordStore: async () => store }
+      host: { openAgentSessionRecordStore: async () => store },
+      tabs: { callerTabLists: { selectorOf: async (workspace: string) => workspace } }
     }
   }
 } as unknown as RpcContext
@@ -95,6 +120,19 @@ it('follows links, and refuses what leaves the open folders', async () => {
   // The link itself is the member's to stage or delete.
   expect(await call('git.stage', { filePath: 'link.txt' })).toBe('done')
   expect(await call('files.delete', { relativePath: 'link.txt' })).toBe('done')
+})
+
+it('opens the file of a Markdown tab only in the open folders, whatever the tab was made to show', async () => {
+  setTeamOpenFolders(async () => [alpha])
+  for (const name of ['markdown.readTab', 'markdown.saveTab']) {
+    expect(await call(name, { tabId: 'README.md' }), name).toBe('done')
+    // Also one that isn't there: the answer must not tell her which files other projects have.
+    for (const { id: tabId } of MARKDOWN_TABS.slice(1)) {
+      await expect(call(name, { tabId }), `${name} ${tabId}`).rejects.toMatchObject({
+        code: 'forbidden'
+      })
+    }
+  }
 })
 
 it('refuses a workspace whose folder is not open', async () => {

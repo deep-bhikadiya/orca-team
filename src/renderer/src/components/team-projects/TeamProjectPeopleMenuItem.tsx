@@ -25,9 +25,7 @@ export function TeamProjectPeopleMenuItem({
     return null
   }
   return (
-    <DropdownMenuItem
-      onSelect={() => requestProjectPeople(repo.id, { ...found, name, dialog: 'people' })}
-    >
+    <DropdownMenuItem onSelect={() => requestProjectPeople({ ...found, name, dialog: 'people' })}>
       <Users className="size-3.5" />
       {t('team.projectPeople.menu', 'People')}
     </DropdownMenuItem>

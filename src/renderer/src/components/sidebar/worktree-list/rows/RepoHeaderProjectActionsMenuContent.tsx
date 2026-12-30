@@ -20,9 +20,6 @@ import {
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { getRepositoryIconSectionId } from '@/components/settings/repository/repository-settings-targets'
-import { TeamProjectGithubMenuItem } from '@/components/team-projects/TeamProjectGithubMenuItem'
-import { TeamPreviewsMenuItem } from '@/components/team-previews/TeamPreviewsMenuItem'
-import { TeamProjectPeopleMenuItem } from '@/components/team-projects/TeamProjectPeopleMenuItem'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import { getProjectGroupMoveTargets } from '../../../../../../shared/project/groups/project-group-move-targets'
@@ -39,6 +36,7 @@ import { getProjectGroupMoveTargetHosts } from '@/store/project-groups/project-g
 import { setProjectHidden } from '../../hidden-projects/set-project-hidden'
 import { ProjectGroupMoveTargetName } from './ProjectGroupMoveTargetName'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
+import { TeamProjectMenuItems } from './TeamProjectMenuItems'
 import type { RepoHeaderProjectActions } from './repo-header-project-actions'
 import {
   RepoHeaderWindowMenuItems,
@@ -107,9 +105,7 @@ export function RepoHeaderProjectActionsMenuContent({
         <SlidersHorizontal className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.2cdffbc728', 'Project Settings')}
       </DropdownMenuItem>
-      <TeamProjectPeopleMenuItem repo={repo} hostRepos={hostRepos} name={label} />
-      <TeamProjectGithubMenuItem repo={repo} hostRepos={hostRepos} name={label} />
-      <TeamPreviewsMenuItem repo={repo} hostRepos={hostRepos} name={label} />
+      <TeamProjectMenuItems repo={repo} hostRepos={hostRepos} name={label} />
       <DropdownMenuItem
         onSelect={() =>
           actions.onOpenRepoSettings(iconRepo, getRepositoryIconSectionId(iconRepo.id))

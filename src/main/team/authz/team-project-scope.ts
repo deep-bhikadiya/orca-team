@@ -98,11 +98,29 @@ function keepRows(field: string, projectOfRow: (row: Row) => string | undefined)
     if (!isRow(result) || !Array.isArray(rows)) {
       return result
     }
-    const kept = rows.filter((row) => isRow(row) && member.has(projectOfRow(row)))
+    const places = new Map<unknown, number>()
+    const kept = rows.filter((row, index) => {
+      const keeps = isRow(row) && member.has(projectOfRow(row))
+      if (keeps) {
+        places.set(index, places.size)
+      }
+      return keeps
+    })
+    const icons = result.deferredIcons
     return {
       ...result,
       [field]: kept,
-      ...('totalCount' in result ? { totalCount: kept.length } : {})
+      ...('totalCount' in result ? { totalCount: kept.length } : {}),
+      // Icons that are sent apart name their project by its place in the list.
+      ...(Array.isArray(icons)
+        ? {
+            deferredIcons: icons.flatMap((icon) =>
+              isRow(icon) && places.has(icon.index)
+                ? [{ ...icon, index: places.get(icon.index) }]
+                : []
+            )
+          }
+        : {})
     }
   }
 }

@@ -33,6 +33,7 @@ import {
   WorktreeProjectGroupSubMenu
 } from './WorktreeContextMenuSubMenus'
 import { shouldRevealWorktreeDeveloperMenu } from './worktree-context-menu-policy'
+import { TeamProjectMenuItems } from '../../worktree-list/rows/TeamProjectMenuItems'
 import { WorktreeHandToBotMenuItem } from '@/components/bots/hand-to-bot/WorktreeHandToBotMenuItem'
 import {
   shouldShowWorktreeContextMenuDeleteShortcut,
@@ -266,7 +267,10 @@ export function WorktreeContextMenuPopup({
                     <WslMoveFolderWorkspaceMenuItem folderWorkspaceId={folderWorkspaceId} />
                   ) : repo ? (
                     // Why: the repo header's menu shows only when grouped by project (#53572).
-                    <WslMoveProjectMenuItem repo={repo} />
+                    <>
+                      <WslMoveProjectMenuItem repo={repo} />
+                      <TeamProjectMenuItems repo={repo} name={repo.displayName} />
+                    </>
                   ) : null}
                 </>
               )}
