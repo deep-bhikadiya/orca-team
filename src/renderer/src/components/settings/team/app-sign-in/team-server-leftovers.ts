@@ -20,10 +20,11 @@ import { countWorkspaceChatDrafts } from '@/store/slices/worktrees/teardown/work
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { isRelayedThroughAny } from '#shared/remote-runtime/relay/relayed-wsl-host-id'
+import { startPagesWrittenFor } from './team-start-pages'
 
 /**
  * What this window has open and unsaved of the server, by file. Null when nothing at all would be lost: no file of
- * any window, and no unsent chat message.
+ * any window, and no unsent chat message or task.
  */
 export async function unsavedWorkOn(
   environmentId: string
@@ -39,7 +40,8 @@ export async function unsavedWorkOn(
   const { files, isComplete } = await listServerUnsavedFiles(environmentId)
   const state = useAppStore.getState()
   const open = lastViewUnsavedFiles(state, filesThere)
-  const unsent = countWorkspaceChatDrafts(chatDraftKeysOn(environmentId))
+  const unsent =
+    countWorkspaceChatDrafts(chatDraftKeysOn(environmentId)) + startPagesWrittenFor(hostId).length
   if (open.length === 0 && files.size === 0 && isComplete && unsent === 0) {
     return null
   }

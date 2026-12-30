@@ -11,6 +11,7 @@ import {
   appendToNativeChatComposerDraft,
   readNativeChatComposerDraft
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { shownStartPage } from '@/store/slices/ui/start-page-state'
 import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { getDefaultOnboardingState } from '#shared/onboarding/onboarding-defaults'
 import type {
@@ -234,6 +235,16 @@ it('asks about text that only another window has, and leaves nothing of it or of
     )
   write('chat there', 'runtime:team')
   write('chat here', 'local')
+  const { openModal, reportStartPageDraft } = useAppStore.getState()
+  const task = (projectlessHostId: ExecutionHostId): number => {
+    openModal('new-workspace-composer', { prefilledName: projectlessHostId })
+    const { id } = shownStartPage(useAppStore.getState().startPages)!
+    const resume = { resumed: { projectlessHostId } }
+    reportStartPageDraft(id, { text: 'not sent', repoId: null, projectGroupId: null, resume })
+    return id
+  }
+  useAppStore.setState({ settings: { ...APP_SETTINGS, experimentalUnifiedSidebar: true } })
+  const [taskHere, taskThere] = [task('local'), task('runtime:team')]
   show(
     <DropdownMenu open>
       <DropdownMenuContent>
@@ -250,6 +261,9 @@ it('asks about text that only another window has, and leaves nothing of it or of
   expect(useAppStore.getState().strandedEditorDrafts).toEqual({ own: [own] })
   await waitFor(() => expect(readNativeChatComposerDraft('chat there').text).toBe(''))
   expect(readNativeChatComposerDraft('chat here').text).toBe('not sent')
+  const pages = useAppStore.getState().startPages.map(({ id }) => id)
+  expect(pages).toContain(taskHere)
+  expect(pages).not.toContain(taskThere)
 })
 
 it('logs out of the server and takes it off this computer', async () => {

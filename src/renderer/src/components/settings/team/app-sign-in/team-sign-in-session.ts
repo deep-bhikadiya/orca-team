@@ -10,12 +10,12 @@ import {
   holdConfirmedDiscards,
   type ConfirmedUnsavedDiscards
 } from '@/store/slices/worktrees/teardown/removed-workspace-unsaved-files'
-import { currentStartPage } from '@/store/slices/ui/start-page-state'
 import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import type { TeamAppSignInResult } from '#shared/team/app-sign-in/team-app-sign-in'
 import { forgetTeamPeople, knownTeamPeople } from '../account/team-access-notices'
 import { findUnsentMessages, takeWaitingTexts } from './team-server-leftovers'
 import { rememberTeamServerAddress } from './team-sign-in-request'
+import { renewStartPages, startPagesWrittenFor } from './team-start-pages'
 
 /** Who used each saved server here, so that nobody is signed in on top of what someone else has open. */
 export const knownPeopleByServer = (): Record<string, string[]> =>
@@ -40,22 +40,8 @@ export async function adoptTeamServer(
   if (!useAppStore.getState().settings?.defaultWorktreeHostId) {
     await state.updateSettings({ defaultWorktreeHostId: toRuntimeExecutionHostId(environment.id) })
   }
-  reopenEmptyStartPages()
+  renewStartPages()
   return true
-}
-
-/** A start page keeps the place it was opened for, so an empty one would still start its task on this computer. */
-function reopenEmptyStartPages(): void {
-  const state = useAppStore.getState()
-  const empty = state.startPages.filter(
-    (page) => !page.handingOver && currentStartPage(page).draft.text === ''
-  )
-  empty.forEach(({ id }) => state.closeStartPage(id))
-  const shown = empty.find((page) => page.shown)
-  // Behind Settings the page opens again by itself.
-  if (shown && state.activeView === 'terminal') {
-    state.openModal('new-workspace-composer', shown.data)
-  }
 }
 
 /** Orca keeps a server that has an SSH route. Better to say so before the sign-in on it has ended. */
@@ -93,6 +79,7 @@ export async function forgetTeamServer(
   setLeavingTeamServer(environmentId, true)
   const releaseDiscards = holdConfirmedDiscards(discards ?? undefined)
   const deleteUnsentMessages = findUnsentMessages(environmentId)
+  const unsentTasks = startPagesWrittenFor(toRuntimeExecutionHostId(environmentId))
   const putWaitingTextsBack = takeWaitingTexts(environmentId)
   try {
     try {
@@ -105,6 +92,7 @@ export async function forgetTeamServer(
     forgetCachedRuntimeHostDetails(environmentId)
     forgetTeamPeople(environmentId)
     await refreshRuntimeEnvironmentCatalog()
+    renewStartPages(unsentTasks)
   } finally {
     releaseDiscards()
     setLeavingTeamServer(environmentId, false)
