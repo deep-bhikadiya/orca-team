@@ -20,7 +20,3 @@ export class TeamStoreError extends Error {
     this.name = 'TeamStoreError'
   }
 }
-
-export function isTeamStoreErrorCode(value: unknown): value is TeamStoreErrorCode {
-  return TEAM_STORE_ERROR_CODES.some((entry) => entry === value)
-}

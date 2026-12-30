@@ -1,9 +1,5 @@
-// Shared push registration selection and dead-token retirement for alert and badge delivery.
-import type {
-  MobilePushRegistration,
-  MobilePushRegisterInput
-} from '../../../shared/notifications/mobile-push-contract'
-import { mobilePushTokenDigest } from './push-token-digest'
+// Push registration selection and dead-token retirement.
+import type { MobilePushRegistration } from '../../../shared/notifications/mobile-push-contract'
 import { isRefusedTeamPhone } from '../../team/authz/team-phone-gate'
 
 export type PushDispatcherRegistry = {
@@ -14,8 +10,8 @@ export type PushDispatcherRegistry = {
 export type PushTarget = {
   deviceId: string
   registration: MobilePushRegistration
-  /** The burst slot this push holds, so another host can learn whether it went out. */
-  slot?: string
+  /** The burst slots this push holds, so another host can learn whether it went out. */
+  slots?: string[]
 }
 
 /** One target per phone token: re-pairing a phone leaves a row per pairing, and each would push. */
@@ -49,8 +45,7 @@ export function dropDeadPushRegistrations(
   registry: PushDispatcherRegistry,
   targets: readonly { deviceId: string; registration: MobilePushRegistration }[],
   results: readonly { registrationId: string; status: string }[]
-): boolean {
-  let dropped = false
+): void {
   for (const result of results) {
     if (result.status !== 'dead') {
       continue
@@ -66,42 +61,9 @@ export function dropDeadPushRegistrations(
       continue
     }
     try {
-      if (registry.setPushRegistration(target.deviceId, null)) {
-        dropped = true
-      }
+      registry.setPushRegistration(target.deviceId, null)
     } catch (error) {
       console.warn('[push] Failed to drop a dead push registration:', error)
     }
   }
-  return dropped
-}
-
-export function isLiveClearedIosBadgeRenewal(
-  registrationId: string,
-  input: MobilePushRegisterInput,
-  previous: MobilePushRegistration | undefined,
-  now: number
-): boolean {
-  return (
-    input.platform === 'ios' &&
-    input.filter.clearBadgeOnOpen === true &&
-    previous?.registrationId === registrationId &&
-    previous.filter.badge === true &&
-    previous.filter.clearBadgeOnOpen === true &&
-    previous.expiresAt > now &&
-    previous.tokenDigest === mobilePushTokenDigest(input)
-  )
-}
-
-export function maxLiveBadgeExpiry(
-  devices: readonly { pushRegistration?: MobilePushRegistration }[],
-  now: number
-): number {
-  let max = 0
-  for (const { pushRegistration: reg } of devices) {
-    if (reg?.filter.badge === true && reg.expiresAt > now && reg.expiresAt > max) {
-      max = reg.expiresAt
-    }
-  }
-  return max
 }

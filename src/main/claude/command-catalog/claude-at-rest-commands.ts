@@ -10,6 +10,7 @@ import {
 import type { AgentSessionSlashCommand } from '../../../shared/agent-session/agent-session-wire'
 import { structuredSlashCommands } from '../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import type { discoverSkills } from '../../skills/discovery/skill-native-discovery'
+import { areTeamAccountsEnabled } from '../../team/accounts/account-launch'
 import { scanClaudeCommandFolders } from './claude-command-folder-scan'
 import { supportsClaudeStructuredLocation } from '../structured/launch/claude-structured-location-support'
 import type { ClaudeCommandCatalogProbe } from './claude-command-catalog-probe'
@@ -19,7 +20,9 @@ import {
   type AtRestCommandScan
 } from '../../native-chat/agent-session-wire/options/at-rest-command-catalog'
 import { join } from 'node:path'
-import { isNativeChatSkillForAgent } from '../../../shared/native-chat/input/commands/native-chat-skill-visibility'
+import { nativeChatSkillsForAgent } from '#shared/native-chat/input/commands/native-chat-skill-visibility'
+import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
+import { nativeChatPickerScannedSkills } from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
 
 // Older clients eagerly discover commands; retain their bounded admission.
 const MAX_PROBES_RUNNING = 2
@@ -47,8 +50,18 @@ export class ClaudeAtRestCommandCatalog extends AtRestCommandCatalog {
         isLegacyAgentSessionAccountHome(record.accountHome),
       resolveWorkspacePath: deps.resolveWorkspacePath,
       ...(deps.resolveAccountHome ? { resolveAccountHome: deps.resolveAccountHome } : {}),
-      scan: (record, cwd, isCurrent, _generation, signal, admitted, demand) =>
-        scanClaudeAtRest(deps, probes, record, cwd, isCurrent, signal, admitted, demand),
+      scan: (record, cwd, isCurrent, _generation, signal, admitted, demand, _stale, listedEarly) =>
+        scanClaudeAtRest(
+          deps,
+          probes,
+          record,
+          cwd,
+          isCurrent,
+          signal,
+          admitted,
+          demand,
+          listedEarly
+        ),
       ...(deps.now ? { now: deps.now } : {})
     })
   }
@@ -62,7 +75,8 @@ async function scanClaudeAtRest(
   isCurrent: () => boolean,
   signal: AbortSignal,
   admitted: () => void,
-  demand: AtRestCommandDemand
+  demand: AtRestCommandDemand,
+  listedEarly: (commands: AgentSessionSlashCommand[]) => void
 ): Promise<AtRestCommandScan> {
   const account = requireLegacyAgentSessionAccountHome(record.accountHome).path
   const { discovery } = deps
@@ -79,6 +93,10 @@ async function scanClaudeAtRest(
           accountHomePath: account,
           isCurrent,
           signal,
+          // Older clients list every chat they show; only an opened menu needs the prompts.
+          // Orca Team: with separate accounts it runs as the project, which must not get the server's sign-ins.
+          mayContactMcpServers: () => demand.independent && !areTeamAccountsEnabled(),
+          listedEarly,
           ...(discovery
             ? { discovery: (launch: ClaudeCliLaunch) => discovery(record, launch) }
             : {})
@@ -127,14 +145,15 @@ async function scanClaudeAtRest(
     })
   )
   const names = new Set(builtIn.map((command) => command.name))
-  const skills = discovered.skills
-    // The default ~/.claude/skills beside a relocated account home is for agents that borrow it.
-    .filter((skill) => isNativeChatSkillForAgent('claude', skill, discovered))
-    .map((skill): AgentSessionSlashCommand => ({
-      name: skill.name,
-      kind: 'skill',
-      ...(skill.description ? { description: skill.description } : {})
-    }))
+  // The default ~/.claude/skills beside a relocated account home is for agents that borrow it.
+  const skills = nativeChatPickerScannedSkills(
+    getNativeChatAgentProfile('claude'),
+    nativeChatSkillsForAgent('claude', discovered)
+  ).map((skill): AgentSessionSlashCommand => ({
+    name: skill.name,
+    kind: 'skill',
+    ...(skill.description ? { description: skill.description } : {})
+  }))
   return {
     commands: [...builtIn, ...custom.filter((command) => !names.has(command.name)), ...skills],
     fromAgent: false

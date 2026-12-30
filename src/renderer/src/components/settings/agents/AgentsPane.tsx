@@ -1,4 +1,5 @@
 import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { useConsentFleet } from './agent-cli-consent-fleet'
 import { BulkCliConsent } from './BulkCliConsent'
 import { CircleHelp, Info, Lock } from 'lucide-react'
@@ -13,9 +14,9 @@ import {
 } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import {
   effectiveAgentCliUpdateMode,
-  agentCliPolicy,
-  type AgentCliUpdateMode
+  agentCliPolicy
 } from '../../../../../shared/updater/agent-cli-update-mode'
+import type { AgentCliUpdateMode } from '#shared/updater/automatic-update-mode'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -57,7 +58,7 @@ import {
   AgentPermissionsSetting,
   type AgentPermissionsSettingProps
 } from './permissions/AgentPermissionsSetting'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
@@ -120,6 +121,13 @@ export function AgentsPane({
             updateSettings={updateSettings}
             hostScope={hostScope}
           />
+          {!isPairedWebClientWindow() ? (
+            <CodexTerminalServerIsolationSetting
+              settings={settings}
+              updateSettings={updateSettings}
+              hostScope={hostScope}
+            />
+          ) : null}
           {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
             <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
           ) : null}
@@ -146,13 +154,7 @@ export function AgentsPane({
           hostScope={hostScope}
         />
         {!isPairedWebClientWindow() ? (
-          <>
-            <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
-            <CodexTerminalServerIsolationSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
-          </>
+          <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
         {!isPairedWebClientWindow() ? (
@@ -194,7 +196,11 @@ export function ClaudeSubagentNavigationSetting({
         ? ({ kind: 'environment', environmentId: targetEnvironmentId } as const)
         : ({ kind: 'local' } as const)
     let active = true
-    void callRuntimeRpc<{ blocked: boolean }>(target, 'agentHooks.getClaudeSideloadPolicy', null)
+    void callRuntimeRpc<RpcResultByMethod['agentHooks.getClaudeSideloadPolicy']>(
+      target,
+      'agentHooks.getClaudeSideloadPolicy',
+      null
+    )
       .then((result) => {
         if (active) {
           setPolicyBlocked(result.blocked === true)

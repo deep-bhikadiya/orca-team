@@ -122,7 +122,7 @@ export async function startTeamServer() {
     [GARDEN_CHAT]: { workspace: folderWorkspaceKey(folders.garden.id), name: 'Garden chat' },
     [CANARY_CHAT]: { workspace: folderWorkspaceKey(folders.canary.id), name: `${CANARY} chat` }
   }
-  profile.setWorkspaceSession(await seedChats(chats))
+  profile.parts.sessionSnapshots.setWorkspaceSession(await seedChats(chats))
   await profile.flushPendingOrThrowAsync()
   const hooks = new AgentHookServer()
   await hooks.start({ env: 'production', userDataPath: join(root, 'hooks') })
@@ -143,7 +143,7 @@ export async function startTeamServer() {
   )
   const detachHooks = runtime.attachAgentStatusStore(hooks)
   const running = new Map<string, PtyProcessInfo>()
-  runtime.setPtyController({
+  runtime.parts.ptyHost.setPtyController({
     spawn: committingSpawn(runtime, async ({ sessionId, worktreeId, cwd, preAllocatedHandle }) => {
       const id = sessionId ?? `${worktreeId}@@${randomUUID()}`
       running.set(id, {
@@ -153,13 +153,13 @@ export async function startTeamServer() {
         ...(worktreeId ? { worktreeId } : {}),
         ...(preAllocatedHandle ? { terminalHandle: preAllocatedHandle } : {})
       })
-      runtime.vouchSpawnedTerminal(id)
+      runtime.parts.records.vouchSpawnedTerminal(id)
       return { id }
     }),
     write: () => true,
     kill: (ptyId) => {
       running.delete(ptyId)
-      void runtime.onPtyExit(ptyId, 0)
+      void runtime.parts.exits.onPtyExit(ptyId, 0)
       return true
     },
     hasPty: (ptyId) => running.has(ptyId),
@@ -167,8 +167,8 @@ export async function startTeamServer() {
     getForegroundProcess: async () => null
   })
   // As a server without a window starts (orcad-runtime-attachments.ts).
-  publishHeadlessRuntimeGraph(runtime)
-  await runtime.restoreStructuredAgentSessionTabs()
+  publishHeadlessRuntimeGraph(runtime.parts.graph)
+  await runtime.parts.chats.restoreStructuredAgentSessionTabs()
   const server = new TeamRuntimeRpcServer({
     runtime,
     userDataPath: root,

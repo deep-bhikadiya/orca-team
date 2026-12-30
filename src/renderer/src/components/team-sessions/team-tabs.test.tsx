@@ -2,7 +2,7 @@
 import { DndContext } from '@dnd-kit/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
+import type { DashboardAgentRow } from '@/lib/agent-status/presentation/dashboard-agent-row'
 import { CompactAgentRow } from '@/components/sidebar/workspace-card/activity/worktree-card-compact-agent-row'
 import type { TabBarItem } from '@/components/tab-bar/model/tab-bar-item-model'
 import TabBarItemRow from '@/components/tab-bar/model/TabBarItemRow'
@@ -122,6 +122,7 @@ async function showTab(kind: Kind, session: string, answer: Answer | null): Prom
       <TabStripTooltipProvider>
         <TabBarItemRow
           item={item}
+          bot={null}
           actions={actions}
           worktreeId={WORKTREE}
           groupId="group"

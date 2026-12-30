@@ -8,10 +8,12 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
 import { eraseRpcMethods } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
 import { setTeamOpenFolders } from './team-path-scope'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-pages-')))
 const folders: Record<string, string> = {
@@ -38,17 +40,25 @@ beforeEach(() => {
   setTeamOpenFolders(async (project) => [folders[project] ?? base])
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what these calls read of the server.
   const runtime = {
-    getRuntimeId: () => 'server',
-    showManagedWorktree: async (selector: string) => {
-      const project = Object.keys(folders).find((name) => selector === `path:${folders[name]}`)
-      if (!project) {
-        throw new Error('selector_not_found')
+    parts: {
+      host: { getRuntimeId: () => 'server' },
+      catalog: {
+        showManagedWorktree: async (selector: string) => {
+          const project = Object.keys(folders).find((name) => selector === `path:${folders[name]}`)
+          if (!project) {
+            throw new Error('selector_not_found')
+          }
+          return { id: `${project}::${folders[project]}`, path: folders[project] }
+        }
+      },
+      browser: {
+        browserRpcRouting: {
+          routeToClientPages: async (method: string) => {
+            answered.push(method)
+            return { handled: true, result: { done: true } }
+          }
+        }
       }
-      return { id: `${project}::${folders[project]}`, path: folders[project] }
-    },
-    routeClientHostedBrowserRpc: async (method: string) => {
-      answered.push(method)
-      return { handled: true, result: { done: true } }
     }
   } as unknown as OrcaRuntimeService
   getRuntimeBrowserPageRegistry(runtime).getPage = (id) =>

@@ -58,7 +58,7 @@ const SAVED = {
   jcode: 'never a chat',
   kimi: [everywhere(SAVED_AS_FILES.kimi)],
   kiro: [everywhere(SAVED_HISTORY.kiro), everywhere(SAVED_HISTORY.kiro3)],
-  muse: 'never a chat',
+  muse: [everywhere(SAVED_AS_FILES.muse)],
   omp: [everywhere(SAVED_AS_FILES.omp)],
   openclaw: 'never a chat',
   opencode: [
@@ -71,7 +71,7 @@ const SAVED = {
   'prime-agent': 'never a chat',
   qoder: 'never a chat',
   rovo: 'never a chat',
-  zcode: 'never a chat'
+  zcode: [everywhere(SAVED_IN_DATABASES.zcode)]
 } satisfies Record<AiVaultAgent, readonly Saved[] | 'never a chat'>
 
 let folder: string

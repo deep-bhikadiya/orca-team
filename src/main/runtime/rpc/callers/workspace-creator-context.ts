@@ -1,4 +1,4 @@
-import type { WorkspaceCreatorProvenance } from '../../../../shared/worktree/types'
+import type { WorkspaceCreatorProvenance } from '#shared/worktree/types'
 import { teammatesPhoneDevice } from '../../../team/authz/team-phone-gate'
 import type { RpcContext } from '../core'
 

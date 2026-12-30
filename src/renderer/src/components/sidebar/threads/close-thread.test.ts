@@ -10,10 +10,11 @@ vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
   runtimeEnvironmentSupportsCapability: async () => true
 }))
 vi.mock('@/runtime/workspace-layout/server/server-layout-apply-routes', () => ({
-  redrawServerLayoutWorkspace: () => true
+  redrawServerLayoutWorkspace: () => true,
+  serverLayoutApplyRoute: () => null
 }))
 vi.mock(
-  '@/components/native-chat/session/structured/delivery/structured-agent-session-message-sender',
+  '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-message-sender',
   () => ({ stopStructuredAgentSessionSends: vi.fn() })
 )
 vi.mock('../../team-sessions/team-terminals', () => ({ findTeamChat }))

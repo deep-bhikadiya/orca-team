@@ -39,7 +39,7 @@ export function startAgentPreviews({
     projectAround: async (folder) => (await accounts.folders.openAround(folder))?.project,
     projectOfChat,
     isAgentRunning: (sessionId) =>
-      getStructuredAgentSessionHost()?.agentRunning(sessionId) === true,
+      getStructuredAgentSessionHost()?.reads.agentRunning(sessionId) === true,
     writerOf: chatWriter
   })
 }

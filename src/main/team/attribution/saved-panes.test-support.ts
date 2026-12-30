@@ -67,8 +67,7 @@ export class SavedTeam {
           if (this.isFull && op === 'recordTerminalOwner') {
             throw new Error('disk full')
           }
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: forwards the op's own arguments.
-          return (store[op] as (...a: unknown[]) => unknown).apply(store, args)
+          return Reflect.apply(store[op], store, args)
         }
       ])
     ) as TeamStoreRemote

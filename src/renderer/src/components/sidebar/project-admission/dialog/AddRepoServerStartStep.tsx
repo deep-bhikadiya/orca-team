@@ -48,9 +48,11 @@ export function AddRepoServerPathStartStep({
   const pathError = useFieldError(attempted && !serverPath.trim())
   const teamPlaces = useTeamProjectPlaces(runtimeEnvironmentId)
   const isPlace = isTeamProjectPlace(teamPlaces, serverPath, 'open')
+  // A host that dropped out leaves no owner; the path would be added to this computer.
+  const addDisabled = isAddingServerPath || !runtimeEnvironmentId || !isPlace
   const add = (kind: 'git' | 'folder'): void => {
     setAttempted(true)
-    if (serverPath.trim() && !isAddingServerPath) {
+    if (serverPath.trim() && !addDisabled) {
       onAddServerPath(kind)
     }
   }
@@ -251,16 +253,12 @@ export function AddRepoServerPathStartStep({
           disabled={isAddingServerPath}
         />
         <div className="grid grid-cols-2 gap-2">
-          <Button
-            onClick={() => add('git')}
-            disabled={isAddingServerPath || !isPlace}
-            className="h-10"
-          >
+          <Button onClick={() => add('git')} disabled={addDisabled} className="h-10">
             {t('auto.components.sidebar.AddRepoServerStartStep.8da4d1a5be', 'Add Git Project')}
           </Button>
           <Button
             onClick={() => add('folder')}
-            disabled={isAddingServerPath || !isPlace}
+            disabled={addDisabled}
             variant="outline"
             className="h-10"
           >

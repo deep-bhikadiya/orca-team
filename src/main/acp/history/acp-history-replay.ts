@@ -1,6 +1,9 @@
 // Replay grouping uses provider message/turn IDs and preserves source arrival order.
 
-import { chatBlocksWithoutPromptWriter } from '../../../shared/team/prompt-writer-line'
+import {
+  blocksWithoutPromptWriter,
+  chatBlocksWithoutPromptWriter
+} from '../../../shared/team/prompt-writer-line'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { NativeChatBlock } from '../../../shared/native-chat/native-chat-types'
@@ -54,7 +57,8 @@ export type AcpHistoryTurn = {
   turn: string | null
   /** The execution's root message, in the order its chunks came. */
   user: AcpHistoryUser
-  textOnly: boolean
+  /** The root message's text, attachments left out; null when it is not all the person said. */
+  words: string[] | null
   /** Later messages and output in source order, no longer marked as replay. */
   observations: (AcpHistoryUser | AcpLoadHistoryFrame)[]
   /** Every message id the replay gave this turn (OpenCode): the person's and the agent's. */
@@ -136,6 +140,11 @@ function unmarked(frame: AcpLoadHistoryFrame): AcpLoadHistoryFrame {
   return { method: frame.method, params: { ...params.data, _meta: rest } }
 }
 
+function wordsWithoutPromptWriter(words: readonly string[]): string[] {
+  const blocks = words.map((text) => ({ text }))
+  return blocksWithoutPromptWriter(blocks, ({ text }) => text).map(({ text }) => text)
+}
+
 /** The replay's turns in the agent's order. Throws when one turn names two prompt ids. */
 export function acpHistoryTurns(
   frames: readonly AcpLoadHistoryFrame[],
@@ -184,7 +193,7 @@ export function acpHistoryTurns(
         current = {
           turn: null,
           user: { blocks: [], boundary: unmarked(frame) },
-          textOnly: true,
+          words: [],
           observations: [],
           messageIds: [],
           startedAt: meta?.agentTimestampMs ?? null
@@ -221,8 +230,10 @@ export function acpHistoryTurns(
         throw new Error('unrecognised-history-user-content')
       }
       const hidden = update._meta?.hideFromScrollback === true
-      if (lastUser === current.user ? raw.data.type !== 'text' || hidden : !hidden) {
-        current.textOnly = false
+      if (lastUser === current.user ? hidden : !hidden) {
+        current.words = null
+      } else if (lastUser === current.user && raw.data.type === 'text') {
+        current.words?.push(raw.data.text)
       }
       if (!hidden) {
         lastUser.blocks.push(userBlock(raw.data))
@@ -252,6 +263,8 @@ export function acpHistoryTurns(
     throw new Error('unattributed-history-turn')
   }
   for (const turn of turns) {
+    // Coverage matching compares these with what the person typed.
+    turn.words = turn.words && wordsWithoutPromptWriter(turn.words)
     for (const message of [turn.user, ...turn.observations]) {
       if ('blocks' in message) {
         message.blocks = chatBlocksWithoutPromptWriter(message.blocks)

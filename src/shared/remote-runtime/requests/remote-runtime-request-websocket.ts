@@ -12,6 +12,7 @@ import { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } from '../remote-runtime-memo
 import { remoteRuntimeUnavailableError } from './remote-runtime-request-frames'
 import { relayOnlyEndpointRefusal } from '../pairing/runtime-relay-endpoint'
 import { readSealedFrame, type RemoteRuntimeSealedFrame } from '../remote-runtime-sealed-frame'
+import { errorMessage } from '../../errors/error-message'
 
 export type RemoteRuntimeWebSocket = {
   ws: WebSocket
@@ -102,7 +103,7 @@ function createSocket(
   try {
     handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     return {
       ok: false,
       error: new RemoteRuntimeClientError(
@@ -125,7 +126,7 @@ function createSocket(
       handshake
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     return {
       ok: false,
       error: new RemoteRuntimeClientError('invalid_argument', `Invalid remote endpoint: ${message}`)

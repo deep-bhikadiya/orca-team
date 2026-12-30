@@ -192,9 +192,13 @@ it('knows who started a chat before the chat shows up for anyone', async () => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a create at rest reads only these.
   const create = {
     runtime: {
-      teammateChatList: () => null,
-      publishStructuredAgentSessionTab: async () => {
-        starterWhenShown = directory.terminalOwner(NEW_CHAT)?.id
+      parts: {
+        chats: {
+          teammateChatList: () => null,
+          publishStructuredAgentSessionTab: async () => {
+            starterWhenShown = directory.terminalOwner(NEW_CHAT)?.id
+          }
+        }
       }
     },
     prepared: {
@@ -203,7 +207,10 @@ it('knows who started a chat before the chat shows up for anyone', async () => {
           _caller: unknown,
           _params: unknown,
           options: { publishTab?: () => Promise<void> }
-        ) => options.publishTab?.()
+        ) => {
+          await options.publishTab?.()
+          return { ok: true, value: { sessionId: NEW_CHAT } }
+        }
       },
       attachParams: { envelope: { sessionId: NEW_CHAT }, location: { workspaceId: 'w' } },
       tab: { workspaceId: 'w', agent: 'claude' },
@@ -239,12 +246,15 @@ const ONLY_THE_LINE = [
   'kimi',
   'kiro',
   'mimo-code',
+  'minimax-code',
+  'muse',
   'omp',
   'opencode',
   'opencode2',
   'pi',
   'qoder-cn',
-  'qwen-code'
+  'qwen-code',
+  'zcode'
 ]
 
 it('decides for every agent whether its chats are told that several people write in them', async () => {

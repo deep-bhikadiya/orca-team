@@ -102,7 +102,7 @@ async function edit(id: Writer, messageId: string, text: string) {
     expectedBodyFingerprint: card ? agentSessionSendBodyFingerprint(CHAT, card.body) : '',
     text
   }
-  const changed = await rig.host.queuedMessageUpdate(QUEUED_RIG_CALLER, {
+  const changed = await rig.host.queued.queuedMessageUpdate(QUEUED_RIG_CALLER, {
     ...fields,
     envelope: rig.envelope(fields, 'agentSession.queuedMessageUpdate', hostTestOperationId()),
     typedBy: signature(id)

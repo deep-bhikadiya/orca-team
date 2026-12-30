@@ -13,6 +13,7 @@ import {
   stopAgentSessionAttachments
 } from '../../runtime/agent-session/installation/structured-agent-session-attachment-wiring'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { CLIPBOARD_METHODS } from '../../runtime/rpc/methods/clipboard/clipboard'
 import { saveClipboardImageBufferAsTempFile } from '../../window/clipboard/clipboard-image-temp-file'
 import type * as AccountLaunch from './account-launch'
@@ -67,9 +68,9 @@ afterEach(() => {
 
 async function pasteIntoTerminal(): Promise<string> {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: saving a paste reads nothing else.
-  const runtime = { getRuntimeId: () => 'server' } as unknown as ConstructorParameters<
-    typeof RpcDispatcher
-  >[0]['runtime']
+  const runtime = {
+    parts: { host: { getRuntimeId: () => 'server' }, browser: noClientBrowserPages }
+  } as unknown as ConstructorParameters<typeof RpcDispatcher>[0]['runtime']
   const saved = await new RpcDispatcher({ runtime, methods: CLIPBOARD_METHODS }).dispatch({
     id: 'paste',
     authToken: 'token',
