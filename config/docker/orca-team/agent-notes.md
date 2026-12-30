@@ -11,7 +11,10 @@ When someone asks for a preview, a link or a URL, or to see or try what you made
 - `orca-preview -- python3 -m http.server 8000 --bind 127.0.0.1 --directory dist` does the same for plain HTML files.
 - `orca-preview 5173` prints a link to an app that already runs on that port. In a chat, that works for what the
   project's chats started, not for an app in someone's terminal: start one yourself, on another port.
-- The link of a port stays the same for good, so the person can keep using it after you change something.
+- A link has the names of the project and of whoever started the preview in it. One made with `--everyone` leaves the
+  person out, because it goes to people outside the team.
+- The link of a port keeps working for good, so the person can keep using it after you change something. After you change
+  who can open it, give them the link that `orca-preview` prints then.
 - `orca-preview` lists what runs and the links there are. `orca-preview stop 5173` ends one.
 
 Only people with this project can open a link, after signing in to Orca. Add `--everyone` only if the person asks for

@@ -126,12 +126,13 @@ test.describe('@accounts', () => {
     await expect(app.getByText(secretOf(alpha.name))).toBeVisible()
 
     const [{ id, url }] = (await listed(mia, alpha)).previews
-    expect(new URL(url).hostname).toBe(`${id}.localhost`)
+    const old = `${id}.localhost`
+    expect(new URL(url).hostname).toBe(old.replace('preview', `${alpha.name}-mia`))
 
-    // Ben has the project but no sign-in in this browser yet.
+    // Ben has the project but no sign-in in this browser yet, and a link from before it had names.
     const bensBrowser = await browser.newContext()
     const bensPage = await bensBrowser.newPage()
-    await bensPage.goto(`${url}/notes.txt`)
+    await bensPage.goto(`${url.replace(new URL(url).hostname, old)}/notes.txt`)
     await bensPage.locator('#email').fill(ben.email)
     await bensPage.locator('#password').fill(ben.password)
     await bensPage.locator('#submit').click()
@@ -160,7 +161,7 @@ test.describe('@accounts', () => {
       (await listed(mia, alpha)).previews.find((preview) => preview.port === port)
     const chat = await startChat(mia, alpha)
     const link = new RegExp(
-      `^DONE [^]*(http://preview-[a-z2-7]{10}-${AGENTS_PORT}\\.localhost:\\d+)`
+      `^DONE [^]*(http://${alpha.name}-mia-[a-z2-7]{10}-${AGENTS_PORT}\\.localhost:\\d+)`
     )
     const said = await say(mia, chat, `RUN: orca-preview -- ${app(AGENTS_PORT)}`, link)
     const url = said.map((text) => link.exec(text)?.[1]).find(Boolean) ?? ''
@@ -170,11 +171,12 @@ test.describe('@accounts', () => {
       isRunning: true
     })
     expect((await visit(url, '/notes.txt')).status).toBe(401)
+    // Customers get this one, so it doesn't say who she is.
     await say(
       mia,
       chat,
       `RUN: orca-preview --everyone ${AGENTS_PORT}`,
-      /^DONE [^]*without a sign-in/
+      new RegExp(`^DONE [^]*${url.replace('-mia-', '-')}[^]*without a sign-in`)
     )
     expect((await visit(url, '/notes.txt')).body).toContain(secretOf(alpha.name))
 

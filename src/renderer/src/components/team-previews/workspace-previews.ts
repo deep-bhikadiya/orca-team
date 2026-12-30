@@ -9,6 +9,7 @@ import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browser/runtime/browser-runtime-capabilities'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { TEAM_PREVIEW_NAME } from '#shared/team/team-previews'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import { readTeamMe } from '../settings/team/team-client'
 import { requestTeamPreviews, type TeamPreviewsRequest } from './team-previews-request'
@@ -36,8 +37,10 @@ export const opensPortsOnlyAsPreviews = (target: RuntimeClientTarget): boolean =
   )
 
 /** On a server without a web address for previews, their own links look like localhost ones. */
-const isPreviewLink = (url: string): boolean =>
-  /^preview-[^.]+\.localhost$/.test(new URL(url).hostname)
+function isPreviewLink(url: string): boolean {
+  const [, name] = /^([^.]+)\.localhost$/.exec(new URL(url).hostname) ?? []
+  return !!name && (name.startsWith('preview-') || TEAM_PREVIEW_NAME.test(name))
+}
 
 /**
  * Shows the previews for a localhost link of a team server's workspace. False where a forward of the port

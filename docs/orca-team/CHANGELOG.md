@@ -8,6 +8,11 @@
   open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
 - Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
   people and what they may open.
+- New: a preview link says whose it is. It starts with the project and the first name of whoever started the preview,
+  such as `https://shop-mia-k3x7m2qd5h-3000.example.net`. One for **Everyone** has only the project's name, because it
+  goes to people outside the team. Links that were shared before keep working, and those from v0.1.16 lead to the new
+  ones: [previews.md](previews.md#what-a-link-says). If you gave a previewed app its own address, such as in `AUTH_URL`
+  or a list of allowed origins, or gave it to a sign-in service, put the new one there.
 - Update the server for this, and desktop apps too.
 
 ## v0.1.16

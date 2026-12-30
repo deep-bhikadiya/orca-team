@@ -7,7 +7,12 @@ const PASS_MS = 12 * 60 * 60_000
 const MOST_KEPT = 10_000
 
 /** A person, and the signed-in device they opened the preview from. */
-export type PreviewViewer = { userId: string; deviceId: string }
+export type PreviewViewer = {
+  userId: string
+  deviceId: string
+  /** When the cookie that says so ends. A ticket for another address of the same preview doesn't give more time. */
+  until?: number
+}
 
 type Kept = { previewId: string; viewer: PreviewViewer; path: string; endsAt: number }
 
@@ -35,7 +40,8 @@ export class PreviewGate {
     if (!kept) {
       return null
     }
-    const pass = this.keep(this.passes, { ...kept, endsAt: this.now() + PASS_MS })
+    const endsAt = Math.min(kept.viewer.until ?? Infinity, this.now() + PASS_MS)
+    const pass = this.keep(this.passes, { ...kept, endsAt })
     const secure = this.secure ? '; Secure' : ''
     // Not Strict: browsers leave that out when Orca's page leads here.
     return {
@@ -48,7 +54,7 @@ export class PreviewGate {
     for (const [name, value] of splitCookies(cookies)) {
       const kept = name === this.cookieName && this.take(this.passes, previewId, value)
       if (kept) {
-        return kept.viewer
+        return { ...kept.viewer, until: kept.endsAt }
       }
     }
     return null
