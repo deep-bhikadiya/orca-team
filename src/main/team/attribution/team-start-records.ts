@@ -6,6 +6,7 @@ import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamTerminalStart } from '../store/team-store-terminals'
 import { setTeamStartRecorder } from './team-attribution'
 import { setTeamAutomationRecorder } from './team-automations'
+import { setTeamWorkspaceRecorder } from './team-workspaces'
 
 const RETRY_FIRST_MS = 1_000
 const RETRY_LONGEST_MS = 60 * 60_000
@@ -37,6 +38,7 @@ export function recordTeamStarts(
   setTeamAutomationRecorder((handle, userId) =>
     keepStart(directory, store, { handle, userId, replace: true })
   )
+  setTeamWorkspaceRecorder((made) => keepStart(directory, store, made))
   setTeamStartRecorder((person, { handle, leafId, projectId, askedBy = person.id }) => {
     if (handle) {
       // Someone who can still work in a pane keeps it. Anyone else's goes to whoever starts it again.

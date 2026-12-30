@@ -152,6 +152,16 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     this.runtime.parts.events.notifyWorktreesChangedForRemoteClients(projectId)
   }
 
+  /** Runs inside the call that made it, so the listener can tell whose it is. */
+  onWorkspaceMade(listener: (workspaceId: string, instanceId?: string) => void): void {
+    this.runtime.parts.events.onWorktreeLifecycle((event) => {
+      if (event.kind === 'created') {
+        const store = this.runtime.parts.host.requireStore()
+        listener(event.worktreeId, store.getWorktreeMeta(event.worktreeId)?.instanceId)
+      }
+    })
+  }
+
   onTeamProjectsChanged(listener: () => void): void {
     this.runtime.parts.events.clientEvents.on((event) => {
       if (

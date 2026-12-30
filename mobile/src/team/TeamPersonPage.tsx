@@ -8,6 +8,7 @@ import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-f
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { TeamAccessRow } from './TeamAccessRow'
+import { TeamFace } from './TeamFace'
 import { TeamLinkContent } from './TeamLinkContent'
 import {
   teamAccessReset,
@@ -18,13 +19,20 @@ import {
 } from './team-operations'
 import { teamReadRows } from './team-read-rows'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
-import { teamAllows, teamGrantsQuery, useTeamProjects, useTeamQuery } from './use-team'
+import {
+  teamAllows,
+  teamGrantsQuery,
+  useTeamPictures,
+  useTeamProjects,
+  useTeamQuery
+} from './use-team'
 
 export function TeamPersonPage({ page, person }: { page: TeamPage; person: PhoneTeamUser }) {
   const { me } = page
   const t = useMobileTranslation()
   const [link, setLink] = useState<PhoneTeamInviteLink | null>(null)
   const name = person.displayName
+  const pictures = useTeamPictures(page, [person.id])
   const canChange =
     person.role !== 'owner' && person.id !== me.user.id && person.status !== 'removed'
   const canSetRole = canChange && teamAllows(me, 'members.roles.manage')
@@ -92,6 +100,7 @@ export function TeamPersonPage({ page, person }: { page: TeamPage; person: Phone
     <>
       <SettingsSection first>
         <ListRow
+          leading={<TeamFace userId={person.id} name={name} picture={pictures.get(person.id)} />}
           title={name}
           subtitle={person.email}
           value={

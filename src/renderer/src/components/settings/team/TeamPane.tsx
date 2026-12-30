@@ -182,6 +182,7 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
         <SettingsGroup title={t('settings.team.people', 'People')} action={inviteButton}>
           {people.members.map((member) => (
             <TeamMemberRow
+              target={target}
               key={member.id}
               member={member}
               isSelf={member.id === me.user.id}

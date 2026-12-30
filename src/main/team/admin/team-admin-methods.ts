@@ -24,6 +24,7 @@ import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import { TEAM_AUDIT_METHODS } from './team-audit-methods'
 import { TEAM_GITHUB_METHODS } from './team-github-methods'
 import { defineTeamMethod } from './team-method-callers'
+import { TEAM_PEOPLE_METHODS } from './team-people-methods'
 import { TEAM_PREVIEW_METHODS } from './team-preview-methods'
 import { TEAM_PROJECT_GITHUB_METHODS } from './team-project-github-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
@@ -36,6 +37,7 @@ export const TEAM_ADMIN_METHODS = [
   ...TEAM_ACCOUNT_METHODS,
   ...TEAM_AUDIT_METHODS,
   ...TEAM_GITHUB_METHODS,
+  ...TEAM_PEOPLE_METHODS,
   ...TEAM_PREVIEW_METHODS,
   ...TEAM_PROJECT_GITHUB_METHODS,
   ...TEAM_ROLE_METHODS,
@@ -47,6 +49,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (_params, ctx) => {
       const me = await withActor(ctx, async (team, actor) => ({
         ...(await team.admin.me(actor)),
+        keepsPictures: true,
         ...(team.repositories && { linksRepositories: true }),
         ...(team.previews && { previewsApps: true })
       }))

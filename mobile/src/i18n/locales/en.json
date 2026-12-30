@@ -438,6 +438,10 @@
         "next": "New password",
         "again": "New password again",
         "description": "You stay signed in here. Your other browsers and devices are signed out."
+      },
+      "picture": {
+        "change": "Change picture",
+        "upload": "Upload picture"
       }
     }
   },
@@ -11072,7 +11076,8 @@
       "membersAlways": "Members use projects, terminals and agents only in the projects they were given.",
       "lastConnected": "Last connected {{when}}",
       "neverConnected": "Never connected",
-      "peopleAndPreviews": "People and previews"
+      "peopleAndPreviews": "People and previews",
+      "removePicture": "Remove picture"
     },
     "share": {
       "title": "Share “{{session}}”",

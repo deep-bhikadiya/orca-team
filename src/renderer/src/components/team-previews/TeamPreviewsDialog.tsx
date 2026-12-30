@@ -123,6 +123,7 @@ export function TeamPreviewsDialog({
           >
             {shown.previews.map((preview) => (
               <TeamPreviewRow
+                target={target}
                 key={preview.id}
                 preview={preview}
                 isRunning={

@@ -25,6 +25,7 @@ import type { WorktreeStartupPlans } from '../startup/worktree-startup-plans'
 import type { CreatedWorktreeTerminals } from '../startup/created-worktree-terminals'
 import type { RuntimeWorkspaceNavigation } from '../startup/runtime-workspace-navigation'
 import type { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
+import { noteWorkspaceMade } from '../../../team/attribution/team-workspaces'
 
 /** Creates a workspace in a project: its checkout or folder, its setup and its first terminals. */
 export class ManagedWorktreeCreation {
@@ -207,6 +208,8 @@ export class ManagedWorktreeCreation {
         fetchMissingCreateBase(repo, base, this.remoteFetches, options),
       onWorktreeMetadataPersisted: (persistedWorktree) => {
         onWorkspaceCreated(persistedWorktree.id)
+        // Before anyone hears of it: a client asks once whose it is.
+        noteWorkspaceMade(persistedWorktree.id, persistedWorktree.instanceId)
         return this.host.lineage.record(persistedWorktree, lineageResolution)
       },
       rearm,

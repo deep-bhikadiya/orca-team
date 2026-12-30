@@ -1,5 +1,15 @@
 # Orca Team changelog
 
+## v0.1.17
+
+- New: a profile picture for everyone. Choose **Upload picture** under **Settings › Your account**, or under **Team** on
+  the phone, where you can also change or remove it. Without one, people show with their initials in a color of their own.
+- New: each workspace in the side bar shows the picture and name of whoever made it, and the pictures of others with an
+  open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
+- Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
+  people and what they may open.
+- Update the server for this, and desktop apps too.
+
 ## v0.1.16
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:

@@ -32,6 +32,8 @@ export type TeamMe = {
   linksRepositories?: boolean
   /** Apps that run in a project can be shown in a browser tab: `components/team-previews`. */
   previewsApps?: boolean
+  /** People can have a profile picture. */
+  keepsPictures?: boolean
 }
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = { id: string; name: string; path: string }
