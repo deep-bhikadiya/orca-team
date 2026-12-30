@@ -37,6 +37,7 @@ import { MobileSessionContentState } from './MobileSessionContentState'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
+import { TeamTerminalNotice } from '../team/TeamTerminalNotice'
 import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
 
 export function MobileSessionActiveContent(props: {
@@ -320,6 +321,7 @@ export function MobileSessionActiveContent(props: {
             />
           )}
         </MountedTerminalPanes>
+        <TeamTerminalNotice server={{ hostId, client }} terminal={activeHandle} />
         <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
           <MobileAgentMessageProvider
             key={JSON.stringify([hostId, executionHost, worktreeId])}

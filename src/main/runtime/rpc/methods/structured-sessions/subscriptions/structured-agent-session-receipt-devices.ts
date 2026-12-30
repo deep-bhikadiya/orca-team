@@ -17,6 +17,7 @@ import {
   measureHistoryItem,
   submissionBytesByItemId
 } from '../../../../../native-chat/agent-session-wire/publication/history/agent-session-history-page-bounds'
+import { otherTeamAnswerer } from '../../../../../team/attribution/team-answerer'
 import type { RpcContext } from '../../../core'
 import { structuredCallerFor } from '../creation/structured-agent-session-gate'
 
@@ -34,6 +35,10 @@ function resolverDevice(
   const name = local
     ? ctx.runtime.parts.host.readMachineName()
     : ctx.runtime.parts.host.pairedDeviceName(resolvedBy)
+  const person = otherTeamAnswerer(resolvedBy, ctx.caller)
+  if (person !== undefined) {
+    return { kind: 'named', name: name?.trim() || person, person }
+  }
   return name?.trim() ? { kind: 'named', name } : undefined
 }
 

@@ -24,6 +24,10 @@ export type OwnApprovalRecordSentence =
   | 'youAllowedForSession'
   | 'youDenied'
   | 'youAnswered'
+  | 'personAllowed'
+  | 'personAllowedForSession'
+  | 'personDenied'
+  | 'personAnswered'
 
 export type OwnApprovalRecord = {
   tone: WorkerApprovalRecordTone
@@ -31,10 +35,41 @@ export type OwnApprovalRecord = {
   tool: string
   /** The picked option's label for `youAnswered`; null when this build cannot read it. */
   answer?: string | null
+  /** Who answered, for the `person…` sentences. */
+  person?: string
 }
 
 /** The chat's own prompt, answered here, on another device, or by its coordinator through Orca. */
 export function ownApprovalRecord(
+  body: AgentJournalApprovalItem,
+  say: NativeChatApprovalJournalSay
+): OwnApprovalRecord {
+  const record = readersApprovalRecord(body, say)
+  const device = body.resolution.resolvedByDevice
+  const person = device?.kind === 'named' ? device.person?.trim() : undefined
+  if (person === undefined) {
+    return record
+  }
+  const sentence = (person ? OTHER_PERSON_SENTENCE : UNKNOWN_PERSON_SENTENCE)[record.sentence]
+  return sentence ? { ...record, sentence, person } : record
+}
+
+/** What a sentence about the reader becomes when someone else on the team answered. */
+const OTHER_PERSON_SENTENCE: Partial<Record<OwnApprovalRecordSentence, OwnApprovalRecordSentence>> =
+  {
+    youAllowed: 'personAllowed',
+    youAllowedForSession: 'personAllowedForSession',
+    youDenied: 'personDenied',
+    youAnswered: 'personAnswered'
+  }
+
+const UNKNOWN_PERSON_SENTENCE: typeof OTHER_PERSON_SENTENCE = {
+  youAllowed: 'allowedUnnamed',
+  youAllowedForSession: 'allowedUnnamed',
+  youDenied: 'deniedUnnamed'
+}
+
+function readersApprovalRecord(
   body: AgentJournalApprovalItem,
   say: NativeChatApprovalJournalSay
 ): OwnApprovalRecord {
