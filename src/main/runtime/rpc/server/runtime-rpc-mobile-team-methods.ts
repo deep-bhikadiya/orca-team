@@ -1,6 +1,8 @@
 /** Orca Team: what the phone's team pages ask the server. Its own rules on who may do what still apply. */
 export const MOBILE_TEAM_RPC_METHODS = [
   'team.account.changePassword',
+  'team.account.removePicture',
+  'team.account.setPicture',
   'team.account.signOut',
   'team.audit.list',
   'team.devices.list',
@@ -16,6 +18,7 @@ export const MOBILE_TEAM_RPC_METHODS = [
   'team.members.resetAccess',
   'team.members.setRole',
   'team.members.setStatus',
+  'team.pictures.read',
   'team.previews.list',
   'team.previews.open',
   'team.previews.setAudience',

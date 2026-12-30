@@ -288,11 +288,17 @@ describe('TeamStore', () => {
       clientKind: 'desktop',
       expiresAt: now + 100
     })
+    store.setUserPicture(member.id, { version: '1', jpeg: 'old' })
+    store.setUserPicture(member.id, { version: '2', jpeg: 'new' })
     store.resetUserAccess(member.id, owner.id)
     expect(store.findActiveSession(HASH_B)).toBeNull()
     expect(store.getUser(member.id)?.hasPassword).toBe(false)
+    expect(store.listUserPictures([owner.id, member.id])).toEqual([
+      { userId: member.id, version: '2', jpeg: 'new' }
+    ])
 
     store.setUserStatus(member.id, 'removed', owner.id)
+    expect(store.listUserPictures([member.id])).toEqual([])
     expect(store.listProjectAccess({ userId: member.id })).toEqual([])
     expect(store.listUsers().map((user) => user.id)).toEqual([owner.id])
     expect(() =>

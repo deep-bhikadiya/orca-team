@@ -9,10 +9,18 @@ import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { teamDeviceRows } from './team-device-rows'
 import { TeamGithubSheet } from './TeamGithubSheet'
 import { teamGithubDisconnect, teamSignOut } from './team-operations'
+import { TeamFace } from './TeamFace'
+import { teamPictureRows, useTeamPictureChange } from './team-picture-change'
 import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import { TeamPasswordSheet } from './TeamPasswordSheet'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
-import { canManageTeam, teamDevicesQuery, teamGithubQuery, useTeamQuery } from './use-team'
+import {
+  canManageTeam,
+  teamDevicesQuery,
+  teamGithubQuery,
+  useTeamPictures,
+  useTeamQuery
+} from './use-team'
 
 export function TeamAccountSections({ page }: { page: TeamPage }) {
   const { me, server } = page
@@ -20,6 +28,8 @@ export function TeamAccountSections({ page }: { page: TeamPage }) {
   const dateTime = useTeamDateTime()
   const github = useTeamQuery(teamGithubQuery, server, NO_HOST_LIST_INPUT)
   const devices = useTeamQuery(teamDevicesQuery, server, NO_HOST_LIST_INPUT)
+  const pictures = useTeamPictures(page, [me.user.id])
+  const picture = useTeamPictureChange(page)
   const [sheet, setSheet] = useState<'password' | 'github' | null>(null)
   const thisPhone = devices.data?.find((device) => device.current)
   const newTerminals = t(
@@ -61,10 +71,18 @@ export function TeamAccountSections({ page }: { page: TeamPage }) {
         title={t('settings.teamAccount.signedInAs', 'Signed in as')}
       >
         <ListRow
+          leading={
+            <TeamFace
+              userId={me.user.id}
+              name={me.user.displayName}
+              picture={pictures.get(me.user.id)}
+            />
+          }
           title={me.user.displayName}
           subtitle={me.user.email}
           value={teamRoleLabel(me.user.role, t)}
         />
+        {teamPictureRows(page, picture, pictures.has(me.user.id), t)}
         <ListRow
           title={t('settings.teamAccount.password.change', 'Change password')}
           navigates

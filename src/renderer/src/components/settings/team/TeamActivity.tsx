@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { TeamFace } from '@/components/team-people/TeamFace'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamActivityPage } from '../../../../../shared/team/team-records'
@@ -119,6 +120,14 @@ export function TeamActivity({ target }: { target: RuntimeClientTarget }): React
             data-settings-row=""
             className="flex min-h-10 flex-wrap items-center gap-x-3 py-2"
           >
+            {entry.actor?.id ? (
+              <TeamFace
+                target={target}
+                userId={entry.actor.id}
+                name={entry.actor.name}
+                className="size-5"
+              />
+            ) : null}
             <span className="min-w-0 flex-1 basis-60 text-sm wrap-anywhere">
               {teamActivityText(entry, projects, t)}
             </span>

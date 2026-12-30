@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { historyBehind } from '../../orca-team/sync-comparison-base.mjs'
 
 /** Runs git without throwing or hanging; only an explicit `fetch` may use the network. */
 function git(cwd, args, input) {
@@ -24,8 +25,8 @@ function git(cwd, args, input) {
 }
 
 /** Whether `file` held exactly `text` at or before the base; null when the history cannot tell. */
-function wasInFileBefore(repository, comparisonBase, { file, text }) {
-  const args = ['log', '-1', '--format=%h', `-S${text}`, comparisonBase, '--', file]
+function wasInFileBefore(repository, past, { file, text }) {
+  const args = ['log', '-1', '--format=%h', `-S${text}`, ...past, '--', file]
   const { status, stdout } = git(repository, args)
   if (status === 0 && stdout.trim() !== '') {
     return true
@@ -35,8 +36,8 @@ function wasInFileBefore(repository, comparisonBase, { file, text }) {
 }
 
 /** Whether a finding only puts back what its files held before: true, false, or null when unknown. */
-function isRevert(repository, comparisonBase, { restores }) {
-  const answers = restores.map((restored) => wasInFileBefore(repository, comparisonBase, restored))
+function isRevert(repository, past, { restores }) {
+  const answers = restores.map((restored) => wasInFileBefore(repository, past, restored))
   if (answers.includes(false)) {
     return false
   }
@@ -44,16 +45,16 @@ function isRevert(repository, comparisonBase, { restores }) {
 }
 
 /** Fetches every version of `files` up to the base. `--unshallow` often takes GitHub over 30 s to start. */
-function fetchFileHistory(root, repository, comparisonBase, files) {
+function fetchFileHistory(root, repository, past, files) {
   const fetchObjects = (args, input) =>
     git(repository, ['fetch', '--quiet', '--no-tags', ...args], input)
   const url = git(root, ['remote', 'get-url', 'origin']).stdout?.trim() ?? ''
   git(repository, ['init', '--quiet', '--bare'])
   git(repository, ['remote', 'add', 'origin', url])
-  if (fetchObjects(['--filter=blob:none', 'origin', comparisonBase]).status !== 0) {
+  if (fetchObjects(['--filter=blob:none', 'origin', ...past]).status !== 0) {
     return
   }
-  const listing = ['rev-list', '--objects', '--missing=print', comparisonBase, '--', ...files]
+  const listing = ['rev-list', '--objects', '--missing=print', ...past, '--', ...files]
   // One batch: git would otherwise fetch the versions one by one.
   const missing = git(repository, listing).stdout?.match(/(?<=^\?)[0-9a-f]+/gm)
   if (missing) {
@@ -66,9 +67,11 @@ function fetchFileHistory(root, repository, comparisonBase, files) {
  * is null when history cannot tell. `mayFetch` completes a shallow clone's history in a scratch repository.
  */
 export function dropReverts(root, comparisonBase, findings, { mayFetch }) {
+  // orca-team: the base of a sync is made on the spot, so its past is upstream's and our main's.
+  const past = historyBehind(comparisonBase)
   const judge = (repository, candidates) =>
     candidates
-      .map((finding) => ({ ...finding, isRevert: isRevert(repository, comparisonBase, finding) }))
+      .map((finding) => ({ ...finding, isRevert: isRevert(repository, past, finding) }))
       .filter((finding) => finding.isRevert !== true)
   const kept = judge(root, findings)
   if (!mayFetch || kept.every((finding) => finding.isRevert === false)) {
@@ -77,7 +80,7 @@ export function dropReverts(root, comparisonBase, findings, { mayFetch }) {
   const scratch = mkdtempSync(path.join(tmpdir(), 'orca-file-history-'))
   try {
     const files = kept.flatMap(({ restores }) => restores.map(({ file }) => file))
-    fetchFileHistory(root, scratch, comparisonBase, [...new Set(files)])
+    fetchFileHistory(root, scratch, past, [...new Set(files)])
     return judge(scratch, kept)
   } finally {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 10 })

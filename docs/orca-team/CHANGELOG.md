@@ -1,11 +1,18 @@
 # Orca Team changelog
 
-## Unreleased
+## v0.1.17
 
+- New: a profile picture for everyone. Choose **Upload picture** under **Settings › Your account**, or under **Team** on
+  the phone, where you can also change or remove it. Without one, people show with their initials in a color of their own.
+- New: each workspace in the side bar shows the picture and name of whoever made it, and the pictures of others with an
+  open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
+- Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
+  people and what they may open.
 - Fixed, with separate accounts on: a `.env` file that a chat's agent made private gave everyone else in the project
   "Permission denied", in terminals and in Orca's editor. These files now open to everyone who has the project, once
   the agent stops or a terminal starts there. Agents are also told to leave them open. A file that a person made
   private stays private: [separate-accounts.md](separate-accounts.md#when-something-is-wrong).
+- Update the server for this, and desktop apps too.
 
 ## v0.1.16
 

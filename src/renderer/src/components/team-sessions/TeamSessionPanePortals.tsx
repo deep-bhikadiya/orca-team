@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Eye, Keyboard, Lock } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
+import { TeamFace } from '../team-people/TeamFace'
 import { useTeamSession } from './team-terminals'
 
 type Pane = Pick<ManagedPane, 'id' | 'container' | 'terminal'>
@@ -53,10 +54,12 @@ function TeamSessionNotice({
     return null
   }
   const name = session.owner.displayName
+  const target = { kind: 'environment', environmentId: session.environmentId } as const
   if (access === 'none') {
     return (
       <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-        <Lock className="size-5 text-muted-foreground" aria-hidden />
+        <TeamFace target={target} userId={session.owner.id} name={name} className="size-10" />
+        <Lock className="size-4 text-muted-foreground" aria-hidden />
         <p className="text-sm font-medium text-foreground">
           {t('team.session.private', 'This is {{name}}’s session', { name })}
         </p>
@@ -72,6 +75,7 @@ function TeamSessionNotice({
       role="status"
       className="absolute right-2 bottom-2 z-50 flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-card-foreground shadow-xs"
     >
+      <TeamFace target={target} userId={session.owner.id} name={name} />
       <Icon className="size-3 text-muted-foreground" aria-hidden />
       {access === 'view'
         ? t('team.session.sharedView', '{{name}}’s session · View only', { name })

@@ -91,8 +91,10 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | Who sees a preview of a running app                                                   | `src/main/team/previews`, `tests/orca-team-e2e/project-previews.spec.ts`                                       |
   | A server moves to another computer whole, or not at all                               | `config/scripts/orca-team/move.test.mjs`, `config/scripts/orca-team/move-check.test.mjs`                       |
   | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
+  | Whose workspace is whose in the side bar, and who may see a person's picture          | `src/renderer/src/components/team-sessions`, `src/main/team/admin/team-pictures.test.ts`                       |
   | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
   | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |
+  | The usual checks leave out upstream's own lines in a sync, and nothing else           | `config/scripts/orca-team/sync-comparison-base.test.mjs`                                                       |
   | The app and the server never update to the original Orca, and builds contain the team | `src/main/updater/fork-update-lock.test.ts`, `src/main/orcad/updates`, `config/scripts/orca-team`              |
 
   Some of them hold a list that somebody has to decide about, such as what a member may do with a new call. When
@@ -102,6 +104,46 @@ The same comparison on your machine, after the merge is committed:
 
 ```bash
 node config/scripts/orca-team/check-fork-changes.mjs
+```
+
+## What the usual checks look at in a sync
+
+Checks such as **ratchets** and **code quality** judge what a pull request adds to our `main`. A sync adds thousands
+of upstream files, and none of them are ours to fix. So for a sync, `config/scripts/orca-team/sync-comparison-base.mjs`
+compares with what our `main` and upstream already had. A line counts as ours when it was in neither: whatever was
+written to solve a conflict, and every commit on top. A line that the sync removed counts as removed.
+
+- It asks `stablyai/orca` which commits are in its `main`. A commit that isn't there counts as ours.
+- An ordinary pull request is compared with `main`, as always.
+- If upstream can't be reached, the check fails on GitHub with "Could not tell whether this change brings upstream
+  commits". Run the job again. On a computer it goes on with `main` and a warning. There it needs git 2.38 or newer.
+
+What a red check means then:
+
+- **It names a line that we wrote in the sync.** Fix it there. That includes an old line of ours that had to change,
+  such as an import of a file that upstream moved. The check on relative imports rewrites those itself, with `--fix`.
+- **It names an old line of ours.** In a few files, a conflict can't be taken apart: without the new lines, the rest is
+  no code any more. Then all our lines in that file count. Fix what the check names, or accept it as its message says.
+- **It says that a function grew.** Hooks of ours count when they had to be put back into code that upstream rewrote.
+  Move them into a helper, or give the reason in the comment that the message shows.
+- **It names a reply that older servers don't send.** Our servers in use answer what `main` has, so a new field has to
+  be optional, also when it came from upstream.
+- **It names upstream's own lines.** A few checks still compare a sync with `main`: folders that import each other, the
+  runtime launcher protocol, the skill digests, the flaky test patterns, new files and folders at the top level, and the
+  Bun AOT policy. Most messages say how to accept a change that is meant to be. A new top-level file or folder of
+  upstream goes into `REVIEWED_ROOT_ENTRIES` in `.github/scripts/check-root-directory-entries.mjs`. Skill digests may
+  never be dropped: put the missing ones back. Don't switch a check off.
+
+Folders that import each other have a blind spot in a sync. That check counts pairs of folders, and upstream removes
+pairs all the time, so a new pair of ours can hide behind them. Look for one in the commits you add.
+
+To see what counts as ours, after the merge is committed:
+
+```bash
+node --input-type=module -e "
+import { resolveComparisonBase } from './config/scripts/git/pr-diff-base/changed-sources.mjs'
+console.log(resolveComparisonBase(process.cwd()))"
+git diff --stat <that commit> HEAD
 ```
 
 ## Resolving conflicts

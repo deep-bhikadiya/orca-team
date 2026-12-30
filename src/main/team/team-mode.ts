@@ -10,6 +10,7 @@ import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
 import { setTeamSessionEnv } from './attribution/team-attribution'
 import { recordTeamStarts } from './attribution/team-start-records'
+import { noteWorkspaceMade } from './attribution/team-workspaces'
 import { TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './accounts/account-launch'
 import { setProjectChats } from './accounts/project-chats'
 import { setProviderLaunchAccount } from './accounts/provider-account'
@@ -73,6 +74,7 @@ export function startOrcaTeamMode(
     | 'listTeamProjectFolders'
     | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
+    | 'onWorkspaceMade'
     | 'pairedDevice'
     | 'letPhonesIn'
   >,
@@ -237,6 +239,7 @@ export function startOrcaTeamMode(
   })
   logOwnerSetupCode(service, address ?? null)
   recordTeamStarts(directory, store)
+  rpc.onWorkspaceMade(noteWorkspaceMade)
   return true
 }
 

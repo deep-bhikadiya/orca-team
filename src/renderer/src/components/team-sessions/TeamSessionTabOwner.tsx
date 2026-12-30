@@ -10,7 +10,8 @@ const LazyTeamShareDialog = lazyWithRetry(
   { reloadKey: 'team-share-dialog' }
 )
 
-/** Beside an owner's name the title asks for its full width, so in a full tab bar the name gives way first. */
+/** Beside an owner's name the title asks for its full width, so in a full tab bar the name gives way first,
+ * down to the face. */
 export const TEAM_TAB_LABEL_CLASSES = '[&:has(+[data-team-session-owner])]:basis-auto'
 
 export function TeamSessionTabOwner({
@@ -27,7 +28,7 @@ export function TeamSessionTabOwner({
   const sharing = useShareDialogRequested(tabId)
   return (
     <>
-      <TeamStartedBy sessions={chat ? [chat] : terminals} className="mr-1 min-w-0 shrink-[99]" />
+      <TeamStartedBy sessions={chat ? [chat] : terminals} className="mr-1 min-w-3.5 shrink-[99]" />
       {sharing && terminals.length > 0 ? (
         // The tab around it takes clicks and keys that React passes on from the dialog.
         <span
