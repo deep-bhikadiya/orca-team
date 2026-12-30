@@ -32,6 +32,10 @@ export function agentSessionContextSnapshotRoot(stateDirectory: string): string 
   return givenFiles('handoffs', getOwnedTempStagingRoot(tmpdir(), `orca-handoff-${profile}`)).folder
 }
 
+/** Orca Team: with separate accounts others may pass through the folder, which the server makes when it starts. */
+export const isSnapshotRootReady = async (root: string): Promise<boolean> =>
+  areTeamAccountsEnabled() || (await ensureOwnedTempStagingRoot(root))
+
 export function agentSessionContextSnapshotPath(stateDirectory: string, sessionId: string): string {
   const name = createHash('sha256').update(sessionId).digest('hex')
   return join(agentSessionContextSnapshotRoot(stateDirectory), `${name}.txt`)
@@ -66,8 +70,7 @@ export async function writeAgentSessionContextSnapshot(
   let published = false
   try {
     try {
-      // With people's own accounts the folder is one they may pass through, made when the server starts.
-      if (!areTeamAccountsEnabled() && !(await ensureOwnedTempStagingRoot(root))) {
+      if (!(await isSnapshotRootReady(root))) {
         throw new Error('Chat context snapshot folder is not private')
       }
       await writeFile(temporary, text, { flag: 'wx', mode: givenFiles('handoffs', root).fileMode })

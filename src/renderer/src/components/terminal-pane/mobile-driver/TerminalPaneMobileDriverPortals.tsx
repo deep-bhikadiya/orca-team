@@ -8,6 +8,7 @@ import { getFitOverrideForPty } from '../../../lib/pane-manager/terminal-fit/mob
 import { shouldShowMobileDriverOverlay } from './mobile-driver-overlay-visibility'
 import { shouldChatTakeOverMobileSurface } from '../../native-chat/host-access/native-chat-send-eligibility'
 import type { TerminalPaneGroups } from '../controller/terminal-pane-groups'
+import { TeamTerminalUsableOnly } from '../../team-sessions/TeamTabClosableOnly'
 
 export function TerminalPaneMobileDriverPortals({
   tabSurface,
@@ -56,21 +57,22 @@ export function TerminalPaneMobileDriverPortals({
             return null
           }
           return createPortal(
-            <HeldPaneRemoteViewportChip
-              key={`remote-viewport-held-${pane.id}-${ptyId}`}
-              pane={pane}
-              ownerGrid={fitOverride}
-              onFitHere={(grid) => {
-                // The renderer can change without triggering the chip's ResizeObserver.
-                claimRemoteDesktopViewport(
-                  pane,
-                  transport,
-                  getMeasurablePaneFitDimensions(pane),
-                  grid
-                )
-                pane.terminal.focus()
-              }}
-            />,
+            <TeamTerminalUsableOnly key={`remote-viewport-held-${pane.id}-${ptyId}`} ptyId={ptyId}>
+              <HeldPaneRemoteViewportChip
+                pane={pane}
+                ownerGrid={fitOverride}
+                onFitHere={(grid) => {
+                  // The renderer can change without triggering the chip's ResizeObserver.
+                  claimRemoteDesktopViewport(
+                    pane,
+                    transport,
+                    getMeasurablePaneFitDimensions(pane),
+                    grid
+                  )
+                  pane.terminal.focus()
+                }}
+              />
+            </TeamTerminalUsableOnly>,
             pane.container,
             `remote-viewport-held-${pane.id}`
           )

@@ -30,6 +30,20 @@ export class MobileMarkdownTabs {
     )
   }
 
+  /** Orca Team: which file the tab opens, without opening it. */
+  async filePath(worktreeSelector: string, tabId: string): Promise<string> {
+    const [worktreeId, { markdownTabFilePath }, { createMarkdownTabDiskHost }] = await Promise.all([
+      this.resolveWorktreeListing(worktreeSelector, tabId),
+      import('./markdown-tab-disk-documents'),
+      import('./markdown-tab-disk-host')
+    ])
+    return markdownTabFilePath(
+      createMarkdownTabDiskHost(this.host.disk),
+      worktreeId,
+      this.listedMarkdownTab(worktreeId, tabId)
+    )
+  }
+
   async save(
     worktreeSelector: string,
     tabId: string,

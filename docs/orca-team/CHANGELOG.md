@@ -13,6 +13,17 @@
   goes to people outside the team. Links that were shared before keep working, and those from v0.1.16 lead to the new
   ones: [previews.md](previews.md#what-a-link-says). If you gave a previewed app its own address, such as in `AUTH_URL`
   or a list of allowed origins, or gave it to a sign-in service, put the new one there.
+- **People**, **GitHub repositories** and **Preview App** are now in the menu of each workspace too, so you reach them
+  when the side bar shows no project headings.
+- Fixed: a shared chat told everyone "You allowed" or "You denied". It now names the person, such as "Olivia allowed".
+- Fixed on the phone: a teammate's terminal says whose it is and whether you can type in it. One that isn't shared with
+  you says so, instead of staying empty.
+- Fixed: members were offered updates of agent tools that only the owner and admins may run, and a close button on
+  terminals they may only watch. Lists of projects no longer show chats without a project.
+- Members can work on pull requests of the repository that their project was forked from. Usage by project and session
+  is for the owner and admins.
+- Fixed, with separate accounts on: an agent that the server restarts by itself runs on under the account of the person
+  whose terminal it is in.
 - Update the server for this, and desktop apps too.
 
 ## v0.1.16

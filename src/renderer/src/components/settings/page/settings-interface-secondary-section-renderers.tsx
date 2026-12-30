@@ -1,5 +1,5 @@
 import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
-import { StatsPane } from '../../stats/StatsPane'
+import { TeamStatsPane } from '../team/TeamStatsPane'
 import { AppearancePane } from '../appearance/AppearancePane'
 import { ChatSettingsSection } from '../chat/ChatSettingsSection'
 import { InputPane } from '../input/InputPane'
@@ -194,7 +194,7 @@ export function renderStatsSettingsSection(
         <SettingsHostScopeUnavailableNotice />
       ) : (
         <SettingsGroup bodyClassName="py-4">
-          <StatsPane host={{ target: hostTarget, name: hostName }} />
+          <TeamStatsPane host={{ target: hostTarget, name: hostName }} />
         </SettingsGroup>
       )}
     </SettingsSection>

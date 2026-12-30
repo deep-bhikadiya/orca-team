@@ -22,7 +22,11 @@ export const AgentJournalResolutionSchema = lazyZodSchema(() =>
     resolvedByDevice: z
       .discriminatedUnion('kind', [
         z.object({ kind: z.literal('current') }),
-        z.object({ kind: z.literal('named'), name: z.string() })
+        z.object({
+          kind: z.literal('named'),
+          name: z.string(),
+          person: z.string().optional()
+        })
       ])
       .optional(),
     resolvedAt: z.number().nullable(),

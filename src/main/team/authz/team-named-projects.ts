@@ -1,6 +1,10 @@
 // Orca Team: every project, workspace, chat and terminal a call's params name, wherever they sit in them.
+import { AGENT_CONVERSATION_REFUSAL_CODES as CODES } from '#shared/agent-conversations/agent-conversation-contracts'
+import { hasRuntimeRpcErrorCode } from '#shared/remote-runtime/rpc/runtime-rpc-error-code'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { AgentConversationRefusal } from '../../runtime/agent-conversations/agent-conversation-refusal'
 import { resolveAgentConversation } from '../../runtime/agent-conversations/agent-conversation-address'
+import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { agentConversationPlaces } from '../../runtime/agent-conversations/agent-conversation-list'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeBrowserPageRegistry } from '../../runtime/browser/client-pages/runtime-browser-page-registry'
@@ -71,6 +75,12 @@ const CHAT_FIELDS: ReadonlySet<string> = new Set(['sessionId', 'sessionIds'])
 const OTHER_SERVICES = /^(linear|jira|bots|google|connector|github\.project)\./
 const MAX_DEPTH = 6
 
+/** Calls about a project's repository on GitHub. Those about a board there name no project of this server. */
+export const GITHUB_CALL = /^github\.(?!project\.)/
+export const isGitHubRepository = (field: string, value: unknown): value is Row =>
+  isRow(value) &&
+  (field === 'prRepo' || field === 'ownerRepo' || (field === 'target' && value.kind === 'slug'))
+
 export function namedInCall(method: string, params: unknown): NamedInCall {
   const named: NamedInCall = { projects: [], selectors: [], chats: [], pages: [], agents: [] }
   const foreign = OTHER_SERVICES.test(method)
@@ -92,17 +102,21 @@ export function namedInCall(method: string, params: unknown): NamedInCall {
       named.projects.push(value.startsWith('id:') ? value.slice(3) : value)
     }
   }
-  const walk = (value: unknown, depth: number): void => {
+  const walk = (value: unknown, depth: number, isOnGitHub = false): void => {
     if (!isRow(value) || depth > MAX_DEPTH) {
       return
     }
     for (const [field, entry] of Object.entries(value)) {
+      if (isOnGitHub && field === 'repo') {
+        continue
+      }
       for (const item of Array.isArray(entry) ? entry : [entry]) {
         const spelled = WORKSPACE_FIELDS.has(field) ? selectorIn(item) : item
         if (typeof spelled === 'string') {
           read(field, spelled)
         } else {
-          walk(item, depth + 1)
+          // `{owner, repo}` is a repository on GitHub, which team-server-wide.ts checks.
+          walk(item, depth + 1, GITHUB_CALL.test(method) && isGitHubRepository(field, item))
         }
       }
     }
@@ -128,17 +142,35 @@ export function projectOfChat(sessionId: string): string | undefined {
   return projectOfWorkspaceKey(workspace) ?? projectOfWorktree(workspace)
 }
 
+const NAMES_NO_AGENT: ReadonlySet<string> = new Set([
+  CODES.unknown,
+  CODES.invalidId,
+  CODES.providerId,
+  CODES.terminalHandle
+])
+
 /** Whose an agent addressed by id is: the member's when its chat's project is, or when it runs in a terminal of
- *  one of their projects that they may see. `unknown` for one this server can't find. */
+ *  one of their projects that they may see. `unknown` for one this server does not have; when it can't tell, the
+ *  agent counts as someone else's. */
 export async function agentReach(
   id: string,
   runtime: OrcaRuntimeService,
   member: Reach,
   drives: boolean
 ): Promise<'theirs' | 'others' | 'unknown'> {
-  const agent = await resolveAgentConversation(runtime.parts.host, id).catch(() => null)
-  if (!agent) {
-    return 'unknown'
+  try {
+    // Looking an agent up takes records that can't be opened for having none, and the call itself tries again.
+    await (readAgentSessionRecordStore() ?? runtime.parts.host.openAgentSessionRecordStore())
+  } catch {
+    return 'others'
+  }
+  const agent = await resolveAgentConversation(runtime.parts.host, id).catch((error: unknown) =>
+    error instanceof AgentConversationRefusal && NAMES_NO_AGENT.has(error.code)
+      ? ('unknown' as const)
+      : ('others' as const)
+  )
+  if (typeof agent === 'string') {
+    return agent
   }
   if (agent.kind === 'chat') {
     const workspace = agent.record.location.workspaceId
@@ -238,7 +270,8 @@ export async function namesOtherProject(
       .then(({ id }) => ({ project: projectOfWorktree(id) }))
       // Two workspaces answer to it: which one a call picks could be another project's.
       .catch((error: unknown) =>
-        error instanceof Error && error.message.includes('ambiguous')
+        error instanceof Error &&
+        (error.message.includes('ambiguous') || hasRuntimeRpcErrorCode(error, 'selector_ambiguous'))
           ? { project: undefined }
           : null
       )

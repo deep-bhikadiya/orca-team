@@ -1,10 +1,21 @@
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { ownContextSnapshotRealPath } from '../../claude/structured/permissions/claude-attachment-read-access'
 import { writeTerminalMcpLaunchFile } from '../../mcp-servers/terminal/terminal-mcp-launch-files'
 import { getAgentSessionAttachmentStore } from '../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
+import { writeContinuationContext } from '../../native-chat/agent-session-wire/recovery/structured-agent-session-continuation-context'
 import { writeAgentSessionContextSnapshot } from '../../native-chat/conversation-context/agent-session-context-snapshots'
 import { createNativeChatVisualsDelivery } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { saveConvertedAgentImage } from '../../native-chat/image-conversion/converted-agent-image-save'
@@ -165,6 +176,69 @@ it.skipIf(platform === 'win32').each(cases)(
     expect(statSync(saved).mode & 0o004).toBe(0o004)
     const between = way.slice(1).map((_, at) => join(from, ...way.slice(0, at + 1)))
     expect(between.filter((above) => (statSync(above).mode & 0o001) === 0)).toEqual([])
+  }
+)
+
+it.skipIf(platform === 'win32')(
+  'lets the next agent read the conversation handed to it without asking',
+  async () => {
+    const folder = join(disk.home, GIVEN.handoffs.folder)
+    mkdirSync(folder, { recursive: true })
+    chmodSync(folder, 0o711)
+    const saved = await writeAgentSessionContextSnapshot(data, CHAT, 'Hi')
+    expect(await ownContextSnapshotRealPath(saved, saved)).toBe(saved)
+    expect(await ownContextSnapshotRealPath(saved, join(data, 'secret'))).toBeNull()
+    // Without separate accounts the folder has to be closed to everyone else, as Orca wants it.
+    vi.stubEnv('ORCA_TEAM_ACCOUNTS', '')
+    expect(await ownContextSnapshotRealPath(saved, saved)).toBeNull()
+  }
+)
+
+it.skipIf(platform === 'win32')(
+  'hands a conversation over in full when it holds a long tool output',
+  async () => {
+    const folder = join(disk.home, GIVEN.handoffs.folder)
+    mkdirSync(folder, { recursive: true })
+    chmodSync(folder, 0o711)
+    const long = 'built\n'.repeat(20_000)
+    const output = { head: 'built', byteLength: long.length, truncated: false, digest: 'x' }
+    const call = { itemId: 'build', revision: 1, field: 'output' as const }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a journal with this one tool call.
+    const context = {
+      cursor: { epoch: 'e', sequence: 1 },
+      items: [
+        {
+          itemId: 'build',
+          revision: 1,
+          status: 'completed',
+          body: { kind: 'tool-call', name: 'Bash', input: '{}', output, state: 'completed' }
+        }
+      ],
+      submissions: [],
+      continued: [{ ...call, index: 0, bytes: long.length }],
+      truncated: false
+    } as unknown as Parameters<typeof writeContinuationContext>[0]['context']
+    const handed = await writeContinuationContext({
+      context,
+      journal: {
+        stateDirectory: data,
+        reads: {
+          continuationExcerpts: async () => {
+            throw new Error('Every excerpt is there already.')
+          },
+          continuationSpill: async ({ path }) => {
+            writeFileSync(path, long)
+            return long.length
+          }
+        }
+      },
+      sessionId: CHAT,
+      wslDistro: null
+    })
+    const file = 'transcriptPath' in handed ? handed.transcriptPath : undefined
+    expect(readFileSync(String(file), 'utf8')).toContain(long.trimEnd())
+    // What is written on the way there stays closed to agents.
+    expect(statSync(join(folder, 'spills')).mode & 0o077).toBe(0)
   }
 )
 
