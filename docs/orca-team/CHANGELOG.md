@@ -3,19 +3,21 @@
 ## v0.1.17
 
 - New in the desktop app: sign in to your team server in the app itself. It asks for the server's address, your email
-  and your password on its first start, and later under **Sign in to a team server…** in the menu on the Settings icon,
-  on the start page and under **Settings › Your account**. You no longer need a code from the sign-in page, but a code
-  still works. After you sign in, new projects open on the team server. Servers need no update for this.
+  and your password on its first start, and later under **Settings › Your account**, on the start page and in the menu on
+  the Settings icon. You no longer need a code from the sign-in page, but a code still works. After you sign in, new
+  projects open on the team server.
 - New in the desktop app: paste an invite link into the same form to create your account.
-- New in the desktop app: **Log out**, in the menu on the Settings icon and under **Settings › Your account**. It ends
+- New in the desktop app: **Log out**, under **Settings › Your account** and in the menu on the Settings icon. It ends
   the sign-in on the server and takes the server off this computer. Your projects and running agents stay on the
   server, and your other devices stay signed in.
 - When the desktop app is signed out by the server, **Sign in again** asks for your email and password right there, and
   keeps what you had open.
 - New: a profile picture for everyone. Choose **Upload picture** under **Settings › Your account**, or under **Team** on
-  the phone, where you can also change or remove it. Without one, people show with their initials in a color of their own.
-- New: each workspace in the side bar shows the picture and name of whoever made it, and the pictures of others with an
-  open terminal or chat in it. On your own there is only your picture. Hold the pointer over it to read who is who.
+  the phone, where you can also change or remove it. Without one, people show with their initials.
+- New: a workspace in the side bar shows the picture and name of whoever made it, where Orca knows it
+  ([when it doesn't](team-sign-in.md#who-did-what)), and the pictures of others with an open terminal or chat in it. On
+  your own there is only your picture. Hold the pointer over it to read who is who. In the list of threads, a chat or
+  terminal that someone else started has their name.
 - Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
   people and what they may open.
 - New: a preview link says whose it is. It starts with the project and the first name of whoever started the preview,
@@ -24,7 +26,8 @@
   ones: [previews.md](previews.md#what-a-link-says). If you gave a previewed app its own address, such as in `AUTH_URL`
   or a list of allowed origins, or gave it to a sign-in service, put the new one there.
 - **People**, **GitHub repositories** and **Preview App** are now in the menu of each workspace too, so you reach them
-  when the side bar shows no project headings.
+  when workspaces aren't grouped by project. A newly installed app lists threads at first: choose **Show › Workspaces**
+  in the side bar's **Thread options** to see workspaces.
 - Fixed: a shared chat told everyone "You allowed" or "You denied". It now names the person, such as "Olivia allowed".
 - Fixed on the phone: a teammate's terminal says whose it is and whether you can type in it. One that isn't shared with
   you says so, instead of staying empty.
@@ -38,7 +41,11 @@
   "Permission denied", in terminals and in Orca's editor. These files now open to everyone who has the project, once
   the agent stops or a terminal starts there. Agents are also told to leave them open. A file that a person made
   private stays private: [separate-accounts.md](separate-accounts.md#when-something-is-wrong).
-- Everything here except signing in from the app needs the new server: update the server, and desktop apps too.
+- Fixed: when the app asks for a star on GitHub, the star goes to this repository.
+- Everything new in Orca itself up to 29 December 2026. Take a [backup](docker.md#backup) before you update: an older
+  version may not be able to read the data afterwards.
+- Signing in and logging out in the app also work with a server on v0.1.16. For the rest, update the server, and desktop
+  apps too.
 
 ## v0.1.16
 

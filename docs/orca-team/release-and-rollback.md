@@ -15,8 +15,8 @@ public repos. Never use the larger ones, such as `*-xlarge`: they are always bil
   everything with
   `config/scripts/orca-team/publish-release.sh <tag> dist/orca-team-macos-arm64.zip`.
 - **When only the Intel Mac job still waits for a runner:** wait. GitHub gives up after about 15 minutes, and the release
-  then goes out without that app. To publish sooner, cancel the run, download its `orca-team-macos-arm64` files,
-  and publish the same way. The apps for Intel Macs and Windows on ARM are extras: a release goes out without one that
+  then goes out without that app. The run is still marked as failed: look at its publish job, and don't run it again.
+  To publish sooner, cancel the run, download its `orca-team-macos-arm64` files, and publish the same way. The apps for Intel Macs and Windows on ARM are extras: a release goes out without one that
   is missing.
 
 Each release carries:

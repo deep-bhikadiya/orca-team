@@ -60,8 +60,9 @@ The app asks for your team server when you open it for the first time. Enter its
 with your email and password. If an admin sent you an invite link, paste that instead of the address, and choose the
 name, email and password for your new account.
 
-If you skipped that, or want to sign in to another server, choose **Sign in to a team server…** in the menu on the
-Settings icon.
+If you skipped that, choose **Sign in** under **Settings › Your account**, or **Sign in to a team server…** on the start
+page or in the menu on the Settings icon. To sign in to one more server, choose **Settings › Remote hosts › Add server ›
+Sign in to a team server…**.
 
 After you sign in, new projects open on the team server. You can change that under **Settings › Remote hosts**. If the
 server is behind Cloudflare Access, the app asks for a token: [cloudflare-access.md](cloudflare-access.md).
