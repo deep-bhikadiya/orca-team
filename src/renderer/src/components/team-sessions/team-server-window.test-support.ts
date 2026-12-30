@@ -2,7 +2,9 @@ import { vi } from 'vitest'
 import { publicRuntimeEnvironment } from '@/runtime/rpc/testing/paired-runtime-environment-test-fixture'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
 import { noteTeamMemberHost } from '@/runtime/team/team-admins-only'
+import { forgetTeamPictures } from '@/components/team-people/team-pictures'
 import { noteTeamProjectPlaces } from '@/runtime/team/team-project-places'
+import { forgetTeamWorkspaceMakers } from '@/components/team-people/team-workspace-makers'
 import { useAppStore } from '@/store'
 import { createFallbackProxy, getFallbackResult } from '@/web/preload-api/web-fallback-api'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
@@ -94,6 +96,8 @@ export function openWindowOnServer(answers: Record<string, unknown>): ServerCall
 export function closeWindow(): void {
   noteTeamMemberHost(TEAM_SERVER, false)
   noteTeamProjectPlaces(TEAM_SERVER, undefined)
+  forgetTeamPictures()
+  forgetTeamWorkspaceMakers()
   vi.unstubAllGlobals()
   useAppStore.setState(useAppStore.getInitialState(), true)
 }

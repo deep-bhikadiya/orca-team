@@ -11,6 +11,8 @@ export type TeamPreview = {
   url: string
   /** Null for one the person asking started. */
   startedBy: string | null
+  /** The same person, for their picture. Older servers don't say. */
+  startedById?: string
   canChange: boolean
   /** Whether its own app answers, not another one on the same port. Servers before v0.1.16 don't say. */
   isRunning?: boolean

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentSessionRecordFixture } from '../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+import { EVERY_AGENT_CHAT } from '../../../shared/native-chat/every-agent-chat.test-fixture'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { resolveStructuredAgentSessionAdoptionForCreate } from '../../runtime/agent-session/ownership/structured-agent-session-create-adoption'
@@ -17,7 +18,7 @@ import {
   dispatcher,
   hostStub
 } from '../../runtime/rpc/methods/structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
-import { OrcaRuntimeWithStructuredResumeFolderCheck } from '../../runtime/session-tabs/chat/structured-session-resume-folder-check'
+import { StructuredSessionResumeCheck } from '../../runtime/session-tabs/chat/structured-session-resume-check'
 import { ChatMoves, setChatMoves } from '../accounts/chat-moves'
 import type { TeamUser } from '../store/team-store-types'
 import {
@@ -122,12 +123,10 @@ it("opens a person's own conversation or the project's as a chat, and nobody els
   expect(refused).toMatchObject({ refusal: { message: expect.stringContaining('someone else') } })
   expect(isTeamAdoptionRefusal(refused)).toBe(true)
   // Asked before the app closes the terminal, also for Codex, which has no folder check of its own.
-  const findStructuredResumeTranscript = () => Promise.reject(refused)
-  const { assertStructuredAdoptionFolder } = OrcaRuntimeWithStructuredResumeFolderCheck.prototype
+  const findTranscript = () => Promise.reject(refused)
+  const { assertFolder } = StructuredSessionResumeCheck.prototype
   const asked = ['id:alpha', 'codex', 'a']
-  await expect(
-    Reflect.apply(assertStructuredAdoptionFolder, { findStructuredResumeTranscript }, asked)
-  ).rejects.toBe(refused)
+  await expect(Reflect.apply(assertFolder, { findTranscript }, asked)).rejects.toBe(refused)
   // Now the file is the project's.
   listFolders(me)
   await as('ben', () => admitTeamAdoption(input))
@@ -196,11 +195,19 @@ it.each(['agentSession.ensure', 'agentSession.create'])(
     const host = hostStub()
     setStructuredAgentSessionHost(host)
     // The next check after ours, so a call that got past ours is told something else.
-    vi.mocked(host.supportsCreate).mockReturnValue(false)
+    vi.mocked(host.reads.supportsCreate).mockReturnValue(false)
     const location = { ...attachParams().location, workspaceId: `repo-a::${project}` }
     const store = { getConversation: () => null, latestClearedFrom: () => null }
     const refusalOf = async (deviceId: string) => {
-      const reply = await dispatcher({ openAgentSessionRecordStore: async () => store }).dispatch(
+      const settings = { nativeChatProviders: EVERY_AGENT_CHAT }
+      const server = {
+        openAgentSessionRecordStore: async () => store,
+        getRuntimeId: () => 'server',
+        pairedDeviceName: () => null,
+        getClientSettings: () => settings,
+        requireStore: () => ({ getSettings: () => settings })
+      }
+      const reply = await dispatcher({ parts: { host: server } }).dispatch(
         request(method, attachParams({ location })),
         {
           ...STRUCTURED_CLIENT,

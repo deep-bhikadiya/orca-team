@@ -1,16 +1,28 @@
 import { readAgentHookAdmissionPhase } from '../../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { pendingAgentHookBirthProof } from '../../../agent-hooks/installation/agent-hook-birth-proof'
-import { preModeChatGetsFullAccess } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { preModeChatGetsFullAccess } from '#shared/agent-launch/permissions/pre-mode-chat-full-access'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { StructuredAgentSessionRuntimeDeps } from '../installation/structured-agent-session-runtime-contract'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
-import { nativeChatShowsPromptSuggestions } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import {
+  nativeChatShowsPromptSuggestions,
+  nativeChatUsesSidecarPromptSuggestions
+} from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { sharedCodexServersEnabled } from '../../../codex/app-server/shared-servers/codex-shared-server-rollout'
+import { areTeamAccountsEnabled } from '../../../team/accounts/account-launch'
 
 /** Per-agent chat gates read from this host's current settings. */
 export function structuredAgentSettingGates(
-  getSettings: () => ReturnType<RuntimeStore['getSettings']>
+  getSettings: () => ReturnType<RuntimeStore['getSettings']>,
+  options?: {
+    onSettingsChanged?: NonNullable<
+      StructuredAgentSessionRuntimeDeps['sidecarPromptSuggestions']
+    >['onSettingsChanged']
+    getAgentEnvResolvers?: NonNullable<
+      StructuredAgentSessionRuntimeDeps['sidecarPromptSuggestions']
+    >['getAgentEnvResolvers']
+  }
 ): Pick<
   StructuredAgentSessionRuntimeDeps,
   | 'resolveAgentFullAccess'
@@ -18,6 +30,7 @@ export function structuredAgentSettingGates(
   | 'nativeChatBackgroundCompaction'
   | 'piExtensionPolicy'
   | 'nativeChatPromptSuggestions'
+  | 'sidecarPromptSuggestions'
   | 'sharedCodexServers'
 > {
   return {
@@ -37,6 +50,16 @@ export function structuredAgentSettingGates(
       }
     },
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
+    sidecarPromptSuggestions: {
+      // Orca Team: the helper knows no project, so it would run under the server's own account.
+      isEnabled: () =>
+        !areTeamAccountsEnabled() && nativeChatUsesSidecarPromptSuggestions(getSettings()),
+      getSettings: () => getSettings(),
+      ...(options?.onSettingsChanged ? { onSettingsChanged: options.onSettingsChanged } : {}),
+      ...(options?.getAgentEnvResolvers
+        ? { getAgentEnvResolvers: options.getAgentEnvResolvers }
+        : {})
+    },
     // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.
     sharedCodexServers: () =>
       process.versions.electron !== undefined && sharedCodexServersEnabled(getSettings())

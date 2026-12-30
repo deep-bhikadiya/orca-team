@@ -19,12 +19,12 @@ import {
   getRuntimeEnvironmentStatusOwner,
   getRuntimeEnvironmentStatusSnapshot,
   resetRuntimeEnvironmentStatusOwners
-} from '../../ipc/runtime-environments/connections/runtime-environment-request-connections'
+} from '../../runtime/environments/connections/runtime-environment-request-connections'
 import {
   handleManagedSharedControlRefusal,
   recoverRefusedManagedPairing
-} from '../../ipc/runtime-environments/pairing/runtime-environment-managed-pairing-refusal'
-import { setRefusedPairingHandlers } from '../../ipc/runtime-environments/pairing/runtime-environment-pairing-refusal-registry'
+} from '../../runtime/environments/pairing/runtime-environment-managed-pairing-refusal'
+import { setRefusedPairingHandlers } from '../../runtime/environments/pairing/runtime-environment-pairing-refusal-registry'
 import {
   enter,
   newProfile,

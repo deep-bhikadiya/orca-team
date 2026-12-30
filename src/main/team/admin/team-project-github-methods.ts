@@ -1,6 +1,5 @@
 // Orca Team: the GitHub repositories of a project over Orca's RPC. Who may see and change them is settled in
 // ProjectRepositories.
-import { defineMethod } from '../../runtime/rpc/core'
 import {
   TeamProjectGithubAddParams,
   TeamProjectGithubListParams,
@@ -8,6 +7,7 @@ import {
 } from '../../../shared/rpc-contract/team/team-admin-params'
 import type { ProjectRepositories } from '../github/project-repositories'
 import { TeamAdminError } from './team-admin-service'
+import { defineTeamMethod } from './team-method-callers'
 import { withActor, type TeamRuntime } from './team-runtime'
 
 function repositoriesOf(team: TeamRuntime): ProjectRepositories {
@@ -21,7 +21,7 @@ function repositoriesOf(team: TeamRuntime): ProjectRepositories {
 }
 
 export const TEAM_PROJECT_GITHUB_METHODS = [
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.github.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -29,7 +29,7 @@ export const TEAM_PROJECT_GITHUB_METHODS = [
     handler: async ({ projectId }, ctx) =>
       withActor(ctx, (team, actor) => repositoriesOf(team).view(actor, projectId))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.github.add',
     permission: 'workspace',
     share: 'not-shared',
@@ -41,7 +41,7 @@ export const TEAM_PROJECT_GITHUB_METHODS = [
         return repositories.view(actor, projectId)
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.github.remove',
     permission: 'workspace',
     share: 'not-shared',

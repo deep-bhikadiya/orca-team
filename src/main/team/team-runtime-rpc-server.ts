@@ -8,17 +8,35 @@ import {
 import { activeTeamDirectory } from './authz/team-directory'
 import { projectFolders } from './authz/team-project-folders'
 import { projectOfWorktree } from './authz/team-project-ids'
-import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree-change-invalidators'
+import { runWorktreeChangeInvalidators } from '../workspaces/catalog/worktree-change-invalidators'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { RpcContext } from '../runtime/rpc/core'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import type { OrcaRuntimeRpcServerOptions } from '../runtime/rpc/server/runtime-rpc-pairing-types'
 import { isExpiredPairingOffer, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
 import { teamDeviceIdsOf } from './authz/team-device-ids'
 import { TEAM_OFFER_TTL_MS } from './auth/team-sign-in'
 
-type PhoneOffers = ReturnType<OrcaRuntimeRpcServer['pairedDesktopMobileOffers']>
+type PhoneOffers = RpcContext['pairedDesktopMobileOffers']
 
 export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
+  private readonly runtime: OrcaRuntimeService
   private phoneAddress: string | null = null
+
+  constructor(options: OrcaRuntimeRpcServerOptions) {
+    super(options)
+    this.runtime = options.runtime
+    const { pairedDeviceContexts } = this.parts
+    const contextFor = pairedDeviceContexts.contextFor.bind(pairedDeviceContexts)
+    pairedDeviceContexts.contextFor = (device, ...rest) => {
+      const context = contextFor(device, ...rest)
+      return {
+        ...context,
+        pairedDesktopMobileOffers: this.phoneOffers(device, context.pairedDesktopMobileOffers)
+      }
+    }
+  }
 
   /** From here on, codes for phones name this address, the one people reach the server at. */
   letPhonesIn(address: string | null): void {
@@ -27,10 +45,7 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
 
   /** Orca offers a phone only the address its listener has, and that is mostly the server itself: people
    *  reach a team server through a proxy or a tunnel. */
-  protected override pairedDesktopMobileOffers(
-    ...[device, socket]: Parameters<OrcaRuntimeRpcServer['pairedDesktopMobileOffers']>
-  ): PhoneOffers {
-    const offers = super.pairedDesktopMobileOffers(device, socket)
+  private phoneOffers(device: DeviceEntry, offers: PhoneOffers): PhoneOffers {
     const address = this.phoneAddress
     if (!offers || !address) {
       return offers
@@ -63,37 +78,36 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   }
 
   pairedDevice(deviceId: string): DeviceEntry | undefined {
-    return this.deviceRegistry?.getDevice(deviceId) ?? undefined
+    return this.getDeviceRegistry()?.getDevice(deviceId) ?? undefined
   }
 
   /** The devices the owner's Remote Orca Servers list shows, less the sign-in links nobody used in time. */
   listTeamPairedDevices(): TeamPairedDevice[] {
     const now = Date.now()
     const entries = new Map(
-      this.readPairingDevices()
+      this.parts.pairedDevices
+        .readSaved()
         .filter((device) => !isExpiredPairingOffer(device, now))
         .map((device) => [device.deviceId, device])
     )
-    return this.ownerPairingAdmin()
-      .listDevices()
-      .devices.flatMap((device) => {
-        const entry = entries.get(device.deviceId)
-        return entry
-          ? [
-              {
-                ...device,
-                forkedFrom: entry.forkedFrom,
-                relayedBy: entry.parentDeviceId,
-                cameFrom: teamDeviceIdsOf(entry).teamDeviceIds ?? [entry.deviceId]
-              }
-            ]
-          : []
-      })
+    return this.parts.pairedDevices.list().devices.flatMap((device) => {
+      const entry = entries.get(device.deviceId)
+      return entry
+        ? [
+            {
+              ...device,
+              forkedFrom: entry.forkedFrom,
+              relayedBy: entry.parentDeviceId,
+              cameFrom: teamDeviceIdsOf(entry).teamDeviceIds ?? [entry.deviceId]
+            }
+          ]
+        : []
+    })
   }
 
   /** Revokes a device the way the owner's Remote Orca Servers list does, closing its connections. */
   revokeTeamDevice(deviceId: string): void {
-    const { status } = this.ownerPairingAdmin().revokeDevice(deviceId)
+    const { status } = this.parts.pairedDevices.revoke(deviceId)
     if (status === 'cleanup_failed') {
       console.warn(`[team] could not revoke device ${deviceId}`)
     }
@@ -102,7 +116,7 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   /** Drops these people's open connections; their apps reconnect at once with the access they have now. */
   reconnectTeamMembers(userIds: readonly string[]): void {
     const directory = activeTeamDirectory()
-    this.mobileSocketWiring?.closeSockets(({ device }) => {
+    this.parts.sockets.close(({ device }) => {
       const principal = directory?.principalForDevice(device.deviceId)
       return principal?.kind === 'member' && userIds.includes(principal.userId)
     })
@@ -113,17 +127,18 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   }
 
   terminalOfPane(paneKey: string): string | null {
-    return this.runtime.getTerminalHandleForPaneKey(paneKey) ?? null
+    return this.runtime.parts.records.getTerminalHandleForPaneKey(paneKey) ?? null
   }
 
   projectOfTerminal(handle: string): string | undefined {
-    return projectOfWorktree(this.runtime.getTerminalWorktreeIdForHandle(handle) ?? undefined)
+    const { records } = this.runtime.parts
+    return projectOfWorktree(records.getTerminalWorktreeIdForHandle(handle) ?? undefined)
   }
 
   /** The folders of every project on this server's own disk. */
   async listTeamProjectFolders(): Promise<TeamProjectFolder[]> {
     const remote = new Set(
-      this.runtime
+      this.runtime.parts.catalog
         .listRepos()
         .filter((repo) => getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID)
         .map((repo) => repo.id)
@@ -134,11 +149,21 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   /** Orca waits up to a minute after it failed to list a project's worktrees. This ends the wait. */
   rescanTeamProject(projectId: string): void {
     runWorktreeChangeInvalidators(projectId)
-    this.runtime.notifyWorktreesChangedForRemoteClients(projectId)
+    this.runtime.parts.events.notifyWorktreesChangedForRemoteClients(projectId)
+  }
+
+  /** Runs inside the call that made it, so the listener can tell whose it is. */
+  onWorkspaceMade(listener: (workspaceId: string, instanceId?: string) => void): void {
+    this.runtime.parts.events.onWorktreeLifecycle((event) => {
+      if (event.kind === 'created') {
+        const store = this.runtime.parts.host.requireStore()
+        listener(event.worktreeId, store.getWorktreeMeta(event.worktreeId)?.instanceId)
+      }
+    })
   }
 
   onTeamProjectsChanged(listener: () => void): void {
-    this.runtime.onClientEvent((event) => {
+    this.runtime.parts.events.clientEvents.on((event) => {
       if (
         event.type === 'reposChanged' ||
         (event.type === 'worktreesChanged' && !event.sortOrderOnly)

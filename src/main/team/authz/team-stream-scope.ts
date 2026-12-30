@@ -86,6 +86,7 @@ export const TEAM_CLIENT_EVENTS: { [T in RuntimeClientEvent['type']]: EventScope
   nativeChatLaunchDraftResolved: 'withheld',
   // The clean-up of the whole server, its owner's own sidebar, and the owner's phone.
   workspaceCleanupRunFinished: 'withheld',
+  codexHistorySizeChanged: 'withheld',
   sidebarInputsChanged: 'withheld',
   relayHostsChanged: 'withheld',
   relayHostRowsChanged: 'withheld'

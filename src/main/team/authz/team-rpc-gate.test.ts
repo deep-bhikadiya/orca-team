@@ -61,6 +61,7 @@ describe('team RPC gate', () => {
           name: 'status.get',
           permission: 'workspace',
           share: 'not-shared',
+          callers: { phone: 'refused', teammate: 'refused' },
           params: null,
           handler
         }

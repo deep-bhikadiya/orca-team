@@ -1,5 +1,4 @@
 // Orca Team: previews of running apps over Orca's RPC. Who may see and change them is settled in TeamPreviews.
-import { defineMethod } from '../../runtime/rpc/core'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import {
   TeamPreviewAudienceParams,
@@ -10,6 +9,7 @@ import {
 } from '../../../shared/rpc-contract/team/team-preview-params'
 import type { TeamPreviews } from '../previews/team-previews'
 import { TeamAdminError } from './team-admin-service'
+import { defineTeamMethod } from './team-method-callers'
 import { callerTeamDeviceId, callingDeviceId, withActor, type TeamRuntime } from './team-runtime'
 
 function previewsOf(team: TeamRuntime): TeamPreviews {
@@ -30,7 +30,7 @@ function deviceOf(team: TeamRuntime, scope: RpcCallerScope | undefined): string 
 }
 
 export const TEAM_PREVIEW_METHODS = [
-  defineMethod({
+  defineTeamMethod({
     name: 'team.previews.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -38,7 +38,7 @@ export const TEAM_PREVIEW_METHODS = [
     handler: async ({ projectId }, ctx) =>
       withActor(ctx, (team, actor) => previewsOf(team).list(actor, projectId))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.previews.start',
     permission: 'workspace',
     share: 'not-shared',
@@ -49,7 +49,7 @@ export const TEAM_PREVIEW_METHODS = [
         return previewsOf(team).start(actor, projectId, port, audience, { opensOnly: true })
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.previews.setAudience',
     permission: 'workspace',
     share: 'not-shared',
@@ -60,7 +60,7 @@ export const TEAM_PREVIEW_METHODS = [
         return previewsOf(team).setAudience(actor, projectId, previewId, audience)
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.previews.stop',
     permission: 'workspace',
     share: 'not-shared',
@@ -71,7 +71,7 @@ export const TEAM_PREVIEW_METHODS = [
         return { stopped: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.previews.open',
     permission: 'workspace',
     share: 'not-shared',

@@ -15,10 +15,15 @@ import { addSessionText } from '../../ai-vault/parsing/session-scanner-messages'
 import { decodeDshTranscriptLine } from '../../dsh/dsh-session-transcript'
 import { hostTestMessage } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { decodeAntigravityTranscriptRecord } from '../../native-chat/transcript-decoding/transcript-line-decoders-antigravity'
-import { decodeClaudeTranscriptLine } from '../../native-chat/transcript-decoding/transcript-line-decoders-claude'
+import { nativeChatDecodedMessages } from '../../native-chat/transcript-decoding/transcript-decoded-line'
+import {
+  decodeClaudeChatTranscriptLine,
+  decodeClaudeTranscriptLine
+} from '../../native-chat/transcript-decoding/transcript-line-decoders-claude'
 import { decodeCodexTranscriptLine } from '../../native-chat/transcript-decoding/transcript-line-decoders-codex'
 import { decodeDroidTranscriptLine } from '../../native-chat/transcript-decoding/transcript-line-decoders-droid'
 import { decodeKimiWireLine } from '../../native-chat/transcript-decoding/transcript-line-decoders-kimi'
+import { decodeMuseTranscriptLine } from '../../native-chat/transcript-decoding/transcript-line-decoders-muse'
 import { readHermesChatTranscript } from '../../native-chat/transcript-history/hermes/transcript-hermes-sqlite'
 import { opencodeMessages } from '../../native-chat/transcript-history/opencode/transcript-opencode-part-blocks'
 import Database from '../../sqlite/sync-database'
@@ -52,6 +57,28 @@ it.each<[string, () => NativeChatBlock[] | undefined | Promise<NativeChatBlock[]
         JSON.stringify({ type: 'user', uuid: 'u', message: { role: 'user', content: sent } }),
         'f'
       )?.blocks
+  ],
+  [
+    'Claude, in a live chat',
+    () =>
+      decodeClaudeChatTranscriptLine(
+        JSON.stringify({ type: 'user', uuid: 'u', message: { role: 'user', content: sent } }),
+        'f'
+      )?.blocks
+  ],
+  [
+    'Muse',
+    () =>
+      nativeChatDecodedMessages(
+        decodeMuseTranscriptLine(
+          JSON.stringify({
+            id: 'u',
+            payload_type: 'runtime.user_intent.accepted',
+            payload: { refill_blocks: [{ kind: 'text', text: sent }] }
+          }),
+          'f'
+        )
+      )[0]?.blocks
   ],
   [
     'Codex',

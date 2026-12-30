@@ -1,5 +1,5 @@
 // Orca Team: who the phone's owner is on this server, and what the team pages read from it.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -7,6 +7,7 @@ import {
 } from '../../../src/shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/folder-workspace-types'
 import { teamAccessEndedIn, type TeamAccessEnded } from '../../../src/shared/team/team-access'
+import { MAX_TEAM_PICTURES_PER_CALL } from '../../../src/shared/team/team-pictures'
 import {
   TEAM_ADMIN_CHOICES,
   TEAM_PEOPLE_READERS,
@@ -63,6 +64,40 @@ export const teamMembersQuery = defineHostQuery({
     (await runRpcOperation(client, team.teamMembersRead)).members.filter(
       (member) => member.status !== 'removed'
     )
+})
+/** By person: their picture's image address, and which picture that is. */
+type TeamPictures = { images: ReadonlyMap<string, string>; versions: ReadonlyMap<string, string> }
+
+/** `people` are ids, separated by commas. */
+const teamPicturesQuery = defineHostQuery({
+  family: 'team.pictures',
+  fetch: async (
+    client,
+    _target,
+    input: { people: string },
+    previous: TeamPictures | undefined
+  ): Promise<TeamPictures> => {
+    const people = input.people.split(',').map((id) => ({ id, has: previous?.versions.get(id) }))
+    const images = new Map<string, string>()
+    const versions = new Map<string, string>()
+    for (let at = 0; at < people.length; at += MAX_TEAM_PICTURES_PER_CALL) {
+      const { pictures } = await runRpcOperation(client, team.teamPicturesRead, {
+        people: people.slice(at, at + MAX_TEAM_PICTURES_PER_CALL)
+      })
+      for (const { id, version, jpeg } of pictures) {
+        // Without `jpeg` it is still the one this phone has.
+        const image = jpeg ? `data:image/jpeg;base64,${jpeg}` : previous?.images.get(id)
+        if (version !== null && image) {
+          images.set(id, image)
+          versions.set(id, version)
+        }
+      }
+    }
+    return { images, versions }
+  },
+  staleTime: 60_000,
+  gcTime: 30 * 60_000,
+  refetchOnWindowFocus: true
 })
 export const teamInvitesQuery = defineHostQuery({
   ...FRESH,
@@ -143,6 +178,24 @@ export function useTeamQuery<TInput extends HostQueryParams, TData>(
   const exec = server.exec ?? routed ?? LOCAL_EXECUTION_HOST_ID
   const target = useMemo(() => ({ exec }), [exec])
   return useHostQuery(query, server, target, input, { enabled, refetchInterval })
+}
+
+const NO_PICTURES: TeamPictures['images'] = new Map()
+
+/** The pictures of these people. Someone without one, or not answered yet, is left out. */
+export function useTeamPictures(
+  { server, me }: { server: TeamServer; me: team.PhoneTeamMe },
+  userIds: readonly (string | null | undefined)[]
+): TeamPictures['images'] {
+  const people = [...new Set(userIds.filter(Boolean))].toSorted().join(',')
+  const isAsked = me.keepsPictures === true && people !== ''
+  const images = useTeamQuery(teamPicturesQuery, server, { people }, isAsked).data?.images
+  // A list that grows is a new question. Those already shown keep their pictures until it is answered.
+  const [last, setLast] = useState(NO_PICTURES)
+  if (images && images !== last) {
+    setLast(images)
+  }
+  return images ?? last
 }
 
 /** Who this phone belongs to on the server; undefined until it answers, null without a team. */

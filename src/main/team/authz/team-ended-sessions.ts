@@ -1,10 +1,11 @@
 // Orca Team: calls that end what runs in a pane without naming its terminal: closing a tab or a workspace,
-// putting one to sleep, deleting a project. A member may not end a colleague's session that way, nor lose one
+// putting one to sleep, moving a tab to another workspace, deleting a project. A member may not end a colleague's session that way, nor lose one
 // that waits in its pane to start again since the server did.
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { worktreeIdsEqual } from '../../../shared/worktree/id'
 import { activeTeamDirectory } from './team-directory'
+import { selectorIn } from './team-named-projects'
 import { projectOfWorktree } from './team-project-ids'
 import { isAnothersPane, savedTabs } from './team-placed-panes'
 import type { TerminalReach } from './team-terminal-scope'
@@ -42,7 +43,7 @@ export function terminalsEndedBy(method: string, params: unknown): NamedTerminal
   if (!isRow(params)) {
     return null
   }
-  const worktree = text(params.worktree)
+  const worktree = text(selectorIn(params.worktree))
   if (CLOSES_WORKSPACE.has(method)) {
     return { tabs: [], panes: [], worktrees: worktree ? [worktree] : [] }
   }
@@ -79,6 +80,11 @@ export function terminalsEndedBy(method: string, params: unknown): NamedTerminal
 }
 
 function endedByLayoutCommand(command: Row): NamedTerminals | null {
+  if (command.type === 'moveTabToWorkspace') {
+    // A terminal goes along with its tab, to a workspace that its person may not have.
+    const moved = Array.isArray(command.tabs) ? command.tabs : []
+    return { panes: [], tabs: moved.flatMap((tab) => (isRow(tab) ? (text(tab.tabId) ?? []) : [])) }
+  }
   // Also when it only records, or forgets, how a pane resumes: that says what runs there, as whoever has the
   // pane. A wake that starts one leaves it its person's.
   const forgets = command.type === 'wake' && command.recordOnly === true
@@ -105,16 +111,19 @@ function endedByLayoutCommand(command: Row): NamedTerminals | null {
 /** The id a selector spells out, or that of the workspace it finds. */
 async function workspaceNamed(selector: string, runtime: OrcaRuntimeService): Promise<string> {
   const id = selector.replace(/^id:/, '')
-  return projectOfWorktree(id) !== undefined
-    ? id
-    : (await runtime.showManagedWorktree(selector, undefined, { matchFolders: true })).id
+  if (projectOfWorktree(id) !== undefined) {
+    return id
+  }
+  const { catalog } = runtime.parts
+  return (await catalog.showManagedWorktree(selector, undefined, { matchFolders: true })).id
 }
 
 const MAX_TERMINALS = 10_000
 
 /** Everywhere: a list of one workspace takes its id only as Orca spells it. */
-const terminalsOf = async (runtime: OrcaRuntimeService) =>
-  (await runtime.listTerminals(undefined, MAX_TERMINALS, { includeVisualLayouts: false })).terminals
+const terminalsOf = async ({ parts }: OrcaRuntimeService) =>
+  (await parts.queries.listTerminals(undefined, MAX_TERMINALS, { includeVisualLayouts: false }))
+    .terminals
 
 /** The workspaces that something runs in, as Orca spells their ids. Orca knew each of them when it started that,
  *  while anyone can save a tab under any id, and its list has the saved ones too. */

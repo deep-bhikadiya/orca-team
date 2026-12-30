@@ -34,6 +34,7 @@ import type {
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { stripAntigravityOrcaContextPrefix } from '../../../../shared/agent-session/view/messages/antigravity-orca-context-prefix'
+import { SYSTEM_MESSAGE_PREAMBLE } from '../../../../shared/agent-session/view/messages/antigravity-task-notice-parser'
 import { unwrapAntigravityAssistantEchoText } from '../../../../shared/agent-session/view/messages/antigravity-task-notice-echo-display-text'
 import { withoutPromptWriter } from '../../../../shared/team/prompt-writer-line'
 import { parseJsonObject } from '../../parsing/session-json-object'
@@ -140,10 +141,18 @@ function consumeAntigravityRecordLine(accumulator: SessionAccumulator, line: str
   const type = extractString(record.type)
   const content = extractString(record.content)
 
+  // Only step 0 is a dispatch: a transcript missing its start can open on a later notice.
+  accumulator.antigravitySubagent ??=
+    !record.step_index &&
+    source === 'SYSTEM' &&
+    type === 'SYSTEM_MESSAGE' &&
+    content?.startsWith(SYSTEM_MESSAGE_PREAMBLE) === true
+
   if (
     (source === 'USER_EXPLICIT' || source === 'USER') &&
     (type === 'USER_INPUT' || type === 'REQUEST')
   ) {
+    accumulator.antigravitySubagent = false
     const request = extractAntigravityUserRequest(content ?? '')
     if (!request) {
       return

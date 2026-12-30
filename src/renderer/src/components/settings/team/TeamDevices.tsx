@@ -2,9 +2,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { TeamFace } from '@/components/team-people/TeamFace'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TeamDevice } from '../../../../../shared/team/team-records'
@@ -175,7 +176,16 @@ export function TeamDevices({
           return (
             <SettingsGroupSubsection
               key={userId ?? 'paired'}
-              title={person}
+              title={
+                userId === null ? (
+                  person
+                ) : (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <TeamFace target={target} userId={userId} name={person} className="size-5" />
+                    <span className="min-w-0 truncate">{person}</span>
+                  </span>
+                )
+              }
               description={
                 userId === null
                   ? t('settings.team.devices.pairedDetail', 'They can do everything the owner can.')

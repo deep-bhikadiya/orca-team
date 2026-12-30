@@ -142,7 +142,8 @@ export async function withEarlierWriters<T extends Pick<AgentJournalRenderItem, 
 /** Queued messages sent as one keep at most the stamp of the last. Their shape can be typed too, so the stamp
  *  is named all the same. */
 function earlierWriter(words: string, writer: string): string {
-  if (!/^Queued #1\b[^\n]*\n\n[^]*\n\n---\n\nQueued #2\b/.test(words)) {
+  // Chats from before still have the #.
+  if (!/^Queued #?1\b[^\n]*\n\n[^]*\n\n---\n\nQueued #?2\b/.test(words)) {
     return `Written by ${writer}`
   }
   return `Messages sent as one${writer === NOBODY ? '' : `, the last by ${writer}`}`

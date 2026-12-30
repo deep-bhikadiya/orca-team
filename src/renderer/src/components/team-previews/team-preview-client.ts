@@ -15,7 +15,8 @@ const TIMEOUT = { timeoutMs: 20_000 }
 export const readTeamPreviews = (
   target: RuntimeClientTarget,
   projectId: string
-): Promise<TeamPreviews> => callRuntimeRpc(target, 'team.previews.list', { projectId }, TIMEOUT)
+): Promise<TeamPreviews> =>
+  callRuntimeRpc<TeamPreviews>(target, 'team.previews.list', { projectId }, TIMEOUT)
 
 export const startTeamPreview = (
   target: RuntimeClientTarget,
@@ -23,7 +24,7 @@ export const startTeamPreview = (
   port: number,
   audience: TeamPreviewAudience
 ): Promise<TeamPreview> =>
-  callRuntimeRpc(target, 'team.previews.start', { projectId, port, audience }, TIMEOUT)
+  callRuntimeRpc<TeamPreview>(target, 'team.previews.start', { projectId, port, audience }, TIMEOUT)
 
 export const setTeamPreviewAudience = (
   target: RuntimeClientTarget,
@@ -31,7 +32,12 @@ export const setTeamPreviewAudience = (
   previewId: string,
   audience: TeamPreviewAudience
 ): Promise<TeamPreview> =>
-  callRuntimeRpc(target, 'team.previews.setAudience', { projectId, previewId, audience }, TIMEOUT)
+  callRuntimeRpc<TeamPreview>(
+    target,
+    'team.previews.setAudience',
+    { projectId, previewId, audience },
+    TIMEOUT
+  )
 
 export const stopTeamPreview = (
   target: RuntimeClientTarget,

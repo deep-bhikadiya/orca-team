@@ -7,9 +7,10 @@ import {
   MAX_SESSION_TRANSCRIPT_RECORD_BYTES,
   type SkippedTranscriptRecord
 } from '../../transcripts/session-transcript-record-budget'
-import { withoutByteOrderMark } from '../../../../shared/text/byte-order-mark'
-import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { withoutByteOrderMark } from '#shared/text/byte-order-mark'
+import { withoutPromptWriter } from '#shared/team/prompt-writer-line'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { FileWithMtime, SessionAccumulator } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
@@ -20,7 +21,7 @@ import {
 import { addSessionContent } from '../../parsing/session-scanner-messages'
 import { museSessionIdFromFilePath } from './session-scanner-muse-paths'
 import { arrayValue, asRecord } from '../../parsing/session-record-fields'
-import { extractString } from '../../../../shared/text/trimmed-string'
+import { extractString } from '#shared/text/trimmed-string'
 import { readJsonObjectMembers } from '../../parsing/session-json-object'
 import { isDateTimestamp, timestampMs } from '../../parsing/session-record-time'
 import { normalizeTitleText } from '../../parsing/session-scanner-text-normalization'
@@ -39,7 +40,7 @@ const MUSE_SESSION_PAYLOAD_FIELDS = new Set(['event'])
 const MUSE_EVENT_FIELDS = new Set(['kind', 'prompt', 'text', 'usage', 'model'])
 
 // Keep numeric ordering for intent matching. Only calendar dates belong on the timeline.
-function museOrderingMs(value: unknown): number | null {
+export function museOrderingMs(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 1e14) {
     return Math.floor(value / 1000)
   }
@@ -53,11 +54,14 @@ function parseOptionalMember(members: ReadonlyMap<string, string>, key: string):
 }
 
 function firstTextBlock(value: unknown): string | null {
+  // Orca's line about who wrote a prompt can be a block of its own, and stays with the words until they are shown.
+  let writer = ''
   for (const block of arrayValue(value)) {
     const text = extractString(asRecord(block)?.text)
-    if (text) {
-      return text
+    if (text && withoutPromptWriter(text)) {
+      return writer + text
     }
+    writer += text ? `${text}\n\n` : ''
   }
   return null
 }
@@ -70,13 +74,14 @@ function foldUserTurn(
   // Deduplicate run.started fallback against accepted intent; repeated intent records still count as new turns.
   skipIfDuplicate: boolean
 ): void {
-  if (!text) {
+  const typed = withoutPromptWriter(text ?? '')
+  if (!text || !typed) {
     return
   }
   const dated = timestamp !== null && isDateTimestamp(timestamp)
   if (
     skipIfDuplicate &&
-    dedupe.text === text &&
+    dedupe.text === typed &&
     dedupe.ms !== null &&
     timestamp !== null &&
     (dedupe.pendingIntent || (dated && isDateTimestamp(dedupe.ms))) &&
@@ -86,7 +91,7 @@ function foldUserTurn(
     return
   }
   dedupe.pendingIntent = !skipIfDuplicate
-  dedupe.text = text
+  dedupe.text = typed
   dedupe.ms = timestamp
   accumulator.messageCount++
   accumulator.title ??= normalizeTitleText(text)

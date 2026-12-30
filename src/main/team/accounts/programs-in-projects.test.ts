@@ -24,13 +24,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 import { runAutomationPrecheck } from '../../automations/dispatch/precheck-runner'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { gitExecFileAsyncBuffer } from '../../git/command-runner/git-exec-file-buffer'
-import { gitSpawn } from '../../git/command-runner/git-spawn'
+import { gitSpawnAfterWindowsEnvironmentReady } from '../../git/command-runner/git-spawn'
 import { gitStreamStdout } from '../../git/command-runner/git-stream-stdout'
 import { commandExecFileAsync } from '../../git/command-runner/process-capture/command-exec-file'
 import { execFileCapture } from '../../git/command-runner/process-capture/exec-file-capture'
 import { execFileCaptureToTermination } from '../../git/command-runner/process-capture/exec-file-capture-to-termination'
 import { spawnBatchChild } from '../../git/source-control/diffs/git-cat-file-batch-process'
-import { listMarkdownDocuments } from '../../ipc/filesystem/search/markdown-documents'
+import { listMarkdownDocuments } from '../../filesystem/search/markdown-documents'
 import { spawnBundledRipgrep } from '../../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../../ripgrep/bundled-ripgrep-text-search'
 import { installMainProcessLaunchers } from '../../startup/main-process-launchers'
@@ -148,7 +148,11 @@ const STARTS: [string, string, () => unknown][] = [
     'git',
     () => gitStreamStdout(['status'], { ...inProject, onStdout: () => {} })
   ],
-  ['a Git command left running', 'git', () => once(gitSpawn(['status'], inProject), 'close')],
+  [
+    'a Git command left running',
+    'git',
+    async () => once(await gitSpawnAfterWindowsEnvironmentReady(['status'], inProject), 'close')
+  ],
   ['the Git process that reads files', 'git', () => once(spawnBatchChild(git, {}).child, 'close')],
   ['another command-line tool', 'gh', () => commandExecFileAsync('gh', ['--version'], inProject)],
   [

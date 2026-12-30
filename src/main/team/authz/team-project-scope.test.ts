@@ -75,7 +75,7 @@ describe('team project scope', () => {
 
   it('reads every way a call names a project', () => {
     const named = namedInCall('agent.launch', {
-      worktree: 'id:repo-a::/w/a',
+      worktree: { selector: 'id:repo-a::/w/a', runtimeId: 'runtime-1' },
       worktreeIds: ['repo-b::/w/b'],
       target: { create: { repo: 'id:repo-c', parentWorktree: 'path:/w/x' } },
       items: [{ workspaceId: 'repo-d::/w/d' }, { workspaceKey: 'worktree:repo-e::/w/e' }],
@@ -108,7 +108,7 @@ describe('team project scope', () => {
   })
 
   it('looks up whose workspace a path, branch or name is', async () => {
-    const runtime = {
+    const catalog = {
       showManagedWorktree: async (selector: string) => {
         if (selector === 'branch:main') {
           throw new Error('selector_ambiguous')
@@ -119,6 +119,7 @@ describe('team project scope', () => {
         return { id: selector === 'path:/w/a' ? 'repo-a::/w/a' : 'repo-b::/w/b' }
       }
     }
+    const runtime = { parts: { catalog } }
     const reaches = (selector: string): Promise<boolean> =>
       namesOtherProject(
         { projects: [], selectors: [selector], chats: [], pages: [], agents: [] },
@@ -139,15 +140,18 @@ describe('team project scope', () => {
       { sessionId: 'chat-a', location: { workspaceId: 'repo-a::/w/a' } },
       { sessionId: 'chat-b', location: { workspaceId: 'repo-b::/w/b' } }
     ]
-    const runtime = {
+    const catalog = {
       showManagedWorktree: async () => {
         throw new Error('selector_not_found')
-      },
+      }
+    }
+    const host = {
       openAgentSessionRecordStore: async () => ({
         listConversations: () => chats,
         getConversation: (id: string) => chats.find(({ sessionId }) => sessionId === id) ?? null
       })
     }
+    const runtime = { parts: { catalog, host } }
     const reaches = (chat: string): Promise<boolean> =>
       namesOtherProject(
         namedInCall('files.read', {
@@ -169,12 +173,13 @@ describe('team project scope', () => {
       'chat-loose': 'global-floating-terminal',
       'chat-loose-mine': 'global-floating-terminal'
     }
-    const runtime = {
+    const host = {
       openAgentSessionRecordStore: async () => ({
         getConversation: (id: string) =>
           workspaces[id] ? { location: { workspaceId: workspaces[id] } } : null
       })
     }
+    const runtime = { parts: { host } }
     const reaches = (sessionId: string): Promise<boolean> =>
       namesOtherProject(
         namedInCall('agentSession.history', { sessionId }),
@@ -190,6 +195,32 @@ describe('team project scope', () => {
     expect(await reaches('chat-loose')).toBe(true)
     expect(await reaches('chat-loose-mine')).toBe(false)
     expect(await reaches('chat-unknown')).toBe(false)
+  })
+
+  it("reaches an agent by its id only through its chat's project", async () => {
+    const mine = '11111111-1111-4111-8111-111111111111'
+    const theirs = '22222222-2222-4222-8222-222222222222'
+    const workspaces: Record<string, string> = { [mine]: 'repo-a::/w/a', [theirs]: 'repo-b::/w/b' }
+    const host = {
+      openAgentSessionRecordStore: async () => ({
+        getConversation: (id: string) =>
+          workspaces[id] ? { sessionId: id, location: { workspaceId: workspaces[id] } } : null,
+        listConversations: () => [],
+        latestClearedFrom: () => null
+      })
+    }
+    const runtime = { parts: { host } }
+    const reaches = (name: string, id: string): Promise<boolean> =>
+      namesOtherProject(
+        namedInCall(name, { id }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the saved record is read.
+        runtime as unknown as Parameters<typeof namesOtherProject>[1],
+        { has: (project) => project === 'repo-a', terminal: () => null }
+      )
+    for (const name of ['agent.show', 'agent.read', 'agent.send', 'agent.wait']) {
+      expect(await reaches(name, mine), name).toBe(false)
+      expect(await reaches(name, theirs), name).toBe(true)
+    }
   })
 
   it('refuses a member any call that names a project they were not granted', () => {

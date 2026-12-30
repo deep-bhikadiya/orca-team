@@ -4,9 +4,9 @@ import type { AgentJournalMessageItem } from '../../../shared/agent-session/jour
 import { messageWords } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import type { JoinedCard } from '../../../shared/team/joined-queue-cards'
 import { QUEUE_CARD_CONSUMED_AS_SQL } from '../../native-chat/agent-session-journal/database/journal-submission-window-indexes'
-import { combinedQueueBody } from '../../native-chat/agent-session-journal/journal-domain-queue-batch-body'
+import { combinedQueueBody } from '../../native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body'
 import { journalDomainQueueRow } from '../../native-chat/agent-session-journal/journal-domain-queue-rows'
-import { readJournalDomainSubmissionAttempt } from '../../native-chat/agent-session-journal/journal-domain-submission-records'
+import { readJournalDomainSubmissionAttempt } from '../../native-chat/agent-session-journal/submissions/journal-domain-submission-records'
 
 type Target = { sessionId: string; epoch: string }
 
@@ -31,7 +31,7 @@ export function joinedCards(
   return parts.map(({ messageId: id, body: { typedBy } }, index) => {
     const from = index ? messageWords(combinedQueueBody(parts.slice(0, index))).length : 0
     return {
-      start: words.indexOf(`Queued #${index + 1}`, from),
+      start: words.indexOf(`Queued ${index + 1}`, from),
       ...(typedBy ? { typedBy } : {}),
       ...(sourcesOf(db, target, id) ? { joined: true as const } : {})
     }
@@ -48,7 +48,9 @@ function sourcesOf(
   let id: string | null | undefined = messageId
   while (id && !seen.has(id)) {
     seen.add(id)
-    const admission = readJournalDomainSubmissionAttempt(db, target, id, false)?.admission
+    const attempt: ReturnType<typeof readJournalDomainSubmissionAttempt> =
+      readJournalDomainSubmissionAttempt(db, target, id, false)
+    const admission = attempt?.admission
     const sources = admission?.batchMessageIds ?? splitSources(db, target, id)
     if (sources) {
       return sources

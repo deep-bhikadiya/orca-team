@@ -5,6 +5,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requestAutomationDispatch } from '../../automations/dispatch/automation-dispatch-request'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
 import { AUTOMATION_METHODS } from '../../runtime/rpc/methods/automations/automations'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { setActiveTeamDirectory, type TeamDirectory } from '../authz/team-directory'
 import { callFrom, signInTeam, type Person } from './signed-in-team.test-support'
 import { currentTeamPerson, setTeamStartRecorder } from './team-attribution'
@@ -41,19 +42,28 @@ beforeEach(() => {
     appendAudit: async () => 1
   })
   const run = { id: 'run-1', automationId: MIAS.id, status: 'completed' }
+  const automations = {
+    create: async (input: object) => ({ ...input, id: NEW }),
+    update: async (_id: string, updates: object) => ({ ...MIAS, ...updates }),
+    show: () => MIAS,
+    ownerPrecondition: () => null,
+    listForScope: () => ({ automations: [MIAS], items: [] }),
+    listRuns: () => [run],
+    runNow: async () => run,
+    rerun: async () => run,
+    cancelRun: async () => run,
+    delete: async (id: string) => ({ removed: true, id })
+  }
   const fields = {
-    getRuntimeId: () => 'runtime',
-    bots: { list: () => [] },
-    createAutomation: async (input: object) => ({ ...input, id: NEW }),
-    updateAutomation: async (_id: string, updates: object) => ({ ...MIAS, ...updates }),
-    showAutomation: () => MIAS,
-    automationOwnerPrecondition: () => null,
-    listAutomationsForScope: () => ({ automations: [MIAS], items: [] }),
-    listAutomationRuns: () => [run],
-    runAutomationNow: async () => run,
-    cancelAutomationRun: async () => run,
-    inAutomationLane: (_id: string, work: () => unknown) => work(),
-    deleteAutomation: async (id: string) => ({ removed: true, id })
+    parts: {
+      bots: {
+        inAutomationLane: (_id: string, work: () => unknown) => work(),
+        records: { list: () => [] }
+      },
+      browser: noClientBrowserPages,
+      commands: { automations },
+      host: { getRuntimeId: () => 'runtime' }
+    }
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what the automation calls below reach.
   const runtime = fields as unknown as OrcaRuntimeService
@@ -128,6 +138,11 @@ const BELONGS_AFTERWARDS_TO: Record<string, { id: string; person: Person; params
   'automation.show': { id: MIAS.id, person: 'mia', params: { id: MIAS.id } },
   'automation.delete': { id: MIAS.id, person: 'mia', params: { id: MIAS.id } },
   'automation.runNow': { id: MIAS.id, person: 'mia', params: { id: MIAS.id } },
+  'automation.rerun': {
+    id: MIAS.id,
+    person: 'mia',
+    params: { automationId: MIAS.id, runId: 'run-1' }
+  },
   'automation.cancelRun': {
     id: MIAS.id,
     person: 'mia',

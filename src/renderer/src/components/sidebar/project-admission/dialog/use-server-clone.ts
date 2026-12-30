@@ -16,6 +16,9 @@ const CONNECT_TIMEOUT_MS = 10 * 60_000
 const CLONE_TIMEOUT_MS = 24 * 60 * 60_000
 const PROGRESS_INTERVAL_MS = 1_000
 
+/** Whether the server doesn't know the call: an older one, or for the progress any that is not Orca Team. */
+const lacksCall = (error: unknown): boolean => hasRuntimeRpcErrorCode(error, 'method_not_found')
+
 type RunningClone = { target: RuntimeClientTarget; operationId: string }
 
 async function runClone(
@@ -30,7 +33,7 @@ async function runClone(
     wake: true
   }
   try {
-    const result = await callRuntimeRpc<{ repo: Repo } | { cancelled: true }>(
+    const result = await callRuntimeRpc(
       target,
       'repo.cloneCancellable',
       { ...args, operationId },
@@ -40,7 +43,7 @@ async function runClone(
   } catch (error) {
     // An older server, or an empty folder that is already there: neither can be cancelled.
     const isPlain =
-      hasRuntimeRpcErrorCode(error, 'method_not_found') ||
+      lacksCall(error) ||
       (error instanceof Error && error.message === CLONE_TARGET_ALREADY_EXISTS_ERROR)
     if (!isPlain) {
       throw error
@@ -48,7 +51,7 @@ async function runClone(
   } finally {
     onEnded()
   }
-  return (await callRuntimeRpc<{ repo: Repo }>(target, 'repo.clone', args, options)).repo
+  return (await callRuntimeRpc(target, 'repo.clone', args, options)).repo
 }
 
 /** `onProgress` must be stable: a new one starts the polling again. */
@@ -70,7 +73,7 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
     let stopped = false
     const ask = async (): Promise<void> => {
       try {
-        const { progress } = await callRuntimeRpc<{ progress: CloneProgress | null }>(
+        const { progress } = await callRuntimeRpc(
           running.target,
           'repo.cloneProgress',
           { operationId: running.operationId },
@@ -81,7 +84,7 @@ export function useServerClone(onProgress: (progress: CloneProgress) => void): {
         }
       } catch (error) {
         // An older server: the clone runs, without progress.
-        if (hasRuntimeRpcErrorCode(error, 'method_not_found')) {
+        if (lacksCall(error)) {
           return
         }
       }

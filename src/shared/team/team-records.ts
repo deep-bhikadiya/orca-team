@@ -109,6 +109,8 @@ export type TeamProjectGithub = {
     canPush: boolean
     /** Null for someone who is gone. */
     addedBy: string | null
+    /** The same person, for their picture. Older servers don't say. */
+    addedById?: string
   }[]
   /** What the project's remotes and submodules name and nobody linked yet. `remote` is null for a submodule. */
   found: { remote: string | null; fullName: string; canLink: boolean }[]

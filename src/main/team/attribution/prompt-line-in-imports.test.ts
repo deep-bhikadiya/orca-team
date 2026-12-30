@@ -34,10 +34,12 @@ const SAVED = {
   grok: [SAVED_AS_FILES.grok],
   hermes: [SAVED_IN_DATABASES.hermes],
   kimi: [SAVED_AS_FILES.kimi],
+  muse: [SAVED_AS_FILES.muse],
   omp: [SAVED_AS_FILES.omp],
   opencode: [SAVED_IN_DATABASES.opencode],
   opencode2: [SAVED_IN_DATABASES.opencode2],
-  pi: [SAVED_AS_FILES.pi]
+  pi: [SAVED_AS_FILES.pi],
+  zcode: [SAVED_IN_DATABASES.zcode]
 } satisfies Record<CliConversationRowAgent, readonly SaveConversation[]>
 
 let folder: string

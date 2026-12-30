@@ -36,7 +36,8 @@ const MeSchema = z.looseObject({
   user: UserSchema,
   permissions: z.array(z.string()),
   linksRepositories: z.boolean().optional(),
-  previewsApps: z.boolean().optional()
+  previewsApps: z.boolean().optional(),
+  keepsPictures: z.boolean().optional()
 })
 export type PhoneTeamMe = z.output<typeof MeSchema>
 
@@ -68,6 +69,7 @@ const PreviewSchema = z.looseObject({
   audience: z.enum(TEAM_PREVIEW_AUDIENCES),
   url: z.string(),
   startedBy: z.string().nullable(),
+  startedById: z.string().optional(),
   canChange: z.boolean(),
   // Servers that give each app its own link say this about the app behind it.
   isRunning: z.boolean().optional()
@@ -80,7 +82,8 @@ const RepositoriesSchema = z.looseObject({
       repoId: z.number(),
       fullName: z.string(),
       canPush: z.boolean(),
-      addedBy: z.string().nullable()
+      addedBy: z.string().nullable(),
+      addedById: z.string().optional()
     })
   ),
   found: z.array(
@@ -133,6 +136,20 @@ export const teamMe = operation('team.me', MeSchema)
 
 export const teamSignOut = operation('team.account.signOut', Done)
 export const teamPasswordChange = operation('team.account.changePassword', Done)
+export const teamPictureSet = operation('team.account.setPicture', Done)
+export const teamPictureRemove = operation('team.account.removePicture', Done)
+export const teamPicturesRead = operation(
+  'team.pictures.read',
+  z.looseObject({
+    pictures: z.array(
+      z.looseObject({
+        id: z.string(),
+        version: z.string().nullable(),
+        jpeg: z.string().optional()
+      })
+    )
+  })
+)
 export const teamGithubRead = operation('team.github.status', GithubSchema)
 export const teamGithubConnect = operation('team.github.connect', GithubSchema)
 export const teamGithubDisconnect = operation('team.github.disconnect', Done)
