@@ -133,7 +133,11 @@ export async function addProject(
     repo: `id:${repo.id}`
   })
   expect(worktrees).toHaveLength(1)
-  return { id: repo.id, name: unique, worktree: `id:${worktrees[0].id}`, folder }
+  const project = { id: repo.id, name: unique, worktree: `id:${worktrees[0].id}`, folder }
+  for (const person of people) {
+    await expectReadsNotes(person, project)
+  }
+  return project
 }
 
 export const grantProject = (owner: Person, person: Person, projectId: string): Promise<unknown> =>
