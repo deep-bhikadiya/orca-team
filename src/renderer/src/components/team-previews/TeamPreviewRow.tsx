@@ -10,14 +10,17 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   TEAM_PREVIEW_AUDIENCES,
   type TeamPreview,
   type TeamPreviewAudience
 } from '../../../../shared/team/team-previews'
 import { teamPreviewAudienceText } from '../../../../shared/team/words/team-preview-audience-text'
+import { TeamFace } from '../team-people/TeamFace'
 
 export function TeamPreviewRow({
+  target,
   preview,
   isRunning,
   busy,
@@ -25,6 +28,7 @@ export function TeamPreviewRow({
   onAudience,
   onStop
 }: {
+  target: RuntimeClientTarget
   preview: TeamPreview
   isRunning: boolean
   busy: boolean
@@ -33,7 +37,7 @@ export function TeamPreviewRow({
   onStop: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { port, audience, url, startedBy, canChange } = preview
+  const { port, audience, url, startedBy, startedById, canChange } = preview
   const { name, note } = teamPreviewAudienceText(audience, t)
   return (
     <li className="flex flex-col gap-2 px-3 py-3">
@@ -49,10 +53,15 @@ export function TeamPreviewRow({
               </Badge>
             )}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {startedBy === null
-              ? t('team.previews.byYou', 'Previewed by you')
-              : t('team.previews.by', 'Previewed by {{person}}', { person: startedBy })}
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {startedBy && startedById ? (
+              <TeamFace target={target} userId={startedById} name={startedBy} />
+            ) : null}
+            <span className="min-w-0 truncate">
+              {startedBy === null
+                ? t('team.previews.byYou', 'Previewed by you')
+                : t('team.previews.by', 'Previewed by {{person}}', { person: startedBy })}
+            </span>
           </span>
         </span>
         <CopyTextButton

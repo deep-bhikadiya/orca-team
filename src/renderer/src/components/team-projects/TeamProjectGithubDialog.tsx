@@ -18,6 +18,7 @@ import {
   readTeamProjectGithub,
   unlinkTeamProjectRepository
 } from '../settings/team/team-client'
+import { TeamFace } from '../team-people/TeamFace'
 
 /** Which GitHub repositories a project may use people's GitHub accounts for. */
 export function TeamProjectGithubDialog({
@@ -74,11 +75,21 @@ export function TeamProjectGithubDialog({
         ) : null}
         {github && !isEmpty ? (
           <ul className="scrollbar-sleek max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-            {github.linked.map(({ repoId, fullName, canPush, addedBy }) => (
+            {github.linked.map(({ repoId, fullName, canPush, addedBy, addedById }) => (
               <RepositoryRow
                 key={repoId}
                 name={fullName}
                 badge={canPush ? null : t('team.projectGithub.readOnly', 'Read only')}
+                face={
+                  addedBy && addedById ? (
+                    <TeamFace
+                      target={target}
+                      userId={addedById}
+                      name={addedBy}
+                      className="size-4"
+                    />
+                  ) : null
+                }
                 detail={
                   addedBy
                     ? t('team.projectGithub.linkedBy', 'Linked by {{person}}', { person: addedBy })
@@ -157,11 +168,13 @@ export function TeamProjectGithubDialog({
 function RepositoryRow({
   name,
   badge,
+  face,
   detail,
   children
 }: {
   name: string
   badge: string | null
+  face?: React.ReactNode
   detail: string
   children: React.ReactNode
 }): React.JSX.Element {
@@ -172,7 +185,10 @@ function RepositoryRow({
           <span className="truncate text-sm font-medium">{name}</span>
           {badge ? <Badge variant="compactOutline">{badge}</Badge> : null}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          {face}
+          <span className="min-w-0 truncate">{detail}</span>
+        </span>
       </span>
       {children}
     </li>

@@ -229,6 +229,21 @@ const TEAM_STORE_V10 = `
   ALTER TABLE previews ADD COLUMN command_hash TEXT;
 `
 
+/** Profile pictures: small square JPEGs, as base64 like they travel. */
+const TEAM_STORE_V11 = `
+  CREATE TABLE user_pictures (
+    user_id TEXT PRIMARY KEY REFERENCES users(id),
+    version TEXT NOT NULL,
+    jpeg TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  -- Here, so that it also holds while an older server, which knows no pictures, has the file.
+  CREATE TRIGGER user_pictures_of_removed AFTER UPDATE OF status ON users WHEN NEW.status = 'removed'
+  BEGIN
+    DELETE FROM user_pictures WHERE user_id = NEW.id;
+  END;
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
@@ -239,5 +254,6 @@ export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: false, sql: TEAM_STORE_V7, apply: (db) => db.exec(TEAM_STORE_V7) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V9, apply: (db) => db.exec(TEAM_STORE_V9) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V10, apply: (db) => db.exec(TEAM_STORE_V10) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V10, apply: (db) => db.exec(TEAM_STORE_V10) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V11, apply: (db) => db.exec(TEAM_STORE_V11) }
 ]

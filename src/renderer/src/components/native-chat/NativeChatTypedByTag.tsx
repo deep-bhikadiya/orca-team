@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { TeamTypistFace } from './TeamTypistFace'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -22,6 +23,7 @@ export function NativeChatTypedByTag({ typist }: { typist: PersonTypist }): Reac
   const { name, computer, label } = otherPersonTypistWords(typist, t)
   return (
     <Badge variant="chatSender" title={label}>
+      <TeamTypistFace typist={typist} />
       <span className="min-w-0 truncate font-medium text-chat-foreground">{name}</span>
       {computer ? (
         <>
@@ -49,6 +51,7 @@ export function NativeChatTypedByQueuedLine({
       <span className="shrink-0">
         {t('components.native-chat.queuedMessages.fromSender', 'From')}
       </span>
+      <TeamTypistFace typist={typist} className="ml-2 -mr-1" />
       <span className="min-w-0 truncate pr-1 pl-2">{name}</span>
       {computer ? (
         <>

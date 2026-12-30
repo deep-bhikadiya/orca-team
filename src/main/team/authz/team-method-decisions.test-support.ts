@@ -157,7 +157,7 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
     why: 'The answer is kept to what the member may see.',
     keys: 'handles workspaces paneKey skipGitWorktreeIds projectKey terminals',
     calls: `terminal.list terminal.resolvePane layout.subscribe workspaceCleanup.* aiVault.searchSessions
-      team.terminals.describe`
+      team.terminals.describe team.workspaces.describe`
   },
   {
     why: 'What is shown, marked or folded in lists that everyone shares.',

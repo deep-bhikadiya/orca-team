@@ -9,6 +9,7 @@ import TabBarItemRow from '@/components/tab-bar/model/TabBarItemRow'
 import type { TabBarItemActions } from '@/components/tab-bar/model/use-tab-bar-item-actions'
 import { TabStripTooltipProvider } from '@/components/tab-bar/strip/TabStripTooltipProvider'
 import { useAppStore } from '@/store'
+import { chatPaneKey } from '#shared/agent-session/view/chat-pane-address'
 import { toRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import type { TeamTerminal } from '../../../../shared/team/team-records'
 import {
@@ -145,7 +146,10 @@ async function showTab(kind: Kind, session: string, answer: Answer | null): Prom
     </DndContext>
   )
   await waitFor(() =>
-    expect(calls).toEqual([{ method: 'team.terminals.describe', params: { terminals: [session] } }])
+    // The owner's picture is asked for as well.
+    expect(calls.filter(({ method }) => method !== 'team.pictures.read')).toEqual([
+      { method: 'team.terminals.describe', params: { terminals: [session] } }
+    ])
   )
   // The answer reaches the tab after the call, whatever it says.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -234,12 +238,22 @@ it('sharing a terminal from its tab opens the dialog with the teammates', async 
   expect(owners(tab)).toEqual([])
 })
 
-it("a teammate's agent is named in the sidebar too", async () => {
+it.each([
+  ['terminal', 'tab-sams-agent:pane'],
+  ['chat', chatPaneKey('sams-agent')]
+])("a teammate's agent in a %s is named in the sidebar too", async (kind, paneKey) => {
   openWindow('sams-agent', { owner: SAM, access: 'control' })
-  SESSION_TABS.terminal('sams-agent').prepare()
+  if (kind === 'terminal') {
+    SESSION_TABS.terminal('sams-agent').prepare()
+  } else {
+    useAppStore.setState({
+      activeWorktreeId: WORKTREE,
+      activeWorkspaceExecutionHostId: 'runtime:team'
+    })
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the compact row reads only these fields.
   const agent = {
-    paneKey: 'tab-sams-agent:pane',
+    paneKey,
     entry: {
       state: 'done',
       prompt: '',

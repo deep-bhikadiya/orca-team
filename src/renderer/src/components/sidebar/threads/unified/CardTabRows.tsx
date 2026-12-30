@@ -5,6 +5,7 @@ import { TeamTabClosableOnly } from '@/components/team-sessions/TeamTabClosableO
 import { useTranslate } from '@/i18n/use-translate'
 import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
 import { useAppStoreFieldsWhen } from '@/store/use-app-store-keys'
+import { chatPaneKey } from '#shared/agent-session/view/chat-pane-address'
 import type { Tab } from '#shared/workspace-layout/tab-groups/tab-types'
 import type { WorktreeCardController } from '../../workspace-card/controller/use-worktree-card-controller'
 import { useStartPageFocused } from '../../use-start-page-focused'
@@ -56,7 +57,12 @@ export function CardTabRows({
               }}
               end={
                 <>
-                  <TeamSessionOwnerName tabId={tab.entityId} className="text-3xs" />
+                  <TeamSessionOwnerName
+                    tabId={tab.entityId}
+                    paneKey={tab.contentType === 'agent-session' ? chatPaneKey(tab.entityId) : ''}
+                    worktreeId={worktree.id}
+                    className="text-3xs"
+                  />
                   {mark}
                   <span className="group/close relative grid shrink-0 items-center justify-items-end">
                     <span className="pointer-events-none flex [grid-area:1/1] group-hover/compact-agent-row:opacity-0 group-focus-within/close:opacity-0 [@media(hover:none)]:opacity-0">

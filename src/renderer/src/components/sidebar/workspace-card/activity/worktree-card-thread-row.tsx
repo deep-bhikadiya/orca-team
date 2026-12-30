@@ -376,7 +376,12 @@ export function ThreadAgentRow({
             <AgentMarkIcon agentType={agent.agentType} active={LIVE_KINDS.has(signal.kind)} />
           </span>
           {message ? <span className="min-w-0 flex-1 truncate leading-3.5">{message}</span> : null}
-          <TeamSessionOwnerName tabId={agent.tab.id} className="text-3xs" />
+          <TeamSessionOwnerName
+            tabId={agent.tab.id}
+            paneKey={agent.paneKey}
+            worktreeId={agent.tab.worktreeId}
+            className="text-3xs"
+          />
           {cacheTimer ? (
             <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />
           ) : null}

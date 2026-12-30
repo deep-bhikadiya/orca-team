@@ -1,15 +1,17 @@
 // Team › Activity: who did what and when, newest first.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ListRow } from '../components/list/ListRow'
+import { View } from 'react-native'
+import { LIST_LEADING_INSET, LIST_LEADING_SLOT, ListRow } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-frame'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { hostRpcErrorText } from '../transport/rpc/rpc-refusal-message'
 import { teamActivityText } from '../../../src/shared/team/words/team-activity-text'
+import { TeamFace } from './TeamFace'
 import { teamActivityRead, type PhoneTeamActivity } from './team-operations'
 import { useTeamDateTime } from './team-read-rows'
 import type { TeamPage } from './use-team-page'
-import { useTeamProjects } from './use-team'
+import { useTeamPictures, useTeamProjects } from './use-team'
 
 export function TeamActivityPage({ page }: { page: TeamPage }) {
   const { client } = page.server
@@ -55,12 +57,25 @@ export function TeamActivityPage({ page }: { page: TeamPage }) {
     }
   }, [read])
 
+  const pictures = useTeamPictures(page, shown?.entries.map(({ actor }) => actor?.id) ?? [])
   const names = new Map(projects?.map((project) => [project.id, project.name]))
   return (
-    <SettingsSection first>
+    <SettingsSection first separatorInset={LIST_LEADING_INSET}>
       {(shown?.entries ?? []).map((entry) => (
         <ListRow
           key={entry.id}
+          leading={
+            entry.actor?.id ? (
+              <TeamFace
+                userId={entry.actor.id}
+                name={entry.actor.name}
+                picture={pictures.get(entry.actor.id)}
+                size={LIST_LEADING_SLOT}
+              />
+            ) : (
+              <View />
+            )
+          }
           title={teamActivityText(entry, names, t)}
           wrapTitle
           subtitle={dateTime(entry.at)}

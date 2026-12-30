@@ -56,8 +56,13 @@ function answerFor(method: string, params: Record<string, string>): unknown {
         user: users[0],
         permissions: TEAM_ROLE_CHOICES.admin,
         linksRepositories: true,
-        previewsApps: true
+        previewsApps: true,
+        keepsPictures: true
       }
+    case 'team.pictures.read':
+      return { pictures: [] }
+    case 'team.account.setPicture':
+      return { version: '1' }
     case 'team.github.status':
       return { connected: true, login: 'mia-example' }
     case 'team.devices.list':
