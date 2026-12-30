@@ -22,7 +22,7 @@ Agents use the command `orca-preview` for this. You can use it in a project's te
 With `--everyone` whoever has the link can open it, and with `--project` only people with the project again.
 
 - An app started this way keeps running when the terminal closes or the chat ends. It ends with its preview, and when
-  the server restarts. Then start it again: the link is the same.
+  the server restarts. Then start it again: the link from before works again.
 - Each member and each project's chats can keep eight such apps running.
 - An agent in a chat can show only what the project's chats started. For an app in your own terminal, run
   `orca-preview <port>` there or choose **Preview App**.
@@ -48,16 +48,30 @@ With `--everyone` whoever has the link can open it, and with `--project` only pe
 The window lists the project's previews with their links. The member who started the app, the owner and admins can
 change who sees it or stop it. For an app that one of the project's chats started, everyone with the project can.
 
-## Links stay the same
+## What a link says
 
-Each project has one code that never changes, and the link has the app's port after it:
+A link starts with the project and the first name of whoever started the preview, so you can tell whose it is wherever
+it is pasted. Then come the project's code, which never changes, and the app's port:
 
 ```text
-https://preview-k3x7m2qd5h-3000.example.net     the app on port 3000
-https://preview-k3x7m2qd5h-5173.example.net     another app of the same project, on port 5173
+https://shop-mia-k3x7m2qd5h-3000.example.net     Mia's app in the project "shop", on port 3000
+https://shop-mia-k3x7m2qd5h-5173.example.net     another app of hers there, on port 5173
+https://shop-k3x7m2qd5h-3000.example.net         the first one, when Everyone can see it
 ```
 
-So a link works again whenever the same app runs on the same port, also after a restart of the app or the server.
+- Whoever gets a link can read the names in it, customers too. So one for **Everyone** has only the project's name. If you
+  choose **Everyone** later, copy the link again: the one from before still has the person in it.
+- When an agent in a chat opens the preview, the name is that of the person it answered.
+- Long names are shortened, and accents are left out. Names in other scripts, such as Cyrillic, can't be in a web
+  address. If nothing is left of the project's name, the link starts with `preview`.
+
+## Links keep working
+
+A link works again whenever the same app runs on the same port, also after a restart of the app or the server.
+
+Only the code and the port lead to a preview, never the names. When a name changes, because the project was renamed or
+someone else shows an app on that port, older links lead to the current one. Links from v0.1.16, which have no names, do
+too.
 
 A link shows only the app it was opened for: the one that the same member, or the project's chats, run in the same
 folder, and with the same command if `orca-preview` started it. When another app takes the port, such as a teammate's
@@ -66,14 +80,15 @@ see it then starts again at **People with this project**, unless they choose oth
 that was stopped.
 
 Apps that follow each other on one port share what the browser keeps for that link, as on `localhost:3000`: cookies,
-saved sign-ins and offline copies of pages. If the new app shows something of the old one, clear the site's data in
-the browser, or use another port. Don't type a password for something important into a previewed app.
+saved sign-ins and offline copies of pages. When the names in the link change, that starts afresh. If the new app
+shows something of the old one, clear the site's data in the browser, or use another port. Don't type a password for
+something important into a previewed app.
 
 Whoever has one link of a project can work out the links of its other ports. Those open only for people with the
 project, except where you chose **Everyone**. Stop such a preview when it is no longer needed.
 
 The port is part of the name, not `:3000` at the end, because Cloudflare and other proxies pass on only a few ports.
-Links from before v0.1.16 keep working until their preview is stopped.
+Links from before v0.1.16, which have a longer code and no port, keep working until their preview is stopped.
 
 Good to know:
 
@@ -86,7 +101,10 @@ Good to know:
 - Some dev servers answer only to names they know. Orca passes requests on as `localhost`, so they need no setting
   for this. An app that builds full links to `http://localhost:3000` in its pages has to use relative links instead.
 - Signing in to the previewed app with Google, GitHub and the like works only if both that service and the app are
-  told the preview's address. The app has a setting for it, often called something like `AUTH_URL`.
+  told the preview's address. The app has a setting for it, often called something like `AUTH_URL`. Give both the new
+  address when the names in the link change: with the update to v0.1.17, when you switch to or from **Everyone**, when
+  the project is renamed, or when someone else shows an app on the port. The same goes for other settings that hold the
+  full address, such as `PUBLIC_URL` or a list of allowed origins.
 
 ### Live reload
 
@@ -103,8 +121,8 @@ Every preview has a host name of its own. That way a previewed app, which may ho
 elsewhere, can't read the visitor's sign-in to Orca or open another project's preview.
 
 **On the server's own computer** nothing has to be set. When `ORCA_TEAM_PUBLIC_ADDRESS` is `http://127.0.0.1:…`, links
-look like `http://preview-…-3000.localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such names;
-Safari may not.
+look like `http://shop-mia-…-3000.localhost:6768`. They open only on that computer. Chrome, Edge and Firefox know such
+names; Safari may not.
 
 **For everybody else** the server needs a wildcard web address, and previews stay off until it has one:
 
@@ -113,7 +131,8 @@ Safari may not.
 ORCA_TEAM_PREVIEW_ADDRESS=https://*.example.net
 ```
 
-Links then look like `https://preview-…-3000.example.net`.
+Links then look like `https://shop-mia-…-3000.example.net`. A name can have 63 characters between two dots, so keep a
+fixed part beside the `*`, if you need one, under 20. Links have no names where they don't fit.
 
 Then run `docker compose up -d --wait`. The server doesn't start with an address it can't use, and says why in its log.
 

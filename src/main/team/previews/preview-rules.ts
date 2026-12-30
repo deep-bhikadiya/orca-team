@@ -1,5 +1,6 @@
 // Orca Team: whose apps and previews are whose.
 import { TeamAdminError } from '../admin/team-admin-service'
+import type { TeamAuditInput } from '../store/team-store-grants'
 import type { StoredPreview } from '../store/team-store-previews'
 import type { TeamUser } from '../store/team-store-types'
 import { isRunBy, type RunningApp } from './preview-apps'
@@ -38,6 +39,19 @@ export const isPreviewOf = (
   app !== null &&
   isRunBy(app, running) &&
   (running.startedBy === 'project' ? app.ofChats : !app.ofChats && createdBy === actor.id)
+
+/** For the activity log. */
+export const auditOf = (
+  actor: PreviewActor,
+  action: string,
+  { projectId, port, audience }: StoredPreview
+): TeamAuditInput => ({
+  actorUserId: actor.id,
+  action,
+  targetType: 'user',
+  targetId: actor.id,
+  detail: { projectId, port, audience }
+})
 
 export function appOnPort(
   running: readonly RunningApp[],

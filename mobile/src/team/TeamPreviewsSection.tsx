@@ -177,14 +177,16 @@ export function TeamPreviewsSection({ page, projectId }: { page: TeamPage; proje
               })
             }
             onAudience={(previewId, audience) =>
-              page.save((client) =>
-                runRpcOperation(
+              page.save(async (client) => {
+                await runRpcOperation(
                   client,
                   teamPreviewAudienceSet,
                   { projectId, previewId, audience },
                   TEAM_WRITE
                 )
-              )
+                // Its link is another one now, and nobody should copy the old one.
+                await previews.refetch()
+              })
             }
             onStop={async (previewId) => {
               const refused = await page.save((client) =>
@@ -282,6 +284,7 @@ function PreviewSheet({
                 ? t('common.copied', 'Copied')
                 : t('settings.team.link.copy', 'Copy link')
             }
+            disabled={!page.canSave}
             onPress={() =>
               void copyText(preview.url, () =>
                 setFailure(t('team.phone.linkNotCopied', "Couldn't copy the link."))
