@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { runProcessSync } from '@orca/process-host'
+import { syncComparisonBase } from '../../orca-team/sync-comparison-base.mjs'
 import { findBaseRef, resolvePullRequestDiffBase } from './git-pull-request-diff-base.mjs'
 
 export function runGit(root, args, options = {}) {
@@ -24,8 +25,13 @@ function resolveBase(root, requestedBase) {
   return base
 }
 
-/** The commit a change is judged against: a merge ref's first parent in CI, else the merge base. */
+/** orca-team: in a sync, everything that came from upstream counts as if it was here before. */
 export function resolveComparisonBase(root, requestedBase) {
+  return syncComparisonBase(root, resolveMainBase(root, requestedBase))
+}
+
+/** The commit a change is judged against: a merge ref's first parent in CI, else the merge base. */
+export function resolveMainBase(root, requestedBase) {
   // PR checkout HEAD is the merge commit: first parent identifies base without shallow-clone missing payload ancestry.
   // Local branch tips still need merge-base to isolate their changes.
   return (

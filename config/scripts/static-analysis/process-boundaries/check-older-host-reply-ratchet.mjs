@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript-api'
 import {
   readChangedSources,
-  resolveComparisonBase
+  resolveComparisonBase,
+  resolveMainBase
 } from '../../git/pr-diff-base/changed-sources.mjs'
 import { listTrackedFiles } from '../ratchet-baseline/ratchet-baseline.mjs'
 import { checkWithReplyCache } from './check-older-host-reply-ratchet-cache.mjs'
@@ -140,7 +141,9 @@ export function findRepliesOlderHostsBreak(root, base) {
 
 export function main(root = process.cwd()) {
   const posixRoot = root.split(path.sep).join('/')
-  const broken = findRepliesOlderHostsBreak(posixRoot, resolveComparisonBase(root))
+  // orca-team: in a sync also against our main, because that is what our servers answer.
+  const bases = new Set([resolveComparisonBase(root), resolveMainBase(root)])
+  const broken = [...bases].flatMap((base) => findRepliesOlderHostsBreak(posixRoot, base))
   if (broken.length === 0) {
     console.log('older-host-reply OK — every typed RPC reply still accepts what the base answers.')
     return 0
