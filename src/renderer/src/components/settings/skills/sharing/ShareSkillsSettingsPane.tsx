@@ -1,4 +1,5 @@
 import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
@@ -8,7 +9,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { OrcaSignInButton, OrcaSignInWaitNotice } from '../../../orca-profiles/OrcaSignInProgress'
-import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -17,6 +18,8 @@ import {
 import { usePickedSettingsHostName } from '../../host-scope/setting-scope-label'
 import { getLocalExecutionHostLabel } from '../../../../../../shared/execution-host/execution-host'
 import { appStoreActions } from '@/store/actions'
+import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
+import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../../shared/orca-profiles/orca-cloud-team-policy'
 
 type HowToStep = { key: string; title: string; description: string }
 
@@ -47,10 +50,14 @@ export function ShareSkillsSettingsPane({
     updateLocalSettings: updateSettings,
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
-  const agentSharingEnabled = agentSharing.state === 'ready' && agentSharing.value
   const adminsOnly = useTeamAdminsOnlyNote({ target: hostScope.target })
+  const localTeamBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.skillSharing)
+  // A remote host publishes under its own account and applies that team's rules itself.
+  const teamBlocked = localTeamBlocked && !runtimeTargetEnvironmentId(hostScope.target)
+  const agentSharingEnabled = !teamBlocked && agentSharing.state === 'ready' && agentSharing.value
   const canChangeAgentSharing =
     !adminsOnly &&
+    !teamBlocked &&
     !isWebClient &&
     hostScope.available &&
     agentSharing.state === 'ready' &&
@@ -59,6 +66,9 @@ export function ShareSkillsSettingsPane({
   function agentSharingDescription(): string {
     if (adminsOnly) {
       return adminsOnly
+    }
+    if (teamBlocked) {
+      return t('settings.shareSkills.teamDisabled', 'Skill sharing is turned off by your team.')
     }
     if (isWebClient) {
       return t(

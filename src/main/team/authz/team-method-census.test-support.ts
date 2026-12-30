@@ -11,7 +11,7 @@ import {
   type RpcMethod,
   type RpcStreamingMethod
 } from '../../runtime/rpc/core'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
 import { SIDEBAR_INPUT_METHODS } from '../../runtime/rpc/methods/sidebar-inputs/sidebar-inputs'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
@@ -19,6 +19,8 @@ import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { setTeamOpenFolders } from './team-path-scope'
 import { admitTeamProjectCall } from './team-project-scope'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 export type AnyMethod = RpcMethod | RpcStreamingMethod
 
@@ -63,40 +65,54 @@ const readChat = (id: string) => (id === SAMS_CHAT ? samsRecord : null)
 const samsAutomation = { id: 'automation-b', projectId: 'repo-b' }
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the checks look up only these; one they start to need shows as a crash in the test.
 const runtime = {
-  openAgentSessionRecordStore: async () => ({
-    getConversation: readChat,
-    listConversations: () => [samsRecord],
-    getVisibleSessionTabIndex: () => ({ present: false, sessionIds: [] })
-  }),
-  showManagedWorktree: async (selector: string) => {
-    if (selector.includes('sams-work') || selector.includes('/srv/b')) {
-      return SAMS_WORKSPACE
+  parts: {
+    host: {
+      openAgentSessionRecordStore: async () => ({
+        getConversation: readChat,
+        listConversations: () => [samsRecord],
+        getVisibleSessionTabIndex: () => ({ present: false, sessionIds: [] })
+      })
+    },
+    catalog: {
+      showManagedWorktree: async (selector: string) => {
+        if (selector.includes('sams-work') || selector.includes('/srv/b')) {
+          return SAMS_WORKSPACE
+        }
+        throw new Error('selector_not_found')
+      },
+      listRepos: () => [{ id: 'repo-b', path: '/srv/b', projectGroupId: 'group-b' }],
+      listManagedWorktrees: async () => ({ worktrees: [] })
+    },
+    records: {
+      getTerminalHandleForPaneKey: (pane: string) => (pane.startsWith('tab-b:') ? 'term_b' : null)
+    },
+    agents: { getAgentProviderSessionRows: () => [] },
+    chatHost: { ensureStructuredAgentSessionHost: () => {} },
+    queries: {
+      listTerminals: async (selector?: string) => ({
+        terminals: selector?.includes(MIAS_WORKSPACE.id)
+          ? []
+          : [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF, worktreeId: SAMS_WORKSPACE.id }]
+      })
+    },
+    layout: { subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }) },
+    commands: {
+      automations: {
+        show: () => samsAutomation,
+        getWebhooks: () => ({
+          automationOf: (hook: string) =>
+            hook === 'webhook-a' ? { projectId: 'repo-a' } : samsAutomation
+        })
+      },
+      resolveRuntimeFileTarget: async (selector: string) => ({
+        worktree: selector.includes(MIAS_WORKSPACE.id) ? MIAS_WORKSPACE : SAMS_WORKSPACE
+      })
     }
-    throw new Error('selector_not_found')
   },
-  resolveRuntimeFileTarget: async (selector: string) => ({
-    worktree: selector.includes(MIAS_WORKSPACE.id) ? MIAS_WORKSPACE : SAMS_WORKSPACE
-  }),
-  getTerminalHandleForPaneKey: (pane: string) => (pane.startsWith('tab-b:') ? 'term_b' : null),
-  getAgentProviderSessionRows: () => [],
-  ensureStructuredAgentSessionHost: () => {},
-  listTerminals: async (selector?: string) => ({
-    terminals: selector?.includes(MIAS_WORKSPACE.id)
-      ? []
-      : [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF, worktreeId: SAMS_WORKSPACE.id }]
-  }),
-  subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }),
-  showAutomation: () => samsAutomation,
-  getWebhooks: () => ({
-    automationOf: (hook: string) =>
-      hook === 'webhook-a' ? { projectId: 'repo-a' } : samsAutomation
-  }),
-  listRepos: () => [{ id: 'repo-b', path: '/srv/b', projectGroupId: 'group-b' }],
   listProjectGroups: () => [{ id: 'group-b', parentGroupId: null, parentPath: '/srv/b' }],
   listVisibleProjectHostSetups: () =>
     ['a', 'b'].map((id) => ({ id: `setup-${id}`, hostId: 'local', repoId: `repo-${id}` })),
   listFolderWorkspaces: () => [],
-  listManagedWorktrees: async () => ({ worktrees: [] }),
   getDefaultCreateProjectParent: () => '/srv'
 } as unknown as OrcaRuntimeService
 

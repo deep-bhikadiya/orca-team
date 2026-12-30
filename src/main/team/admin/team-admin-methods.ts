@@ -1,7 +1,6 @@
 // Orca Team: team administration over Orca's RPC. Callable by every signed-in person (permission
 // 'workspace'); each handler checks the caller's team permissions itself. The owner's setup code and
 // password reset are the exceptions: only the server itself may call them.
-import { defineMethod } from '../../runtime/rpc/core'
 import {
   TeamDeviceIdParams,
   TeamInviteCreateParams,
@@ -24,6 +23,7 @@ import { withProjectNotice, withRoleNotice } from './team-access-notices'
 import { TEAM_ACCOUNT_METHODS } from './team-account-methods'
 import { TEAM_AUDIT_METHODS } from './team-audit-methods'
 import { TEAM_GITHUB_METHODS } from './team-github-methods'
+import { defineTeamMethod } from './team-method-callers'
 import { TEAM_PREVIEW_METHODS } from './team-preview-methods'
 import { TEAM_PROJECT_GITHUB_METHODS } from './team-project-github-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
@@ -39,7 +39,7 @@ export const TEAM_ADMIN_METHODS = [
   ...TEAM_PREVIEW_METHODS,
   ...TEAM_PROJECT_GITHUB_METHODS,
   ...TEAM_ROLE_METHODS,
-  defineMethod({
+  defineTeamMethod({
     name: 'team.me',
     permission: 'workspace',
     share: 'not-shared',
@@ -56,7 +56,7 @@ export const TEAM_ADMIN_METHODS = [
         : me
     }
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.members.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -64,7 +64,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (_params, ctx) =>
       withActor(ctx, async (team, actor) => ({ members: await team.admin.listMembers(actor) }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.members.setRole',
     permission: 'workspace',
     share: 'not-shared',
@@ -74,7 +74,7 @@ export const TEAM_ADMIN_METHODS = [
         withRoleNotice(team, params, () => team.admin.setRole(actor, params.userId, params.role))
       )
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.members.setStatus',
     permission: 'workspace',
     share: 'not-shared',
@@ -82,7 +82,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.admin.setStatus(actor, params.userId, params.status))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.members.resetAccess',
     permission: 'workspace',
     share: 'not-shared',
@@ -90,7 +90,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.admin.resetAccess(actor, params.userId))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.owner.setupCode',
     permission: 'pairing-admin',
     share: 'not-shared',
@@ -100,7 +100,7 @@ export const TEAM_ADMIN_METHODS = [
       return { code: await requireTeamRuntime().ownerSetupCode() }
     }
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.owner.resetPassword',
     // Never granted to a paired device, whoever it belongs to.
     permission: 'pairing-admin',
@@ -112,7 +112,7 @@ export const TEAM_ADMIN_METHODS = [
       return { owner: { email, displayName } }
     }
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.invites.create',
     permission: 'workspace',
     share: 'not-shared',
@@ -120,7 +120,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.admin.createInvite(actor, params))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.invites.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -130,7 +130,7 @@ export const TEAM_ADMIN_METHODS = [
         invites: await team.admin.listInvites(actor, params.includeClosed)
       }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.invites.revoke',
     permission: 'workspace',
     share: 'not-shared',
@@ -141,7 +141,7 @@ export const TEAM_ADMIN_METHODS = [
         return { revoked: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.settings.get',
     permission: 'workspace',
     share: 'not-shared',
@@ -149,7 +149,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (_params, ctx) =>
       withActor(ctx, async (team, actor) => ({ settings: await team.admin.getSettings(actor) }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.settings.set',
     permission: 'workspace',
     share: 'not-shared',
@@ -160,7 +160,7 @@ export const TEAM_ADMIN_METHODS = [
         return { saved: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.devices.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -170,7 +170,7 @@ export const TEAM_ADMIN_METHODS = [
         devices: await team.admin.listDevices(actor, listedDeviceId(team, ctx.callerScope))
       }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.devices.revoke',
     permission: 'workspace',
     share: 'not-shared',
@@ -181,7 +181,7 @@ export const TEAM_ADMIN_METHODS = [
         return { revoked: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.sessions.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -189,7 +189,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (_params, ctx) =>
       withActor(ctx, async (team, actor) => ({ sessions: await team.admin.listSessions(actor) }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.sessions.revoke',
     permission: 'workspace',
     share: 'not-shared',
@@ -200,7 +200,7 @@ export const TEAM_ADMIN_METHODS = [
         return { revoked: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -210,7 +210,7 @@ export const TEAM_ADMIN_METHODS = [
         grants: await team.access.listProjectAccess(actor, params.userId)
       }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.grant',
     permission: 'workspace',
     share: 'not-shared',
@@ -222,7 +222,7 @@ export const TEAM_ADMIN_METHODS = [
         )
       )
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.projects.revoke',
     permission: 'workspace',
     share: 'not-shared',
@@ -235,7 +235,7 @@ export const TEAM_ADMIN_METHODS = [
         return { revoked: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.terminals.describe',
     permission: 'workspace',
     share: 'not-shared',
@@ -246,7 +246,7 @@ export const TEAM_ADMIN_METHODS = [
         canShare: await team.store.userHasPermission(actor.id, 'access.sessions.manage')
       }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.sessionAccess.list',
     permission: 'workspace',
     share: 'not-shared',
@@ -256,7 +256,7 @@ export const TEAM_ADMIN_METHODS = [
         grants: await team.access.listSessionAccess(actor)
       }))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.sessionAccess.grant',
     permission: 'workspace',
     share: 'not-shared',
@@ -264,7 +264,7 @@ export const TEAM_ADMIN_METHODS = [
     handler: async (params, ctx) =>
       withActor(ctx, (team, actor) => team.access.grantSessionAccess(actor, params))
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.sessionAccess.revoke',
     permission: 'workspace',
     share: 'not-shared',
@@ -275,7 +275,7 @@ export const TEAM_ADMIN_METHODS = [
         return { revoked: true }
       })
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.providerKeys',
     // Not 'workspace' like its neighbours: the gate then refuses members.
     permission: 'accounts-admin',

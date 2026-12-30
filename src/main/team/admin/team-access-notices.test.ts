@@ -46,7 +46,7 @@ describe('team access notices', () => {
       notices.watch(id, (frame) => told.push(...frames(frame).map((change) => `${id} ${change}`)))
     }
     const runtime = {
-      listRepos: () => [],
+      parts: { catalog: { listRepos: () => [] } },
       listFolderWorkspaces: () => [
         { id: 'alpha', name: 'Alpha' },
         { id: 'beta', name: 'Beta' }

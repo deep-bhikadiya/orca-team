@@ -1,12 +1,12 @@
 // Orca Team: what agents and people said, reached by a session id, file or notice instead of a terminal.
 // A member reads it only for a session they may see: a chat in their project, or a terminal that is
 // theirs or was shared with them.
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RuntimeParts } from '../../runtime/parts/runtime-part-list'
 import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
 import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { projectOfChat } from './team-named-projects'
-import { terminalOfPane } from './team-pane-person'
+import { terminalOfPane, type PaneRuntime } from './team-pane-person'
 import { projectOfWorktree } from './team-project-ids'
 import type { TerminalReach } from './team-terminal-scope'
 
@@ -17,20 +17,18 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 export type SessionReach = Pick<TerminalReach, 'terminal'> & {
   has: (project: string | undefined) => boolean
 }
-export type SessionRuntime = Pick<
-  OrcaRuntimeService,
-  'getAgentProviderSessionRows' | 'getTerminalHandleForPaneKey' | 'showAutomation'
->
+export type SessionRuntime = PaneRuntime & {
+  parts: {
+    agents: Pick<RuntimeParts['agents'], 'getAgentProviderSessionRows'>
+    commands: { automations: Pick<RuntimeParts['commands']['automations'], 'show'> }
+  }
+}
 
-const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|cancelRun|runs)$/
+const AUTOMATION_BY_ID = /^automation\.(show|update|delete|runNow|rerun|cancelRun|runs)$/
 const HISTORY_BY_FILE = /^aiVault\.(prepareSession\w*|deleteSession)$/
 
 /** A chat's pane has no terminal: whoever has the project may read the chat. */
-export function seesPane(
-  paneKey: string,
-  runtime: Pick<SessionRuntime, 'getTerminalHandleForPaneKey'>,
-  member: SessionReach
-): boolean {
+export function seesPane(paneKey: string, runtime: PaneRuntime, member: SessionReach): boolean {
   const chat = chatPaneKeySessionId(paneKey)
   return chat !== null
     ? member.has(projectOfChat(chat))
@@ -46,7 +44,7 @@ function readable(
   if (!sessionId) {
     return null
   }
-  const row = runtime
+  const row = runtime.parts.agents
     .getAgentProviderSessionRows()
     .find(
       ({ providerSession, paneKey }) =>
@@ -97,7 +95,7 @@ export function admitSessionContent(
   }
   if (AUTOMATION_BY_ID.test(method)) {
     const id = text(params.automationId) ?? text(params.id)
-    return !id || member.has(automationProject(runtime.showAutomation(id)))
+    return !id || member.has(automationProject(runtime.parts.commands.automations.show(id)))
       ? { params }
       : { refusal: 'That automation belongs to a project you do not have.' }
   }
@@ -115,7 +113,7 @@ function projectOfRun(run: Row, runtime: SessionRuntime): string | undefined {
     return context
   }
   try {
-    return automationProject(runtime.showAutomation(String(run.automationId)))
+    return automationProject(runtime.parts.commands.automations.show(String(run.automationId)))
   } catch {
     return projectOfWorktree(text(run.workspaceId))
   }
@@ -153,11 +151,7 @@ function noteNotice(id: string, event: Row): void {
 }
 
 /** A notice quotes the session it is about; one that names no workspace is news for the server's owner. */
-export function maySeeNotice(
-  event: unknown,
-  runtime: Pick<SessionRuntime, 'getTerminalHandleForPaneKey'>,
-  member: SessionReach
-): boolean {
+export function maySeeNotice(event: unknown, runtime: PaneRuntime, member: SessionReach): boolean {
   if (!isRow(event) || (event.type !== 'notification' && event.type !== 'dismiss')) {
     return true
   }
@@ -207,11 +201,17 @@ const WORKSPACE_REPORT: Narrow = (result, _runtime, member) => {
 const NARROWED: Readonly<Record<string, Narrow>> = {
   'aiVault.listSessions': readableRows('sessions'),
   'aiVault.searchSessions': readableRows('hits'),
-  'automation.list': (result, _runtime, member) =>
-    keep(result, 'automations', (row) =>
+  'automation.list': (result, _runtime, member) => {
+    const own = keep(result, 'automations', (row) =>
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own rows; the helper reads optional fields.
       member.has(automationProject(row as Parameters<typeof automationProject>[0]))
-    ),
+    )
+    const listed = isRow(own) && Array.isArray(own.automations) ? own.automations : []
+    const ids = new Set(listed.map((row) => (isRow(row) ? row.id : undefined)))
+    // What each one used, and those whose wait is over.
+    const items = keep(own, 'items', (item) => isRow(item) && ids.has(item.automationId))
+    return keep(items, 'firedWaits', (id) => ids.has(id))
+  },
   // Without an automation it lists the runs of every one, with what their agents wrote.
   'automation.runs': (result, runtime, member) =>
     keep(result, 'runs', (run) => isRow(run) && member.has(projectOfRun(run, runtime))),

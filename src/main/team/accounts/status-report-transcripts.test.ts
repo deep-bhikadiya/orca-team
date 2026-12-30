@@ -4,11 +4,10 @@ import type * as FsPromises from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HOOK_SOURCE_BY_PATHNAME } from '../../../shared/agent-hook-listener/source-routing'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { AgentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import {
   GOOD_PANE,
-  LEAF_1,
-  OLD_PANE,
   PANE,
   buildBody,
   postHookEvent
@@ -17,6 +16,8 @@ import type * as AccountLaunch from './account-launch'
 import { setHookPaneAccounts } from './hook-transcripts'
 import type * as TranscriptMirror from './transcript-mirror'
 
+const LEAF_1 = '11111111-1111-4111-8111-111111111111'
+const OLD_PANE = makePaneKey('tab-old', '33333333-3333-4333-8333-333333333333')
 const [BEN, MIA] = [20_002, 20_003]
 const disk = vi.hoisted(() => ({
   root: `${process.env.TMPDIR ?? '/tmp'}/status-report-${process.pid}`,

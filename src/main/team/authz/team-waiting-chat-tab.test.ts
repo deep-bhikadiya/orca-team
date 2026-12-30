@@ -31,7 +31,7 @@ it('brings the closed tab of a chat back for everyone once its agent needs an an
     teammateHomeBots: () => [],
     logger: createStructuredAgentSessionLogger()
   })
-  await runtime.ensureStructuredAgentSessionHost()
+  await runtime.parts.chatHost.ensureStructuredAgentSessionHost()
   const host = getStructuredAgentSessionHost()
   if (!host) {
     throw new Error('the chat host must be installed')

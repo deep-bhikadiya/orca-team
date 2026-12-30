@@ -11,6 +11,8 @@ import {
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useTerminalBulkCloseActions } from '@/components/terminal/tab-lifecycle/use-terminal-bulk-close-actions'
+import { prepareArchiveClose } from '@/components/sidebar/threads/unified/close-archived-pane'
+import type { SavedThread, SidebarThread } from '@/components/sidebar/threads/thread-record'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { createWorkspaceTabCloseCommands } from '@/lib/workspace/tabs/close/workspace-tab-close-commands'
@@ -80,6 +82,25 @@ const WAYS = {
     const { result } = renderHook(useBulkClose, { wrapper: ConfirmationDialogProvider })
     act(() => result.current.handleCloseOthers(other.id))
     fireEvent.click(await screen.findByRole('button', { name: 'Close tabs' }))
+  },
+  'Mark as done': async (tab: Tab) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what closing a chat reads of its thread.
+    const thread = { paneKey: tab.id, tab: { id: tab.id } } as unknown as SidebarThread
+    const saved: SavedThread = {
+      key: tab.id,
+      pane: tab.id,
+      workspace: WORKTREE,
+      host: 'runtime:team',
+      chat: tab.entityId,
+      agent: 'claude',
+      title: tab.label,
+      at: 0,
+      provider: null
+    }
+    await prepareArchiveClose(thread, saved).run(
+      () => true,
+      () => {}
+    )
   }
 }
 
@@ -93,7 +114,13 @@ async function closeChat(
     'team.terminals.describe': isTeamServer
       ? { terminals: [{ terminal: sessionId, owner: null, access: 'control' }], canShare: false }
       : undefined,
-    'session.tabs.close': { closed: true }
+    'session.tabs.close': () => {
+      if (way === 'Mark as done') {
+        // The server's new list of tabs, which this window is not subscribed to here.
+        useAppStore.setState({ unifiedTabsByWorktree: { [WORKTREE]: [chatTab('other')] } })
+      }
+      return { closed: true, retirementConfirmed: true, agentStopped: true }
+    }
   })
   const tabs = [chatTab(sessionId), chatTab('other')]
   useAppStore.setState({
@@ -126,11 +153,12 @@ async function closeChat(
 
 const NOTICE = 'Chat closed for everyone in this project'
 
-it.each(['its own tab', 'Close Others'] as const)(
+it.each(['its own tab', 'Close Others', 'Mark as done'] as const)(
   'whoever closes a chat on a team server is told that it closed for everyone, and can open it again (%s)',
   async (way) => {
     const calls = await closeChat(way, `chat-${way}`, true)
     await screen.findByText(NOTICE)
+    expect(screen.queryByText(/^Its agent stopped too/) !== null).toBe(way === 'Mark as done')
     fireEvent.click(screen.getByRole('button', { name: 'Open Again' }))
     await waitFor(() =>
       expect(calls).toContainEqual({
@@ -141,7 +169,7 @@ it.each(['its own tab', 'Close Others'] as const)(
   }
 )
 
-it.each(['its own tab', 'Close Others'] as const)(
+it.each(['its own tab', 'Close Others', 'Mark as done'] as const)(
   'closing a chat on any other Orca server says nothing (%s)',
   async (way) => {
     await closeChat(way, `plain-${way}`, false)

@@ -14,8 +14,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import type { StructuredAgentSessionHostDeps } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
-import { migrateJournalDomainSchema } from '../../native-chat/agent-session-journal/journal-domain-schema'
-import { readJournalSqlDatabase } from '../../native-chat/agent-session-journal/journal-sql-database-read'
+import { migrateJournalDomainSchema } from '../../native-chat/agent-session-journal/database/journal-domain-schema'
+import { readJournalSqlDatabase } from '../../native-chat/agent-session-journal/chat-reads/journal-sql-database-read'
 import { applyJournalWriterEffect } from '../../native-chat/agent-session-journal/journal-writer-effects'
 import {
   createStructuredAgentSessionRewindCheckpoints,
@@ -48,6 +48,7 @@ function chatOf(project: string): StructuredAgentSessionRewindCheckpoints {
   const effect = (operation: RewindCheckpointEffect) =>
     applyJournalWriterEffect(db, '', { kind: 'rewind-checkpoints', operation })
   const readFields = {
+    checkpointFolder: (_location: unknown, folder: string) => folder,
     store: {
       getRecord: () => ({
         provider: 'claude',

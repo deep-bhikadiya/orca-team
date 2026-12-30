@@ -16,8 +16,7 @@ function remote(store: TeamStore): TeamStoreRemote {
   return Object.fromEntries(
     TEAM_STORE_OPS.map((op) => [
       op,
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: forwards the op's own arguments.
-      async (...args: unknown[]) => (store[op] as (...a: unknown[]) => unknown).apply(store, args)
+      async (...args: unknown[]) => Reflect.apply(store[op], store, args)
     ])
   ) as TeamStoreRemote
 }

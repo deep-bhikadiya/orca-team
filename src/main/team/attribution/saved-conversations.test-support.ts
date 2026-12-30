@@ -201,6 +201,32 @@ const kimi: SaveConversation = async (folder, prompt) => {
   }
 }
 
+/** Muse writes the words twice: when it takes them, and when the run starts. */
+const muse: SaveConversation = async (folder, prompt) => {
+  const record = (payload_type: string, payload: object, second: number) => ({
+    id: `r${second}`,
+    record_type: 'event',
+    recorded_at: (Date.parse(SAVED_AT) + second * 1000) * 1000,
+    payload_type,
+    payload
+  })
+  const words = [{ kind: 'text', text: prompt }]
+  const run = (event: object) => ({ kind: 'run', run_id: 'run-1', event })
+  return {
+    sessionId: SAVED_ID,
+    listed: await saveFile(join(folder, '2026', '05', '01', SAVED_ID, 'session.jsonl'), [
+      record('runtime.session.metadata', { record: { workspace_root: SAVED_CWD } }, 0),
+      record(
+        'runtime.user_intent.accepted',
+        { intent_id: 'i1', refill_blocks: words, model_messages: [{ content: words }] },
+        1
+      ),
+      record('runtime.session', run({ kind: 'started', prompt }), 2),
+      record('runtime.session', run({ kind: 'assistant_message_committed', text: 'Done.' }), 3)
+    ])
+  }
+}
+
 /** OMP kept Pi's format. Each keeps a name of its own beside the prompt. */
 const pi: SaveConversation = async (folder, prompt) => ({
   sessionId: SAVED_ID,
@@ -235,6 +261,7 @@ export const SAVED_AS_FILES = {
   dsh,
   grok,
   kimi,
+  muse,
   omp: pi,
   pi
 }

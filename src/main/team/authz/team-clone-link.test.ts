@@ -2,11 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcContext, RpcMethod } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { EVERY_METHOD, textFields } from './team-method-census.test-support'
 import { admitTeamProjectCall } from './team-project-scope'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const owner = { id: 'owner' }
 const linkClone = vi.fn(async (_actor: unknown, _project: string, _address: string) => {})
@@ -50,7 +53,10 @@ it.each([
 ])('links the project to its repository when it comes through %s', async (method, more) => {
   // Orca's own calls; only the git clone itself is left out.
   const runtime = {
-    getRuntimeId: () => 'server',
+    parts: {
+      browser: noClientBrowserPages,
+      host: { getRuntimeId: () => 'server', requireStore: () => ({ getSettings: () => null }) }
+    },
     cloneRepo: async () => APP,
     cloneRepoForDevice: async () => APP,
     setupProjectClone: async () => ({ project: { id: 'app' }, setup: {}, repo: APP })
@@ -66,6 +72,11 @@ it.each([
   )
   expect(answer).toMatchObject({ ok: true })
   expect(linkClone.mock.calls).toEqual([[owner, 'app', url]])
+})
+
+it('links the repository that a pasted web page is about, which is the one Orca clones', async () => {
+  await call('repo.clone', { url: ` ${url}/tree/main`, destination: '/work' })
+  expect(linkClone.mock.calls).toEqual([[owner, 'new', url]])
 })
 
 // Written by hand on purpose: a call that Orca adds to clone something must link what it brought, or be named

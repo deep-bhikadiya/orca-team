@@ -11,7 +11,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { TeamProviderKeys } from '../../../../../shared/team/team-records'
 import { AccountsPane } from '../accounts/AccountsPane'
 import type { AccountsPaneProps } from '../accounts/accounts-pane-types'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '../../../runtime/hosts/selection/settings-host-scope'
 import { readTeamProviderKeys } from './team-client'
 import { useTeamHosts } from './use-team-host'
 

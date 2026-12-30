@@ -5,7 +5,7 @@ export function phoneOf(
   team: TeamServer,
   computer: Pick<Connection, 'deviceId' | 'connection'>
 ): Connection {
-  const { devices } = team.server['syncDelegatedMobileDevices'](computer.deviceId, [
+  const { devices } = team.server['parts'].delegatedPhones.sync(computer.deviceId, [
     { phoneKey: 'phone', name: 'Phone' }
   ])
   const [phone] = devices

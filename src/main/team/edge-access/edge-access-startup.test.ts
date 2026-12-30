@@ -17,11 +17,9 @@ import {
   type EdgeAccessGate
 } from '../../../shared/team/edge-access-gate.test-support'
 import { setAppEdgeAccessEntries } from '../../../shared/team/edge-access-headers'
-import {
-  invalidateRuntimeEnvironmentTransport,
-  registerRuntimeEnvironmentHandlers
-} from '../../ipc/runtime-environments/runtime-environments'
+import { registerRuntimeEnvironmentHandlers } from '../../ipc/runtime-environments/runtime-environments'
 import type { Store } from '../../persistence/loading-store/store'
+import { invalidateRuntimeEnvironmentTransport } from '../../runtime/environments/saved-runtime-environments'
 import { EdgeAccessStore } from './edge-access-store'
 
 type Handler = (event: object, ...args: unknown[]) => unknown
@@ -59,12 +57,12 @@ const TOKEN = { clientId: 'made-up.access', clientSecret: 'made-up-secret' }
 const folder = mkdtempSync(join(tmpdir(), 'edge-access-startup-'))
 userData.path = folder
 const settings = { activeRuntimeEnvironmentId: null }
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: start-up reads only these four.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: start-up reads only these.
 const store = {
   getSettings: () => settings,
   updateSettings: () => settings,
   getSshTargets: () => [],
-  getPairedPortForwards: () => []
+  parts: { pairedPortForwards: { getPairedPortForwards: () => [] } }
 } as unknown as Store
 
 let gate: EdgeAccessGate

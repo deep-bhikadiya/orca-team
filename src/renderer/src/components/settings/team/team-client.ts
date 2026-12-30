@@ -1,8 +1,7 @@
 // Orca Team: the team server's people, invites and project grants, over its RPC.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
 import {
   TEAM_ADMIN_CHOICES,
   TEAM_PEOPLE_READERS,
@@ -49,7 +48,7 @@ export const canListTeamPeople = (me: TeamMe): boolean =>
   TEAM_PEOPLE_READERS.some((permission) => teamAllows(me, permission))
 
 export const readTeamMe = (target: RuntimeClientTarget): Promise<TeamMe> =>
-  callRuntimeRpc(target, 'team.me', undefined, { ...TIMEOUT, background: true })
+  callRuntimeRpc<TeamMe>(target, 'team.me', undefined, { ...TIMEOUT, background: true })
 
 export async function readTeamPeople(
   target: RuntimeClientTarget,
@@ -69,7 +68,8 @@ export async function readTeamPeople(
 export const createTeamInvite = (
   target: RuntimeClientTarget,
   input: { role: AssignableTeamRole; email: string | null; expiresInHours: number }
-): Promise<TeamInviteLink> => callRuntimeRpc(target, 'team.invites.create', input, TIMEOUT)
+): Promise<TeamInviteLink> =>
+  callRuntimeRpc<TeamInviteLink>(target, 'team.invites.create', input, TIMEOUT)
 
 export const revokeTeamInvite = (target: RuntimeClientTarget, inviteId: string): Promise<unknown> =>
   callRuntimeRpc(target, 'team.invites.revoke', { inviteId }, TIMEOUT)
@@ -90,7 +90,7 @@ export const resetTeamAccess = (
   target: RuntimeClientTarget,
   userId: string
 ): Promise<TeamInviteLink> =>
-  callRuntimeRpc(target, 'team.members.resetAccess', { userId }, TIMEOUT)
+  callRuntimeRpc<TeamInviteLink>(target, 'team.members.resetAccess', { userId }, TIMEOUT)
 
 /** Everyone's devices for people who manage them, else the caller's own. */
 export const readTeamDevices = async (target: RuntimeClientTarget): Promise<TeamDevice[]> =>
@@ -121,7 +121,8 @@ export const setTeamRolePermission = async (
 export const readTeamActivity = (
   target: RuntimeClientTarget,
   input: { beforeId?: number; userId?: string }
-): Promise<TeamActivityPage> => callRuntimeRpc(target, 'team.audit.list', input, TIMEOUT)
+): Promise<TeamActivityPage> =>
+  callRuntimeRpc<TeamActivityPage>(target, 'team.audit.list', input, TIMEOUT)
 
 export const readTeamProjectNames = async (
   target: RuntimeClientTarget
@@ -130,13 +131,13 @@ export const readTeamProjectNames = async (
 
 async function listTeamProjects(target: RuntimeClientTarget): Promise<TeamProject[]> {
   const [{ repos }, { folderWorkspaces }] = await Promise.all([
-    callRuntimeRpc<{ repos: Repo[] }>(target, 'repo.list', { deferInlineIcons: true }, TIMEOUT),
-    callRuntimeRpc<{ folderWorkspaces: FolderWorkspace[] }>(
+    callRuntimeRpc<Extract<RpcResultByMethod['repo.list'], { repos: unknown }>>(
       target,
-      'folderWorkspace.list',
-      undefined,
+      'repo.list',
+      { deferInlineIcons: true },
       TIMEOUT
-    )
+    ),
+    callRuntimeRpc(target, 'folderWorkspace.list', undefined, TIMEOUT)
   ])
   return [
     ...repos.map((repo) => ({ id: repo.id, name: repo.displayName, path: repo.path })),
@@ -200,21 +201,31 @@ export const readTeamProjectGithub = (
   target: RuntimeClientTarget,
   projectId: string
 ): Promise<TeamProjectGithub> =>
-  callRuntimeRpc(target, 'team.projects.github.list', { projectId }, TIMEOUT)
+  callRuntimeRpc<TeamProjectGithub>(target, 'team.projects.github.list', { projectId }, TIMEOUT)
 
 export const linkTeamProjectRepository = (
   target: RuntimeClientTarget,
   projectId: string,
   fullName: string
 ): Promise<TeamProjectGithub> =>
-  callRuntimeRpc(target, 'team.projects.github.add', { projectId, fullName }, TIMEOUT)
+  callRuntimeRpc<TeamProjectGithub>(
+    target,
+    'team.projects.github.add',
+    { projectId, fullName },
+    TIMEOUT
+  )
 
 export const unlinkTeamProjectRepository = (
   target: RuntimeClientTarget,
   projectId: string,
   repoId: number
 ): Promise<TeamProjectGithub> =>
-  callRuntimeRpc(target, 'team.projects.github.remove', { projectId, repoId }, TIMEOUT)
+  callRuntimeRpc<TeamProjectGithub>(
+    target,
+    'team.projects.github.remove',
+    { projectId, repoId },
+    TIMEOUT
+  )
 
 /** Who could be given a session of this project, and the access each terminal already has. */
 export async function readTeamSharing(
@@ -252,4 +263,7 @@ export const setTeamSessionAccess = (
     : callRuntimeRpc(target, 'team.sessionAccess.revoke', { userId, terminal }, TIMEOUT)
 
 export const readTeamProviderKeys = (target: RuntimeClientTarget): Promise<TeamProviderKeys> =>
-  callRuntimeRpc(target, 'team.providerKeys', undefined, { ...TIMEOUT, background: true })
+  callRuntimeRpc<TeamProviderKeys>(target, 'team.providerKeys', undefined, {
+    ...TIMEOUT,
+    background: true
+  })

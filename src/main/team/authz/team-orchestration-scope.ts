@@ -77,11 +77,11 @@ function subjectsNamed(method: RpcMethod | RpcStreamingMethod, params: unknown):
 
 /** The helpers under a worker, at any depth, that a stop would still reach. */
 function runningHelpers(
-  db: ReturnType<OrcaRuntimeService['getExistingOrchestrationDb']>,
+  db: ReturnType<OrcaRuntimeService['parts']['orchestration']['getExistingOrchestrationDb']>,
   dispatchId: string
 ): Subject[] {
-  return (db?.listHelperDispatchIds(dispatchId) ?? []).flatMap((id): Subject[] => {
-    const state = db?.getWorkerDispatch(id)?.state
+  return (db?.workerStops.listHelperDispatchIds(dispatchId) ?? []).flatMap((id): Subject[] => {
+    const state = db?.workerDispatches.getWorkerDispatch(id)?.state
     const settled = state !== undefined && WORKER_SETTLED_STATES.includes(state)
     return [...(settled ? [] : [['dispatch', id] as const]), ...runningHelpers(db, id)]
   })
@@ -89,7 +89,7 @@ function runningHelpers(
 
 /** Whether a member may see, or drive, what an id names. One that names nothing here is left to the call. */
 export function workReach(runtime: OrcaRuntimeService, member: SessionReach, drives: boolean) {
-  const db = runtime.getExistingOrchestrationDb()
+  const db = runtime.parts.orchestration.getExistingOrchestrationDb()
   const terminal = (handle: string | null | undefined): boolean => {
     const access = member.terminal(handle ?? undefined)
     return access !== null && !(drives && access === 'view')
@@ -103,7 +103,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     (paneKey !== null && terminal(terminalOfPane(paneKey, runtime))) ||
     (sessionId !== null && (await agentReach(sessionId, runtime, member, drives)) === 'theirs')
   const run = async (id: string | undefined): Promise<boolean> => {
-    const row = id === undefined ? undefined : db?.getRun(id)
+    const row = id === undefined ? undefined : db?.runs.getRun(id)
     return (
       !row ||
       (await agent(
@@ -114,16 +114,16 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     )
   }
   const leads = async (id: string): Promise<boolean> =>
-    db?.getRun(id) !== undefined && (await run(id))
+    db?.runs.getRun(id) !== undefined && (await run(id))
   const message = async (id: string): Promise<boolean> => {
     // One that a worker on a paired server asked.
     const asked = db && getRemoteOwnedQuestion(db, id)
-    return asked ? leads(asked.run_id) : run(db?.getMessageById(id)?.run_id)
+    return asked ? leads(asked.run_id) : run(db?.inbox.getMessageById(id)?.run_id)
   }
   const inTheirProject = (worktreeId: string | null | undefined): boolean =>
     !worktreeId || member.has(projectOfWorkspaceKey(worktreeId) ?? projectOfWorktree(worktreeId))
   const dispatch = async (id: string): Promise<boolean> => {
-    const row = db?.getDispatchContextById(id)
+    const row = db?.dispatches.getDispatchContextById(id)
     const placed = !row && db ? getRemoteDispatch(db, id) : undefined
     if (placed) {
       // Its worker runs on a paired server, in a workspace there: whose it is, only who started it says.
@@ -136,7 +136,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
       )
     }
     if (!row) {
-      return inTheirProject(db?.getRemoteDispatchAttachment(id)?.worktree_id)
+      return inTheirProject(db?.remoteAttachments.getRemoteDispatchAttachment(id)?.worktree_id)
     }
     const { assignee_handle: assignee } = row
     // Its terminal is a person's own: who started the work may follow it, not type into or stop it.
@@ -146,7 +146,7 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
       isTerminalHandle(assignee) &&
       !isStructuredWorkerHandle(assignee)
     return (
-      inTheirProject(db?.getWorkerDispatch(id)?.worktree_id) &&
+      inTheirProject(db?.workerDispatches.getWorkerDispatch(id)?.worktree_id) &&
       ((await agent(assignee, row.assignee_pane_key, row.assignee_orca_session_id)) ||
         (!terminalDecides &&
           ((await agent(row.creator_handle, row.creator_pane_key, row.creator_orca_session_id)) ||
@@ -180,11 +180,11 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
       case 'dispatch':
         return dispatch(id)
       case 'task':
-        return run(db?.getTask(id)?.run_id)
+        return run(db?.tasks.getTask(id)?.run_id)
       case 'message':
         return message(id)
       case 'gate':
-        return run(db?.getGate(id)?.run_id)
+        return run(db?.decisionGates.getGate(id)?.run_id)
       case 'worker':
       case 'session':
       case 'party':
@@ -231,7 +231,9 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
     // Until its code is loaded the database reads as empty, and then every id would seem to name nothing.
     await orchestrationDbClassLoading()
     const reaches = workReach(runtime, member, drives)
-    const db = STOPS_HELPERS.has(method.name) ? runtime.getExistingOrchestrationDb() : null
+    const db = STOPS_HELPERS.has(method.name)
+      ? runtime.parts.orchestration.getExistingOrchestrationDb()
+      : null
     const stopped = named.flatMap(([kind, id]) =>
       kind === 'dispatch' ? runningHelpers(db, id) : []
     )

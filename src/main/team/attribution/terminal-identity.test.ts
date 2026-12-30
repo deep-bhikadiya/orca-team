@@ -36,7 +36,7 @@ beforeEach(async () => {
   ;({ runtime } = fixture)
   started = []
   commands = []
-  runtime.setPtyController({
+  runtime.parts.ptyHost.setPtyController({
     write: () => true,
     kill: () => true,
     stopAndWait: async () => true,
@@ -51,7 +51,7 @@ beforeEach(async () => {
       return { id }
     }
   })
-  vi.spyOn(runtime, 'resolveTerminalWorkspaceLaunchScope').mockResolvedValue({
+  vi.spyOn(runtime.parts.catalog, 'resolveTerminalWorkspaceLaunchScope').mockResolvedValue({
     id: WORKTREE_ID,
     path: REPO.path,
     connectionId: null,
@@ -59,7 +59,7 @@ beforeEach(async () => {
     folderWorkspace: null
   })
   // The checks ask what runs in every workspace, for which this fixture has no catalog.
-  vi.spyOn(runtime, 'listTerminals').mockResolvedValue({
+  vi.spyOn(runtime.parts.queries, 'listTerminals').mockResolvedValue({
     terminals: [],
     totalCount: 0,
     truncated: false
@@ -136,20 +136,27 @@ const SAVED = {
 }
 const saveTabOfMia = async (): Promise<void> => {
   const { worktreeId: workspace, tabId, leafId } = SAVED
-  await runtime.applyLayoutCommand({ type: 'createTerminalTab', workspace, tabId, leafId })
+  await runtime.parts.layout.applyLayoutCommand({
+    type: 'createTerminalTab',
+    workspace,
+    tabId,
+    leafId
+  })
   directory.noteTerminalOwner('term_before_the_restart', 'mia', { leafId })
 }
 
 it("a saved tab starts again as its person's when a colleague opens it first", async () => {
   await saveTabOfMia()
-  await runWithActiveRpcCaller(laptopOf('ben'), () => runtime.ensureRestoredPaneStarted(SAVED))
+  await runWithActiveRpcCaller(laptopOf('ben'), () =>
+    runtime.parts.restoredPanes.ensureRestoredPaneStarted(SAVED)
+  )
   expect(started).toEqual([
     expect.objectContaining({ ORCA_TEAM_USER_ID: 'mia', GH_TOKEN: 'mia-token' })
   ])
   const { tabId, leafId } = SAVED
   const handle = directory.terminalInPane(leafId)!
   expect(handle).not.toBe('term_before_the_restart')
-  expect(handle).toBe(runtime.getTerminalHandleForPaneKey(`${tabId}:${leafId}`))
+  expect(handle).toBe(runtime.parts.records.getTerminalHandleForPaneKey(`${tabId}:${leafId}`))
   expect(directory.terminalOwner(handle)?.id).toBe('mia')
   expect(directory.terminalAccess('ben', handle)).toBeNull()
 })
@@ -164,7 +171,7 @@ it.each([
     providerSession: { key: 'session_id' as const, id: CONVERSATION }
   }
   await runWithActiveRpcCaller(laptopOf(person), () =>
-    runtime.ensureRestoredPaneStarted(SAVED, { resumeHint })
+    runtime.parts.restoredPanes.ensureRestoredPaneStarted(SAVED, { resumeHint })
   )
   expect(started).toEqual([expect.objectContaining({ ORCA_TEAM_USER_ID: 'mia' })])
   expect(commands).toEqual([expect.stringMatching(runs)])
@@ -197,7 +204,9 @@ const saveSleepingAgentOfMia = async (): Promise<typeof SAVED> => {
   return pane
 }
 const openAs = (person: string, pane: typeof SAVED) =>
-  runWithActiveRpcCaller(laptopOf(person), () => runtime.ensureRestoredPaneStarted(pane))
+  runWithActiveRpcCaller(laptopOf(person), () =>
+    runtime.parts.restoredPanes.ensureRestoredPaneStarted(pane)
+  )
 
 it('a tab in which nothing ran yet starts as its maker, with what they chose for it', async () => {
   await openAs('ben', await saveSleepingAgentOfMia())
@@ -209,7 +218,9 @@ it('once its person lost the project, an admin goes on with the conversation and
   const pane = await saveSleepingAgentOfMia()
   directory = signInTeam({ projects: { ben: [REPO.id] } })
   directory.noteTerminalOwner('term_before_the_restart', 'mia', { leafId: pane.leafId })
-  await expect(runtime.ensureRestoredPaneStarted(pane)).rejects.toThrow('when an admin opens it')
+  await expect(runtime.parts.restoredPanes.ensureRestoredPaneStarted(pane)).rejects.toThrow(
+    'when an admin opens it'
+  )
   expect(started).toEqual([])
   await openAs('sam', pane)
   expect(started).toEqual([expect.objectContaining({ ORCA_TEAM_USER_ID: 'sam' })])
@@ -221,7 +232,7 @@ it('once its person lost the project, an admin goes on with the conversation and
 it("a colleague who goes on with a conversation of someone's tab does it without that person's command", async () => {
   await saveSleepingAgentOfMia()
   const resumed = await runWithActiveRpcCaller(laptopOf('ben'), () =>
-    runtime.resumeAgentSessionInWorkspace(WORKTREE_ID, {
+    runtime.parts.mobileTerminals.resumeAgentSessionInWorkspace(WORKTREE_ID, {
       agent: 'claude',
       providerSession: { key: 'session_id', id: CONVERSATION },
       captureHostId: 'local',
@@ -243,7 +254,7 @@ it.each([
   async (who, MODE) => {
     const { tabId, leafId } = await saveSleepingAgentOfMia()
     await runWithActiveRpcCaller(laptopOf(who), () =>
-      runtime.ensureAgentSession({
+      runtime.parts.launches.ensureAgentSession({
         kind: 'explicit',
         worktree: `id:${WORKTREE_ID}`,
         agent: 'claude',
@@ -268,7 +279,7 @@ it.each([
     launchConfig: { agentCommand: HER_COMMAND, agentArgs: '', agentEnv: { MODE: 'hers' } }
   })
   const restarted = await runWithActiveRpcCaller(laptopOf('sam'), () =>
-    runtime.restartAgentPaneInPlace(PTY_A, {
+    runtime.parts.restarts.restartAgentPaneInPlace(PTY_A, {
       agent: 'claude',
       providerSession: { key: 'session_id', id: CONVERSATION }
     })

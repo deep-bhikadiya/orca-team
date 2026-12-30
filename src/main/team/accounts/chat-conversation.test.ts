@@ -28,6 +28,7 @@ import { agentSessionRecordFixture } from '../../native-chat/testing/agent-sessi
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { composeStructuredLaunch } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { AI_VAULT_METHODS } from '../../runtime/rpc/methods/history/ai-vault'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import { setTeamSessionEnv } from '../attribution/team-attribution'
@@ -435,6 +436,7 @@ describe('for someone else in the project', () => {
       provider: 'codex',
       providerHandleChain: chain('codex', THREAD),
       launchDirectory: cwd,
+      location: { executionHostId: 'local', workspaceId: 'shared' },
       accountHome
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a copy reads only these fields of the record.
@@ -536,8 +538,11 @@ describe('for someone else in the project', () => {
     async function openInTerminal(params: Record<string, unknown>): Promise<unknown> {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: opening a conversation in a terminal reads only these.
       const runtime = {
-        getRuntimeId: () => 'server',
-        ensureStructuredAgentSessionHost: async () => {},
+        parts: {
+          host: { getRuntimeId: () => 'server' },
+          chatHost: { ensureStructuredAgentSessionHost: async () => {} },
+          browser: noClientBrowserPages
+        },
         prepareAiVaultSessionResume: async () => ({ useRealCodexHome: false })
       } as unknown as OrcaRuntimeService
       const rpc = new RpcDispatcher({ runtime, methods: AI_VAULT_METHODS })

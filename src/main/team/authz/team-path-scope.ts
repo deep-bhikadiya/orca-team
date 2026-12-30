@@ -10,7 +10,12 @@ import { GIVEN_FILES, PROJECT_ROOTS, SERVER_HOME } from '../accounts/account-lau
 import { checkingFirst } from './team-first-checks'
 import { opensFolders } from './team-project-creation'
 import { scratchFolderAround, scratchFolderNamed, visualImagePaths } from './team-chat-scratch'
-import { WORKSPACE_FIELDS, reachesScratchFolder, type Reach } from './team-named-projects'
+import {
+  WORKSPACE_FIELDS,
+  reachesScratchFolder,
+  selectorIn,
+  type Reach
+} from './team-named-projects'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -45,7 +50,8 @@ function named(params: unknown): { paths: string[]; workspaces: string[] } {
       return
     }
     for (const [field, entry] of Object.entries(value)) {
-      for (const item of Array.isArray(entry) ? entry : [entry]) {
+      for (const given of Array.isArray(entry) ? entry : [entry]) {
+        const item = WORKSPACE_FIELDS.has(field) ? selectorIn(given) : given
         if (typeof item !== 'string') {
           walk(item, depth + 1)
         } else if (WORKSPACE_FIELDS.has(field)) {
@@ -75,14 +81,14 @@ async function rootOf(
   if (scratch) {
     return scratch
   }
-  const found = await runtime
+  const found = await runtime.parts.catalog
     .showManagedWorktree(workspace, undefined, { matchFolders: true })
     .catch(() => null)
   if (found || !required) {
     return found?.path ?? null
   }
   // As the call itself will look it up, or fail to: files that can't be checked must not be opened.
-  return (await runtime.resolveRuntimeFileTarget(workspace)).worktree.path
+  return (await runtime.parts.commands.resolveRuntimeFileTarget(workspace)).worktree.path
 }
 
 async function check(
@@ -105,7 +111,7 @@ async function check(
     isAbsolute(path) ? [path] : roots.map((root) => resolve(root, path))
   )
   if (method === VISUAL_IMAGE && isRow(params)) {
-    asked.push(...visualImagePaths(params, await runtime.openAgentSessionRecordStore()))
+    asked.push(...visualImagePaths(params, await runtime.parts.host.openAgentSessionRecordStore()))
   }
   if (asked.length + roots.length === 0) {
     return

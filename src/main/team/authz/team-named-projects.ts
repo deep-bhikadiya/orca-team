@@ -45,6 +45,10 @@ export const WORKSPACE_FIELDS: ReadonlySet<string> = new Set([
   // A chat's own folder, which stands in for a workspace.
   'scratchFolder'
 ])
+/** A workspace is named by its selector, or by one that only counts on the server it was read from. */
+export const selectorIn = (worktree: unknown): unknown =>
+  isRow(worktree) && typeof worktree.selector === 'string' ? worktree.selector : worktree
+
 const REPO_FIELDS: ReadonlySet<string> = new Set(['repo', 'repoId', 'repoIds'])
 const PAGE_FIELDS: ReadonlySet<string> = new Set(['page', 'browserPageId'])
 /** A computer that shows pages itself reports on them under its own lease. */
@@ -94,8 +98,9 @@ export function namedInCall(method: string, params: unknown): NamedInCall {
     }
     for (const [field, entry] of Object.entries(value)) {
       for (const item of Array.isArray(entry) ? entry : [entry]) {
-        if (typeof item === 'string') {
-          read(field, item)
+        const spelled = WORKSPACE_FIELDS.has(field) ? selectorIn(item) : item
+        if (typeof spelled === 'string') {
+          read(field, spelled)
         } else {
           walk(item, depth + 1)
         }
@@ -131,7 +136,7 @@ export async function agentReach(
   member: Reach,
   drives: boolean
 ): Promise<'theirs' | 'others' | 'unknown'> {
-  const agent = await resolveAgentConversation(runtime, id).catch(() => null)
+  const agent = await resolveAgentConversation(runtime.parts.host, id).catch(() => null)
   if (!agent) {
     return 'unknown'
   }
@@ -141,7 +146,7 @@ export async function agentReach(
       ? 'theirs'
       : 'others'
   }
-  const places = await agentConversationPlaces(runtime, agent)
+  const places = await agentConversationPlaces(runtime, runtime.parts.sessions, agent)
   const seen = places.some((place) => {
     const access = member.terminal(terminalOfPane(place.paneKey, runtime))
     return (
@@ -173,7 +178,7 @@ async function isOutsideReach(
   runtime: OrcaRuntimeService,
   member: Reach
 ): Promise<boolean> {
-  const store = await runtime.openAgentSessionRecordStore()
+  const store = await runtime.parts.host.openAgentSessionRecordStore()
   const workspace = store.getConversation(sessionId)?.location.workspaceId
   if (workspace === undefined) {
     return false
@@ -189,7 +194,7 @@ export async function reachesScratchFolder(
   runtime: OrcaRuntimeService,
   member: Reach
 ): Promise<boolean> {
-  const chat = chatOfScratchFolder(folder, await runtime.openAgentSessionRecordStore())
+  const chat = chatOfScratchFolder(folder, await runtime.parts.host.openAgentSessionRecordStore())
   return chat !== undefined && !(await isOutsideReach(chat, runtime, member))
 }
 
@@ -228,7 +233,7 @@ export async function namesOtherProject(
       }
       continue
     }
-    const found = await runtime
+    const found = await runtime.parts.catalog
       .showManagedWorktree(selector, undefined, { matchFolders: true })
       .then(({ id }) => ({ project: projectOfWorktree(id) }))
       // Two workspaces answer to it: which one a call picks could be another project's.

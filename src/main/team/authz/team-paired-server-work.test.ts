@@ -37,7 +37,7 @@ let forwarded: string[]
 /** A run the person's chat leads, and its worker on the other server. */
 function placeWorker(person: 'mia' | 'ben', chat: typeof MIAS_CHAT): string {
   const { db } = harness
-  const runId = db.createRun({
+  const runId = db.runs.createRun({
     objective: 'Fix the login',
     coordinatorHandle: null,
     coordinatorPaneKey: null,
@@ -73,13 +73,15 @@ beforeEach(() => {
   const chats = host.current as StructuredAgentSessionHost
   setStructuredAgentSessionHost(chats)
   forwarded = []
-  const { runtime } = harness
-  vi.spyOn(runtime, 'openAgentSessionRecordStore').mockResolvedValue(chats.deps.store)
-  vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockResolvedValue(STUDIO)
-  vi.spyOn(runtime, 'callOrchestrationWorkerServer').mockImplementation(async (_server, method) => {
-    forwarded.push(method)
-    return { workers: [], text: 'All tests pass' }
-  })
+  const { host: server, orchestration } = harness.runtime.parts
+  vi.spyOn(server, 'openAgentSessionRecordStore').mockResolvedValue(chats.deps.store)
+  vi.spyOn(orchestration, 'resolveOrchestrationWorkerServer').mockResolvedValue(STUDIO)
+  vi.spyOn(orchestration, 'callOrchestrationWorkerServer').mockImplementation(
+    async (_server, method) => {
+      forwarded.push(method)
+      return { workers: [], text: 'All tests pass' }
+    }
+  )
   signInTeam({ projects: { mia: ['repo_1'], ben: ['repo_2'] } })
   runs = { mia: placeWorker('mia', MIAS_CHAT), ben: placeWorker('ben', BENS_CHAT) }
 })

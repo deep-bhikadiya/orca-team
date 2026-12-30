@@ -1,4 +1,5 @@
 // Orca Team: a project someone clones is linked to its GitHub repository at once: they named it themselves.
+import { cloneUrlFromForgePage } from '../../git/repositories/cloning/repo-clone-path'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import { isStreamingMethod, type RpcMethod, type RpcStreamingMethod } from '../../runtime/rpc/core'
 import { requireTeamRuntime, resolveTeamActor } from '../admin/team-runtime'
@@ -36,7 +37,8 @@ export function withClonedRepositoryLink<M extends RpcMethod | RpcStreamingMetho
 
 async function link(project: string, url: string, scope: RpcCallerScope | undefined) {
   const team = requireTeamRuntime()
-  await team.repositories?.linkClone(await resolveTeamActor(team, scope), project, url)
+  const address = cloneUrlFromForgePage(url.trim())
+  await team.repositories?.linkClone(await resolveTeamActor(team, scope), project, address)
 }
 
 const hasUrl = (params: unknown): params is { url: string } =>

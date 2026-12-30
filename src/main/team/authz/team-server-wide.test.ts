@@ -1,17 +1,27 @@
 // Calls that Orca answers for the whole server, made by members through Orca's own dispatcher and handlers.
 // Mia has the project `login`, Ben has `billing`.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { chatPaneKey } from '../../../shared/agent-session/view/chat-pane-address'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { eraseRpcMethods } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 const LOGIN = 'login::/work/login'
 const BILLING = 'billing::/work/billing'
 const LOGIN_HOOK = 'wh_aaaaaaaaaaaaaaaa'
 const BILLING_HOOK = 'wh_bbbbbbbbbbbbbbbb'
+/** A pane with a terminal of each of them. */
+const PANES = {
+  mia: 'tab-mia:33333333-3333-4333-8333-333333333333',
+  ben: 'tab-ben:55555555-5555-4555-8555-555555555555'
+}
+const CHATS: Record<string, string> = { 'login-chat': LOGIN, 'billing-chat': BILLING }
 
 /** What was really done on the server. */
 let done: string[]
@@ -40,20 +50,50 @@ function serverOf() {
     { id: 'both', parentGroupId: null },
     { id: 'empty', parentGroupId: null }
   ]
-  return {
-    getRuntimeId: () => 'server',
-    getWebhooks: () => webhooks,
+  const catalog = {
     listRepos: () => [
       { id: 'login', projectGroupId: 'web' },
       { id: 'billing', projectGroupId: 'finance' },
       { id: 'ideas', projectGroupId: 'both' }
     ],
+    listCrossStoreLineage: () => ({ [LOGIN]: { comment: 'a' }, [BILLING]: { comment: 'b' } }),
+    findWorkspaceReferences: async () => ({
+      matches: [{ workspace: { id: LOGIN } }, { workspace: { id: BILLING } }]
+    })
+  }
+  const projects = {
+    listWorktreeLineage: async () => ({
+      'login::/work/fix': { parentWorktreeId: LOGIN },
+      'login::/work/copy': { parentWorktreeId: BILLING },
+      'billing::/work/fix': { parentWorktreeId: BILLING }
+    }),
+    listWorkspaceLineage: async () => ({
+      'folder:notes': { parentWorkspaceKey: `worktree:${LOGIN}` },
+      'folder:taxes': { parentWorkspaceKey: `worktree:${BILLING}` }
+    })
+  }
+  const workspacePorts = {
+    scan: async () => ({
+      ports: [
+        { port: 3000, owner: { worktreeId: LOGIN } },
+        { port: 4000, owner: { worktreeId: BILLING } },
+        { port: 5432 }
+      ]
+    }),
+    scanOnHost: async () => ({
+      ports: [
+        { pid: 3, port: 3000, owner: { worktreeId: LOGIN } },
+        { pid: 4, port: 4000, owner: { worktreeId: BILLING } }
+      ]
+    }),
+    kill: doing('stop port'),
+    killOnHost: doing('stop port')
+  }
+  return {
     listFolderWorkspaces: () => [
       { id: 'notes', projectGroupId: 'both' },
       { id: 'taxes', projectGroupId: 'both' }
     ],
-    subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }),
-    listTerminals: async () => ({ terminals: running }),
     listProjectGroups: () => groups,
     listVisibleProjectGroups: () => groups,
     updateProjectGroup: doing('rename group'),
@@ -64,38 +104,34 @@ function serverOf() {
       { id: 'setup-billing', hostId: 'local', repoId: 'billing' }
     ],
     deleteProjectHostSetup: doing('delete setup'),
-    listWorktreeLineage: async () => ({
-      'login::/work/fix': { parentWorktreeId: LOGIN },
-      'login::/work/copy': { parentWorktreeId: BILLING },
-      'billing::/work/fix': { parentWorktreeId: BILLING }
-    }),
-    listWorkspaceLineage: async () => ({
-      'folder:notes': { parentWorkspaceKey: `worktree:${LOGIN}` },
-      'folder:taxes': { parentWorkspaceKey: `worktree:${BILLING}` }
-    }),
-    listCrossStoreLineage: () => ({ [LOGIN]: { comment: 'a' }, [BILLING]: { comment: 'b' } }),
-    readStoreInstallationId: async () => 'server',
-    findWorkspaceReferences: async () => ({
-      matches: [{ workspace: { id: LOGIN } }, { workspace: { id: BILLING } }]
-    }),
-    scanWorkspacePorts: async () => ({
-      ports: [
-        { port: 3000, owner: { worktreeId: LOGIN } },
-        { port: 4000, owner: { worktreeId: BILLING } },
-        { port: 5432 }
-      ]
-    }),
-    scanWorkspacePortsOnHost: async () => ({
-      ports: [
-        { pid: 3, port: 3000, owner: { worktreeId: LOGIN } },
-        { pid: 4, port: 4000, owner: { worktreeId: BILLING } }
-      ]
-    }),
-    killWorkspacePort: doing('stop port'),
-    killWorkspacePortOnHost: doing('stop port'),
-    getUIState: () => ({}),
-    updateUIState: doing('save'),
-    updateUIStateWithHookTrust: doing('approve')
+    emulatorKill: doing('stop phone'),
+    emulatorShutdown: doing('shut down phone'),
+    parts: {
+      browser: noClientBrowserPages,
+      catalog,
+      commands: {
+        automations: { getWebhooks: () => webhooks },
+        clientUi: { updateWithHookTrust: doing('approve') },
+        getUIState: () => ({}),
+        updateUIState: doing('save'),
+        workspacePorts
+      },
+      host: {
+        getRuntimeId: () => 'server',
+        openAgentSessionRecordStore: async () => ({
+          getConversation: (id: string) =>
+            CHATS[id] ? { location: { workspaceId: CHATS[id] } } : null
+        }),
+        readStoreInstallationId: async () => 'server'
+      },
+      layout: { subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }) },
+      projects,
+      queries: { listTerminals: async () => ({ terminals: running }) },
+      records: {
+        getTerminalHandleForPaneKey: (pane: string) =>
+          pane === PANES.mia ? 'term_mia' : pane === PANES.ben ? 'term_ben' : null
+      }
+    }
   }
 }
 
@@ -112,6 +148,20 @@ const PREPARED: Record<string, unknown> = {
       { worktreeId: BILLING, repoId: 'billing' }
     ]
   },
+  'emulator.listTabs': {
+    tabs: [
+      { tabId: 'her-phone', worktreeId: LOGIN, title: 'Pixel' },
+      { tabId: 'his-phone', worktreeId: BILLING, title: 'Pixel' }
+    ]
+  },
+  'emulator.closeTab': { closedTabs: ['one'] },
+  'emulator.list': {
+    sessions: [
+      { deviceUdid: 'phone-1', worktreeId: LOGIN },
+      { deviceUdid: 'phone-2', worktreeId: BILLING }
+    ]
+  },
+  'notifications.setThreadSnooze': { applied: true },
   'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
   'mobileRelay.hosts.list': { hosts: [{ hostId: 'runtime:home', label: 'At home' }] },
   'mobileRelay.projectSections': { catalog: { repos: [{ id: 'billing' }] } },
@@ -252,6 +302,58 @@ it('a member stops a port of a workspace only when it is of their own project', 
   expect(done).toHaveLength(1)
 })
 
+it('a member closes a phone tab only by naming a workspace of their project', async () => {
+  const close = (params: object) => mia('emulator.closeTab', params)
+  expect(await close({ tab: 'his-phone' })).toBe('Name the workspace whose tab to close.')
+  expect(await close({ worktree: `id:${BILLING}`, tab: 'his-phone' })).toBe(NOT_HERS)
+  expect(await close({ worktree: `id:${LOGIN}`, tab: 'her-phone' })).toEqual({
+    closedTabs: ['one']
+  })
+})
+
+it("a member stops a shared phone without closing the tabs of others' projects", async () => {
+  const phone = { device: 'phone-1', closeTab: true }
+  await mia('emulator.kill', phone)
+  await mia('emulator.shutdown', phone)
+  expect(done).toEqual(['stop phone {"device":"phone-1"}', 'shut down phone {"device":"phone-1"}'])
+  await call('sam', 'emulator.kill', phone)
+  expect(done.at(-1)).toBe('stop phone {"device":"phone-1","closeTab":true}')
+})
+
+it('a member silences only sessions they may work in, and only such workers with them', async () => {
+  signInTeam({
+    projects: { mia: ['login'], ben: ['login', 'billing'] },
+    terminals: { term_mia: 'mia', term_ben: 'ben' }
+  })
+  const silence = (paneKey: string, worker?: string) =>
+    mia('notifications.setThreadSnooze', {
+      paneKey,
+      revision: 1,
+      snooze: {
+        remainingMs: 1,
+        agent: 'claude',
+        sentAt: 0,
+        ...(worker ? { workerPrompts: [{ pane: worker, dispatch: 'work-1', prompts: [] }] } : {})
+      }
+    })
+  const applied = { applied: true }
+  const bens = "This is another person's session. Ask a team admin for access."
+  expect(await silence(PANES.mia)).toEqual(applied)
+  expect(await silence(PANES.ben)).toBe(bens)
+  expect(await silence(PANES.mia, PANES.ben)).toBe(bens)
+  expect(await silence(chatPaneKey('login-chat'), PANES.mia)).toEqual(applied)
+  expect(await silence(chatPaneKey('billing-chat'))).toBe(NOT_HERS)
+  expect(await silence(PANES.mia, chatPaneKey('billing-chat'))).toBe(NOT_HERS)
+})
+
+it("asks about the owner's other servers only for the owner and admins", async () => {
+  for (const method of ['runtimeEnvironment.unsavedFiles', 'runtimeEnvironment.reconnectWslHost']) {
+    expect(await mia(method, { environmentId: 'another-server' })).toBe(
+      `Only team admins can do this (${method}).`
+    )
+  }
+})
+
 it('only the owner and admins approve set-up scripts that may run without asking', async () => {
   const trustedOrcaHooks = { billing: { all: { approvedAt: 1 } } }
   expect(await mia('ui.set', { trustedOrcaHooks })).toBe(
@@ -298,6 +400,8 @@ it.each([
   ],
   ['workspaceCleanup.oldOrcaChats', undefined, null],
   ['diagnostics.memory', {}, { worktrees: [{ worktreeId: LOGIN, repoId: 'login' }] }],
+  ['emulator.list', {}, { sessions: [{ deviceUdid: 'phone-1', worktreeId: LOGIN }] }],
+  ['emulator.listTabs', {}, { tabs: [{ tabId: 'her-phone', worktreeId: LOGIN, title: 'Pixel' }] }],
   ['layout.getRemoteSnapshots', undefined, { snapshots: {} }],
   ['mobileRelay.hosts.list', undefined, { hosts: [] }],
   ['mobileRelay.projectSections', undefined, { catalog: null }]

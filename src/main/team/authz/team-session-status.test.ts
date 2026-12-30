@@ -4,7 +4,7 @@ import { layoutNarrower, narrowSessionStatus } from './team-session-status'
 
 const HANDLES: Record<string, string> = { 'tab-m:l1': 'term-mine', 'tab-t:l2': 'term-theirs' }
 const runtime = {
-  getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null
+  parts: { records: { getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null } }
 }
 let shared = false
 const member: SessionReach = {
@@ -62,6 +62,20 @@ describe('what a member sees of sessions', () => {
     })
     shared = true
     expect(narrow('session.tabs.subscribe', frame)).toEqual(frame)
+  })
+
+  it('says which work came from where only for sessions they see, also once it ended', () => {
+    const contexts = (...panes: string[]) =>
+      Object.fromEntries(panes.map((pane) => [pane, { taskId: 'task-1', dispatchId: 'work-1' }]))
+    const answer = (...panes: string[]) => ({
+      contexts: contexts(...panes),
+      restoredContexts: contexts(...panes),
+      revision: 3
+    })
+    const everyones = answer('tab-m:l1', 'tab-t:l2')
+    expect(narrow('agentActivity.orchestration', everyones)).toEqual(answer('tab-m:l1'))
+    const unchanged = { unchanged: true, revision: 3 }
+    expect(narrow('agentActivity.orchestration', unchanged)).toEqual(unchanged)
   })
 
   it("draws someone else's tab without its title", () => {

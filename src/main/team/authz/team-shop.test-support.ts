@@ -4,10 +4,13 @@
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { eraseRpcMethods } from '../../runtime/rpc/core'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { loadAllRpcMethods } from '../../runtime/rpc/methods/rpc-method-registry'
+import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { setTeamRuntime, type TeamRuntime } from '../admin/team-runtime'
 import { callFrom, signInTeam, type Person } from '../attribution/signed-in-team.test-support'
 import { setActiveTeamDirectory } from './team-directory'
+
+const ALL_RPC_METHODS = await loadAllRpcMethods()
 
 export const THEIRS = "This is another person's session. Ask a team admin for access."
 export const WORKSPACE = 'shop::/work/shop'
@@ -62,47 +65,58 @@ export function openShop(): Shop {
   )
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a launch into a workspace that is there reads nothing else.
   setTeamRuntime({ directory } as TeamRuntime)
+  const listTerminals = async (selector?: string) => ({
+    terminals: [
+      ...OWNERS.map((name) => ({
+        handle: `term_${name}`,
+        tabId: TABS[name],
+        leafId: LEAVES[name],
+        worktreeId: name === 'mia' ? shop.herWorkspace : WORKSPACE,
+        connected: true
+      })),
+      // Orca lists a saved tab as well when nothing runs in it.
+      ...shop.sharedPanes.map((leafId) => ({
+        handle: `saved_${leafId}`,
+        tabId: SHARED_TAB,
+        leafId,
+        worktreeId: shop.sharedWorkspace,
+        connected: false
+      }))
+    ].filter(({ worktreeId }) => !selector || selector === `id:${worktreeId}`)
+  })
+  const subscribeWorkspaceLayouts = () => {
+    const terminal = { panes: shop.sharedPanes.map((leafId) => ({ leafId })) }
+    const tabs = [{ id: SHARED_TAB, entityId: SHARED_TAB, terminal }]
+    return {
+      snapshot: [{ layout: { worktreeId: shop.sharedWorkspace, tabs } }],
+      unsubscribe: () => {}
+    }
+  }
   const runtime = {
-    getRuntimeId: () => 'server',
     getDefaultCreateProjectParent: () => '/work',
-    listRepos: () => [],
     listFolderWorkspaces: () => [],
-    openAgentSessionRecordStore: async () => ({ getConversation: () => null }),
-    getTerminalHandleForPaneKey: (pane: string) => {
-      const owner = OWNERS.find((name) => pane === paneOf(name))
-      return owner && shop.running ? `term_${owner}` : null
-    },
-    listTerminals: async (selector?: string) => ({
-      terminals: [
-        ...OWNERS.map((name) => ({
-          handle: `term_${name}`,
-          tabId: TABS[name],
-          leafId: LEAVES[name],
-          worktreeId: name === 'mia' ? shop.herWorkspace : WORKSPACE,
-          connected: true
-        })),
-        // Orca lists a saved tab as well when nothing runs in it.
-        ...shop.sharedPanes.map((leafId) => ({
-          handle: `saved_${leafId}`,
-          tabId: SHARED_TAB,
-          leafId,
-          worktreeId: shop.sharedWorkspace,
-          connected: false
-        }))
-      ].filter(({ worktreeId }) => !selector || selector === `id:${worktreeId}`)
-    }),
-    subscribeWorkspaceLayouts: () => {
-      const terminal = { panes: shop.sharedPanes.map((leafId) => ({ leafId })) }
-      const tabs = [{ id: SHARED_TAB, entityId: SHARED_TAB, terminal }]
-      return {
-        snapshot: [{ layout: { worktreeId: shop.sharedWorkspace, tabs } }],
-        unsubscribe: () => {}
+    parts: {
+      host: {
+        getRuntimeId: () => 'server',
+        openAgentSessionRecordStore: async () => ({ getConversation: () => null })
+      },
+      browser: noClientBrowserPages,
+      catalog: { listRepos: () => [] },
+      layout: { subscribeWorkspaceLayouts },
+      records: {
+        getTerminalHandleForPaneKey: (pane: string) => {
+          const owner = OWNERS.find((name) => pane === paneOf(name))
+          return owner && shop.running ? `term_${owner}` : null
+        }
+      },
+      queries: {
+        listTerminals,
+        resolveTerminalPane: (pane: string) => ({
+          handle: 'term_1',
+          worktreeId: pane === paneOf('mia') ? WORKSPACE : OTHER_PROJECT
+        })
       }
-    },
-    resolveTerminalPane: (pane: string) => ({
-      handle: 'term_1',
-      worktreeId: pane === paneOf('mia') ? WORKSPACE : OTHER_PROJECT
-    })
+    }
   }
   const dispatcher = new RpcDispatcher({
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what the checks look up, and what finding a pane answers.

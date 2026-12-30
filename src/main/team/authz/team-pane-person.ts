@@ -2,7 +2,7 @@
 // pane it is still its person's, whoever opens the tab first.
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { RuntimeParts } from '../../runtime/parts/runtime-part-list'
 import { activeTeamDirectory, type TeamDirectory, type TeamDirectoryUser } from './team-directory'
 import { projectOfWorktree } from './team-project-ids'
 
@@ -14,14 +14,15 @@ export type TeamPane = {
   preAllocatedHandle?: string
 }
 
+export type PaneRuntime = {
+  parts: { records: Pick<RuntimeParts['records'], 'getTerminalHandleForPaneKey'> }
+}
+
 /** The terminal in a pane, or the one that was there before the server started again. */
-export function terminalOfPane(
-  paneKey: string,
-  runtime: Pick<OrcaRuntimeService, 'getTerminalHandleForPaneKey'>
-): string | undefined {
+export function terminalOfPane(paneKey: string, runtime: PaneRuntime): string | undefined {
   const leafId = parsePaneKey(paneKey)?.leafId
   return (
-    runtime.getTerminalHandleForPaneKey(paneKey) ??
+    runtime.parts.records.getTerminalHandleForPaneKey(paneKey) ??
     (leafId ? activeTeamDirectory()?.terminalInPane(leafId) : undefined)
   )
 }

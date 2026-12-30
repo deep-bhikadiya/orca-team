@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net'
 import WebSocket from 'ws'
 import { openTeamEdgeWebSocket } from '../../team/edge-access-headers'
 import { abortSignalReason } from '../../concurrency/abort-signal-reason'
@@ -30,6 +31,7 @@ import type {
   RemoteRuntimeTransportSubscription,
   RemoteRuntimeTransportSubscriptionCallbacks
 } from './remote-runtime-subscription-contract'
+import { errorMessage } from '../../errors/error-message'
 
 type DialRemoteRuntimeSubscriptionParams<TResult> = {
   connection: PairedRuntimeConnection
@@ -57,6 +59,7 @@ export function dialRemoteRuntimeSubscription<TResult>({
     let closing = false
     let terminalFailure = false
     let ws: WebSocket | null = null
+    let network: Socket | undefined
     let liveness: RemoteRuntimeSocketLivenessMonitor | null = null
     const outbound = new RemoteRuntimeSubscriptionOutbound({
       memoryBudget: options?.outboundMemoryBudget,
@@ -163,7 +166,13 @@ export function dialRemoteRuntimeSubscription<TResult>({
       }
       settled = true
       clearTimeout(timeout)
-      resolve({ requestId, close, sendBinary, sendRequest: requestChannel.send })
+      resolve({
+        requestId,
+        close,
+        sendBinary,
+        bytesReceived: () => network?.bytesRead,
+        sendRequest: requestChannel.send
+      })
     }
 
     const fail = (error: RemoteRuntimeClientError): void => {
@@ -210,7 +219,7 @@ export function dialRemoteRuntimeSubscription<TResult>({
     try {
       ws = openTeamEdgeWebSocket(connection.endpoint, connectOptions)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       fail(new RemoteRuntimeClientError('invalid_argument', `Invalid remote endpoint: ${message}`))
       return
     }
@@ -257,6 +266,7 @@ export function dialRemoteRuntimeSubscription<TResult>({
       liveness?.noteActivity()
     }
 
+    ws.once('upgrade', (response) => (network = response.socket))
     ws.once('open', onOpen)
     ws.once('error', onError)
     ws.on('close', onClose)

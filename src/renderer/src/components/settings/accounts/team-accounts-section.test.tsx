@@ -8,7 +8,7 @@ import { openSettings, quitApp, settle } from '../team/team-settings.test-suppor
 const SHARED = 'These accounts belong to the team server. Everyone on the team uses them.'
 
 const account = (): HTMLElement =>
-  screen.getByRole('button', { name: 'Details · Codex · team@example.com · Team server' })
+  screen.getByRole('button', { name: 'Details · Codex · team@example.com · Team server · Active' })
 const addAccount = (): HTMLElement | null =>
   screen.queryByRole('button', { name: 'Add Codex account' })
 

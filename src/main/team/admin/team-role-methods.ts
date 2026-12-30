@@ -1,10 +1,10 @@
 // Orca Team: what each role may do, over RPC. Only the owner reads or changes it.
-import { defineMethod } from '../../runtime/rpc/core'
 import { TeamRolePermissionParams } from '../../../shared/rpc-contract/team/team-role-params'
+import { defineTeamMethod } from './team-method-callers'
 import { requireTeamRuntime, resolveTeamActor } from './team-runtime'
 
 export const TEAM_ROLE_METHODS = [
-  defineMethod({
+  defineTeamMethod({
     name: 'team.roles.get',
     permission: 'workspace',
     share: 'not-shared',
@@ -14,7 +14,7 @@ export const TEAM_ROLE_METHODS = [
       return { roles: await team.roles.get(await resolveTeamActor(team, ctx.callerScope)) }
     }
   }),
-  defineMethod({
+  defineTeamMethod({
     name: 'team.roles.setPermission',
     permission: 'workspace',
     share: 'not-shared',
