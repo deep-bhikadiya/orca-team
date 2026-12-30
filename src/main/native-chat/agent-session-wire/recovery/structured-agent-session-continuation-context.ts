@@ -12,6 +12,7 @@ import { formatWorkerTranscriptMessage } from '../../../../shared/native-chat/tr
 import { toLinuxPath } from '../../../../shared/file-access/wsl-paths'
 import {
   agentSessionContextSnapshotRoot,
+  isSnapshotRootReady,
   writeAgentSessionContextSnapshot
 } from '../../conversation-context/agent-session-context-snapshots'
 import type {
@@ -151,7 +152,7 @@ export async function writeContinuationContext({
     // Checked and swept once per export, before its first spill.
     prepared ??= (async () => {
       if (
-        !(await ensureOwnedTempStagingRoot(snapshotRoot)) ||
+        !(await isSnapshotRootReady(snapshotRoot)) ||
         !(await ensureOwnedTempStagingRoot(spillRoot))
       ) {
         throw new Error('Chat context snapshot folder is not private')

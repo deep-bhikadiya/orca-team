@@ -107,6 +107,13 @@ describe('session content a member may read', () => {
     expect(narrow('automation.list', answer('auto-a', 'auto-b'))).toEqual(answer('auto-a'))
   })
 
+  it('asks for the whole list of past sessions each time', () => {
+    // Whether everyone's list changed says nothing about hers, whose projects may have changed since.
+    expect(admit('aiVault.listSessions', { limit: 5, afterFingerprint: 'f1' })).toEqual({
+      params: { limit: 5 }
+    })
+  })
+
   it('keeps lists and notices to their sessions and projects', () => {
     expect(
       narrow('aiVault.listSessions', {

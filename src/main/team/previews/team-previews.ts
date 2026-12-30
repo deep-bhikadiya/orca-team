@@ -13,6 +13,7 @@ import { placeOf, type PreviewApps } from './preview-apps'
 import type { PreviewGate, PreviewViewer } from './preview-gate'
 import {
   appOnPort,
+  auditOf,
   isPreviewOf,
   mayChange,
   ownerOf,
@@ -149,8 +150,8 @@ export class TeamPreviews {
     return this.previews.get(id)?.createdAt === createdAt
   }
 
-  /** Without an audience, a preview keeps its own and a new one is for people with the project. The link is always
-   *  the same for a port, so a preview of another app that ran there gives way, and its audience goes with it. */
+  /** Without an audience, a preview keeps its own and a new one is for people with the project. A port has one
+   *  id for good, so a preview of another app that ran there gives way, and its audience goes with it. */
   async start(
     actor: PreviewActor,
     projectId: string,
@@ -196,7 +197,7 @@ export class TeamPreviews {
       if (before) {
         this.recheck()
       }
-      await this.audit(actor, 'preview.started', preview)
+      await this.deps.store.appendAudit(auditOf(actor, 'preview.started', preview))
       return this.view(actor, preview)
     })
   }
@@ -218,13 +219,14 @@ export class TeamPreviews {
       await this.deps.store.removePreview(previewId)
       this.previews.delete(previewId)
       this.recheck()
-      await this.audit(actor, 'preview.stopped', preview)
+      await this.deps.store.appendAudit(auditOf(actor, 'preview.stopped', preview))
     })
   }
 
-  /** The address that shows a preview to this person, on whichever browser opens it first. */
-  async open(viewer: PreviewViewer, previewId: string, path: string): Promise<string> {
-    const { url } = this.requireAddress(previewId)
+  /** The address that shows a preview to this person, on whichever browser opens it first. Without a sign-in only
+   *  those for everyone have one. */
+  async open(viewer: PreviewViewer | null, previewId: string, path: string): Promise<string> {
+    this.requireAddress()
     await this.load()
     const preview = this.live(previewId)
     // The same words for a preview that is gone and for one of a project the person doesn't have.
@@ -234,7 +236,8 @@ export class TeamPreviews {
         "This preview has ended, or it is in a project you don't have."
       )
     }
-    return preview.audience === 'everyone'
+    const url = this.linkTo(preview)
+    return preview.audience === 'everyone' || !viewer
       ? url + path
       : `${url}${PREVIEW_ENTER_PATH}?ticket=${this.deps.gate.ticket(previewId, viewer, path)}`
   }
@@ -249,7 +252,7 @@ export class TeamPreviews {
       await this.deps.store.savePreview(changed)
       this.previews.set(preview.id, changed)
       this.recheck()
-      await this.audit(actor, 'preview.audience', changed)
+      await this.deps.store.appendAudit(auditOf(actor, 'preview.audience', changed))
     }
     return this.view(actor, changed)
   }
@@ -260,7 +263,7 @@ export class TeamPreviews {
       id,
       port,
       audience,
-      url: this.requireAddress(id).url,
+      url: this.linkTo(preview),
       startedBy:
         createdBy === actor.id ? null : (this.deps.directory.user(createdBy)?.displayName ?? ''),
       startedById: createdBy,
@@ -269,12 +272,21 @@ export class TeamPreviews {
     }
   }
 
-  private requireAddress(id = ''): { url: string } {
+  /** A link for everyone goes to people outside the team, so it doesn't say who started the preview. */
+  linkTo({ id, projectId, audience, createdBy }: StoredPreview): string {
+    const person = audience === 'project' ? this.deps.directory.user(createdBy) : undefined
+    return this.requireAddress().urlOf(id, {
+      project: this.deps.projectName(projectId) ?? '',
+      person: person?.displayName ?? null
+    })
+  }
+
+  private requireAddress(): PreviewAddress {
     const { address } = this.deps
     if (!address) {
       throw new TeamAdminError('forbidden', 'This server has no address for previews yet.')
     }
-    return { url: address.urlOf(id) }
+    return address
   }
 
   private requireOwn(actor: PreviewActor, projectId: string, previewId: string): StoredPreview {
@@ -328,19 +340,5 @@ export class TeamPreviews {
     const turn = this.lastChange.then(() => this.load()).then(change)
     this.lastChange = turn.catch(() => {})
     return turn
-  }
-
-  private async audit(
-    actor: PreviewActor,
-    action: string,
-    { projectId, port, audience }: StoredPreview
-  ): Promise<void> {
-    await this.deps.store.appendAudit({
-      actorUserId: actor.id,
-      action,
-      targetType: 'user',
-      targetId: actor.id,
-      detail: { projectId, port, audience }
-    })
   }
 }

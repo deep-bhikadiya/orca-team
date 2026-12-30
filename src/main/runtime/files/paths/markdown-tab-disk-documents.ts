@@ -109,6 +109,10 @@ function readOnlyReason(
   )
 }
 
+/** The file that reading or saving the tab opens. */
+export const markdownTabFilePath = (...tab: Parameters<typeof savedEditorFile>): string =>
+  savedEditorFile(...tab).filePath
+
 export async function readMarkdownTabFromDisk(
   host: MarkdownTabDiskHost,
   worktreeId: string,

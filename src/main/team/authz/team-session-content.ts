@@ -75,6 +75,11 @@ export function admitSessionContent(
     // The file is the one the server knows: a claimed path could name any file on it.
     return known ? { params: { ...rest, ...known } } : refused
   }
+  if (method === 'aiVault.listSessions') {
+    // It stands for everyone's sessions, so a change of this member's projects would go unnoticed.
+    const { afterFingerprint: _everyones, ...rest } = params
+    return { params: rest }
+  }
   if (method === 'aiVault.resolveSessionTitles' && Array.isArray(params.requests)) {
     const requests = params.requests.flatMap((request) => {
       const known = isRow(request) ? readable(text(request.sessionId), runtime, member) : null

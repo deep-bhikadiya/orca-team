@@ -65,7 +65,8 @@ export function TeamPreviewRow({
           </span>
         </span>
         <CopyTextButton
-          text={url}
+          // While it changes who can see it, the link may still name the person.
+          text={busy ? '' : url}
           label={t('settings.team.link.copy', 'Copy link')}
           showLabel
           size="sm"
