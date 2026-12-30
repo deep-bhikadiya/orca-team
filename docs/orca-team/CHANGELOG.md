@@ -1,5 +1,12 @@
 # Orca Team changelog
 
+## Unreleased
+
+- Fixed, with separate accounts on: a `.env` file that a chat's agent made private gave everyone else in the project
+  "Permission denied", in terminals and in Orca's editor. These files now open to everyone who has the project, once
+  the agent stops or a terminal starts there. Agents are also told to leave them open. A file that a person made
+  private stays private: [separate-accounts.md](separate-accounts.md#when-something-is-wrong).
+
 ## v0.1.16
 
 - New: desktop apps for Windows, Linux and Intel Macs, next to the one for Apple Silicon. How to install them:

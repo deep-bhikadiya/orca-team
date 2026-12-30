@@ -70,6 +70,9 @@ agent in a terminal.
   goes for is [your choice](#linking-a-projects-github-repository).
 - **One home folder for each project.** Its chats share it, so one chat can read what another left there.
   Orca puts a short note for the agents in it, about what they can reach here.
+- **`.env` files.** Agents tend to make these private with `chmod 600`, which would keep out the people who have the
+  project. Orca opens the ones that a chat made to everyone who has the project: when the agent stops, and when a
+  terminal or chat starts in that folder. Other private files stay as they are.
 
 ### Linking a project's GitHub repository
 
@@ -388,6 +391,7 @@ on again as above, so that the server sets the access lists anew.
 | "… has not connected a GitHub account"                               | That person connects one under **Settings › Your account**, or someone who has one writes the next message.                   |
 | "This used …'s GitHub account, which can't push to …"                | Give that account access on GitHub, or let someone whose account can push write the next message.                             |
 | "Someone else wrote in this chat in the meantime"                    | Another person's message came while something was being sent to GitHub. Ask the agent to run it again.                        |
+| "Permission denied" for one file in a project the person has         | Whoever made it private runs `chmod a+rw <file>`. A `.env` file from a chat opens with the next terminal there.               |
 | "this account can't use the folder it was to start in"               | The person doesn't have that project, or its folder stays closed. Look for the folder in the log.                             |
 | "people's own accounts don't work in this container"                 | `compose.accounts.yaml` must come last in `COMPOSE_FILE`, or right before `compose.own-view.yaml`.                            |
 | "this computer's Docker doesn't allow a view of their own"           | Remove `:compose.own-view.yaml` from `COMPOSE_FILE`, see [Hiding the rest of the server](#hiding-the-rest-of-the-server).     |
