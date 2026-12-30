@@ -6,7 +6,8 @@ import type { Person, Project } from './team-people'
 /** Imports a file of this computer as the desktop app does. The app's own code reads it and says which mode it has. */
 export async function importFile(person: Person, project: Project, path: string): Promise<void> {
   const { size, mtimeMs, ino, dev } = await stat(path)
-  const { worktree } = project
+  // The app names the computer that it saw the workspace on, and the server refuses a change without that.
+  const at = { worktree: project.worktree, expectedExecutionHostId: 'local' }
   const name = basename(path)
   const temporary = `${name}.upload`
   await streamExternalFileSlices({
@@ -17,7 +18,7 @@ export async function importFile(person: Person, project: Project, path: string)
     limitLabel: 'limit of this test',
     writeSlice: async (bytes, offset, createMode) => {
       await person.call('files.writeBase64Chunk', {
-        worktree,
+        ...at,
         relativePath: temporary,
         contentBase64: bytes.toString('base64'),
         append: offset > 0,
@@ -26,7 +27,7 @@ export async function importFile(person: Person, project: Project, path: string)
     }
   })
   await person.call('files.commitUpload', {
-    worktree,
+    ...at,
     tempRelativePath: temporary,
     finalRelativePath: name
   })
