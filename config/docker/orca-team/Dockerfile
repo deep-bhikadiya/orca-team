@@ -58,6 +58,7 @@ COPY --chmod=755 entrypoint.sh firewall.sh /usr/local/lib/orca-team/
 COPY --chmod=755 orca-team.mjs /usr/local/bin/orca-team
 COPY --chmod=755 orca-preview.mjs /usr/local/bin/orca-preview
 COPY --chmod=644 keep-app.mjs agent-notes.md /usr/local/lib/orca-team/
+COPY --chmod=644 memory-note.sh /etc/profile.d/orca-team-memory.sh
 
 # What every Claude and Codex here is told, whoever runs it. Orca itself tells Codex in chats.
 RUN install -d /etc/claude-code /etc/codex \
@@ -74,6 +75,10 @@ RUN userdel -r node \
   && { seq 20001 22000; seq 30001 32000; } | awk '{print "p"$1":x:"$1":"}' >>/etc/group \
   && echo '[ "$(id -u)" = 0 ] || PATH="$HOME/.local/bin:$PATH:/opt/orca-server/bin"' >/etc/profile.d/orca-team.sh
 
+# Members can't list the folders above their project. Next.js watches those for some settings, and tries again
+# without end, using a whole processor core, unless the topmost of them refuses it too.
+RUN chgrp orca /home && chmod 751 /home
+
 # The one program that may change account, for the server only. It works only when compose.accounts.yaml
 # gives the container those two rights. No other program here keeps a way to gain rights.
 COPY --from=account-helper /orca-as /usr/local/lib/orca-team/orca-as
@@ -84,10 +89,14 @@ RUN find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
 
 # Root runs the health check and the firewall setup when the firewall is on. So nothing here may point at
 # a folder members can write to; the entrypoint adds those after it has given up root.
+#
+# NEXT_DISABLE_MEM_OVERRIDE: a Next.js dev server otherwise lets itself use half of the whole computer's memory,
+# whatever the container's limit is. Node's own limit follows the container.
 ENV LANG=C.UTF-8 \
   SHELL=/bin/bash \
   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/orca-server/bin \
   DISABLE_AUTOUPDATER=1 \
+  NEXT_DISABLE_MEM_OVERRIDE=1 \
   ORCA_USER_DATA_PATH=/data/profile \
   ORCA_TEAM_MODE=1 \
   ORCA_TEAM_SERVICE_USER=orca \

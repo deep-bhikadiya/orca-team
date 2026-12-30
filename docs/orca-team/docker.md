@@ -518,9 +518,28 @@ docker stats --no-stream
 ```
 
 `ORCA_TEAM_MEMORY` (6 GB by default) covers the server and all sessions together. When they need more,
-Linux stops a process in the container, often an agent. Docker's own memory limit must be higher than
-this number: Docker Desktop's is half of the Mac's memory by default, and OrbStack's is at most 8 GB.
-Change either in its settings.
+Linux stops a process in the container, often an agent or a dev server. Docker's own memory limit must be
+higher than this number: Docker Desktop's is half of the Mac's memory by default, and OrbStack's is at most
+8 GB. Change either in its settings. Other containers and OrbStack machines share Docker's memory, so add up
+their limits too: when all of it is used, Linux stops a process in any of them, which can be a database.
+
+A program that was stopped this way can't say so. `npm run dev` with Next.js just goes back to the prompt. Terminals
+therefore say at their next prompt that the server ran out of memory. How often it happened since the container
+started is the number after `oom_kill` here:
+
+```bash
+docker compose exec orca grep oom_kill /sys/fs/cgroup/memory.events
+```
+
+What uses the memory now, largest first:
+
+```bash
+docker compose exec orca ps -eo user:12,pid,etime,rss,comm --sort=-rss
+```
+
+A Node.js program limits its own JavaScript memory to about 2 GB, or less in a small container. A Next.js dev server that
+gets close to that starts again by itself and says so. If a large project needs more, start it with
+`NODE_OPTIONS=--max-old-space-size=4096 npm run dev`, where the number is in MB.
 
 `/tmp` is kept in memory and counts toward the limit. `ORCA_TEAM_TMP` sets its size. It is emptied at
 every restart, as is everything outside the three volumes.
@@ -558,6 +577,8 @@ Logs are limited to five files of 10 MB.
 | `ORCA_TEAM_FIREWALL=1 needs compose.firewall.yaml`      | `COMPOSE_FILE` must name both files, with `compose.yaml` first                                                                                                                                      |
 | Too many failed sign-ins for everyone at once           | The server sees all visitors as one address. Check that `ORCA_TEAM_GATEWAY` is the gateway shown by `docker network inspect orca-team_team`                                                         |
 | `another container is already running a server`         | Two containers use the same volumes. Stop the other one                                                                                                                                             |
+| A dev server or an agent stops without an error         | The server probably ran out of memory. See [Disk and memory](#disk-and-memory)                                                                                                                      |
+| `Watchpack Error` with `EACCES: permission denied`      | Next.js looks for files in the folders above the project, which members can't list. It works without them                                                                                           |
 | The container restarts over and over                    | Read `docker compose logs --tail 50`. After 6 failures in 15 minutes the server refuses to start again. Fix the cause, then run the two commands below. Ignore the log's advice to run `orca serve` |
 
 ```bash

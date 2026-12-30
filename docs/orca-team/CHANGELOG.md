@@ -9,6 +9,12 @@
 - Pictures now stand beside people's names in tabs, shared chats, previews, the activity list and wherever you manage
   people and what they may open.
 - Update the server for this, and desktop apps too.
+- Fixed in Docker: a Next.js dev server could use up the memory that everyone shares, because it takes its limit from
+  the whole computer. Linux then stopped it, or a colleague's program, without a message. Its limit now follows the
+  container's, and it starts again by itself when it gets close: [docker.md](docker.md#disk-and-memory).
+- New in Docker: when a program was stopped because the server ran out of memory, terminals say so at their next prompt.
+- Fixed in Docker: a Next.js project with a setting that points to a folder beside it, such as `../shared`, could print
+  `Watchpack Error … EACCES` without end and keep a processor core busy.
 
 ## v0.1.16
 
