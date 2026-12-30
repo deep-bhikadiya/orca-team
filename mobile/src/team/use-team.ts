@@ -6,6 +6,7 @@ import {
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/folder-workspace-types'
+import { isThreadHomeRequestOrGroup } from '../../../src/shared/folder-workspaces/thread-home'
 import { teamAccessEndedIn, type TeamAccessEnded } from '../../../src/shared/team/team-access'
 import {
   TEAM_ADMIN_CHOICES,
@@ -165,7 +166,13 @@ export const canListTeamPeople = (me: team.PhoneTeamMe): boolean =>
 /** The server names a folder workspace's project this way. */
 export const teamFolderProjectId = (folderId: FolderWorkspace['id']): string => `folder:${folderId}`
 
-export type PhoneTeamProject = { id: string; name: string; folder: string }
+export type PhoneTeamProject = {
+  id: string
+  name: string
+  folder: string
+  /** A chat without a project: it has a folder on the server, and nobody chooses who opens it. */
+  isThread?: boolean
+}
 
 /** Every project this person can open on the server, by name. */
 export function useTeamProjects(server: TeamServer): {
@@ -186,7 +193,8 @@ export function useTeamProjects(server: TeamServer): {
           ...folders.data.map((folder) => ({
             id: teamFolderProjectId(folder.id),
             name: folder.name ?? folder.folderPath,
-            folder: folder.folderPath
+            folder: folder.folderPath,
+            isThread: isThreadHomeRequestOrGroup(String(folder.projectGroupId))
           }))
         ].toSorted((a, b) => a.name.localeCompare(b.name))
       : undefined

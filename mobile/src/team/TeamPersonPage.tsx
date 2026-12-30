@@ -171,7 +171,7 @@ function PersonProjects({ page, person }: { page: TeamPage; person: PhoneTeamUse
   const projects = useTeamProjects(page.server)
   const grants = useTeamQuery(teamGrantsQuery, page.server, NO_HOST_LIST_INPUT)
   const read = {
-    data: projects.projects && grants.data ? projects.projects : undefined,
+    data: grants.data && projects.projects?.filter((project) => !project.isThread),
     error: projects.error ?? grants.error,
     refetch: () => {
       projects.refetch()

@@ -22,9 +22,7 @@ export function TeamProjectGithubMenuItem({
     return null
   }
   return (
-    <DropdownMenuItem
-      onSelect={() => requestProjectPeople(repo.id, { ...found, name, dialog: 'github' })}
-    >
+    <DropdownMenuItem onSelect={() => requestProjectPeople({ ...found, name, dialog: 'github' })}>
       <Github className="size-3.5" />
       {t('team.projectGithub.menu', 'GitHub repositories')}
     </DropdownMenuItem>
