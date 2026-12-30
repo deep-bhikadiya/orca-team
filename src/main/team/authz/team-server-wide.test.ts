@@ -181,6 +181,10 @@ const PREPARED: Record<string, unknown> = {
     automaticWork: { mode: 'paused', legacyRestores: [{ cwd: '/work/billing', command: 'claude' }] }
   },
   'usage.call': { totalTokens: 7 },
+  'agentCliUpdate.check': {
+    updates: [{ agent: 'claude', latestVersion: '2.0.0', runnable: true }],
+    current: ['codex']
+  },
   'github.mergePR': { ok: true },
   'github.submitPRReview': { ok: true },
   'github.uploadAttachment': { url: 'https://example.com/a.png' },
@@ -472,6 +476,12 @@ it("asks about the owner's other servers only for the owner and admins", async (
       `Only team admins can do this (${method}).`
     )
   }
+})
+
+it("only the owner and admins are offered updates of the server's agents", async () => {
+  const check = (person: Person) => call(person, 'agentCliUpdate.check', {})
+  expect(await check('mia')).toEqual({ updates: [], current: ['codex'] })
+  expect(await check('sam')).toEqual(PREPARED['agentCliUpdate.check'])
 })
 
 it('only the owner and admins approve set-up scripts that may run without asking', async () => {

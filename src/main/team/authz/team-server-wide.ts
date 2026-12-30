@@ -277,6 +277,8 @@ const RULES: Readonly<Record<string, Rule>> = {
       return { ...result, automaticWork: isRow(automaticWork) ? work : automaticWork }
     }
   },
+  // Only the owner and admins can update the server's agents, so nobody else is offered it.
+  'agentCliUpdate.check': { keeps: (result) => ({ ...result, updates: [] }) },
   // What each session and project used, and the switch that turns the counting on. Sums say nothing about either.
   'usage.call': {
     refuses: ({ method }) =>

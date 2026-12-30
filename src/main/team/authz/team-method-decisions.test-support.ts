@@ -70,7 +70,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
     why: 'What the server is, has installed and is set to. The app asks most of it on its own.',
     calls: `accounts.listData accounts.list accounts.subscribe accounts.antigravityList
       accounts.minimaxCredentialsStatus accounts.zcodePlanCredentialsStatus
-      accounts.deepseekCredentialsStatus agentCliUpdate.check agentCliUpdate.subscribe
+      accounts.deepseekCredentialsStatus agentCliUpdate.subscribe
       agentHooks.getClaudeSideloadPolicy agentHooks.status agentSession.agents
       agentSession.subscribeAvailability agentSession.modelCatalog aiVault.searchStatus computer.*
       google.status host.platform host.wsl.* host.pwsh.* host.gitBash.* host.peerDesktops linkPreview.*
