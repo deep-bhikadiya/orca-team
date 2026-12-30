@@ -2,20 +2,20 @@
 // which is used up here: neither the link nor the password is saved, logged or handed back to the window.
 import { ipcMain } from 'electron'
 import { z } from 'zod'
-import { defaultServerNameForAccessLink } from '../../../shared/remote-runtime/host-catalog/runtime-host-default-name'
-import { findEnvironmentWithHostKey } from '../../../shared/remote-runtime/host-catalog/runtime-environment-host-key-match'
-import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
+import { defaultServerNameForAccessLink } from '#shared/remote-runtime/host-catalog/runtime-host-default-name'
+import { findEnvironmentWithHostKey } from '#shared/remote-runtime/host-catalog/runtime-environment-host-key-match'
+import { listEnvironments } from '#shared/remote-runtime/host-store/runtime-environment-store'
 import {
   classifyRemotePairingHostname,
   parseHostAccessLink
-} from '../../../shared/remote-runtime/pairing/remote-pairing-address'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+} from '#shared/remote-runtime/pairing/remote-pairing-address'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import type {
   TeamAppSignInFailure,
   TeamAppSignInRequest,
   TeamAppSignInResult
-} from '../../../shared/team/app-sign-in/team-app-sign-in'
-import { parseTeamServerAddress } from '../../../shared/team/app-sign-in/team-server-address'
+} from '#shared/team/app-sign-in/team-app-sign-in'
+import { parseTeamServerAddress } from '#shared/team/app-sign-in/team-server-address'
 import {
   verifyAndAddRuntimeEnvironmentFromPairingCode,
   verifyAndRepairRuntimeEnvironmentFromPairingCode

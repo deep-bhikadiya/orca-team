@@ -9,13 +9,13 @@ import { z } from 'zod'
 import {
   closeEnvironmentStore,
   useInlineEnvironmentStoreForCli
-} from '../../../shared/remote-runtime/host-store/runtime-environment-store-worker-client'
+} from '#shared/remote-runtime/host-store/runtime-environment-store-worker-client'
 import {
   listEnvironments,
   removeEnvironment
-} from '../../../shared/remote-runtime/host-store/runtime-environment-store'
-import { removeTempDirs } from '../../../shared/testing/remove-temp-dirs.test-support'
-import type { TeamAppSignInRequest } from '../../../shared/team/app-sign-in/team-app-sign-in'
+} from '#shared/remote-runtime/host-store/runtime-environment-store'
+import { removeTempDirs } from '#shared/testing/remove-temp-dirs.test-support'
+import type { TeamAppSignInRequest } from '#shared/team/app-sign-in/team-app-sign-in'
 import { resetRuntimeEnvironmentStatusOwners } from '../../runtime/environments/connections/runtime-environment-request-connections'
 import {
   enter,

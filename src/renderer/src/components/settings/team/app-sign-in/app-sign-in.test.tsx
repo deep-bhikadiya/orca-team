@@ -7,11 +7,11 @@ import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/co
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { setRuntimeEnvironmentCatalogSource } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 import { useAppStore } from '@/store'
-import { getDefaultOnboardingState } from '../../../../../../shared/onboarding/onboarding-defaults'
+import { getDefaultOnboardingState } from '#shared/onboarding/onboarding-defaults'
 import type {
   TeamAppSignInRequest,
   TeamAppSignInResult
-} from '../../../../../../shared/team/app-sign-in/team-app-sign-in'
+} from '#shared/team/app-sign-in/team-app-sign-in'
 import { TeamLogOutMenuItem } from '../account/TeamLogOutMenuItem'
 import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu'
 import { SERVER, startServer } from '../team-server.test-support'

@@ -23,7 +23,7 @@ import {
   canSignInFromApp,
   requestTeamSignIn
 } from '@/components/settings/team/app-sign-in/team-sign-in-request'
-import { isListedRemoteServer } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { isListedRemoteServer } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { ORCA_TEAM_REPOSITORY_URL } from '../../../../../shared/team/repository-url'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.

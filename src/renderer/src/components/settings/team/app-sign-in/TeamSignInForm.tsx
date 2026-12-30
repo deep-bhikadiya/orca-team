@@ -6,14 +6,12 @@ import { useFieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
-import { parseTeamServerAddress } from '../../../../../../shared/team/app-sign-in/team-server-address'
+import { parseTeamServerAddress } from '#shared/team/app-sign-in/team-server-address'
 import { EdgeAccessRefusalNotice } from '../edge-access/EdgeAccessRefusalNotice'
 import { lastTeamServerAddress, type TeamSignInServer } from './team-sign-in-request'
-import { teamAddressProblem, type TeamSignInField } from './team-sign-in-problem'
+import { firstEntryProblem, type EntryProblem, type TeamSignInField } from './team-sign-in-problem'
 import { useTeamAppSignIn } from './use-team-app-sign-in'
 
-/** The server's own minimum (`TEAM_PASSWORD_MIN_LENGTH`), which refuses a shorter one anyway. */
-const MIN_PASSWORD_LENGTH = 10
 const EXAMPLE_ADDRESS = 'team.example.com'
 
 export type TeamSignInFormProps = {
@@ -38,7 +36,7 @@ export function TeamSignInForm({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [wrong, setWrong] = useState<{ field: TeamSignInField; text: string } | null>(null)
+  const [wrong, setWrong] = useState<EntryProblem | null>(null)
   // With an invite link, someone who has an account already signs in with it.
   const [hasAccount, setHasAccount] = useState(false)
   const { busy, outcome, clearOutcome, signIn } = useTeamAppSignIn({
@@ -66,40 +64,8 @@ export function TeamSignInForm({
     clearOutcome()
   }
 
-  const firstProblem = (): typeof wrong => {
-    if (!parsed.ok) {
-      return { field: 'address', text: teamAddressProblem(parsed.problem, t) }
-    }
-    if (joining && !name.trim()) {
-      return {
-        field: 'name',
-        text: t('settings.teamAccount.signIn.name.empty', 'Enter your name.')
-      }
-    }
-    if (!email.trim()) {
-      return {
-        field: 'email',
-        text: t('settings.teamAccount.signIn.email.empty', 'Enter your email.')
-      }
-    }
-    if (!password) {
-      return {
-        field: 'password',
-        text: t('settings.teamAccount.signIn.password.empty', 'Enter your password.')
-      }
-    }
-    return joining && password.length < MIN_PASSWORD_LENGTH
-      ? {
-          field: 'password',
-          text: t('settings.teamAccount.password.tooShort', 'Use at least {{count}} characters.', {
-            count: MIN_PASSWORD_LENGTH
-          })
-        }
-      : null
-  }
-
   const submit = (): void => {
-    const found = firstProblem()
+    const found = firstEntryProblem({ parsed, joining, name, email, password }, t)
     setWrong(found)
     if (!found && !busy) {
       void signIn({

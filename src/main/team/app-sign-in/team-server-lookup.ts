@@ -1,12 +1,9 @@
 // Orca Team: finds out what is at an address before anyone's password is sent there.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import type { TeamAppSignInFailure } from '../../../shared/team/app-sign-in/team-app-sign-in'
-import {
-  openTeamEdgeWebSocket,
-  withTeamEdgeHeaders
-} from '../../../shared/team/edge-access-headers'
-import { edgeAccessRefusalText } from '../../../shared/team/edge-access-refusal'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import type { TeamAppSignInFailure } from '#shared/team/app-sign-in/team-app-sign-in'
+import { openTeamEdgeWebSocket, withTeamEdgeHeaders } from '#shared/team/edge-access-headers'
+import { edgeAccessRefusalText } from '#shared/team/edge-access-refusal'
 import { mainSessionFetch } from '../../network/main-session-fetch'
 
 const LOOKUP_WAIT_MS = 10_000

@@ -3,7 +3,7 @@ import { ipcRenderer } from 'electron'
 import type {
   TeamAppSignInRequest,
   TeamAppSignInResult
-} from '../../../shared/team/app-sign-in/team-app-sign-in'
+} from '#shared/team/app-sign-in/team-app-sign-in'
 import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
 import type { PairingLinkAccount } from '../../../shared/team/pairing-link-account'
 import { subscribeToIpc } from '../subscribe-to-ipc'

@@ -5,7 +5,7 @@ import type { RuntimeHostAccessFailure } from '@/components/runtime-access/Runti
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import type { TeamAppSignInRequest } from '../../../../../../shared/team/app-sign-in/team-app-sign-in'
+import type { TeamAppSignInRequest } from '#shared/team/app-sign-in/team-app-sign-in'
 import type { TeamSignInServer } from './team-sign-in-request'
 import { teamSignInProblem, type TeamSignInProblem } from './team-sign-in-problem'
 import { adoptTeamServer, forgetTeamServer, knownPeopleByServer } from './team-sign-in-session'

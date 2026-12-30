@@ -10,8 +10,8 @@ import {
 } from '@/lib/editor/unsaved-files/removal-unsaved-editor-files'
 import { forgetCachedRuntimeHostDetails } from '@/components/settings/runtime-environments/catalog/use-runtime-environment-catalog'
 import { useAppStore } from '@/store/index'
-import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import type { TeamAppSignInResult } from '../../../../../../shared/team/app-sign-in/team-app-sign-in'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
+import type { TeamAppSignInResult } from '#shared/team/app-sign-in/team-app-sign-in'
 import { forgetTeamPeople, knownTeamPeople } from '../account/team-access-notices'
 import { rememberTeamServerAddress } from './team-sign-in-request'
 

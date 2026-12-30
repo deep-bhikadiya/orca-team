@@ -1,6 +1,9 @@
 import type { Translate } from '@/i18n/use-translate'
-import type { TeamAppSignInFailure } from '../../../../../../shared/team/app-sign-in/team-app-sign-in'
-import type { TeamServerAddressProblem } from '../../../../../../shared/team/app-sign-in/team-server-address'
+import type { TeamAppSignInFailure } from '#shared/team/app-sign-in/team-app-sign-in'
+import type {
+  ParsedTeamServerAddress,
+  TeamServerAddressProblem
+} from '#shared/team/app-sign-in/team-server-address'
 
 export type TeamSignInField = 'address' | 'email' | 'password' | 'name'
 export type TeamSignInProblem = { field: TeamSignInField | null; text: string }
@@ -11,7 +14,7 @@ type ToldFailure = Exclude<
   { problem: 'edge-access' | 'other-person' | 'connection' }
 >
 
-export function teamAddressProblem(detail: TeamServerAddressProblem, t: Translate): string {
+function teamAddressProblem(detail: TeamServerAddressProblem, t: Translate): string {
   switch (detail) {
     case 'empty':
       return t('settings.teamAccount.signIn.address.empty', "Enter your team server's address.")
@@ -96,4 +99,49 @@ export function teamSignInProblem(failure: ToldFailure, t: Translate): TeamSignI
     case 'refused':
       return { field: null, text: failure.message }
   }
+}
+
+/** The server's own minimum (`TEAM_PASSWORD_MIN_LENGTH`), which refuses a shorter one anyway. */
+const MIN_PASSWORD_LENGTH = 10
+
+export type EntryProblem = { field: TeamSignInField; text: string }
+
+/** The first thing that is missing or wrong in what was typed, before the server is asked. */
+export function firstEntryProblem(
+  entered: {
+    parsed: ParsedTeamServerAddress
+    joining: boolean
+    name: string
+    email: string
+    password: string
+  },
+  t: Translate
+): EntryProblem | null {
+  const { parsed, joining, name, email, password } = entered
+  if (!parsed.ok) {
+    return { field: 'address', text: teamAddressProblem(parsed.problem, t) }
+  }
+  if (joining && !name.trim()) {
+    return { field: 'name', text: t('settings.teamAccount.signIn.name.empty', 'Enter your name.') }
+  }
+  if (!email.trim()) {
+    return {
+      field: 'email',
+      text: t('settings.teamAccount.signIn.email.empty', 'Enter your email.')
+    }
+  }
+  if (!password) {
+    return {
+      field: 'password',
+      text: t('settings.teamAccount.signIn.password.empty', 'Enter your password.')
+    }
+  }
+  return joining && password.length < MIN_PASSWORD_LENGTH
+    ? {
+        field: 'password',
+        text: t('settings.teamAccount.password.tooShort', 'Use at least {{count}} characters.', {
+          count: MIN_PASSWORD_LENGTH
+        })
+      }
+    : null
 }

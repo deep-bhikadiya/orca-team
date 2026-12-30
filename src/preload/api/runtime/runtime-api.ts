@@ -32,7 +32,7 @@ import type { RemoteRuntimeSharedConnectionDiagnostics } from '../../../shared/r
 import type {
   TeamAppSignInRequest,
   TeamAppSignInResult
-} from '../../../shared/team/app-sign-in/team-app-sign-in'
+} from '#shared/team/app-sign-in/team-app-sign-in'
 import type { EdgeAccessApi } from '../../../shared/team/edge-access-api'
 import type { PairingLinkAccount } from '../../../shared/team/pairing-link-account'
 import type { WslOrcadAccountNotAppliedEvent } from '../../../shared/remote-runtime/wsl-hosts/wsl-orcad-account-notice'
