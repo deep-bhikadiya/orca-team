@@ -29,6 +29,7 @@ import {
   workerChatTabVisible,
   type WorkerFollowUp
 } from './worker-follow-up-placement'
+import { agentsRunOnlyInChats } from '../../../../../../team/agents-in-chats'
 import { savedForCaller } from '../../../../../../team/attribution/team-saved-panes'
 import { inspectWorkerTerminal } from '../observation/worker-observation'
 import {
@@ -144,7 +145,7 @@ export async function chooseWorkerFollowUpPlacement(
           worktreeId,
           agent: session.agent,
           ...inheritedLaunchPreferencesFor(session.agent, options),
-          reopensTerminal: true,
+          ...(agentsRunOnlyInChats() ? {} : { reopensTerminal: true }),
           earlierWork: earlierWork(db, latest),
           reopen: (dispatchId, launchPreferences) =>
             reopenWorkerTerminal(

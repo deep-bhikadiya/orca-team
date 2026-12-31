@@ -1,17 +1,8 @@
 import { readFileSync, statSync } from 'node:fs'
+import { TEAM_PROVIDER_ENV_KEYS } from '../../shared/team/provider-env-keys'
 
 /** File with server-level provider credentials (KEY=VALUE lines), owned by the service user, mode 600. */
 export const TEAM_PROVIDER_ENV_FILE_ENV = 'ORCA_TEAM_PROVIDER_ENV_FILE'
-
-/** Only provider credentials and endpoints; anything else in the file is ignored. */
-export const TEAM_PROVIDER_ENV_KEYS = new Set([
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_BASE_URL',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'OPENAI_API_KEY',
-  'OPENAI_BASE_URL',
-  'CODEX_API_KEY'
-])
 
 export type ProviderEnvLoad =
   | { ok: true; loaded: string[]; skipped: string[] }

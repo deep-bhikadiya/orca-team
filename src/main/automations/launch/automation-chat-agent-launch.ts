@@ -19,6 +19,7 @@ import {
 } from './automation-agent-run-result'
 import { automationRunOperationId, AUTOMATION_AGENT_CALLER } from './automation-run-operation'
 import { createAutomationDispatchToken } from '../ownership/dispatch-tokens'
+import { AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE } from '../../../shared/agent-launch/contracts/agent-launch-surface'
 import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import {
@@ -64,7 +65,10 @@ export async function launchAutomationChatAgent(
     if (
       error instanceof AutomationLaunchWithdrawnError ||
       error instanceof AutomationRunLaunchError ||
-      (error instanceof Error && 'code' in error && error.code === 'agent_unconfigured')
+      (error instanceof Error &&
+        'code' in error &&
+        (error.code === 'agent_unconfigured' ||
+          error.code === AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE))
     ) {
       throw error
     }

@@ -53,7 +53,13 @@ import {
   MANAGED_SERVER_RUNTIME_CAPABILITY,
   REMOTE_RUNTIME_SHARED_CONTROL_CAPABILITY
 } from '../../../shared/remote-runtime/protocol/host-runtime-capabilities'
-import { SESSION_TABS_AUTHORITATIVE_INVENTORY_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/session-tabs-runtime-capabilities'
+import {
+  SESSION_TABS_AUTHORITATIVE_INVENTORY_RUNTIME_CAPABILITY,
+  SESSION_TABS_CHAT_FORK_CLI_MUSE_RUNTIME_CAPABILITY,
+  SESSION_TABS_CHAT_FORK_CLI_RUNTIME_CAPABILITY
+} from '../../../shared/remote-runtime/protocol/session-tabs-runtime-capabilities'
+import { TEAM_AGENTS_IN_CHATS_CAPABILITY } from '../../../shared/team/agents-in-chats'
+import { agentsRunOnlyInChats } from '../../team/agents-in-chats'
 import {
   TERMINAL_PROMPT_DELIVERY_RUNTIME_CAPABILITY,
   TERMINAL_PAIRED_PARKING_RUNTIME_CAPABILITY
@@ -84,6 +90,11 @@ import { supportsDurableTerminalPromptDelivery } from '../terminal/input/durable
 import { BOTS_ITEM_SET_VERSION_RUNTIME_CAPABILITY } from '../../../shared/bots/items/bot-item-version-capability'
 
 type Capabilities = NonNullable<RuntimeStatus['capabilities']>
+
+const CHAT_COPY_IN_TERMINAL_CAPABILITIES: ReadonlySet<string> = new Set([
+  SESSION_TABS_CHAT_FORK_CLI_RUNTIME_CAPABILITY,
+  SESSION_TABS_CHAT_FORK_CLI_MUSE_RUNTIME_CAPABILITY
+])
 
 /** What only the runtime knows of itself; the rest of a capability answer comes from installed slots. */
 export type AdvertisedCapabilityFacts = {
@@ -143,6 +154,7 @@ export class AdvertisedRuntimeCapabilities {
     const olderUnreadHost = process.env.ORCA_E2E_OLDER_UNREAD_HOST === '1'
     const mobileWebBundle = hasValidBundledMobileWebBundle()
     const linkLanes = sharedHostOneLinkOn()
+    const chatsOnly = agentsRunOnlyInChats()
 
     // Renderer-backed floating browser tabs mount only while the floating panel setting is enabled.
     const supportsFloatingWorkspaceBrowser = hasRenderer
@@ -219,7 +231,9 @@ export class AdvertisedRuntimeCapabilities {
           (capability !== update.REMOTE_SERVER_UPDATE_PINNED_CAPABILITY || remoteUpdater) &&
           // Only hosts running their own usage poller can consume saved keys or spend Claude resets.
           (hasUsageRateLimits || !USAGE_POLLER_REQUIRED_CAPABILITIES.has(capability)) &&
-          (capability !== MOBILE_HOST_ACCOUNT_SIGN_IN_RUNTIME_CAPABILITY || hostAccountSignIn)
+          (capability !== MOBILE_HOST_ACCOUNT_SIGN_IN_RUNTIME_CAPABILITY || hostAccountSignIn) &&
+          // Orca Team: no copy of a chat in a terminal, where agents run in chats only.
+          (!chatsOnly || !CHAT_COPY_IN_TERMINAL_CAPABILITIES.has(capability))
       )
       capabilities.push(
         ...(consent && autoUpdate ? ['agent-cli-receipts.v1'] : []),
@@ -247,6 +261,7 @@ export class AdvertisedRuntimeCapabilities {
         ...(reconnectsWslHosts ? [HOST_WSL_RECONNECT_CAPABILITY] : []),
         ...(desktopBrowserBridge ? [DESKTOP_BROWSER_BRIDGE_RUNTIME_CAPABILITY] : []),
         ...darkSwitchRuntimeCapabilities(),
+        ...(chatsOnly ? [TEAM_AGENTS_IN_CHATS_CAPABILITY] : []),
         ...(linkLanes ? [RELAY_LINK_LANES_CAPABILITY] : []),
         // Dev/serve installs may lack or have a partial out/mobile-web; advertise only when manifest.json validates.
         ...(mobileWebBundle ? [MOBILE_WEB_BUNDLE_CAPABILITY] : [])

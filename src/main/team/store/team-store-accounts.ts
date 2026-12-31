@@ -7,7 +7,8 @@ import { inTeamTransaction } from './team-store-transaction'
 const FIRST_ACCOUNT = 20_001
 const LAST_ACCOUNT = 29_999
 const FIRST_PROJECT_ACCOUNT = 30_001
-const LAST_PROJECT_ACCOUNT = 59_999
+// One less than there are: see QUESTIONS_ACCOUNT.
+const LAST_PROJECT_ACCOUNT = 59_998
 
 export type TeamUserAccount = { userId: string; uid: number }
 

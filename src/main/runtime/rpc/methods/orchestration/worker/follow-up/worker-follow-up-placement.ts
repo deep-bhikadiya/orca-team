@@ -22,6 +22,7 @@ import type {
 } from '../../../../../orchestration/db/worker-terminal/worker-terminal-transfer'
 import type { RunningStructuredSession } from '../../../../../orchestration/addressing/session-lineage/structured-session-lineage'
 import type { MobileTerminals } from '../../../../../terminal/launch/mobile-terminals-contract'
+import { agentsRunOnlyInChats } from '../../../../../../team/agents-in-chats'
 
 /** What a follow-up continues, and for a closed worker how it comes back once the follow-up holds its Dispatch. */
 export type WorkerFollowUp = {
@@ -70,6 +71,9 @@ export async function reopenWorkerTerminal(
   dispatchId: string,
   launchPreferences?: AgentLaunchPreferences
 ): Promise<ReopenedWorker | null> {
+  if (agentsRunOnlyInChats()) {
+    return null
+  }
   const resumed = await mobileTerminals.resumeAgentSessionInWorkspace(worktreeId, {
     ...session,
     // Why null: without its own note the worker resumes unrecorded, never with another pane's.

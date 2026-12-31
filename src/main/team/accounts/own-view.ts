@@ -7,6 +7,8 @@ import {
   PEOPLE_ROOT,
   PROJECT_ROOTS,
   PROJECT_SHELVES,
+  QUESTIONS_ACCOUNT,
+  isProjectAccount,
   personFolder,
   personTmp
 } from './account-launch'
@@ -19,7 +21,9 @@ const each = (option: string, paths: readonly string[]): string[] =>
 
 /** What goes before a program, up to where its own options and `--` follow. */
 function view(account: number, folders: readonly string[], tmp: string): string[] {
-  const shared = ['.sign-ins', '.chats'].map((name) => join(PEOPLE_ROOT, name))
+  const shared = [...(isProjectAccount(account) ? ['.sign-ins'] : []), '.chats'].map((name) =>
+    join(PEOPLE_ROOT, name)
+  )
   const given = ['.tools', join('.github', String(account))].map((name) => join(PEOPLE_ROOT, name))
   return [
     BWRAP,
@@ -82,7 +86,7 @@ export function ownViews(deps: {
       )
     return [...own, ...parents]
   }
-  const views: OwnViews = {}
+  const views: OwnViews = { [QUESTIONS_ACCOUNT]: ownView(QUESTIONS_ACCOUNT, []) }
   for (const [project, account] of deps.projects) {
     views[account] = ownView(account, withParents([project]))
   }

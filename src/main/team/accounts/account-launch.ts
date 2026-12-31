@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readFolderAccounts } from '@orca/process-host/folder-accounts'
+import { TEAM_PROVIDER_ENV_KEYS } from '../../../shared/team/provider-env-keys'
 import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
@@ -99,6 +100,9 @@ export const NO_TOKENS = {
 }
 /** People's own numbers are lower. */
 export const isProjectAccount = (uid: number): boolean => uid > 30_000
+/** For a question to an agent outside every project: it needs the team's sign-in, which people's own accounts
+ *  don't have. No project gets this number. */
+export const QUESTIONS_ACCOUNT = 59_999
 
 type Launch = { file: string; args: string[]; env: Record<string, string> }
 
@@ -202,9 +206,18 @@ function personEnv(
       own[key] = join(home, '.orca', 'terminal-history', `${minted[1]}-${minted[2]}`)
     }
   }
-  // Renewed by whichever person's Claude needs it, and used by all.
+  // Renewed by whichever chat's Claude needs it, and used by all.
   own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
-  applyAddedAccounts(own, home, userDataPath)
+  applyAddedAccounts(own, home, userDataPath, isProject)
+  if (!isProject) {
+    // The team's subscriptions are for chats. In a terminal, people sign in with their own.
+    delete own.CLAUDE_SECURESTORAGE_CONFIG_DIR
+    for (const key of TEAM_PROVIDER_ENV_KEYS) {
+      if (own[key] === process.env[key]) {
+        delete own[key]
+      }
+    }
+  }
   const name = `p${uid}`
   return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }
 }

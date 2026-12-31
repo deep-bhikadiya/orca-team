@@ -108,6 +108,7 @@ it("sets up each home once when updates overlap, a project's as completely as a 
   await Promise.all([accounts.sync(), accounts.sync()])
   expect(vi.mocked(preparePersonHome).mock.calls).toEqual([
     [20_001, ['one']],
+    [59_999, ['one']],
     [30_001, ['one']]
   ])
   expect(vi.mocked(mirrorTranscripts).mock.calls).toEqual([[20_001], [30_001]])
@@ -115,7 +116,7 @@ it("sets up each home once when updates overlap, a project's as completely as a 
 
   await codex.onAdded()
   expect(vi.mocked(prepareCodexAccounts).mock.calls).toEqual([
-    [20_001, ['one']],
+    [59_999, ['one']],
     [30_001, ['one']]
   ])
 })

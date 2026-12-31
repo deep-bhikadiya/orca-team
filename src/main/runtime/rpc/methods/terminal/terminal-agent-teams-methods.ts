@@ -2,6 +2,7 @@ import { normalizeAgentProviderSession } from '#shared/agent-session/lifecycle/a
 import { parseResumeInvocations } from '../../../../ai-vault/structured-sessions/resume-invocations'
 import { admitResumeSpawn } from '../../../../pty/host-env/saved-resume-admission'
 import { assertTerminalStartAllowed } from '../../../terminal/launch/terminal-start-ownership'
+import { refuseTerminalAgents } from '../../../../team/agents-in-chats'
 import { notShared, defineMethod } from '../../core'
 import { defineLayoutWriteMethod } from '../../layout-write-method'
 import {
@@ -32,6 +33,7 @@ export const TERMINAL_AGENT_TEAMS_METHODS = [
       { paneKey, env, argv, cwd, prepareAuth },
       { runtime, caller }
     ): Promise<RpcResultByMethod['agentTeams.prepareLaunch']> => {
+      refuseTerminalAgents()
       // A launcher typed directly into a shell never passes through terminal.send.
       const admit = async (ptyId: string) => {
         const token = env?.ORCA_AGENT_LAUNCH_TOKEN

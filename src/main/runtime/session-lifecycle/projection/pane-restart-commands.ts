@@ -3,6 +3,7 @@ import type { SleepingAgentSessionRecord } from '#shared/agent-session/lifecycle
 import { recordLaunchConfigForStatus } from '#shared/agent-session/lifecycle/resume/agent-resume-record-from-status'
 import { localAgentHostPlatform } from '#shared/agent-launch/startup/agent-launch-runtime'
 import { physicalWorkspaceOf } from '#shared/workspace/identity/person-workspace-key'
+import { agentsRunOnlyInChats } from '../../../team/agents-in-chats'
 import { mayKeepPaneSettings, savedForPane } from '../../../team/attribution/team-saved-panes'
 import type { TerminalLaunches } from '../../terminal/launch/terminal-launches-contract'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
@@ -42,6 +43,9 @@ export class PaneRestartCommands {
     exact = !!session.manualMove
   ) {
     const { providerSession } = session
+    if (agentsRunOnlyInChats()) {
+      return null
+    }
     if (exact && !providerSession) {
       return null
     }

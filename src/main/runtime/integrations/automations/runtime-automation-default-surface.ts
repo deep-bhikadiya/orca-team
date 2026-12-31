@@ -4,6 +4,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { RuntimeAutomationCreateInput } from './runtime-automation-run-context'
 import type { RuntimeAutomationTarget } from './runtime-automation-target'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import { agentsRunOnlyInChats } from '../../../team/agents-in-chats'
 
 export type AutomationChatSupport = (
   target: RuntimeAutomationTarget,
@@ -44,6 +45,9 @@ export async function defaultAutomationLaunchSetup(
   return {
     ...input,
     extraAgentArgs: undefined,
-    launchSetupPatch: { ...input.launchSetupPatch, surface: chat ? 'chat' : 'terminal' }
+    launchSetupPatch: {
+      ...input.launchSetupPatch,
+      surface: chat || agentsRunOnlyInChats() ? 'chat' : 'terminal'
+    }
   }
 }

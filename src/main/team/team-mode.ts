@@ -36,15 +36,11 @@ import type { TeamStoreRemote } from './store/team-store-ops'
 import { projectOfChat } from './authz/team-named-projects'
 import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { TeamDirectory, expectTeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
+import { isTeamModeEnabled } from './is-team-mode'
 import { join } from 'node:path'
 
-export const TEAM_MODE_ENV = 'ORCA_TEAM_MODE'
 /** The address members reach this server at, e.g. https://team.example.com. */
 export const TEAM_PUBLIC_ADDRESS_ENV = 'ORCA_TEAM_PUBLIC_ADDRESS'
-
-export function isTeamModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[TEAM_MODE_ENV] === '1'
-}
 
 /** orcad brings back what its last stop cut off before it can call `startOrcaTeamMode`. What comes back as a
  *  person waits for that from here on. */

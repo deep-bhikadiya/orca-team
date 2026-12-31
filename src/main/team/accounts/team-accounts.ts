@@ -9,7 +9,13 @@ import { ChatMoves, setChatMoves } from './chat-moves'
 import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { EndedProjects } from './ended-projects'
 import { TeamProjectFolders } from './team-project-folders'
-import { PEOPLE_TOOLS, PROJECT_ROOTS, PROJECT_SHELVES, SERVER_HOME } from './account-launch'
+import {
+  PEOPLE_TOOLS,
+  PROJECT_ROOTS,
+  PROJECT_SHELVES,
+  QUESTIONS_ACCOUNT,
+  SERVER_HOME
+} from './account-launch'
 import { listedFolderAccounts } from './folder-account-list'
 import { KeptFolders, type KeptFolder } from './kept-folders'
 import { ProgramAccounts } from './program-accounts'
@@ -42,6 +48,7 @@ export class TeamAccounts {
   private readonly added: AddedAccounts
   private readonly programs: ProgramAccounts
   private shared: Promise<void> | null = null
+  private questions: Promise<void> | null = null
   private listed: readonly TeamProjectFolder[] = []
   private readonly retry = new RetryWait(() => void this.sync())
 
@@ -322,13 +329,26 @@ export class TeamAccounts {
         )
       }
     }
+    this.questions ??= this.prepareQuestions()
+    await this.questions
     await this.endedAccess.stopInactive()
     await this.folders.sync().finally(() => this.programs.updateViews())
   }
 
   private async prepareCodex(): Promise<void> {
-    for (const uid of [...this.uids.values(), ...this.projectUids.values()]) {
+    for (const uid of [QUESTIONS_ACCOUNT, ...this.projectUids.values()]) {
       await prepareCodexAccounts(uid, this.added.codexIds())
+    }
+  }
+
+  private async prepareQuestions(): Promise<void> {
+    const preparing = 'could not prepare the account for questions outside projects'
+    try {
+      await preparePersonHome(QUESTIONS_ACCOUNT, this.added.codexIds())
+      this.retry.worked(preparing)
+    } catch (error) {
+      this.questions = null
+      this.retry.failed(preparing, error)
     }
   }
 

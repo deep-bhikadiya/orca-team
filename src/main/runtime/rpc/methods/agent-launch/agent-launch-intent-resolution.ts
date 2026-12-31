@@ -15,6 +15,7 @@ import { assertTerminalLaunchAdmissible } from '../../../../agent-launch/agent-l
 import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
 import { resolveAgentLaunchModeOnHost } from '../../../../agent-launch/agent-launch-mode'
 import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
+import { agentsRunOnlyInChats } from '../../../../team/agents-in-chats'
 
 import type { EarlyAgentLaunchTab } from './agent-launch-tab-publication'
 
@@ -97,6 +98,20 @@ async function validateReusedTerminal(
   }
 }
 
+/** Orca Team: without a terminal to fall back on, a launch asks for its chat before it makes a workspace. */
+async function refuseWithoutChat(
+  runtime: OrcaRuntimeService,
+  mode: AgentLaunchModeReceipt,
+  agent: AgentLaunchParams['agent'],
+  repoSelector: unknown
+): Promise<void> {
+  if (agentsRunOnlyInChats() && typeof repoSelector === 'string') {
+    await resolveAgentLaunchModeOnHost(runtime, mode, { repoSelector }, agent, undefined, {
+      phase: 'before-effects'
+    })
+  }
+}
+
 /** Resolve and validate before creation so a throw proves failed rather than unknown in the ledger. */
 export async function resolveUnlaunchedIntent(
   params: AgentLaunchParams,
@@ -131,5 +146,8 @@ export async function resolveUnlaunchedIntent(
         )
       : preflight
   assertTerminalLaunchAdmissible(intent, decidedMode.mode)
+  if (intent.target.kind === 'create-worktree') {
+    await refuseWithoutChat(runtime, decidedMode, intent.agent, intent.target.create.repo)
+  }
   return { intent, decidedMode }
 }

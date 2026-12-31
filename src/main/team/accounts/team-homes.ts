@@ -9,6 +9,7 @@ import {
   ORCA_AS,
   PEOPLE_ROOT,
   PEOPLE_TOOLS,
+  QUESTIONS_ACCOUNT,
   SERVER_HOME,
   SHARED_SIGN_INS,
   chatFilesRoot,
@@ -19,8 +20,10 @@ import {
 } from './account-launch'
 import { personCodexHome, sharedSignIn } from './added-account-launch'
 import { withCodexHookTrust } from './codex-hook-trust'
+import { openSignInsTo } from './shared-sign-ins'
 
-// Runs as the person, so what it makes is theirs. Anything already there stays.
+// Runs as the person, so what it makes is theirs. Anything already there stays, except for a person's links to
+// the team's sign-ins: those are for chats, and signing in with their own subscription would go through them.
 const SET_UP_HOME = `set -eu
 umask 077
 mkdir -p -m 700 -- "$1" "$2"
@@ -29,7 +32,13 @@ mkdir -p .orca/terminal-history .claude .codex
 link() { [ -e "$2" ] || [ -L "$2" ] || ln -s "$1" "$2"; }
 link "$3/server-home/agent-hooks" .orca/agent-hooks
 link "$3/server-home/codex-hooks.json" .codex/hooks.json
-link "$4/codex/auth.json" .codex/auth.json
+if [ -n "$5" ]; then
+  link "$4/codex/auth.json" .codex/auth.json
+else
+  for file in .codex/auth.json .codex-accounts/*/auth.json; do
+    case "$(readlink -- "$file")" in "$4"/*) rm -f -- "$file" ;; esac
+  done
+fi
 [ -e .claude.json ] || printf '{"hasCompletedOnboarding":true}' > .claude.json
 [ -e .codex/config.toml ] || : > .codex/config.toml`
 
@@ -93,8 +102,17 @@ export async function preparePersonHome(
     '--',
     folder
   ])
-  await asPerson(uid, SET_UP_HOME, [personHome(uid), personTmp(uid), PEOPLE_TOOLS, SHARED_SIGN_INS])
   if (isProjectAccount(uid)) {
+    await openSignInsTo(uid)
+  }
+  await asPerson(uid, SET_UP_HOME, [
+    personHome(uid),
+    personTmp(uid),
+    PEOPLE_TOOLS,
+    SHARED_SIGN_INS,
+    isProjectAccount(uid) ? 'project' : ''
+  ])
+  if (isProjectAccount(uid) && uid !== QUESTIONS_ACCOUNT) {
     await asPerson(uid, WRITE_NOTES, [personHome(uid), PROJECT_NOTES])
   }
   await prepareCodexAccounts(uid, codexAccounts)
@@ -111,11 +129,11 @@ for name in sessions archived_sessions skills prompts config.toml hooks.json his
 done
 [ -L auth.json ] || ln -s "$3/auth.json" auth.json`
 
-/** Lets the person's Codex use accounts added in Orca, and Orca's hooks with every one of them. */
+/** Lets a project's Codex use accounts added in Orca, and everyone's Codex Orca's hooks. */
 export async function prepareCodexAccounts(uid: number, ids: readonly string[]): Promise<void> {
   const home = personHome(uid)
   const homes = [join(home, '.codex')]
-  for (const id of ids) {
+  for (const id of isProjectAccount(uid) ? ids : []) {
     const signIn = sharedSignIn('codex', id)
     if (signIn) {
       const codexHome = personCodexHome(home, id)

@@ -16,6 +16,7 @@ import {
   type WorktreeTerminalProvisioningHost
 } from '../startup/runtime-worktree-terminal-provisioning'
 import { GroupFolderCreation } from './group-folder-creation'
+import { refuseAgentInNewWorkspace } from '../../../team/agents-in-chats'
 import { ManagedWorktreeCreation } from './managed-worktree-creation'
 import type { RuntimeManagedWorktreeCreateArgs } from './runtime-managed-worktree-create-types'
 import type { WorkspaceCreations, WorkspaceCreationsDeps } from './workspace-creations-contract'
@@ -90,7 +91,10 @@ export class WorkspaceCreationsPart implements WorkspaceCreations {
     )
   }
 
-  createManagedWorktree(args: RuntimeManagedWorktreeCreateArgs): Promise<CreateWorktreeResult> {
+  async createManagedWorktree(
+    args: RuntimeManagedWorktreeCreateArgs
+  ): Promise<CreateWorktreeResult> {
+    refuseAgentInNewWorkspace(args)
     return this.worktreeCreation.create(args)
   }
 

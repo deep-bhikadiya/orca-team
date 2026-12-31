@@ -4,6 +4,8 @@ import { givenFiles, launchAsPerson, peopleToolPath, personLaunch } from './acco
 const launch = (env: Record<string, string>) => ({ file: '/bin/bash', args: ['-l'], env })
 
 describe('starting a program as a person', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it("starts the program through the helper, with the person's own home", () => {
     const started = personLaunch(
       launch({
@@ -27,7 +29,6 @@ describe('starting a program as a person', () => {
     expect(started.env).toEqual({
       ORCA_TEAM_USER_NAME: 'Mia',
       HOME: '/home/orca/people/20002/home',
-      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude',
       USER: 'p20002',
       LOGNAME: 'p20002',
       TMPDIR: '/home/orca/people/20002/tmp',
@@ -37,29 +38,52 @@ describe('starting a program as a person', () => {
     })
   })
 
-  it("uses an account added in Orca with the person's own settings and conversations", () => {
-    const profile = '/data/profile/claude-profiles/c-1/home'
+  const selectedAccounts = {
+    CLAUDE_CONFIG_DIR: '/data/profile/claude-profiles/c-1/home',
+    ORCA_CLAUDE_INJECTED_CONFIG_DIR: '/data/profile/claude-profiles/c-1/home',
+    ORCA_CLAUDE_PROFILE_POINTER: '/data/profile/claude-profiles/selected-host',
+    CLAUDE_CODE_OAUTH_TOKEN: 'other-account',
+    CODEX_HOME: '/data/profile/codex-accounts/x_2/home',
+    ORCA_CODEX_HOME: '/data/profile/codex-accounts/../../home'
+  }
+
+  it("uses an account added in Orca for a project's chats, with their own settings", () => {
     const { env } = personLaunch(
-      launch({
-        ORCA_TEAM_ACCOUNT: '20002',
-        CLAUDE_CONFIG_DIR: profile,
-        ORCA_CLAUDE_INJECTED_CONFIG_DIR: profile,
-        ORCA_CLAUDE_PROFILE_POINTER: '/data/profile/claude-profiles/selected-host',
-        CLAUDE_CODE_OAUTH_TOKEN: 'other-account',
-        CODEX_HOME: '/data/profile/codex-accounts/x_2/home',
-        ORCA_CODEX_HOME: '/data/profile/codex-accounts/../../home'
-      }),
+      launch({ ORCA_TEAM_ACCOUNT: '30001', ...selectedAccounts }),
       '/data/profile'
     )
-    expect(env).toEqual({
+    expect(env).toMatchObject({
+      HOME: '/home/orca/people/30001/home',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude-c-1',
+      CODEX_HOME: '/home/orca/people/30001/home/.codex-accounts/x_2',
+      ORCA_CODEX_HOME: '/home/orca/people/30001/home/.codex'
+    })
+    for (const key of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN']) {
+      expect(env).not.toHaveProperty(key)
+    }
+  })
+
+  it("gives a person's terminal none of the team's subscriptions, and leaves them their own", () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'team-key')
+    vi.stubEnv('OPENAI_API_KEY', 'team-key')
+    const given = {
+      ...selectedAccounts,
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude',
+      ANTHROPIC_API_KEY: 'team-key',
+      OPENAI_API_KEY: 'own-key'
+    }
+    const started = (account: string) =>
+      personLaunch(launch({ ORCA_TEAM_ACCOUNT: account, ...given }), '/data/profile').env
+    expect(started('20002')).toEqual({
       HOME: '/home/orca/people/20002/home',
       USER: 'p20002',
       LOGNAME: 'p20002',
       TMPDIR: '/home/orca/people/20002/tmp',
-      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/home/orca/people/.sign-ins/claude-c-1',
-      CODEX_HOME: '/home/orca/people/20002/home/.codex-accounts/x_2',
-      ORCA_CODEX_HOME: '/home/orca/people/20002/home/.codex'
+      CODEX_HOME: '/home/orca/people/20002/home/.codex',
+      ORCA_CODEX_HOME: '/home/orca/people/20002/home/.codex',
+      OPENAI_API_KEY: 'own-key'
     })
+    expect(started('30001').ANTHROPIC_API_KEY).toBe('team-key')
   })
 
   it("keeps the gh folder and the Git name that a project's chat gets, and no other", () => {

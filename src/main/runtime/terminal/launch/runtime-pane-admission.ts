@@ -31,6 +31,7 @@ import { TERMINAL_PANE_CLOSED } from '../../../../shared/workspace-layout/closed
 import { noteCallerOpenedTerminal } from '../../rpc/server/pairing/paired-terminal-creators'
 import { readyTeamFolder } from '../../../team/accounts/ready-folder'
 import { repairHome } from '../../../team/accounts/home-repair'
+import { refuseAgentInTerminal } from '../../../team/agents-in-chats'
 import { withTeamAttribution } from '../../../team/attribution/team-attribution'
 import { tabListOfPty } from '../../session-tabs/person/person-workspace-target'
 
@@ -200,6 +201,7 @@ export async function spawnInAdmittedPane(
     ...args
   }: AdmittedSpawnArgs & PaneStartArgs & { afterAdmission?: AfterAdmission; equalize?: boolean }
 ): ReturnType<Spawn> {
+  refuseAgentInTerminal(args)
   if (equalize && args.placement?.kind === 'split') {
     args.splitRollback ??= {}
   }

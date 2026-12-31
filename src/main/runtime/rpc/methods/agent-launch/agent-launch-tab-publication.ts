@@ -27,6 +27,7 @@ import {
 import type { RpcContext } from '../../core'
 import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
 import { agentLaunchOperationCallerKey } from './agent-launch-replay'
+import { agentsRunOnlyInChats } from '../../../../team/agents-in-chats'
 
 /** Paired launches move only the caller's view; both early publication and spawn must obey this. */
 export function agentLaunchMovesHostWindow(
@@ -124,6 +125,7 @@ export async function publishAgentLaunchTabEarly(
     params.reuseTerminal ||
     // An explicit chat's tab is the session's; a refusal is answered after admission, not here.
     params.surface === 'chat' ||
+    agentsRunOnlyInChats() ||
     !readsEarlyLaunchTab(context) ||
     // Never touch an occupied reserved pane; attaching would run this launch into another agent.
     (params.paneKey !== undefined &&

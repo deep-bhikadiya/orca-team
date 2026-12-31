@@ -29,11 +29,13 @@ function addedAccount(tool: AiTool, path: string | undefined, userDataPath: stri
   return id && ID.test(id) && last === 'home' && rest.length === 0 ? id : null
 }
 
-/** Changes a person's environment in place. */
+/** Changes the environment in place. */
 export function applyAddedAccounts(
   env: Record<string, string>,
   home: string,
-  userDataPath: string
+  userDataPath: string,
+  /** Else a person, whose Codex keeps to their own sign-in. */
+  isProject: boolean
 ): void {
   if (!userDataPath) {
     return
@@ -50,7 +52,7 @@ export function applyAddedAccounts(
   delete env.ORCA_CLAUDE_INJECTED_CONFIG_DIR
   delete env.ORCA_CLAUDE_PROFILE_POINTER
   for (const key of ['CODEX_HOME', 'ORCA_CODEX_HOME']) {
-    const codex = addedAccount('codex', env[key], userDataPath)
+    const codex = isProject ? addedAccount('codex', env[key], userDataPath) : null
     if (codex) {
       env[key] = personCodexHome(home, codex)
     } else if (env[key]?.startsWith(`${userDataPath}/`)) {
