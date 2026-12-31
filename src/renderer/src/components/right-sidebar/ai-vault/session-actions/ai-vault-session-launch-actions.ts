@@ -39,7 +39,7 @@ import type {
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
-import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import type { AiVaultSessionResumeTargetState } from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
 

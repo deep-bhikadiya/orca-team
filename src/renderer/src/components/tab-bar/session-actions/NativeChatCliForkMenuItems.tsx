@@ -10,7 +10,7 @@ import {
   type NativeChatTabSession
 } from './tab-session-history-switch'
 import { runNativeChatCliFork, useNativeChatCliForkPending } from './native-chat-cli-fork-run'
-import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export function NativeChatCliForkMenuItems({
   tab,

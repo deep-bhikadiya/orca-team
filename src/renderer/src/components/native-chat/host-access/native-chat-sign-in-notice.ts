@@ -11,7 +11,7 @@ import {
   type NativeChatHostSetup,
   type NativeChatSignIn
 } from './native-chat-host-setup'
-import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 export type NativeChatSignInButton = {

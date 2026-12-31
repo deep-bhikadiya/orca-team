@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   TUI_AGENT_CONFIG,
   getTuiAgentLaunchCommand
-} from '../../../shared/agent-launch/catalog/tui-agent-config'
+} from '#shared/agent-launch/catalog/tui-agent-config'
 import { isAgentProgram } from './agent-programs'
 
 const modules = '/home/orca/people/20001/home/.local/lib/node_modules'

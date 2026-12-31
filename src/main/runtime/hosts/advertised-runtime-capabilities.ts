@@ -58,7 +58,7 @@ import {
   SESSION_TABS_CHAT_FORK_CLI_MUSE_RUNTIME_CAPABILITY,
   SESSION_TABS_CHAT_FORK_CLI_RUNTIME_CAPABILITY
 } from '../../../shared/remote-runtime/protocol/session-tabs-runtime-capabilities'
-import { TEAM_AGENTS_IN_CHATS_CAPABILITY } from '../../../shared/team/agents-in-chats'
+import { TEAM_AGENTS_IN_CHATS_CAPABILITY } from '#shared/team/agents-in-chats'
 import { agentsRunOnlyInChats } from '../../team/agents-in-chats'
 import {
   TERMINAL_PROMPT_DELIVERY_RUNTIME_CAPABILITY,

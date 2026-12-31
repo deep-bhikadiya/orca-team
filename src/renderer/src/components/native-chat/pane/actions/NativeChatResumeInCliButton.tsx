@@ -21,7 +21,7 @@ import {
   type NativeChatCliForkIdentity,
   type NativeChatTabSession
 } from '../../../tab-bar/session-actions/tab-session-history-switch'
-import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 function createExecutionHostSelector(
   tabId: string,

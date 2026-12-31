@@ -12,7 +12,7 @@ import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tu
 import { chatProviderAgents } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { useAppStore } from '../../../store/index'
 import { createAgentSettingsUpdateQueue } from './agent-settings-update-queue'
-import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 // Serialize the default and shared-map writes so rapid flips cannot overwrite each other.
 const enqueueProviderUpdate = createAgentSettingsUpdateQueue()

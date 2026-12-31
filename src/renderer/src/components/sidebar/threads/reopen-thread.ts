@@ -22,9 +22,9 @@ import {
 import { resolveAiVaultSessionLaunchTargetOrNotify } from '@/lib/agent-session/resume/history/ai-vault-session-launch-feedback'
 import { findThreadSession } from './find-thread-session'
 import type { SavedThread } from './thread-history'
-import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
-import { adoptsCliConversations } from '../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { adoptsCliConversations } from '#shared/agent-session/view/structured-agent-cli-conversation-adoption'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import { resumeAiVaultSessionInNewChat } from '@/lib/agent-session/resume/history/ai-vault-session-resume-in-chat-launch'
 
 function resumeHost(workspaceId: string, hostId?: SavedThread['host']) {

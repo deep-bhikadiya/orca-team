@@ -23,7 +23,7 @@ import type { WorkspaceLaunchKind } from '../../shared/agent-launch/contracts/wo
 import type { AgentLaunchSurface } from '../../shared/agent-launch/contracts/agent-launch-surface'
 import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import { ONLY_IN_CHATS, agentsRunOnlyInChats } from '../team/agents-in-chats'
-import { AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE } from '../../shared/agent-launch/contracts/agent-launch-surface'
+import { AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE } from '#shared/agent-launch/contracts/agent-launch-surface'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { AgentLaunchSurfaceUnavailableError } from './agent-launch-surface-refusal'
 import {

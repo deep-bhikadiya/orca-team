@@ -7,13 +7,14 @@ import {
   worktreeLaunchWorkspace,
   type AgentLaunchRouteStore
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { recomputeOn } from '@/lib/recompute-on'
 import {
   readLocalRuntimeCapabilitiesOrUnknown,
   subscribeLocalRuntimeCapabilityObservation
 } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { hostRunsAgentsInChatsOnly } from '../../../../shared/team/agents-in-chats'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 
 export const agentsOnlyInChatsMessage = (): string =>
   translate(
@@ -31,11 +32,14 @@ export const agentsOnlyInChatsIn = (store: AgentLaunchRouteStore, worktreeId: st
 
 export function useAgentsOnlyInChatsOnHost(executionHostId: string | null | undefined): boolean {
   const statuses = useRuntimeStatusByEnvironmentId()
-  useSyncExternalStore(
+  const local = useSyncExternalStore(
     subscribeLocalRuntimeCapabilityObservation,
     readLocalRuntimeCapabilitiesOrUnknown
   )
-  return (
-    !!executionHostId && hostRunsAgentsInChatsOnly(hostCapabilitiesFrom(statuses, executionHostId))
+  return recomputeOn(
+    [local],
+    () =>
+      !!executionHostId &&
+      hostRunsAgentsInChatsOnly(hostCapabilitiesFrom(statuses, executionHostId))
   )
 }

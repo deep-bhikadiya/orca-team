@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
-import { TEAM_PROVIDER_ENV_KEYS } from '../../shared/team/provider-env-keys'
+import { TEAM_PROVIDER_ENV_KEYS } from '#shared/team/provider-env-keys'
 
 /** File with server-level provider credentials (KEY=VALUE lines), owned by the service user, mode 600. */
 export const TEAM_PROVIDER_ENV_FILE_ENV = 'ORCA_TEAM_PROVIDER_ENV_FILE'

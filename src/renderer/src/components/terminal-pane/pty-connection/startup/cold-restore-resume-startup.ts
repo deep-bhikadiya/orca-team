@@ -31,7 +31,7 @@ import type { ColdRestoreAgentResumeStartup } from './fresh-spawn-types'
 
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import type { PaneSessionBase, PaneStartGate } from '../pane-session-field-groups'
-import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export const NOT_REOPENED: HeldPaneReopenOutcome = { reopened: false, agentResumed: false }
 

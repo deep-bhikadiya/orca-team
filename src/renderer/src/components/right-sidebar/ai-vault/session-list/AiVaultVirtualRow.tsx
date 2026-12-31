@@ -36,7 +36,7 @@ import {
   hasAiVaultSearchHitPath
 } from '../search/ai-vault-search-session'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export type AiVaultListRow =
   | { type: 'group'; group: AiVaultSessionGroup }

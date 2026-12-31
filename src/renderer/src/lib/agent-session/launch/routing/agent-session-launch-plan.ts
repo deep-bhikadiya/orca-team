@@ -37,7 +37,7 @@ import type {
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { NativeChatLaunchPromptDelivery } from '../prompt/native-chat-launch-prompt-delivery'
 import type { StructuredAgentLaunchOptions } from '../structured-agent-session-launch-callers'
-import { hostRunsAgentsInChatsOnly } from '../../../../../../shared/team/agents-in-chats'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 
 export type AgentLaunchSurface = 'chat' | 'terminal'
 

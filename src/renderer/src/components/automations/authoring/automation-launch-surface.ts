@@ -24,7 +24,7 @@ import {
   type ProspectiveWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { structuredAgentLaunchSupport } from '@/lib/agent-session/launch/routing/agent-launch-routing'
-import { hostRunsAgentsInChatsOnly } from '../../../../../shared/team/agents-in-chats'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import type { AutomationCreateDestinationResolution } from './automation-create-destination'
 

@@ -22,7 +22,10 @@ import type {
 } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
 import type { WebRuntimeTerminalCreateOutcome } from '@/runtime/hosted-terminals/creation/terminal-create-contracts'
-import { agentsOnlyInChatsIn, agentsOnlyInChatsMessage } from '@/runtime/team/agents-in-chats'
+import {
+  agentsOnlyInChatsIn,
+  agentsOnlyInChatsMessage
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export type LaunchAiVaultSessionInNewTabResult =
   | { tabId: string }

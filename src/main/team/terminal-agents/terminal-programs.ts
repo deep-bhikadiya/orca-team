@@ -5,8 +5,8 @@ import { listRegisteredPtys } from '../../memory/pty-registry'
 import {
   collectDescendantsFromIndex,
   getProcessTableIndex
-} from '../../../shared/process-observation/tables/process-table-index'
-import { getProcessTableSnapshot } from '../../../shared/process-observation/tables/process-table-snapshot-reader'
+} from '#shared/process-observation/tables/process-table-index'
+import { getProcessTableSnapshot } from '#shared/process-observation/tables/process-table-snapshot-reader'
 import { areTeamAccountsEnabled, isPersonAccount } from '../accounts/account-launch'
 
 export type TerminalProgram = { pid: number; command: string; name?: string; tty: string | null }

@@ -40,7 +40,7 @@ import {
 import { useNativeChatTerminalSignIn } from './native-chat-terminal-sign-in'
 import { useSavedAccountChat } from './use-native-chat-failed-turn-setup'
 import { nativeChatSignInHostLabel } from '../pane/ownership/use-structured-agent-session-host-label'
-import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 const SIGN_IN_FAILURE_KINDS: ReadonlySet<string> = new Set([

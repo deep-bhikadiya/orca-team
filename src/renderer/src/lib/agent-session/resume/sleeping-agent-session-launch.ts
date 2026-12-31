@@ -31,7 +31,7 @@ import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/prefligh
 import { resolveResumeLaunchRecipe } from '../../../../../shared/agent-launch/choices/resume-launch-recipe'
 import { translate } from '@/i18n/i18n'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { agentsOnlyInChatsIn } from '@/runtime/team/agents-in-chats'
+import { agentsOnlyInChatsIn } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export type ResumeSleepingAgentSessionsOptions = {
   suppressNavigation?: boolean

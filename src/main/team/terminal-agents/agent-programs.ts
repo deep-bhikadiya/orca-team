@@ -1,6 +1,6 @@
 // Orca Team: which running programs are AI agents that Orca knows. Goes by the command line, so it also finds
 // one that somebody installed themselves, or starts by its full path, with npx or from a script.
-import { recognizeAgentProcessFromCommandLine } from '../../../shared/agent-status/process/agent-process-recognition'
+import { recognizeAgentProcessFromCommandLine } from '#shared/agent-status/process/agent-process-recognition'
 
 /** Other tools have these names too: a database migration tool, Atlassian's command line, AWS Copilot and a
  *  JavaScript engine. */

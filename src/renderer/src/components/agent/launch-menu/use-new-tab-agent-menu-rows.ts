@@ -49,10 +49,7 @@ import { readChatProgram } from '@/lib/agent-session/launch/inventory/host-chat-
 import { resolveAgentMenuSelection } from '@/lib/agent-session/launch/routing/agent-menu-selection'
 import { useHostAgentMenuSettings } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import {
-  CHATS_ONLY_LAUNCH_SETTINGS,
-  hostRunsAgentsInChatsOnly
-} from '../../../../../shared/team/agents-in-chats'
+import { CHATS_ONLY_LAUNCH_SETTINGS, hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 
 /** `detectionTarget` is the workspace's agent-inventory host, resolved by the caller. */
