@@ -1,5 +1,5 @@
 // Orca Team: on a team server agents run in chats only, for everyone. The AI subscriptions are the team's, and a
-// terminal is one person's own shell. A copy that somebody installs and starts by typing is theirs, and stays.
+// terminal is one person's own shell. One that somebody starts by typing is ended: see terminal-agents/.
 import { AgentLaunchSurfaceUnavailableError } from '../agent-launch/agent-launch-surface-refusal'
 import { recognizeAgentLaunchCommand } from '../../shared/agent-launch/startup/agent-command-line-intent'
 import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '../../shared/agent-launch/startup/setup-agent-sequencing'

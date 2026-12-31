@@ -69,5 +69,6 @@ option B. To use only API keys, leave no managed account selected.
 
 ## Checking it
 
-- In an Orca terminal on the server, `echo ${ANTHROPIC_API_KEY:+set}` prints `set` when option B is on.
-- Start a Claude and a Codex agent from two different members' sessions at the same time; both answer.
+- Start a Claude and a Codex chat as two different members at the same time; both answer.
+- In an Orca terminal, `echo ${ANTHROPIC_API_KEY:+set}` prints an empty line, also when option B is on. The keys and
+  logins are for [chats only](agents-in-chats.md).

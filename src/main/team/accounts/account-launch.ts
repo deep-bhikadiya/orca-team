@@ -100,6 +100,7 @@ export const NO_TOKENS = {
 }
 /** People's own numbers are lower. */
 export const isProjectAccount = (uid: number): boolean => uid > 30_000
+export const isPersonAccount = (uid: number): boolean => uid > 20_000 && uid <= 30_000
 /** For a question to an agent outside every project: it needs the team's sign-in, which people's own accounts
  *  don't have. No project gets this number. */
 export const QUESTIONS_ACCOUNT = 59_999
@@ -210,7 +211,7 @@ function personEnv(
   own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
   applyAddedAccounts(own, home, userDataPath, isProject)
   if (!isProject) {
-    // The team's subscriptions are for chats. In a terminal, people sign in with their own.
+    // The team's subscriptions are for chats only.
     delete own.CLAUDE_SECURESTORAGE_CONFIG_DIR
     for (const key of TEAM_PROVIDER_ENV_KEYS) {
       if (own[key] === process.env[key]) {

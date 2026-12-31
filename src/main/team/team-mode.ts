@@ -38,6 +38,7 @@ import { setTeamDeviceLookup } from './authz/team-device-ids'
 import { TeamDirectory, expectTeamDirectory, setActiveTeamDirectory } from './authz/team-directory'
 import { isTeamModeEnabled } from './is-team-mode'
 import { join } from 'node:path'
+import { endAgentsInTerminals } from './terminal-agents/end-terminal-agents'
 
 /** The address members reach this server at, e.g. https://team.example.com. */
 export const TEAM_PUBLIC_ADDRESS_ENV = 'ORCA_TEAM_PUBLIC_ADDRESS'
@@ -236,6 +237,7 @@ export function startOrcaTeamMode(
   logOwnerSetupCode(service, address ?? null)
   recordTeamStarts(directory, store)
   rpc.onWorkspaceMade(noteWorkspaceMade)
+  endAgentsInTerminals()
   return true
 }
 

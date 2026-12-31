@@ -152,6 +152,27 @@ test("a terminal belongs to its person until it's shared", async () => {
     .toContain(SOMEONE_ELSES)
 })
 
+test('an agent never opens in a terminal, for the owner either', async () => {
+  for (const person of [owner, mia]) {
+    for (const start of [{ command: 'claude', launchAgent: 'claude' }, { command: 'codex' }]) {
+      const refused = await person.refusal('terminal.create', {
+        worktree: shared.worktree,
+        ...start
+      })
+      expect(refused).toContain('agents run in chats, not in terminals')
+    }
+    const terminal = await openTerminal(person, shared)
+    expect(await runInTerminal(person, terminal, 'echo still-a-shell')).toBe('still-a-shell')
+    // One that somebody installed themselves, and starts by typing.
+    const own = `$(mktemp -d)/node_modules/@openai/codex/bin`
+    const wait = 'setTimeout(() => {}, 60_000)'
+    const typed = `own=${own}; mkdir -p $own; echo '${wait}' > $own/codex.js; node $own/codex.js; echo ended`
+    expect(await runInTerminal(person, terminal, typed)).toMatch(
+      /agents run in chats, not in terminals[^]*ended/
+    )
+  }
+})
+
 test('taking a project away counts at once, and giving it back needs no new sign-in', async () => {
   const outcome = (): Promise<string> => readNotes(mia, shared).then(() => 'reads it', String)
   // The server may have only just started: every project stays closed until its folders are ready.

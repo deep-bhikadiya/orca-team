@@ -191,8 +191,7 @@ chats of every project at once, and start work on another server that this one i
   for the server.
 - Members see only the MCP servers that their projects get.
 - Orca can't sign in to a server that doesn't let apps register themselves. It says "This app isn't supported yet".
-- `claude mcp login` in a terminal is not private: with separate accounts on, Claude keeps that sign-in in the file
-  that everyone's Claude uses. Add the server in Orca instead.
+- `claude mcp login` can't be used: [agents don't run in terminals](agents-in-chats.md). Add the server in Orca.
 
 ## Rolling back
 
@@ -202,7 +201,7 @@ behave like any other paired device, so revoke them first if those people should
 
 ## Who did what
 
-Every terminal and agent a person starts carries their identity: `GIT_AUTHOR_NAME`,
+Every terminal a person starts carries their identity: `GIT_AUTHOR_NAME`,
 `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` (their git name and email if set,
 otherwise their display name and account email), plus `ORCA_TEAM_USER_ID`, `ORCA_TEAM_USER_EMAIL` and
 `ORCA_TEAM_USER_NAME`. Commits made in those terminals are theirs, and each start is written to the
@@ -249,9 +248,8 @@ boundary then, not an OS one.
 
 ## Session privacy
 
-Each terminal, with the agent in it, belongs to the person who started it, and stays theirs across server
-restarts. Other members see the tab with that person's name, but can't read, type in or close it, and see
-neither what it is working on nor whether it needs an answer. A workspace or project that has another person's
+AI agents run [in chats only](agents-in-chats.md), so a terminal is a plain shell. It belongs to the person who started it, and stays theirs across server
+restarts. Other members see the tab with that person's name, but can't read, type in or close it. A workspace or project that has another person's
 session in it can't be deleted or put to sleep by a member either. The owner and admins can use every session.
 
 An admin can share a session: right-click its tab, choose **Share with a Teammate…** and pick **Can
@@ -314,7 +312,7 @@ password every time and does not sign the browser in, so nobody can connect an a
 else. Failed attempts count toward the same limit as sign-in.
 
 Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
-gives it only to that person's terminals and the agents in them (`GH_TOKEN`, plus a git credential helper for
+gives it only to that person's terminals (`GH_TOKEN`, plus a git credential helper for
 github.com). With [separate accounts](separate-accounts.md#agent-chats) on, a chat's agent never gets it:
 the server uses it for the chat's Git and GitHub commands while that person wrote the last message.
 

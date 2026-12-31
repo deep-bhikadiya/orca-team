@@ -87,6 +87,7 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | What each role may do, over real connections of a computer, a browser and a phone     | `src/main/team/team-member-connection.test.ts`, `src/main/team/team-member-canary.test.ts`                     |
   | Every call the server has, and every field that names a project, chat or terminal     | `src/main/team/authz/team-method-census.test.ts`                                                               |
   | Chats, terminals and orchestration stay with their person                             | the other tests in `src/main/team/authz`                                                                       |
+  | Agents run in chats, never in a terminal                                              | `src/main/team/agents-in-chats.test.ts`, `src/main/team/terminal-agents`, `tests/orca-team-e2e`                |
   | Programs run under the account of the person or the project                           | `src/main/team/accounts`, `config/scripts/orca-team/program-starts.test.mjs`                                   |
   | Who sees a preview of a running app                                                   | `src/main/team/previews`, `tests/orca-team-e2e/project-previews.spec.ts`                                       |
   | A server moves to another computer whole, or not at all                               | `config/scripts/orca-team/move.test.mjs`, `config/scripts/orca-team/move-check.test.mjs`                       |
