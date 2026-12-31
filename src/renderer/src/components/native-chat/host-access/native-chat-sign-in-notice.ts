@@ -11,6 +11,8 @@ import {
   type NativeChatHostSetup,
   type NativeChatSignIn
 } from './native-chat-host-setup'
+import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 export type NativeChatSignInButton = {
   label: string
@@ -161,7 +163,17 @@ export function nativeChatSignInNoticeView(
   }
   const signIn = input.setup?.signIn
   if (!signIn) {
-    return null
+    const host = input.setup?.host
+    return host && agentsOnlyInChatsOnHost(getRuntimeTargetHostId(host))
+      ? {
+          signedIn: false,
+          button: null,
+          steps: t(
+            'components.team.agentsInChats.askForSignIn',
+            "This agent isn't signed in. An owner or admin can sign it in under Settings › AI provider accounts."
+          )
+        }
+      : null
   }
   if (signIn.signedIn) {
     const nextAccount = input.setup?.nextAccountLabel

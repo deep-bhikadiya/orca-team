@@ -29,6 +29,7 @@ import type { TuiAgent } from '../../../../../src/shared/agent-launch/catalog/tu
 import { isTuiAgent as isMobileTuiAgent } from '../../../../../src/shared/agent-launch/catalog/tui-agent-config'
 import type { Translate } from '../../../i18n/mobile-i18n'
 import type { MobileAgentLaunchContext } from '../../../session/agent-launch/mobile-new-tab-agent-loader'
+import { hostRunsAgentsInChatsOnly } from '../../../../../src/shared/team/agents-in-chats'
 
 export type MobileSourceControlLaunchAgent =
   | {
@@ -77,7 +78,10 @@ export function resolveMobileSourceControlLaunchAgent(
     hostOpensChatsWithoutCli(chatHost.hostCapabilities) &&
     // SSH workspaces run agents in terminals only.
     !context.repo?.connectionId &&
-    (recipe === null || resolveSourceControlActionRequestedSurface(recipe, agent) !== 'terminal') &&
+    // Orca Team: a team server ignores a saved terminal choice.
+    (recipe === null ||
+      hostRunsAgentsInChatsOnly(chatHost.hostCapabilities) ||
+      resolveSourceControlActionRequestedSurface(recipe, agent) !== 'terminal') &&
     ((recipe !== null && resolveSourceControlActionPreferredSurface(recipe, agent) === 'chat') ||
       hostStartsAgentAsChat(settings?.nativeChatDefaults, agent)) &&
     registeredAgentChatInstallable(chatHost.registeredAgents, agent, chatHost.hostCapabilities)

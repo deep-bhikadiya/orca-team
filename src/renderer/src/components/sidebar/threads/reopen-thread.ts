@@ -22,6 +22,10 @@ import {
 import { resolveAiVaultSessionLaunchTargetOrNotify } from '@/lib/agent-session/resume/history/ai-vault-session-launch-feedback'
 import { findThreadSession } from './find-thread-session'
 import type { SavedThread } from './thread-history'
+import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
+import { adoptsCliConversations } from '../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { resumeAiVaultSessionInNewChat } from '@/lib/agent-session/resume/history/ai-vault-session-resume-in-chat-launch'
 
 function resumeHost(workspaceId: string, hostId?: SavedThread['host']) {
   const route = resolveOwner(useAppStore.getState(), { workspaceId, hostId })
@@ -142,6 +146,17 @@ export async function reopenThread(
       return target ? targetState : null
     }
     if (!resolveTarget()) {
+      return
+    }
+    // Orca Team: a team server continues a terminal conversation in a chat.
+    if (agentsOnlyInChatsOnHost(host) && adoptsCliConversations(session.agent)) {
+      delegated = true
+      await resumeAiVaultSessionInNewChat(
+        session,
+        session.agent,
+        worktreeId,
+        createNonSecureContextUuid()
+      )
       return
     }
     const resume = await prepareAiVaultSessionForTerminalResume(session)

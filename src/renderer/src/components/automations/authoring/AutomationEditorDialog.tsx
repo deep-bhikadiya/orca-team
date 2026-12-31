@@ -6,6 +6,7 @@ import { selectAgentLaunchRouteView } from '@/lib/agent-session/launch/routing/a
 import { useChatProgramFacts } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
 import {
   automationChatSupport,
+  automationChatsOnly,
   automationDraftSurface,
   automationLaunchWorkspace
 } from './automation-launch-surface'
@@ -232,7 +233,9 @@ export function AutomationEditorDialog({
   useChatProgramFacts(launchWorkspace, open)
   const routeState = useAppStoreWithHostStatuses(selectAgentLaunchRouteView)
   const chatSupported = automationChatSupport(routeState, draft, launchWorkspace)
-  const surface = automationDraftSurface(draft, settings, chatSupported)
+  const surface = automationChatsOnly(routeState, launchWorkspace)
+    ? 'chat'
+    : automationDraftSurface(draft, settings, chatSupported)
   const visibleAgents = React.useMemo(() => {
     const catalog = getAgentCatalog()
     const enabledIds = new Set(

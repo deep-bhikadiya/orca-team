@@ -80,7 +80,7 @@ export type MobileNativeChatOverlayProps = {
   onOpenUrlInOrca?: (url: string) => void
   linkOpenMode: MobileLinkOpenMode
   /** Opens a host terminal tab in this chat's workspace running `command`. */
-  onRunInTerminal: (command: string) => void
+  onRunInTerminal?: (command: string) => void
   hostOutage?: MobileNativeChatHostOutage | null
 }
 
@@ -201,7 +201,8 @@ export function MobileNativeChatOverlayContent({
   useLayoutEffect(() => {
     runInTerminalRef.current = onRunInTerminal
   }, [onRunInTerminal])
-  const runInTerminal = useCallback((command: string) => runInTerminalRef.current(command), [])
+  const runInTerminal = useCallback((command: string) => runInTerminalRef.current?.(command), [])
+  const canRunInTerminal = onRunInTerminal !== undefined
   const t = useMobileTranslation()
   const continuation = controller.nativeChatInterruptedContinue
   const usageLimit = controller.nativeChatUsageLimit
@@ -212,7 +213,7 @@ export function MobileNativeChatOverlayContent({
     () => ({
       hostName,
       ...(agent ? { agentName: tuiAgentDisplayName(agent) ?? agent } : {}),
-      onRunInTerminal: runInTerminal,
+      ...(canRunInTerminal ? { onRunInTerminal: runInTerminal } : {}),
       usageLimit,
       unresolvedFailureRows: controller.nativeChatUnresolvedFailureRows,
       ...accounts.links,
@@ -238,6 +239,7 @@ export function MobileNativeChatOverlayContent({
       continuation,
       onClearSendError,
       runInTerminal,
+      canRunInTerminal,
       usageLimit,
       controller.nativeChatUnresolvedFailureRows,
       accounts.links,

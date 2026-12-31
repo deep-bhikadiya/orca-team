@@ -33,6 +33,7 @@ import { launchStructuredAgentFromNewTab } from '@/lib/agent-session/launch/new-
 import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { launchOnceHostAnswered, routeNewTabLaunch } from './launch-agent-in-new-tab-host-agents'
 import type { AgentTabLaunchOutcome } from './launch-agent-in-new-tab-host-agents'
+import { agentsOnlyInChatsIn, agentsOnlyInChatsMessage } from '@/runtime/team/agents-in-chats'
 
 /**
  * Create a new terminal tab and queue the agent's launch command, optionally
@@ -155,6 +156,11 @@ function openAgentInNewTab(
       return null
     }
     return structured
+  }
+  // Orca Team: everything below opens a terminal.
+  if (agentsOnlyInChatsIn(store, worktreeId)) {
+    const reason = agentsOnlyInChatsMessage()
+    return refuseAgentTabLaunch(args, reason, () => toast.error(reason), notifyFailure)
   }
 
   if (args.promptAttachments?.length) {

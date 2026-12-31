@@ -10,6 +10,7 @@ import {
   type NativeChatTabSession
 } from './tab-session-history-switch'
 import { runNativeChatCliFork, useNativeChatCliForkPending } from './native-chat-cli-fork-run'
+import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
 
 export function NativeChatCliForkMenuItems({
   tab,
@@ -35,7 +36,8 @@ export function NativeChatCliForkMenuItems({
     chat ? { executionHostScope: chat.request.executionHostScope, sessionId: chat.sessionId } : null
   )
   const agent = AI_VAULT_AGENTS.find((candidate) => candidate === nativeChat.agent)
-  if (!chat || !agent) {
+  const chatsOnly = useAgentsOnlyInChatsOnHost(chat?.request.executionHostScope)
+  if (!chat || !agent || chatsOnly) {
     return null
   }
   const Separator = menuKind === 'context' ? ContextMenuSeparator : DropdownMenuSeparator

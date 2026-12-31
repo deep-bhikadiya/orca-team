@@ -19,10 +19,12 @@ import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '.
 import { nativeChatPreferenceFor } from '../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import {
   buildAgentLaunchRouteInput,
+  resolveAgentLaunchHost,
   type AgentLaunchRouteStore,
   type ProspectiveWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { structuredAgentLaunchSupport } from '@/lib/agent-session/launch/routing/agent-launch-routing'
+import { hostRunsAgentsInChatsOnly } from '../../../../../shared/team/agents-in-chats'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import type { AutomationCreateDestinationResolution } from './automation-create-destination'
 
@@ -81,6 +83,12 @@ export function automationChatSupport(
       ? true
       : null
 }
+
+/** Orca Team: a team server runs every automation in a chat, also one that was saved for a terminal. */
+export const automationChatsOnly = (
+  state: AgentLaunchRouteStore,
+  workspace: ProspectiveWorkspace
+): boolean => hostRunsAgentsInChatsOnly(resolveAgentLaunchHost(state, workspace).hostCapabilities)
 
 export function automationDraftSurface(
   draft: AutomationDraft,

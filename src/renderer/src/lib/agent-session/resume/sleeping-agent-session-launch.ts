@@ -31,6 +31,7 @@ import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/prefligh
 import { resolveResumeLaunchRecipe } from '../../../../../shared/agent-launch/choices/resume-launch-recipe'
 import { translate } from '@/i18n/i18n'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { agentsOnlyInChatsIn } from '@/runtime/team/agents-in-chats'
 
 export type ResumeSleepingAgentSessionsOptions = {
   suppressNavigation?: boolean
@@ -103,6 +104,10 @@ export function launchSleepingAgentSession(
   options?: ResumeSleepingAgentSessionsOptions
 ): boolean {
   const state = useAppStore.getState()
+  // Orca Team: nobody asked for this start, so a team server's old agent terminals just stay closed.
+  if (agentsOnlyInChatsIn(state, record.worktreeId)) {
+    return false
+  }
   const launchConfig = record.launchConfig
   const { resumeTarget, launchCwd } = getResumeLaunchContext(state, record.worktreeId)
   const startupPlan = buildAgentResumeStartupPlan({

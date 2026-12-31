@@ -27,6 +27,7 @@ import { useHostModelCatalogs } from '../../session/native-chat/input/session-op
 import { buildTargetSessionOptions } from '../../session/native-chat/input/session-options/target-session-options'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { NewWorktreeAgentOption } from '../creation/runtime/new-worktree-agent-selection'
+import { hostRunsAgentsInChatsOnly } from '../../../../src/shared/team/agents-in-chats'
 
 const modelCapability: Partial<Record<TuiAgent, string>> = {
   pi: AGENT_LAUNCH_PI_MODEL_RUNTIME_CAPABILITY,
@@ -98,7 +99,9 @@ export function useLauncherModels(args: {
   }
   const browsed = opened || Boolean(picked?.model || picked?.effort)
   const { capabilities, hostSettings, executionHostId } = args
-  const [surface, setSurface] = useState<'chat' | 'terminal' | null>()
+  const [pickedSurface, setSurface] = useState<'chat' | 'terminal' | null>()
+  // Orca Team: a team server opens every agent as a chat, whatever this phone picked.
+  const surface = hostRunsAgentsInChatsOnly(capabilities) ? 'chat' : pickedSurface
   useEffect(() => {
     let current = true
     void loadNewAgentSurface().then((value) => {

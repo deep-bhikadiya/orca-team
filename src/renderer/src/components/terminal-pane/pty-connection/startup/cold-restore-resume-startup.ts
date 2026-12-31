@@ -31,6 +31,7 @@ import type { ColdRestoreAgentResumeStartup } from './fresh-spawn-types'
 
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import type { PaneSessionBase, PaneStartGate } from '../pane-session-field-groups'
+import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
 
 export const NOT_REOPENED: HeldPaneReopenOutcome = { reopened: false, agentResumed: false }
 
@@ -71,7 +72,8 @@ export function bindBuildColdRestoreAgentResumeStartup(
   session: ColdRestoreResumeStartupSession
 ): void {
   session.buildColdRestoreAgentResumeStartup = (): ColdRestoreAgentResumeStartup | null => {
-    if (session.pendingStartupCommand) {
+    // Orca Team: a team server's pane comes back as a plain shell.
+    if (session.pendingStartupCommand || agentsOnlyInChatsOnHost(session.executionHostId ?? '')) {
       return null
     }
     const state = useAppStore.getState()

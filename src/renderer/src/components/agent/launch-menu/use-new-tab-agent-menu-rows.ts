@@ -49,6 +49,10 @@ import { readChatProgram } from '@/lib/agent-session/launch/inventory/host-chat-
 import { resolveAgentMenuSelection } from '@/lib/agent-session/launch/routing/agent-menu-selection'
 import { useHostAgentMenuSettings } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import {
+  CHATS_ONLY_LAUNCH_SETTINGS,
+  hostRunsAgentsInChatsOnly
+} from '../../../../../shared/team/agents-in-chats'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 
 /** `detectionTarget` is the workspace's agent-inventory host, resolved by the caller. */
@@ -117,7 +121,13 @@ export function useAgentMenuObservation(
     viewActive && (open || shown),
     viewActive && open
   )
-  const { settings, pending: preferencesPending } = hostPreferences
+  const { pending: preferencesPending } = hostPreferences
+  // Orca Team: a team server offers its agents as chats only.
+  const chatsOnly = hostRunsAgentsInChatsOnly(input.hostCapabilities)
+  const settings =
+    chatsOnly && hostPreferences.settings
+      ? { ...hostPreferences.settings, ...CHATS_ONLY_LAUNCH_SETTINGS }
+      : hostPreferences.settings
   useAgentMenuSettingsSubscription(
     settings?.agentLaunchChoices === desktopSettings?.agentLaunchChoices
   )
@@ -218,7 +228,9 @@ export function useAgentMenuObservation(
     offerAgentSetup: options?.offerAgentSetup,
     includeChatOnlyInstalled: options?.includeChatOnlyInstalled,
     hostPlatform: facts.hostPlatform
-  }).map((row) => ({ ...row, executionHostId }))
+  })
+    .filter((row) => !chatsOnly || (row.kind !== 'cli' && row.kind !== 'terminal'))
+    .map((row) => ({ ...row, executionHostId }))
   const { acquisitionKey, contextKey, hostKey } = agentMenuContextKeys(workspace, launchCwd, facts)
   const model: NewTabAgentMenuModel = loading
     ? {
@@ -231,6 +243,7 @@ export function useAgentMenuObservation(
         detection,
         defaultTuiAgent: settings?.defaultTuiAgent,
         terminalPending,
+        ...(chatsOnly ? { chatsOnly } : {}),
         pickerContext: {
           workspace,
           launchCwd,
@@ -264,7 +277,7 @@ export function useAgentMenuObservation(
         target !== null && !inventoryFailed && !!agent && !detection.detectedIds?.includes(agent)
       const selection = resolveAgentMenuSelection({
         agent,
-        surface,
+        surface: chatsOnly && surface === 'terminal' ? undefined : surface,
         preferredSurface,
         settings,
         executionHostId,
@@ -290,7 +303,12 @@ export function useAgentMenuObservation(
       })
       const terminalWaiting =
         selection.ready && terminalPending && selection.choice?.route === 'terminal-tui'
-      return { ...selection, ready: selection.ready && !terminalWaiting, terminalWaiting }
+      const refused = chatsOnly && selection.choice?.route === 'terminal-tui'
+      return {
+        ...selection,
+        ready: selection.ready && !terminalWaiting && !refused,
+        terminalWaiting
+      }
     }
   }
 }

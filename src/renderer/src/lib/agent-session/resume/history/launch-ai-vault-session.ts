@@ -22,6 +22,7 @@ import type {
 } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
 import type { WebRuntimeTerminalCreateOutcome } from '@/runtime/hosted-terminals/creation/terminal-create-contracts'
+import { agentsOnlyInChatsIn, agentsOnlyInChatsMessage } from '@/runtime/team/agents-in-chats'
 
 export type LaunchAiVaultSessionInNewTabResult =
   | { tabId: string }
@@ -66,6 +67,10 @@ function initialAiVaultTitleForResume(args: ResumeArgs): AiVaultSessionTitle | n
 
 export function launchAiVaultSessionInNewTab(args: ResumeArgs): LaunchAiVaultSessionInNewTabResult {
   const store = useAppStore.getState()
+  // Orca Team: every caller shows a thrown reason.
+  if (agentsOnlyInChatsIn(store, args.worktreeId)) {
+    throw new Error(agentsOnlyInChatsMessage())
+  }
   const savedName = savedNameForResume(store, args)
   // Why both paths split: the runtime path used to return first and drop the split (#22791).
   const split =

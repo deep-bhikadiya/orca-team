@@ -12,6 +12,7 @@ import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tu
 import { chatProviderAgents } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { useAppStore } from '../../../store/index'
 import { createAgentSettingsUpdateQueue } from './agent-settings-update-queue'
+import { agentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
 
 // Serialize the default and shared-map writes so rapid flips cannot overwrite each other.
 const enqueueProviderUpdate = createAgentSettingsUpdateQueue()
@@ -112,6 +113,8 @@ export function buildAgentOpensAs({
   includeDisabled?: boolean
 }): AgentOpensAs | undefined {
   const offered =
+    // Orca Team: in a browser "this computer" is the team server, where agents only open as chats.
+    !agentsOnlyInChatsOnHost(LOCAL_EXECUTION_HOST_ID) &&
     chatProviderAgents(LOCAL_EXECUTION_HOST_ID, undefined).includes(agent) &&
     (includeDisabled || isTuiAgentEnabled(agent, settings.disabledTuiAgents))
   if (!offered) {

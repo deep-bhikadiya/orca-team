@@ -1,6 +1,7 @@
 import { useAppStore } from '@/store/index'
 import {
   automationChatSupport,
+  automationChatsOnly,
   automationDraftSurface,
   automationLaunchWorkspace
 } from './automation-launch-surface'
@@ -129,12 +130,11 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
       editingAutomationId !== null
         ? destinationForm.editHostResolution
         : destination.createDestination.control.resolution
-    const chatSupported = automationChatSupport(
-      useAppStore.getState(),
-      draft,
-      automationLaunchWorkspace(draft, resolution)
-    )
-    const surface = automationDraftSurface(draft, settings, chatSupported)
+    const workspace = automationLaunchWorkspace(draft, resolution)
+    const chatSupported = automationChatSupport(useAppStore.getState(), draft, workspace)
+    const surface = automationChatsOnly(useAppStore.getState(), workspace)
+      ? 'chat'
+      : automationDraftSurface(draft, settings, chatSupported)
     if (surface === 'chat' && chatSupported !== true) {
       return
     }

@@ -37,6 +37,10 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentLaunchRoutingInput } from '@/lib/agent-session/launch/routing/agent-launch-routing'
 import type { NativeChatLaunchPromptDelivery } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt-delivery'
+import {
+  CHATS_ONLY_LAUNCH_SETTINGS,
+  hostRunsAgentsInChatsOnly
+} from '../../../../../../shared/team/agents-in-chats'
 
 // Import the resolver directly: the connection-context facade reaches the store root and creates a launch-graph cycle.
 
@@ -281,7 +285,10 @@ export function buildAgentLaunchRouteInput(
   const { executionHostId, hostCapabilities } = resolveAgentLaunchHost(store, workspace)
   return {
     agent,
-    settings: store.settings,
+    // Orca Team: on a team server every agent opens as a chat, whatever this person chose for terminals.
+    settings: hostRunsAgentsInChatsOnly(hostCapabilities)
+      ? CHATS_ONLY_LAUNCH_SETTINGS
+      : store.settings,
     preferredSurface: args.preferredSurface,
     executionHostId,
     hostCapabilities,

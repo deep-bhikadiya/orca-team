@@ -239,7 +239,7 @@ export function useAgentLaunchPickerInventorySource(
     model.state === 'settled'
       ? agentPickerEntriesFromRows(
           model.rows,
-          model.detection.detectedIds ?? [],
+          model.chatsOnly ? [] : (model.detection.detectedIds ?? []),
           (agent) => agentPickerChoiceSeeds(agent, defaults, seedSource),
           getAgentLabel,
           model.defaultTuiAgent

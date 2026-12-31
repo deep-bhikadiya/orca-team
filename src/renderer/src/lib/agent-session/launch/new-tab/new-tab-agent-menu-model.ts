@@ -19,6 +19,8 @@ export type NewTabAgentMenuModel =
       /** The default these rows were ordered by, so the new-agent badge marks the same agent. */
       defaultTuiAgent?: GlobalSettings['defaultTuiAgent']
       terminalPending?: boolean
+      /** Orca Team: the host starts no agent in a terminal, so nothing offers one. */
+      chatsOnly?: boolean
       pickerContext?: {
         launchCwd?: string | null
         workspace: ProspectiveWorkspace
@@ -57,6 +59,7 @@ export function sameAgentLaunchPickerModel(a: NewTabAgentMenuModel, b: NewTabAge
     [
       a.defaultTuiAgent,
       a.terminalPending,
+      a.chatsOnly,
       x?.key,
       x?.launchCwd,
       x?.executionHostId,
@@ -92,6 +95,7 @@ export function sameAgentLaunchPickerModel(a: NewTabAgentMenuModel, b: NewTabAge
     [
       b.defaultTuiAgent,
       b.terminalPending,
+      b.chatsOnly,
       y?.key,
       y?.launchCwd,
       y?.executionHostId,

@@ -22,6 +22,7 @@ import { useMobileRegisteredAgents } from '../native-chat/agent-session/use-mobi
 import { useSerializedStoredState } from '../../storage/use-serialized-stored-state'
 import { loadNewAgentSurface, saveNewAgentSurface } from '../../storage/session-view-preferences'
 import { resolveNewTabAgentSurfaces } from './new-tab-agent-surface'
+import { hostRunsAgentsInChatsOnly } from '../../../../src/shared/team/agents-in-chats'
 
 // A login-shell refresh resets shared desktop state, so it runs once per workspace per connection.
 const refreshedTargets = new WeakMap<RpcClient, { epoch: string; targets: Set<string> }>()
@@ -231,21 +232,27 @@ export function useMobileNewTabAgentOptions(args: {
         : null,
     [hostDefaults, listed, picked.value, registered, structuredHost]
   )
+  // Orca Team: a team server opens every agent as a chat, so there is no pick and no agent without one.
+  const chatsOnly = hostRunsAgentsInChatsOnly(args.hostCapabilities)
   const options = useMemo(
     () =>
-      surfaces
-        ? listed.map((option) =>
-            option.chatOnly
-              ? option
-              : {
-                  ...option,
-                  cliOnly: !surfaces.canChat(option.agent),
-                  nativeChatDefault: surfaces.nativeChatDefaultFor(option.agent),
-                  terminalView: picked.value === 'terminal'
-                }
-          )
-        : listed,
-    [listed, picked.value, surfaces]
+      surfaces && chatsOnly
+        ? listed
+            .filter((option) => option.chatOnly || surfaces.canChat(option.agent))
+            .map((option) => ({ ...option, nativeChatDefault: true }))
+        : surfaces
+          ? listed.map((option) =>
+              option.chatOnly
+                ? option
+                : {
+                    ...option,
+                    cliOnly: !surfaces.canChat(option.agent),
+                    nativeChatDefault: surfaces.nativeChatDefaultFor(option.agent),
+                    terminalView: picked.value === 'terminal'
+                  }
+            )
+          : listed,
+    [chatsOnly, listed, picked.value, surfaces]
   )
   const onSelect = useCallback(
     (surface: AgentLaunchSurface) => {
@@ -255,8 +262,8 @@ export function useMobileNewTabAgentOptions(args: {
     [persist, setValue]
   )
   const surfaceChoice = useMemo(
-    () => (surfaces ? { selected: surfaces.selected, onSelect } : null),
-    [onSelect, surfaces]
+    () => (surfaces && !chatsOnly ? { selected: surfaces.selected, onSelect } : null),
+    [chatsOnly, onSelect, surfaces]
   )
   const waitingForAvailability =
     loadState === 'loaded' && options.length === 0 && waitingForChatAvailability

@@ -5,3 +5,9 @@ export const TEAM_AGENTS_IN_CHATS_CAPABILITY = 'team.agents-in-chats.v1' as cons
 export const hostRunsAgentsInChatsOnly = (
   capabilities: readonly string[] | null | undefined
 ): boolean => capabilities?.includes(TEAM_AGENTS_IN_CHATS_CAPABILITY) === true
+
+/** The launch settings of such a host, whatever a person chose for their own computer. */
+export const CHATS_ONLY_LAUNCH_SETTINGS = {
+  agentDefaultSurface: 'chat',
+  nativeChatProviders: {}
+} as const

@@ -36,6 +36,7 @@ import {
   hasAiVaultSearchHitPath
 } from '../search/ai-vault-search-session'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAgentsOnlyInChatsOnHost } from '@/runtime/team/agents-in-chats'
 
 export type AiVaultListRow =
   | { type: 'group'; group: AiVaultSessionGroup }
@@ -131,6 +132,9 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   onPickSession
 }: AiVaultVirtualRowProps): React.JSX.Element | null {
   const t = useTranslate()
+  const chatsOnly = useAgentsOnlyInChatsOnHost(
+    row?.type === 'session' ? row.session.executionHostId : null
+  )
   if (!row) {
     return null
   }
@@ -198,7 +202,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
     ? buildResumeStartup(row.session, resumeState?.worktreeId)
     : { command: '' }
   const visibleResumeActions =
-    searchResumeAllowed && resumeActions
+    searchResumeAllowed && resumeActions && !(chatsOnly && usesLegacyResumeCommand)
       ? resumeActions
       : {
           worktree: { worktreeId: null, disabled: true },
@@ -257,7 +261,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
           onJumpToOriginalPane={
             canJumpToOriginalPane ? () => onJumpToOriginalPane(row.session) : undefined
           }
-          resumeHidden={structuredSessionOpen}
+          // Orca Team: on a team server a terminal conversation continues in a chat, which has its own button.
+          resumeHidden={structuredSessionOpen || (chatsOnly && !row.session.structuredSession)}
           showJumpToWorktree={showJumpToWorktree}
           onJumpToWorktree={worktreeJumpId ? () => onJumpToWorktree(worktreeJumpId) : undefined}
           subagentResume={{ getState: getSessionResumeState, onResume }}
@@ -277,7 +282,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
               : undefined
           }
           onResumeInNewCli={
-            resumeInNewCliWorktreeId
+            resumeInNewCliWorktreeId && !chatsOnly
               ? () => onResumeInNewCli(row.session, resumeInNewCliWorktreeId)
               : undefined
           }
