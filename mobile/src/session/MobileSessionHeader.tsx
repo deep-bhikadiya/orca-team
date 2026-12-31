@@ -36,6 +36,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
+import { TeamTabStarter, useTeamTabStarter } from '../team/team-session-people'
 
 export type MobileSessionHeaderController = Pick<
   MobileSessionGroups,
@@ -185,6 +186,7 @@ export function MobileSessionHeader({
   usePublishTabSummaries(summaries, tabs)
   const active = tabs.find((row) => row.tab.id === activeSessionTabId)
   const workerLabel = useMobileWorkerLabelPlace(active?.tab)
+  const starter = useTeamTabStarter(active?.tab)
   const swipe = useMobileSessionTabSwipe(
     tabs,
     activeSessionTabId,
@@ -237,10 +239,14 @@ export function MobileSessionHeader({
       forked={isForkedChatTab(active.tab)}
       leading={<MobileSessionTabMark row={active} size={16} />}
       subtitle={tabSubtitle}
+      subtitleLeading={
+        starter && !connectionIssue ? <TeamTabStarter person={starter.person} inTitle /> : null
+      }
       status={connectionIssue ? statusDot : null}
       accessibilityLabel={[
         isForkedChatTab(active.tab) ? mobileForkAccessibleName(active.title, t) : active.title,
-        ...(workerLabel ? [t('session.workerAutoClose.badgeTooltip', 'Orchestration worker')] : [])
+        ...(workerLabel ? [t('session.workerAutoClose.badgeTooltip', 'Orchestration worker')] : []),
+        ...(starter ? [starter.label] : [])
       ].join(', ')}
       onPress={press(openMenu)}
       showConnectionRetry={showConnectionRetry}

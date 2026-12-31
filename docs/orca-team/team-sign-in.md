@@ -132,9 +132,14 @@ What the app has for the team, once it is connected:
   manage them, people and their projects, invites, roles, everyone's devices, the models and effort levels that members
   can use, and the activity list.
 - Press and hold a workspace for its project's previews, people and GitHub repositories.
+- The list of workspaces shows [who made each one and who else has something open in it](#who-did-what), with the same
+  pictures as on a computer.
+- A tab that someone else started has their picture and name, in the list of tabs and in the title. In a shared chat,
+  each message has the picture and name of whoever wrote it.
 - The **⋯** menu of an open tab says who started it. The owner and admins can share a terminal there.
 
-These pages come from your server, so they need no update of the app. **Accounts** is there only for the owner and
+These pages come from your server, so they need no update of the app. The app's own first screen, with all your servers,
+doesn't, so it shows no pictures. **Accounts** is there only for the owner and
 admins. The pages are in English for now, as the team settings on a computer are.
 
 A member's phone can't go through this server to another one. The phone app can't answer Cloudflare Access. If your
@@ -215,9 +220,9 @@ team audit log. With [separate accounts](separate-accounts.md#agent-chats) on, a
 variables, and its commits carry the name of whoever wrote the last message. Terminals opened from the server itself, or from devices paired the old way, carry the
 owner's identity.
 
-In the side bar, each workspace shows who made it, then who else has a terminal or chat open in it. The server notes the
-maker when a workspace is made. For one from before v0.1.17 it goes by the device it was made on, and names nobody if
-that device is gone. With separate accounts on, a workspace has no maker either when an agent made it, or the `orca`
+In the side bar, and in the list on the phone, each workspace shows who made it, then who else has a terminal or chat
+open in it. The server notes the maker when a workspace is made. For one from before v0.1.17 it goes by the device it
+was made on, and names nobody if that device is gone. With separate accounts on, a workspace has no maker either when an agent made it, or the `orca`
 command in a terminal or chat on the server. Without a maker there is no name, only the pictures of people with something
 open in it.
 

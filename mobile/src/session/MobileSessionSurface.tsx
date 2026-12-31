@@ -34,6 +34,7 @@ import {
 } from './tabs/use-mobile-session-tab-summaries'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import { useSessionRouteRequest } from './use-session-route-request'
+import { TeamSessionPeople } from '../team/team-session-people'
 
 type MobileSessionSurfaceController = Pick<
   MobileSessionGroups,
@@ -53,11 +54,15 @@ type MobileSessionSurfaceController = Pick<
   MobileSessionContentRowController &
   MobileSessionSheetsController
 
-export function MobileSessionSurface({
-  controller
-}: {
-  controller: MobileSessionSurfaceController
-}) {
+export function MobileSessionSurface(props: { controller: MobileSessionSurfaceController }) {
+  return (
+    <TeamSessionPeople controller={props.controller}>
+      <SessionSurface {...props} />
+    </TeamSessionPeople>
+  )
+}
+
+function SessionSurface({ controller }: { controller: MobileSessionSurfaceController }) {
   const styles = useThemedStyles(stylesSheet)
   const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()

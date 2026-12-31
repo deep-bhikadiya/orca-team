@@ -219,6 +219,24 @@ export const teamPreviewStop = operation('team.previews.stop', Done)
 export const teamPreviewOpen = operation('team.previews.open', z.looseObject({ url: z.string() }))
 
 export const teamTerminalsRead = operation('team.terminals.describe', TerminalsSchema)
+const WorkspacePersonSchema = z.looseObject({
+  id: z.string(),
+  displayName: z.string(),
+  isYou: z.boolean()
+})
+export type PhoneTeamWorkspacePerson = z.output<typeof WorkspacePersonSchema>
+export const teamWorkspacesRead = operation(
+  'team.workspaces.describe',
+  z.looseObject({
+    workspaces: z.array(
+      z.looseObject({
+        workspace: z.string(),
+        madeBy: WorkspacePersonSchema.nullable(),
+        sessionsOf: z.array(WorkspacePersonSchema).optional()
+      })
+    )
+  })
+)
 export const teamSessionAccessRead = operation(
   'team.sessionAccess.list',
   z.looseObject({

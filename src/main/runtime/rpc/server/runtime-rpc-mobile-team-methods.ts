@@ -1,4 +1,4 @@
-/** Orca Team: what the phone's team pages ask the server. Its own rules on who may do what still apply. */
+/** Orca Team: what the phone asks a team server. Its own rules on who may do what still apply. */
 export const MOBILE_TEAM_RPC_METHODS = [
   'team.account.changePassword',
   'team.account.removePicture',
@@ -37,5 +37,6 @@ export const MOBILE_TEAM_RPC_METHODS = [
   'team.sessionAccess.grant',
   'team.sessionAccess.list',
   'team.sessionAccess.revoke',
-  'team.terminals.describe'
+  'team.terminals.describe',
+  'team.workspaces.describe'
 ] as const

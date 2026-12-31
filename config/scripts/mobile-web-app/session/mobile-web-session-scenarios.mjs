@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { MOBILE_WEB_PAGE_ROUTES } from '../../build/mobile-web-app/mobile-web-page-routes.mjs'
 import { GROUP_ROOM_SCENARIOS } from './mobile-web-group-room-scenarios.mjs'
 import { outageReasonScenario } from './mobile-web-session-outage-scenario.mjs'
+import { teamPeopleScenario } from './mobile-web-team-people-scenario.mjs'
 
 const DEFAULT_WORKTREE_ID = 'repo-1::/tmp/orca-mobile-repro/orca/worktrees/manta-1'
 const FORKED_WORKTREE_ID = 'repo-1::/tmp/orca-mobile-repro/orca/worktrees/forks'
@@ -108,6 +109,7 @@ export const MOBILE_WEB_DEFAULT_SESSION_ROUTE = {
 
 export const MOBILE_WEB_SESSION_SCENARIOS = [
   ...GROUP_ROOM_SCENARIOS,
+  teamPeopleScenario,
   {
     id: 'home-session-terminal',
     routes: ['/h/[hostId]', '/h/[hostId]/session/[worktreeId]'],

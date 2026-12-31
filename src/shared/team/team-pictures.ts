@@ -15,10 +15,16 @@ export type TeamPicture = {
   jpeg?: string
 }
 
+export const MAX_TEAM_WORKSPACES_PER_CALL = 200
+
+export type TeamWorkspacePerson = { id: string; displayName: string; isYou: boolean }
+
 /** Who made a workspace; null when nobody was recorded. */
 export type TeamWorkspaceMaker = {
   workspace: string
-  madeBy: { id: string; displayName: string; isYou: boolean } | null
+  madeBy: TeamWorkspacePerson | null
+  /** Everyone with a terminal or chat open in it. Servers up to v0.1.17 leave it out. */
+  sessionsOf?: TeamWorkspacePerson[]
 }
 
 /** Which of so many colors a person's initials have: the same one everywhere. */

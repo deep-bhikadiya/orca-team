@@ -9,8 +9,7 @@ import {
   PanelLeftClose,
   Server,
   SquareTerminal,
-  UserCircle,
-  Users
+  UserCircle
 } from 'lucide-react-native'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { hostDiagnosticsAction, hostEditAction } from '../host-list-action-sheet-actions'
@@ -38,6 +37,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/exec
 import { MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../src/shared/mcp-servers/mcp-servers'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
 import { teamHomeHref } from '../team/team-routes'
+import { TeamPersonFace } from '../team/TeamPersonFace'
 import { useTeamMe } from '../team/use-team'
 
 function isErrorVerdict(v: ConnectionVerdict): boolean {
@@ -158,7 +158,8 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
   const disconnected = connState !== 'connected'
   // Only on a host that serves MCP servers; a host that hasn't answered yet lists nothing.
   const mcpServers = useRouteCapability(MCP_SERVERS_RUNTIME_CAPABILITY)
-  const team = useTeamMe({ hostId, client: controller.client }, !disconnected).data
+  const teamServer = { hostId, client: controller.client }
+  const team = useTeamMe(teamServer, !disconnected).data
   const hostPath = `/h/${encodeURIComponent(hostId)}`
 
   const navigationGroup: ActionSheetAction[] = [
@@ -167,7 +168,13 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
           {
             id: 'team',
             label: t('team.phone.title', 'Team'),
-            icon: Users,
+            renderIcon: () => (
+              <TeamPersonFace
+                team={{ server: teamServer, me: team }}
+                person={team.user}
+                size={20}
+              />
+            ),
             disabled: disconnected,
             closeBeforePress: true,
             onPress: () => actions.navigateFromHostList(teamHomeHref({ hostId }))
