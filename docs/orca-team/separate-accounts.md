@@ -186,10 +186,10 @@ admins can open that, and only the owner and admins can list whose bots there ar
   folder is cleared, except for the conversations. Its `SOUL.md`, memory and other files stay.
 - **When a bot is deleted,** the same happens, and its files go too if you choose that.
 
-Bots from before you turned separate accounts on move to `/home/orca/orca/bots` at the first start, with their
-files, tools and chats. Their old folders are kept in `/data/profile/bots-moved`, and you can delete those once the bots
-work. If a bot can't be moved, it stays where it was and can't work. The log says why, and the next start tries again.
-If you go back to v0.1.18 or older, bots don't find their memory and skills until you update again.
+Bots from before v0.1.18, or from before you turned separate accounts on, move to `/home/orca/orca/bots` at the first
+start, with their files, tools and chats. Their old folders are kept in `/data/profile/bots-moved`, and you can delete
+those once the bots work. If a bot can't be moved, it stays where it was and can't work. The log says why, and the next
+start tries again. If you go back to v0.1.17 or older, bots don't find their memory and skills until you update again.
 
 ## Hiding the rest of the server
 

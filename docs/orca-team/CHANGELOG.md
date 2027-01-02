@@ -1,21 +1,27 @@
 # Orca Team changelog
 
-## Unreleased
+## v0.1.18
 
 - New: everyone on the team can make their own bots, in the browser, the desktop app and the phone app. Each person sees
-  only theirs. The owner and admins see all of them, and whose each one is. Before, only the owner and admins could use
-  bots: [bots.md](bots.md).
+  only theirs. The owner and admins see all of them, and whose each one is. Before, every member could see and change
+  everyone's bots in Settings, but only the owner and admins could chat with one: [bots.md](bots.md).
 - A bot works in the projects that its person has, and its automations run for that person. It stops when they are
-  suspended or removed. Connections such as Slack, GitHub and Linear stay with the owner and admins.
+  suspended or removed. Connections that all bots share, such as Slack, GitHub and Linear, stay with the owner and admins.
+- Bots made with v0.1.17 go to whoever made them. Older ones go to the owner, because the server didn't note who made them.
 - New, with separate accounts on: bots work too, each under an account of its own. Bots that you have already move from
   `/data/profile/bots` to `/home/orca/orca/bots` at the first start: [separate-accounts.md](separate-accounts.md#bots).
 - New, with separate accounts on: an agent in a project's chat that was given work by another one can report back.
 - New: the owner and admins choose which AI models, effort levels and speeds, such as Fast and Ultrafast, members can use
   with each agent, under **Settings › Team** or under **Team** on the phone. Members are offered only those, and the
-  server refuses the rest, also from older apps, the `orca` command, automations, bots and agents. Until you set limits,
+  server holds them to it, also in older apps, the `orca` command, automations, bots and agents. Until you set limits,
   everything is allowed as before. Chats, automations and bots that are on a model or level you block stop and ask
   for an allowed one; on a speed you block, they go on at the standard speed. More:
   [model-limits.md](model-limits.md).
+- New on the phone: the same profile pictures as on a computer. Open a server in the Orca app, and a workspace in its
+  list has the picture and name of whoever made it, and the pictures of others with an open terminal or chat in it. On
+  your own there is only your picture. A tab that someone else started has their picture and name, and so do a
+  teammate's terminal and the messages in a shared chat. The app's own first screen, with all your servers, has no
+  pictures. If the app was open during the server's update, close it completely and open it again.
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
   on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat,
   with separate accounts on under the project's account.
@@ -35,11 +41,6 @@
   Before, members were refused and the owner and admins got no answer. It runs in a private folder that only the person
   who started it, the owner and admins can open, and its agent can't reach any project
   ([more](separate-accounts.md#chats-without-a-project)). If you started one before, start a new one.
-- New on the phone: the same profile pictures as on a computer. Open a server in the Orca app, and a workspace in its
-  list has the picture and name of whoever made it, and the pictures of others with an open terminal or chat in it. On
-  your own there is only your picture. A tab that someone else started has their picture and name, and so do a
-  teammate's terminal and the messages in a shared chat. The app's own first screen, with all your servers, has no
-  pictures. If the app was open during the server's update, close it completely and open it again.
 - Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
   helper app connection closed".
 - Fixed in the Mac apps: a Linux computer under **SSH Hosts**, such as a VPS, signed in and then failed with "This SSH
@@ -47,6 +48,9 @@
   still say so: [which computers work](desktop-apps.md#servers-over-ssh).
 - Security: `ws`, the library behind Orca's live connections, is updated. Somebody who could reach such a connection
   could keep the program behind it so busy that it stopped answering (CVE-2026-162250 and CVE-2026-162251).
+- Security: `parse5`, `js-yaml`, `tar` and `node-forge` are updated too. Certain characters in a web page or a message
+  could crash `parse5`, which reads HTML. With the new version, a code block that starts with an empty line loses that
+  line in chats and comments.
 
 ## v0.1.17
 
