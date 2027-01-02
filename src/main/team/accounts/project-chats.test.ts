@@ -91,8 +91,8 @@ it("runs a chat under its project's account without anyone's token, also after i
   })
   expect(Object.keys(env).filter((key) => /^GIT_(AUTHOR|COMMITTER)_/.test(key))).toEqual([])
   expect(JSON.stringify(env)).not.toContain('token of')
-  await expect(teamChatEnv('elsewhere')).rejects.toThrow('no project folder of its own')
-  await expect(teamChatEnv('spans-two')).rejects.toThrow('no project folder of its own')
+  await expect(teamChatEnv('elsewhere')).rejects.toThrow('no folder of its own')
+  await expect(teamChatEnv('spans-two')).rejects.toThrow('no folder of its own')
 })
 
 it('waits a moment for GitHub when chats go on right after a restart', async () => {

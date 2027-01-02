@@ -152,6 +152,12 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
     return (await projectFolders(this.runtime)).filter(({ project }) => !remote.has(project))
   }
 
+  /** The folder of a project that is one workspace, `folder:<id>`. */
+  folderOfWorkspace(project: string): string | undefined {
+    return this.runtime.listFolderWorkspaces().find(({ id }) => project === `folder:${id}`)
+      ?.folderPath
+  }
+
   /** Orca waits up to a minute after it failed to list a project's worktrees. This ends the wait. */
   rescanTeamProject(projectId: string): void {
     runWorktreeChangeInvalidators(projectId)

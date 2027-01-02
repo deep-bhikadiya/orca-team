@@ -145,9 +145,11 @@ export class TeamPreviews {
     }
   }
 
-  /** Whether this one is still there, also while nobody may see it. Another app's at the same link is not. */
+  /** Whether this one is still there, also while nobody may see it. Another app's at the same link is not, and
+   *  neither is one of a chat without a project that was deleted. */
   has({ id, createdAt }: Pick<StoredPreview, 'id' | 'createdAt'>): boolean {
-    return this.previews.get(id)?.createdAt === createdAt
+    const preview = this.previews.get(id)
+    return preview?.createdAt === createdAt && this.deps.projectName(preview.projectId) !== null
   }
 
   /** Without an audience, a preview keeps its own and a new one is for people with the project. A port has one

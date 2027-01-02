@@ -27,8 +27,16 @@ export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
 /** Where a project must be for people's own accounts to open it. */
 export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
-/** Where Orca puts new projects and worktrees. They hold everyone's, so neither opens as a project itself. */
-export const PROJECT_SHELVES = [`${SERVER_HOME}/orca/projects`, `${SERVER_HOME}/orca/workspaces`]
+/** Where people's chats without a project are. */
+export const NO_PROJECT_SHELF = `${SERVER_HOME}/orca/no-project`
+/** Only the server makes folders in these. */
+export const CLOSED_SHELVES = [NO_PROJECT_SHELF]
+/** Where Orca puts new projects and worktrees. They hold everyone's, so none opens as a project itself. */
+export const PROJECT_SHELVES = [
+  `${SERVER_HOME}/orca/projects`,
+  `${SERVER_HOME}/orca/workspaces`,
+  ...CLOSED_SHELVES
+]
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
 

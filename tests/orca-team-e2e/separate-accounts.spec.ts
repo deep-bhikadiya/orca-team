@@ -12,7 +12,9 @@ import {
   grantProject,
   joinTeam,
   revokeProject,
+  signIn,
   signInOwner,
+  withoutProject,
   type Person,
   type Project
 } from './people-and-server/team-people'
@@ -30,6 +32,20 @@ let sam: Person
 let alpha: Project
 let beta: Project
 let shared: Project
+/** Mia's chat without a project. */
+let hers: { chat: string; place: Project }
+
+/** An answer that ends with this. `say` looks at every text of a chat, so each command needs an ending of its own. */
+const answers = (ending: string): RegExp => new RegExp(`^DONE [^]*${RegExp.escape(ending)}\\s*$`)
+
+/** No agent can move the folder of such a chat, or the one around it, and put a link there. */
+async function staysInPlace(person: Person, { chat }: { chat: string }): Promise<void> {
+  for (const folder of ['$PWD', '$(dirname "$PWD")']) {
+    const mark = randomBytes(4).toString('hex')
+    const move = `mv "${folder}" "${folder}.gone" 2>&1 | grep -o "not permitted"`
+    await say(person, chat, `RUN: ${move}; echo ${mark}`, answers(`not permitted\n${mark}`))
+  }
+}
 
 test.describe.configure({ mode: 'serial' })
 test.describe('@accounts', () => {
@@ -156,6 +172,68 @@ test.describe('@accounts', () => {
     }
   })
 
+  test('a chat without a project runs in a folder of its own person, for everyone', async () => {
+    const ada = await joinTeam(server, owner, 'Ada', 'admin')
+    const phone = await signIn(server, mia, 'mobile')
+    const accounts = new Map<Person, string | undefined>()
+    for (const person of [mia, phone, owner, ada]) {
+      const place = await withoutProject(person)
+      const chat = await startChat(person, place)
+      const make = 'RUN: echo mine > made.txt && echo "$(id -u) in $PWD"'
+      const said = await say(person, chat, make, /^DONE \d{5} in /)
+      const [, account, folder] = said
+        .map((text) => /^DONE (\d{5}) in (.+)/.exec(text))
+        .find(Boolean)!
+      expect(account).toMatch(PROJECT_ACCOUNT)
+      expect(folder).toBe(place.folder)
+      accounts.set(person, account)
+      hers ??= { chat, place }
+      if (person === phone) {
+        await readChat(mia, chat)
+      } else if (person !== mia) {
+        await expect(readChat(mia, chat)).rejects.toThrow(/access to that project/)
+      }
+      const others = person === mia || person === phone ? [] : [hers.place.folder]
+      for (const closed of [`${alpha.folder}/notes.txt`, '/data/profile', ...others]) {
+        await say(
+          person,
+          chat,
+          `RUN: ls ${closed} || echo closed: ${closed}`,
+          answers(`closed: ${closed}`)
+        )
+      }
+    }
+    expect(accounts.get(phone)).toBe(accounts.get(mia))
+    expect(new Set(accounts.values()).size).toBe(3)
+
+    const { chat, place } = hers
+    await staysInPlace(mia, hers)
+    expect(
+      await owner.refusal('team.projects.grant', {
+        userId: ben.id,
+        projectId: place.id,
+        level: 'use'
+      })
+    ).toContain('only for the person who started it')
+    const file = { worktree: place.worktree, relativePath: 'made.txt' }
+    await expect(readChat(ben, chat)).rejects.toThrow(/access to that project/)
+    expect(await ben.refusal('files.read', file)).toContain('that project')
+    const bens = await openTerminal(ben, beta)
+    expect(await runInTerminal(ben, bens, `ls ${place.folder} && echo OPENED`)).toMatch(
+      /No such file|denied/
+    )
+    for (const person of [mia, owner, ada]) {
+      await readChat(person, chat)
+      expect(JSON.stringify(await person.call('files.read', file))).toContain('mine')
+      const terminal = await openTerminal(person, place)
+      expect(await runInTerminal(person, terminal, 'id -u; cat made.txt')).toMatch(
+        /^2[01]\d{3}\s+mine$/
+      )
+    }
+    phone.close()
+    ada.close()
+  })
+
   test("the team's AI sign-ins and keys reach chats, and no terminal", async () => {
     const signIns = '/home/orca/people/.sign-ins'
     await server.shell(`echo opened > ${signIns}/claude/probe && chmod 666 ${signIns}/claude/probe`)
@@ -250,5 +328,8 @@ test.describe('@accounts', () => {
     )
     const chat = await startChat(ben, shared)
     await say(ben, chat, 'RUN: echo again-$(id -u)', /^DONE again-3[01]\d{3}/)
+    await staysInPlace(mia, hers)
+    await say(mia, hers.chat, 'RUN: echo still $(cat made.txt)', answers('still mine'))
+    await expect(readChat(ben, hers.chat)).rejects.toThrow(/access to that project/)
   })
 })

@@ -27,7 +27,7 @@ const deps: AskerDeps = {
   },
   accounts: {
     accountOf: (id) => (id === 'mia' ? MIA : undefined),
-    projectOfAccount: (account) => (account === SHOP_CHATS ? 'shop' : undefined)
+    accountOfProject: (project) => (project === 'shop' ? SHOP_CHATS : undefined)
   },
   projectAround: async (folder) => /^\/work\/(\w+)/.exec(folder)?.[1],
   projectOfChat: (chat) => chats[chat],

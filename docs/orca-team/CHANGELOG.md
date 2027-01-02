@@ -17,6 +17,10 @@
   don't either.
 - Agents that only work in a terminal, such as Aider and Amp, can't be used on a team server any more. To go on with a
   conversation from a terminal, choose **Resume in New Chat** in the history.
+- Fixed: with separate accounts on, a chat without a project now works, on the desktop and the phone, for everyone.
+  Before, members were refused and the owner and admins got no answer. It runs in a private folder that only the person
+  who started it, the owner and admins can open, and its agent can't reach any project
+  ([more](separate-accounts.md#chats-without-a-project)). If you started one before, start a new one.
 - Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
   helper app connection closed".
 

@@ -30,7 +30,7 @@ export const placeOf = ({ projectId, port, createdBy, app }: StoredPreview): App
 export type RunningApp = Holders & { port: number; startedBy: 'you' | 'project'; account: number }
 
 type Deps = {
-  accounts: Pick<TeamAccounts, 'accountOf' | 'projectOfAccount' | 'openFolders'>
+  accounts: Pick<TeamAccounts, 'accountOf' | 'accountOfProject' | 'openFolders'>
   listeners?: typeof readListeners
   holders?: typeof holdersOfSockets
 }
@@ -104,7 +104,7 @@ export class PreviewApps {
     const { accounts } = this.deps
     const ofChats = isProjectAccount(listener.uid)
     const isTheirs = ofChats
-      ? accounts.projectOfAccount(listener.uid) === projectId
+      ? accounts.accountOfProject(projectId) === listener.uid
       : userId !== null &&
         listener.uid === accounts.accountOf(userId) &&
         (await this.worksIn(listener, projectId))
