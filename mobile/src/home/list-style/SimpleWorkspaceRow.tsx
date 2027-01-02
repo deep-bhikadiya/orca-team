@@ -24,6 +24,11 @@ import { emptyChatAgents } from '../../worktree/row-presentation/worktree-host-r
 import { areStructurallyEqual } from '../../worktree/catalog/structural-equality'
 import { WorktreeUnsavedName } from '../../worktree/row-presentation/WorktreeUnsavedName'
 import { prStateColor } from '../../worktree/row-presentation/WorktreeMetaGlyphs'
+import {
+  TeamRowFaces,
+  teamRowPeopleLabel,
+  useTeamRowPeople
+} from '../../team/team-workspace-people'
 import { isWorktreeActive } from '../../worktree/workspace-list/workspace-row-filtering'
 import type {
   WorkspaceListItem,
@@ -118,6 +123,7 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const team = useTeamRowPeople(item)
   const sleeping = status !== null && !isWorktreeActive(item)
   const name = item.displayName || item.repo
   const prState = item.linkedPR?.state ?? ''
@@ -170,7 +176,8 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
       : null,
     failed ? t('agents.sections.failed', 'Failed') : null,
     where,
-    health
+    health,
+    teamRowPeopleLabel(team, t)
   ]
     .filter(Boolean)
     .join(', ')
@@ -304,8 +311,15 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
                   </View>
                 ) : null}
               </View>
-              {session || where || health || at !== null ? (
+              {team || session || where || health || at !== null ? (
                 <View style={styles.whereLine}>
+                  {team ? (
+                    <TeamRowFaces
+                      row={team}
+                      ring={item.isActive ? colors.bgPanel : colors.bgBase}
+                      dotted={Boolean(session || where || health)}
+                    />
+                  ) : null}
                   {session ? (
                     <Text style={[styles.where, styles.session]} numberOfLines={1}>
                       {session}

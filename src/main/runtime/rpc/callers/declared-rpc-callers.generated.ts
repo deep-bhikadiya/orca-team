@@ -1469,7 +1469,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'team.settings.get': CALLERS_0,
   'team.settings.set': CALLERS_0,
   'team.terminals.describe': CALLERS_1,
-  'team.workspaces.describe': CALLERS_0,
+  'team.workspaces.describe': CALLERS_1,
   'terminal.ackOutput': CALLERS_20,
   'terminal.adoptOrphans': CALLERS_29,
   'terminal.agentId': CALLERS_10,

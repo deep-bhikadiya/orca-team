@@ -7,6 +7,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { TeamPersonFace } from './TeamPersonFace'
 import { teamTerminalsQuery, useTeamMe, useTeamQuery, type TeamServer } from './use-team'
 
 export function TeamTerminalNotice({
@@ -28,7 +29,7 @@ export function TeamTerminalNotice({
   )
   const session = data?.terminals.find((one) => one.terminal === terminal)
   const access = session?.access
-  if (!session?.owner || !access || access === 'own' || access === 'manage') {
+  if (!me || !session?.owner || !access || access === 'own' || access === 'manage') {
     return null
   }
   const name = session.owner.displayName
@@ -36,7 +37,14 @@ export function TeamTerminalNotice({
     return (
       <View style={styles.cover}>
         <MobileStateView
-          icon={Lock}
+          iconElement={
+            <View style={styles.locked}>
+              <TeamPersonFace team={{ server, me }} person={session.owner} size={44} />
+              <View style={styles.lock}>
+                <Lock size={14} color={colors.textSecondary} />
+              </View>
+            </View>
+          }
           title={t('team.session.private', 'This is {{name}}’s session', { name })}
           message={t('team.session.askAdmin', 'Ask a team admin to share it with you.')}
         />
@@ -46,6 +54,7 @@ export function TeamTerminalNotice({
   const Icon = access === 'view' ? Eye : Keyboard
   return (
     <View style={styles.label} pointerEvents="none">
+      <TeamPersonFace team={{ server, me }} person={session.owner} size={16} />
       <Icon size={12} color={colors.textMuted} />
       <Text style={styles.text}>
         {access === 'view'
@@ -58,6 +67,15 @@ export function TeamTerminalNotice({
 
 const stylesSheet = themedStyleSheet((colors) => ({
   cover: { ...StyleSheet.absoluteFill, backgroundColor: colors.bgBase },
+  locked: { width: 44, height: 44 },
+  lock: {
+    position: 'absolute',
+    right: -6,
+    bottom: -4,
+    padding: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgBase
+  },
   label: {
     position: 'absolute',
     top: spacing.sm,

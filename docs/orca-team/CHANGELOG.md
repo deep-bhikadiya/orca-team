@@ -26,6 +26,11 @@
   Before, members were refused and the owner and admins got no answer. It runs in a private folder that only the person
   who started it, the owner and admins can open, and its agent can't reach any project
   ([more](separate-accounts.md#chats-without-a-project)). If you started one before, start a new one.
+- New on the phone: the same profile pictures as on a computer. Open a server in the Orca app, and a workspace in its
+  list has the picture and name of whoever made it, and the pictures of others with an open terminal or chat in it. On
+  your own there is only your picture. A tab that someone else started has their picture and name, and so do a
+  teammate's terminal and the messages in a shared chat. The app's own first screen, with all your servers, has no
+  pictures. If the app was open during the server's update, close it completely and open it again.
 - Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
   helper app connection closed".
 - Fixed in the Mac apps: a Linux computer under **SSH Hosts**, such as a VPS, signed in and then failed with "This SSH

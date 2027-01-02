@@ -9,6 +9,8 @@ type Success = (id: string, result: unknown) => RpcResponse
 type ErrorResponse = (id: string, code: string, message: string) => RpcResponse
 
 const HOUR = 60 * 60_000
+const ONE_PIXEL =
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
 const people: { id: string; displayName: string; role: TeamRole }[] = [
   { id: 'mia', displayName: 'Mia', role: 'owner' },
   { id: 'sam', displayName: 'Sam', role: 'member' },
@@ -72,7 +74,7 @@ function answerFor(method: string, params: Record<string, string>): unknown {
         keepsPictures: true
       }
     case 'team.pictures.read':
-      return { pictures: [] }
+      return { pictures: [{ id: 'sam', version: '1', jpeg: ONE_PIXEL }] }
     case 'team.account.setPicture':
       return { version: '1' }
     case 'team.github.status':
@@ -165,13 +167,30 @@ function answerFor(method: string, params: Record<string, string>): unknown {
       return preview()
     case 'team.terminals.describe':
       return {
-        terminals: [params.terminals ?? []].flat().map((terminal) => ({
-          terminal,
-          owner: { id: 'mia', displayName: nameOf('mia') },
-          access: 'own'
-        })),
+        terminals: [params.terminals ?? []].flat().map((terminal) => {
+          const owner = terminal === 'term-1' ? 'sam' : 'mia'
+          return {
+            terminal,
+            owner: { id: owner, displayName: nameOf(owner) },
+            access: owner === 'mia' ? 'own' : 'control'
+          }
+        }),
         canShare: true
       }
+    case 'team.workspaces.describe': {
+      const [mia, sam] = people.map(({ id, displayName }) => ({
+        id,
+        displayName,
+        isYou: id === 'mia'
+      }))
+      return {
+        workspaces: [params.workspaces ?? []].flat().map((workspace) => ({
+          workspace,
+          madeBy: workspace.endsWith('/manta-1') ? sam : mia,
+          sessionsOf: [mia]
+        }))
+      }
+    }
     case 'team.sessionAccess.list':
       return { grants: state.sharing }
     case 'team.sessionAccess.grant':

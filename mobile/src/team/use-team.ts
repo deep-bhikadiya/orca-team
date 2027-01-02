@@ -10,7 +10,10 @@ import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/fold
 import { isThreadHomeRequestOrGroup } from '../../../src/shared/folder-workspaces/thread-home'
 import type { TeamAgentLimits } from '../../../src/shared/team/agent-limits'
 import { teamAccessEndedIn, type TeamAccessEnded } from '../../../src/shared/team/team-access'
-import { MAX_TEAM_PICTURES_PER_CALL } from '../../../src/shared/team/team-pictures'
+import {
+  MAX_TEAM_PICTURES_PER_CALL,
+  MAX_TEAM_WORKSPACES_PER_CALL
+} from '../../../src/shared/team/team-pictures'
 import {
   TEAM_PEOPLE_READERS,
   type TeamRoleChoice
@@ -199,6 +202,61 @@ export const teamTerminalsQuery = defineHostQuery({
   fetch: (client, _target, input: { terminals: string }) =>
     runRpcOperation(client, team.teamTerminalsRead, { terminals: input.terminals.split(',') })
 })
+/** Who made each workspace, then everyone else with a terminal or chat open in it, by the keys asked for. */
+export type TeamWorkspacePeople = {
+  maker: team.PhoneTeamWorkspacePerson | null
+  people: readonly team.PhoneTeamWorkspacePerson[]
+}
+/** A worktree's id is its path, which another one may use later: that one is a new question. */
+export const teamWorkspaceKey = (workspaceId: string, instanceId = ''): string =>
+  `${instanceId} ${workspaceId}`
+const workspaceIn = (key: string): string => key.slice(key.indexOf(' ') + 1)
+
+/** `workspaces`: their keys, one on each line. */
+export const teamWorkspacesQuery = defineHostQuery({
+  family: 'team.workspaces',
+  fetch: async (
+    client,
+    _target,
+    input: { workspaces: string }
+  ): Promise<Readonly<Record<string, TeamWorkspacePeople>>> => {
+    const keys = input.workspaces.split('\n')
+    // A plain object, which the query keeps as it is while nothing in it changes.
+    const found: Record<string, TeamWorkspacePeople> = {}
+    for (let at = 0; at < keys.length; at += MAX_TEAM_WORKSPACES_PER_CALL) {
+      const asked = keys.slice(at, at + MAX_TEAM_WORKSPACES_PER_CALL)
+      const { workspaces } = await runRpcOperation(client, team.teamWorkspacesRead, {
+        workspaces: asked.map(workspaceIn)
+      })
+      const answers = new Map(workspaces.map((answer) => [answer.workspace, answer]))
+      for (const key of asked) {
+        const { madeBy = null, sessionsOf = [] } = answers.get(workspaceIn(key)) ?? {}
+        const people = [...(madeBy ? [madeBy] : []), ...sessionsOf]
+        if (people.length > 0) {
+          found[key] = {
+            maker: madeBy,
+            people: [...new Map(people.map((person) => [person.id, person])).values()]
+          }
+        }
+      }
+    }
+    return found
+  },
+  staleTime: 60_000,
+  gcTime: 30 * 60_000,
+  refetchOnWindowFocus: true,
+  // What changes the rows changes who is in them.
+  signal: {
+    events: [
+      'worktreesChanged',
+      'reposChanged',
+      'worktreeRowsChanged',
+      'agentListChanged',
+      'relayHostRowsChanged'
+    ],
+    floorMs: 10_000
+  }
+})
 const teamFoldersQuery = defineHostQuery({
   ...FRESH,
   family: 'team.folders',
@@ -249,9 +307,12 @@ export function useShowAgentLimits(server: TeamServer): (limits: TeamAgentLimits
 
 const NO_PICTURES: TeamPictures['images'] = new Map()
 
+/** A team server and who this phone's owner is on it. */
+export type PhoneTeam = { server: TeamServer; me: team.PhoneTeamMe }
+
 /** The pictures of these people. Someone without one, or not answered yet, is left out. */
 export function useTeamPictures(
-  { server, me }: { server: TeamServer; me: team.PhoneTeamMe },
+  { server, me }: PhoneTeam,
   userIds: readonly (string | null | undefined)[]
 ): TeamPictures['images'] {
   const people = [...new Set(userIds.filter(Boolean))].toSorted().join(',')

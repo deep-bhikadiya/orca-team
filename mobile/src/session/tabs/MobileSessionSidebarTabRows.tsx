@@ -12,6 +12,7 @@ import {
   type MobileSessionTabRow
 } from './mobile-session-tab-rows'
 import { MobileSessionTabMark } from './MobileSessionTabMark'
+import { TeamTabStarter, useTeamTabStarter } from '../../team/team-session-people'
 import {
   SIDEBAR_MARK_SIZE,
   SidebarRow,
@@ -35,6 +36,7 @@ const closeLabel = (title: string, t: Translate) =>
 // Keep the same button mounted when a split gains or loses its second pane.
 function TabRow(props: TabProps) {
   const { row, current, onPick, onCurrentLayout } = props
+  const starter = useTeamTabStarter(row.tab)
   if (props.pane) {
     return (
       <SidebarRow
@@ -56,7 +58,8 @@ function TabRow(props: TabProps) {
         isForkedChatTab(row.tab) ? mobileForkAccessibleName(row.title, t) : row.title,
         row.stateWord,
         row.group === 'needs-you' ? row.content : null,
-        row.unread ? t('agents.list.unread', 'Unread') : null
+        row.unread ? t('agents.list.unread', 'Unread') : null,
+        starter?.label
       ]
         .filter(Boolean)
         .join(', ')}
@@ -74,8 +77,9 @@ function TabRow(props: TabProps) {
         title={isForkedChatTab(row.tab) ? <MobileForkMarkedName name={row.title} /> : row.title}
         unread={row.unread}
       >
-        {/* Only a waiting agent gets a second line: what it asks. */}
+        {/* Of the agents, only a waiting one gets a second line: what it asks. */}
         {row.group === 'needs-you' ? <SidebarRowAsk row={row} /> : null}
+        {starter ? <TeamTabStarter person={starter.person} /> : null}
       </SidebarRowText>
     </SidebarRow>
   )
@@ -102,6 +106,7 @@ function SplitRow({
   iconColor: string
 }) {
   const { panes } = entry
+  const starter = useTeamTabStarter(target.tab)
   const splitTitle = panes.map((pane) => pane.title).join(' · ')
   const badgeState = entry.dotState !== 'idle' ? entry.dotState : undefined
   return (
@@ -112,7 +117,8 @@ function SplitRow({
           ? t('session.tabsSheet.panes_one', '{{count}} pane', { count: panes.length })
           : t('session.tabsSheet.panes_other', '{{count}} panes', { count: panes.length }),
         badgeState ? agentStateLabel(badgeState, t) : null,
-        entry.unread ? t('agents.list.unread', 'Unread') : null
+        entry.unread ? t('agents.list.unread', 'Unread') : null,
+        starter?.label
       ]
         .filter(Boolean)
         .join(', ')}
@@ -124,7 +130,9 @@ function SplitRow({
         state={badgeState}
         mark={<Columns2 size={SIDEBAR_MARK_SIZE - 2} color={iconColor} strokeWidth={2} />}
       />
-      <SidebarRowText title={splitTitle} unread={entry.unread} />
+      <SidebarRowText title={splitTitle} unread={entry.unread}>
+        {starter ? <TeamTabStarter person={starter.person} /> : null}
+      </SidebarRowText>
     </SidebarRow>
   )
 }

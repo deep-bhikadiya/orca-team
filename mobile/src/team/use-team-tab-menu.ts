@@ -10,7 +10,10 @@ import { teamShareHref } from './team-routes'
 import { teamTerminalsQuery, useTeamMe, useTeamQuery } from './use-team'
 
 /** A tab's panes are shared together; a chat goes by its own id where a terminal goes by its handle. */
-function sessionsOf(tab: MobileSessionTab | null, tabs: readonly MobileSessionTab[]): string[] {
+export function teamSessionsOfTab(
+  tab: MobileSessionTab | null,
+  tabs: readonly MobileSessionTab[]
+): string[] {
   if (tab?.type === 'agent-session') {
     return [tab.sessionId]
   }
@@ -36,7 +39,7 @@ export function useTeamTabMenu(
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const server = { hostId, client }
-  const sessions = sessionsOf(tab, sessionTabs)
+  const sessions = teamSessionsOfTab(tab, sessionTabs)
   const asks = visible && connState === 'connected'
   const { data: me } = useTeamMe(server, asks)
   const { data } = useTeamQuery(
