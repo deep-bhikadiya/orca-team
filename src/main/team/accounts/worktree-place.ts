@@ -8,8 +8,15 @@ import {
   realPath,
   type FolderAccounts
 } from '@orca/process-host/folder-accounts'
+import { isPathInsideOrEqual } from '#shared/file-access/cross-platform-path'
 import { SETFACL, runAccountCommand } from './account-commands'
-import { ORCA_AS, PROJECT_ROOTS, PROJECT_SHELVES, areTeamAccountsEnabled } from './account-launch'
+import {
+  CLOSED_SHELVES,
+  ORCA_AS,
+  PROJECT_ROOTS,
+  PROJECT_SHELVES,
+  areTeamAccountsEnabled
+} from './account-launch'
 import { gateEntries } from './folder-gate'
 
 /** What to wait for before Git runs: nothing for any command but one that makes or moves a worktree. */
@@ -54,12 +61,16 @@ async function readyPlace(cwd: string, target: string, isNew: boolean): Promise<
  *  projects keep theirs, each can rename or remove only its own. Says whether it is such a folder. */
 export async function openToAccount(parent: string, account: number): Promise<boolean> {
   const accounts = readFolderAccounts()
-  if (!accounts) {
+  const isClosed = (path: string): boolean =>
+    CLOSED_SHELVES.some((shelf) => isPathInsideOrEqual(shelf, path))
+  if (!accounts || isClosed(realPath(parent))) {
     return false
   }
   await mkdir(parent, { recursive: true, mode: 0o711 })
   const real = realPath(parent)
+  // Again: a link may have been put there in the meantime.
   if (
+    isClosed(real) ||
     folderAccountOf(real, accounts) ||
     !PROJECT_ROOTS.some((root) => real.startsWith(`${root}/`)) ||
     (await stat(real)).uid !== process.getuid?.()

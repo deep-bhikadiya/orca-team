@@ -10,7 +10,7 @@ export type PreviewAsker = { actor: PreviewActor; project: string; account: numb
 
 export type AskerDeps = {
   directory: Pick<TeamDirectory, 'user' | 'everyone' | 'activeUserIdsFor'>
-  accounts: Pick<TeamAccounts, 'accountOf' | 'projectOfAccount'>
+  accounts: Pick<TeamAccounts, 'accountOf' | 'accountOfProject'>
   /** The project whose open folder this is, or is in. */
   projectAround: (folder: string) => Promise<string | undefined>
   projectOfChat: (sessionId: string) => string | undefined
@@ -42,11 +42,11 @@ export async function previewAsker(
       ? { actor: user, project, account }
       : { refuse: OUTSIDE }
   }
-  const project = accounts.projectOfAccount(account)
+  const project = chat === undefined ? undefined : deps.projectOfChat(chat)
   if (
-    project === undefined ||
     chat === undefined ||
-    deps.projectOfChat(chat) !== project ||
+    project === undefined ||
+    accounts.accountOfProject(project) !== account ||
     !deps.isAgentRunning(chat)
   ) {
     return { refuse: NO_CHAT }

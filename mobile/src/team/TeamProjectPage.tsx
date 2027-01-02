@@ -18,15 +18,18 @@ import {
   teamMembersQuery,
   teamRepositoriesQuery,
   useTeamPictures,
+  useTeamProjects,
   useTeamQuery
 } from './use-team'
 
 export function TeamProjectPage({ page, projectId }: { page: TeamPage; projectId: string }) {
   const { me } = page
+  const { projects } = useTeamProjects(page.server)
+  const isThread = projects?.find(({ id }) => id === projectId)?.isThread === true
   return (
     <>
       {me.previewsApps ? <TeamPreviewsSection page={page} projectId={projectId} /> : null}
-      {teamAllows(me, 'access.projects.manage') ? (
+      {teamAllows(me, 'access.projects.manage') && !isThread ? (
         <ProjectPeople page={page} projectId={projectId} />
       ) : null}
       {me.linksRepositories ? <ProjectRepositories page={page} projectId={projectId} /> : null}

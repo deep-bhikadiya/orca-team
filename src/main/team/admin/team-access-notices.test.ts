@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { TeamAccessNoticesFrame } from '../../../shared/team/team-access'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory } from '../authz/team-directory'
-import { TeamAccessNotices, addStoppedNotices, withProjectNotice } from './team-access-notices'
+import {
+  TeamAccessNotices,
+  addStoppedNotices,
+  teamProjectName,
+  withProjectNotice
+} from './team-access-notices'
 
 const person = (id: string, role: TeamUser['role']): TeamUser => ({
   id,
@@ -65,6 +70,9 @@ describe('team access notices', () => {
     await change('project-added', 'sam', 'folder:beta')
     await change('project-removed', 'mia', 'folder:alpha')
     expect(told).toEqual(['mia project-added Beta', 'mia project-removed Alpha'])
+    // What was stopped in someone's chats without a project has no project to name.
+    expect(teamProjectName(runtime, 'no-project:ann')).toBe('Chats without a project')
+    expect(teamProjectName(runtime, 'folder:gone')).toBeNull()
   })
 
   it('names what was stopped, a chat or a terminal, and skips projects that are gone', () => {

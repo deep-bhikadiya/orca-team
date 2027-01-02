@@ -7,13 +7,15 @@ import type { RuntimeGroupFolderCreateInput } from '../workspaces/creation/runti
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, rmdir } from 'node:fs/promises'
 import { findEnclosingGitDir } from '../../git/source-control/resolve-git-dir'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isRepoOnCatalogHost } from '#shared/execution-host/execution-host'
 import {
   isPathInsideOrEqual,
   normalizeRuntimePathForComparison
 } from '#shared/file-access/cross-platform-path'
 import { profileStateRoot } from '../../bots/core/profile-state-root'
+import { openOwnChat, readyOwnChats } from '../../team/accounts/new-own-chat'
+import { isOwnChat } from '../../team/accounts/own-chats'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import type { FolderWorkspaceCreateResult } from '#shared/folder-workspaces/folder-workspace-create'
 import type { FolderWorkspace } from '#shared/folder-workspaces/folder-workspace-types'
@@ -86,10 +88,13 @@ export async function createThreadWorkspace(
   }) => Promise<FolderWorkspaceCreateResult>
 ): Promise<FolderWorkspaceCreateResult> {
   const id = randomUUID()
-  const folderPath = join(await prepareThreadRoot(), id)
-  await mkdir(folderPath, { mode: 0o700 })
+  const own = await readyOwnChats()
+  const folderPath = join(own ?? (await prepareThreadRoot()), id)
+  // With accounts on, the folder around it decides who gets in.
+  await mkdir(folderPath, { mode: own ? 0o777 : 0o700 })
+  let made: FolderWorkspaceCreateResult
   try {
-    return await create({
+    made = await create({
       workspaceId: id,
       projectGroupId: threadHomeGroup(store).id,
       folderPath
@@ -98,16 +103,23 @@ export async function createThreadWorkspace(
     await removeUnreferencedDirectory(store, folderPath)
     throw error
   }
+  if (own) {
+    await openOwnChat(folderPath)
+  }
+  return made
 }
 
 export function isThreadFolder(workspaceId: string, folderPath: string) {
-  return isThreadWorkspaceId(workspaceId) && folderPath === join(threadFoldersPath(), workspaceId)
+  return (
+    (isThreadWorkspaceId(workspaceId) && folderPath === join(threadFoldersPath(), workspaceId)) ||
+    isOwnChat(workspaceId, folderPath)
+  )
 }
 
 async function removeUnreferencedDirectory(store: RuntimeStore, folderPath: string) {
   try {
     if (
-      !(await lstat(threadFoldersPath())).isDirectory() ||
+      !(await lstat(dirname(folderPath))).isDirectory() ||
       store.getFolderWorkspaces().some((row) => isPathInsideOrEqual(folderPath, row.folderPath)) ||
       store.getRepos().some((repo) => isPathInsideOrEqual(folderPath, repo.path)) ||
       store

@@ -1,6 +1,7 @@
 // Orca Team: a workspace's menu leads to its project's previews and, for those who may, its people.
 import { Users } from 'lucide-react-native'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
+import { isThreadHomeWorktree } from '../../../src/shared/folder-workspaces/thread-home-worktree'
 import { folderIdOfSelector } from '../../../src/shared/workspace/identity/workspace-scope'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import type { HostScreenController } from '../host-screen/use-host-screen-controller'
@@ -35,7 +36,8 @@ export function useTeamProjectMenu({
   if (!row || !me || !connected || server.routeHost === null) {
     return []
   }
-  const people = teamAllows(me, 'access.projects.manage')
+  // Nobody chooses who opens a chat without a project.
+  const people = teamAllows(me, 'access.projects.manage') && !isThreadHomeWorktree(row)
   if (!people && !me.previewsApps && !me.linksRepositories) {
     return []
   }
