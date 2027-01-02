@@ -16,6 +16,7 @@ import { BOT_ITEM_OWNER_VIEWER } from '../../../../../bots/items/bot-item-author
 import type { BotItemOwnerActor } from '../../../../../bots/items/bot-items-input'
 import { actingTeammateOf } from '../../../../../bots/team-share/bot-share-chats'
 import { isOwnersView } from '../../../../../bots/team-share/teammate-view-caller'
+import { isBotReadBy } from '../../../../../team/bots/team-bot-news'
 import type { RpcContext } from '../../../core'
 import { ownerOnly } from '../access/caller-gates'
 
@@ -97,11 +98,9 @@ export async function markItemsSeen(
   latest: number
 ): Promise<string> {
   const bots = context.runtime.parts.bots.records
-  const saved = itemsSeenOf(
-    context,
-    bots.list().find((bot) => bot.id === botId)
-  )
-  if (latest <= saved) {
+  const current = bots.list().find((bot) => bot.id === botId)
+  const saved = itemsSeenOf(context, current)
+  if (latest <= saved || !isBotReadBy(current, context.callerScope)) {
     return botItemEventId(saved)
   }
   const viewer = itemsViewerOf(context)
@@ -158,7 +157,10 @@ export function itemMarksChange(
   clearTo: number
 ): Partial<Bot> | null {
   const cleared = itemsClearedOf(context, bot)
-  if (sameBotItemActivityMarks(itemMarksOf(context, bot), marks) && clearTo <= cleared) {
+  if (
+    (sameBotItemActivityMarks(itemMarksOf(context, bot), marks) && clearTo <= cleared) ||
+    !isBotReadBy(bot, context.callerScope)
+  ) {
     return null
   }
   const share = actingTeammateOf(context)

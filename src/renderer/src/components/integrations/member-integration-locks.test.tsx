@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // What the walks through Settings in member-settings-locks*.test.tsx don't meet: a team server that nothing is
 // connected to yet, and the connectors of a bot, which open in the workspace too.
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { publishBots, stampBotHost } from '@/lib/bot-catalog-snapshot'
@@ -109,12 +109,21 @@ async function showConnectors(
   await settlePage()
 }
 
-/** Without the way back, which stays open to everyone. */
+/** Without the ways back and the rows of the services, which open to look at. */
 const usable = (): string[] =>
   controls()
     .filter(canPress)
     .map(nameOf)
-    .filter((name) => !/"(Back|Scout|Settings)/.test(name))
+    .filter((name) => !/"(Back|Scout|Settings|Connectors|GitHub|Google)/.test(name))
+
+async function press(name: string): Promise<void> {
+  const button = controls().find((control) => nameOf(control) === `button "${name}"`)
+  expect(button, name).toBeDefined()
+  await act(async () => {
+    fireEvent.click(button!)
+  })
+  await settlePage()
+}
 
 it.each(['panel', 'settings'] as const)(
   "a bot's connectors are an admin's to change: %s",
@@ -123,7 +132,11 @@ it.each(['panel', 'settings'] as const)(
     expect(usable()).not.toEqual([])
     quitApp()
     await showConnectors('member', place)
-    expect(controls().length).toBeGreaterThan(0)
     expect(usable()).toEqual([])
+    for (const service of ['GitHub', 'Google']) {
+      await press(service)
+      expect(usable()).toEqual([])
+      await press('Connectors')
+    }
   }
 )

@@ -13,7 +13,11 @@ import { WORKER_SETTLED_STATES } from '../../runtime/orchestration/terminal-auth
 import { parseOrcaSessionAddress } from '../../../shared/agent-session/identity/orca-session-address'
 import { isStructuredWorkerHandle } from '../../../shared/orchestration/workers/structured-worker-handle'
 import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
+import { botOfAddress, parseBotAddress } from '#shared/bot-roster'
+import { botGroupOfRoomMailAddress } from '#shared/bots/groups/bot-group-room-mail'
 import { TeamAdminError } from '../admin/team-admin-service'
+import { botGroupsOf } from '../bots/team-bot-named'
+import { botHomeProject } from '../bots/team-bot-people'
 import { checkingFirst } from './team-first-checks'
 import { agentReach } from './team-named-projects'
 import { terminalOfPane } from './team-pane-person'
@@ -50,6 +54,8 @@ const LOCAL_READS: ReadonlySet<string> = new Set([
   'orchestration.workerTranscript'
 ])
 const OTHERS_WORK = "This belongs to another person's session. Ask a team admin for access."
+const BOT_ADDRESS = /^bot(-group-room)?:/i
+const NOT_YOUR_BOT = 'You have no bot or group of bots with that name.'
 /** What a member may still ask of a paired server (`--on`): their own Run's workers, their own request. */
 const ON_ANOTHER_SERVER: ReadonlySet<string> = new Set([
   'orchestration.workerList',
@@ -87,10 +93,31 @@ function runningHelpers(
   })
 }
 
+/** A name that no bot has reads the same as another person's. */
+async function isOwnBot(
+  address: string,
+  runtime: OrcaRuntimeService,
+  member: SessionReach
+): Promise<boolean> {
+  const groupId = botGroupOfRoomMailAddress(address)
+  const named =
+    groupId === null
+      ? botOfAddress(runtime.parts.bots.records.list(), parseBotAddress(address) ?? '')
+      : (await botGroupsOf(runtime)).find(({ id }) => id === groupId)
+  return named ? member.has(botHomeProject(named)) : false
+}
+
 /** Whether a member may see, or drive, what an id names. One that names nothing here is left to the call. */
 export function workReach(runtime: OrcaRuntimeService, member: SessionReach, drives: boolean) {
   const db = runtime.parts.orchestration.getExistingOrchestrationDb()
+  const inTheirProject = (worktreeId: string | null | undefined): boolean =>
+    !worktreeId || member.has(projectOfWorkspaceKey(worktreeId) ?? projectOfWorktree(worktreeId))
   const terminal = (handle: string | null | undefined): boolean => {
+    if (isStructuredWorkerHandle(handle)) {
+      // A worker in a chat has no terminal: it is in its project.
+      const place = db?.workerTerminals?.getWorkerTerminalResourceByHandle(handle)?.worktree_id
+      return Boolean(place) && inTheirProject(place)
+    }
     const access = member.terminal(handle ?? undefined)
     return access !== null && !(drives && access === 'view')
   }
@@ -120,8 +147,6 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     const asked = db && getRemoteOwnedQuestion(db, id)
     return asked ? leads(asked.run_id) : run(db?.inbox.getMessageById(id)?.run_id)
   }
-  const inTheirProject = (worktreeId: string | null | undefined): boolean =>
-    !worktreeId || member.has(projectOfWorkspaceKey(worktreeId) ?? projectOfWorktree(worktreeId))
   const dispatch = async (id: string): Promise<boolean> => {
     const row = db?.dispatches.getDispatchContextById(id)
     const placed = !row && db ? getRemoteDispatch(db, id) : undefined
@@ -164,6 +189,9 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     if (address.startsWith('@')) {
       return false
     }
+    if (BOT_ADDRESS.test(address)) {
+      return isOwnBot(address, runtime, member)
+    }
     if (isTerminalHandle(address)) {
       return terminal(address)
     }
@@ -196,6 +224,14 @@ export function workReach(runtime: OrcaRuntimeService, member: SessionReach, dri
     }
   }
 }
+
+/** Whether the `terminal` of such a call, when it names a chat, is checked with the rest of what it names. */
+export const checksChatAsTerminal = (
+  { orchestrationAccess: access }: RpcMethod | RpcStreamingMethod,
+  handle: string
+): boolean =>
+  (access?.caller === 'terminal' || access?.targets.terminal !== undefined) &&
+  (!isTerminalHandle(handle) || isStructuredWorkerHandle(handle))
 
 /** Runs an orchestration call only for work the member may reach; any other method as it is. */
 export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
@@ -239,7 +275,8 @@ export function withTeamOrchestration<M extends RpcMethod | RpcStreamingMethod>(
     )
     for (const subject of [...named, ...stopped]) {
       if (!(await reaches(subject))) {
-        throw new TeamAdminError('forbidden', OTHERS_WORK)
+        const isBot = BOT_ADDRESS.test(subject[1])
+        throw new TeamAdminError('forbidden', isBot ? NOT_YOUR_BOT : OTHERS_WORK)
       }
     }
   })

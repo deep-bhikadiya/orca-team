@@ -21,6 +21,8 @@ import {
 import { BotAvatar } from '../avatars/BotAvatar'
 import { botShareErrorMessage } from './bot-share-error-copy'
 import { listBotShares } from './bot-share-rpc'
+import { TeamAdminsOnlyNote } from '@/components/settings/team/TeamAdminOnly'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { BotShareFlow } from './BotShareFlow'
 import type { BotShareStart } from './use-bot-share-link'
 import { BotShareStopDialog } from './BotShareStopDialog'
@@ -112,6 +114,11 @@ export function BotSharedLinksList(): React.JSX.Element {
   }, [])
   useEffect(load, [load])
 
+  // The links are this device's own, which in a browser is its server's.
+  const adminsOnly = useTeamAdminsOnlyNote({ onServer: true })
+  if (adminsOnly) {
+    return <TeamAdminsOnlyNote>{adminsOnly}</TeamAdminsOnlyNote>
+  }
   if (error) {
     return (
       <p className="rounded-md border border-border p-3 text-xs text-destructive" role="alert">

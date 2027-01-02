@@ -1,8 +1,7 @@
 // Orca Team: the limits that count for the running call, with what it takes to check a choice against them.
 import { unpickedFastModeIsOff } from '#shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import { limitOf, type TeamAgentLimit } from '#shared/team/agent-limits'
-import { teamDirectoryOnceStarted } from '../authz/team-directory'
-import type { TeamDirectory } from '../authz/team-directory'
+import { loadedTeamDirectory } from '../authz/team-directory'
 import {
   blockedPick,
   builtInModels,
@@ -28,11 +27,7 @@ export function setAgentFacts(next: AgentFacts | null): void {
 }
 
 /** Null on stock Orca. Messages also go out as the server starts, before the team list has loaded. */
-export async function readyTeamDirectory(): Promise<TeamDirectory | null> {
-  const directory = await teamDirectoryOnceStarted()
-  await directory?.ready
-  return directory
-}
+export const readyTeamDirectory = loadedTeamDirectory
 
 /** What the running call has to keep to; undefined when nothing limits it. */
 export async function callerLimit(agent: string): Promise<TeamAgentLimit | undefined> {

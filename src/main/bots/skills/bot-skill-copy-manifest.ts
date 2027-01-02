@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import { realFolderUnderRoot } from '../../filesystem/real-folder-under-root'
+import { areTeamAccountsEnabled } from '../../team/accounts/given-files'
 import { createSettledFileCache, type RecordedSkillTreeStat } from './bot-skill-copy-stat-cache'
 import { compareCodeUnits, digestSkillTree, inspectPathState } from './bot-skill-copy-tree'
 import { isPlainRecord } from '#shared/validation/plain-record'
@@ -243,6 +244,10 @@ export async function readManagedSkillCopies(
   const miss = (ok: boolean): ReadManagedSkillCopiesResult => {
     manifestCache.delete(manifestPath)
     return ok ? { status: 'ok', entries: new Map() } : { status: 'unreadable' }
+  }
+  if (areTeamAccountsEnabled()) {
+    // Copies are made on Windows only, and here the bot itself could name what the server then removes.
+    return miss(true)
   }
   const dirState = await inspectPathState(join(home, COPIES_MANIFEST_DIR))
   if (dirState.state === 'missing') {

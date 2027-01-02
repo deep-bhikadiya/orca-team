@@ -6,10 +6,16 @@ import { PHONE_CHAT_METHODS } from './phone-chat-methods'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
 import { denyTeamPhoneCall } from '../../../team/authz/team-phone-gate'
-import { denyTeamRpcCall } from '../../../team/authz/team-rpc-gate'
+import { denyTeamBotCall, denyTeamRpcCall, denyWorkerCall } from '../../../team/authz/team-rpc-gate'
 
 export type RpcCallerScope =
-  | { kind: 'owner' }
+  | {
+      kind: 'owner'
+      /** orca-team: the home of the bot whose chat makes this call. It acts for its person, not for the owner. */
+      teamBotHome?: string
+      /** orca-team: the chat in a project that makes this call. It reports to whoever gave it work, nothing more. */
+      teamWorker?: string
+    }
   /** Delegated phones inherit at most their paired desktop's scope, which never includes pairing-admin. */
   | {
       kind: 'mobile'
@@ -112,7 +118,11 @@ export function denyRpcMethodForCaller(
   const teamDenial =
     scope.kind === 'runtime-paired'
       ? denyTeamRpcCall(scope.teamDeviceIds, methodName, permission)
-      : null
+      : scope.teamBotHome
+        ? denyTeamBotCall(scope.teamBotHome, methodName, permission)
+        : scope.teamWorker !== undefined
+          ? denyWorkerCall(methodName)
+          : null
   if (teamDenial) {
     return teamDenial
   }

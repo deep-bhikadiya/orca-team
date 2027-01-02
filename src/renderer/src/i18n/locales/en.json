@@ -37695,6 +37695,18 @@
       "madeBy": "Made by {{name}}",
       "alsoHere": "Also here: {{people}}",
       "sessionsOf": "Terminals and chats of: {{people}}"
+    },
+    "bots": {
+      "commandToolsAdminsOnly": "Only team admins can add a tool that runs a command. You can add one that has a web address.",
+      "importAdminsOnly": "Only team admins can import bots from other apps.",
+      "ownersGroup": "{{name}}'s group",
+      "ownersBot": "{{name}}'s bot",
+      "groupStopped": "This group has stopped because {{name}} can't use this server anymore.",
+      "botStopped": "This bot has stopped because {{name}} can't use this server anymore.",
+      "stopped": "Stopped",
+      "fromLinkAdminsOnly": "Only team admins can make a bot from a shared link.",
+      "connectAdminsOnly": "Only team admins can connect bots to Slack, GitHub and other services.",
+      "offerAdminsOnly": "Only team admins can make this bot on another computer."
     }
   },
   "agentHooks": {

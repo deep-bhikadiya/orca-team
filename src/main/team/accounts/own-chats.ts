@@ -3,7 +3,7 @@
 import { dirname, join } from 'node:path'
 import { isThreadWorkspaceId } from '#shared/folder-workspaces/thread-home'
 import { isPathInsideOrEqual } from '#shared/file-access/cross-platform-path'
-import { CLOSED_SHELVES, NO_PROJECT_SHELF } from './account-launch'
+import { BOT_HOMES, CLOSED_SHELVES, NO_PROJECT_SHELF } from './account-launch'
 import type { TeamProjectFolder } from './team-folder-plan'
 
 const PREFIX = 'no-project:'
@@ -35,9 +35,10 @@ export function sharedProject(project: string, folder: string | undefined): stri
 
 /** Whether a folder is where only the server makes them, and not the one it made for this project. An agent can
  *  make Git name any folder as a worktree, also one that nobody has yet. */
-export const isMisplaced = (project: string, path: string): boolean =>
+export const isMisplaced = ({ project, path, own }: TeamProjectFolder): boolean =>
   CLOSED_SHELVES.some((shelf) => isPathInsideOrEqual(shelf, path)) &&
-  !(isOwnChats(project) && path === join(NO_PROJECT_SHELF, project.slice(PREFIX.length)))
+  !(isOwnChats(project) && path === join(NO_PROJECT_SHELF, project.slice(PREFIX.length))) &&
+  !(own && project.startsWith('folder:') && dirname(path) === BOT_HOMES)
 
 /** The chat whose folder this is, or is in, as a project of its own. */
 export function chatAround(folder: string): string | undefined {

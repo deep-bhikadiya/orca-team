@@ -34,7 +34,7 @@ const runtime = {
 
 let access: ReturnType<SessionReach['terminal']> = null
 const member: SessionReach = {
-  has: (project) => project === 'repo-a',
+  has: (project) => project === 'repo-a' || project === 'folder:home-nova',
   terminal: (handle) => (handle === 'term-mine' ? 'owner' : handle ? access : null)
 }
 const admit = (method: string, params: unknown) =>
@@ -129,6 +129,10 @@ describe('session content a member may read', () => {
     expect(narrow('notifications.subscribe', about('repo-a::/a', 'theirs'))).toBeNull()
     expect(narrow('notifications.subscribe', about('repo-b::/b'))).toBeNull()
     expect(narrow('notifications.subscribe', about(undefined))).toBeNull()
+    for (const pane of ['bot-item:item-1', 'bot-group-room:room-1']) {
+      expect(narrow('notifications.subscribe', about('folder:home-nova', pane))).not.toBeNull()
+      expect(narrow('notifications.subscribe', about('folder:home-scout', pane))).toBeNull()
+    }
     expect(narrow('notifications.subscribe', { type: 'ready' })).toEqual({ type: 'ready' })
     expect(
       narrow('agentSession.subscribeTurnCompletions', {

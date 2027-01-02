@@ -31,6 +31,8 @@ import { sendBotCreate } from '../core/send-bot-create'
 import type { ListedBot, PhoneBot } from '../core/host-bots-operations'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
 import type { NewBotComputer } from './new-bot-computers'
+import { hostBotsKey } from '../core/host-bots-read'
+import { useTeamBotAdminsOnly } from '../../team/use-team-bots'
 import { groupFieldStylesSheet } from '../../components/composer-input/composer-input-styles'
 import {
   newBotComputerNote,
@@ -55,6 +57,8 @@ type NewBotSheetProps = {
   computerId: string | null
   /** Runs on's choices: this computer, then each server. */
   computers: readonly NewBotComputer[]
+  /** The paired computer, on its own screen, where a choice's id names only its host. */
+  pairedHostId?: string
   /** The bots on a computer now, so a template's name is free there ("Pull request review 2"), and a
    *  link one was made from offers that bot. */
   botsOn: (computerId: string) => readonly ListedBot[]
@@ -131,7 +135,10 @@ function NewBotForm(props: NewBotSheetProps) {
   const client = listed && listed.refusal === undefined ? props.clientFor(listed.id) : null
   const answer = useNewBotAgentChoices(client)
   const choices = answer?.agents ?? null
-  const importRead = useBotImportSources(seed ? null : client)
+  const hostKey =
+    computer && props.pairedHostId ? hostBotsKey(props.pairedHostId, computer.hostId) : computer?.id
+  const teamMember = useTeamBotAdminsOnly(hostKey, seed ? null : client) !== null
+  const importRead = useBotImportSources(seed || teamMember ? null : client)
   // The kept agent moves to the computer's default (else by rank) when it lacks it, as does none
   // kept; until it answers, the kept one shows.
   const kept = keptAgent(picked, seed, answer)
@@ -423,6 +430,7 @@ function NewBotForm(props: NewBotSheetProps) {
             creating={creating}
             template={template}
             importRead={importRead}
+            teamMember={teamMember}
             onTemplate={() => pick('template')}
             onRemove={removeTemplate}
             onImport={() => {

@@ -27,6 +27,7 @@ import { AutomationProjectOptionRow } from './AutomationProjectOptionRow'
 import { BotAvatar } from '@/components/bots/avatars/BotAvatar'
 import { AutomationBotTargetOptions } from './AutomationBotTargetOptions'
 import { botTargetLabel } from './automation-bot-target-label'
+import { TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 import { botRefKey, type BotRef } from '@/lib/bot-hosts'
 import { appStoreActions } from '@/store/actions'
 
@@ -254,6 +255,7 @@ export default function AutomationProjectCombobox({
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <BotAvatar bot={selectedBot} className="size-4 rounded-[4px] text-3xs" />
               <span className="truncate">{botTargetLabel(selectedBot.name)}</span>
+              <TeamBotOwnerFace listed={selectedBot} />
             </span>
           ) : recordedChoice?.id === value ? (
             recordedChoice.label

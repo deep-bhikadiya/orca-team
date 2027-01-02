@@ -22,11 +22,17 @@ import type * as AccountLaunch from './account-launch'
 import { chatAround, chatsByPerson, sharedProject, withOwnChats } from './own-chats'
 import { planTeamFolders } from './team-folder-plan'
 
-const place = vi.hoisted(() => ({ shelf: '' }))
+const place = vi.hoisted(() => ({ shelf: '', bots: '' }))
 vi.mock('./account-launch', async (original) => {
   place.shelf = join(realpathSync(mkdtempSync(join(tmpdir(), 'orca-own-chats-'))), 'no-project')
   const real = await original<typeof AccountLaunch>()
-  return { ...real, NO_PROJECT_SHELF: place.shelf, CLOSED_SHELVES: [place.shelf] }
+  place.bots = join(dirname(place.shelf), 'bots')
+  return {
+    ...real,
+    NO_PROJECT_SHELF: place.shelf,
+    BOT_HOMES: place.bots,
+    CLOSED_SHELVES: [place.shelf, place.bots]
+  }
 })
 
 const platform = process.platform
@@ -168,6 +174,19 @@ it("opens nothing there but each person's own chats, also where nobody has any y
   )
   expect(plan.gates.map(({ path }) => path)).toEqual([join(place.shelf, 'mia')])
   expect(plan.closed.map(({ reason }) => reason)).toEqual(['stray', 'stray', 'stray', 'stray'])
+})
+
+it("opens a bot's home to that bot only, whatever Git or a person calls it", () => {
+  const home = join(place.bots, 'pip')
+  const bot = { project: 'folder:pip', path: home, own: true }
+  const others = [
+    { project: 'shop', path: home, own: true },
+    { project: 'folder:task', path: home, own: false },
+    { project: 'folder:docs', path: join(home, 'docs'), own: true }
+  ]
+  const plan = planTeamFolders([bot, ...others], [dirname(place.bots)], [place.bots])
+  expect(plan.gates.map(({ project }) => project)).toEqual(['folder:pip'])
+  expect(plan.closed.map(({ reason }) => reason)).toEqual(['stray', 'stray', 'stray'])
 })
 
 it.skipIf(platform === 'win32')('takes over a folder that is there, but no link', async () => {

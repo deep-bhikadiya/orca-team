@@ -7,14 +7,19 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   getRepoExecutionHostId
 } from '../../shared/execution-host/execution-host'
+import { makerOf } from './attribution/team-workspaces'
 import { activeTeamDirectory } from './authz/team-directory'
 import { projectFolders } from './authz/team-project-folders'
 import { projectOfWorktree } from './authz/team-project-ids'
+import { isBotsProjectGroup } from '../bots/workspaces/bot-home'
 import { runWorktreeChangeInvalidators } from '../workspaces/catalog/worktree-change-invalidators'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RpcContext } from '../runtime/rpc/core'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import type { OrcaRuntimeRpcServerOptions } from '../runtime/rpc/server/runtime-rpc-pairing-types'
+import { LocalRpcRequests } from '../runtime/rpc/server/local-rpc-requests'
+import type { setChatDoorServer } from './bots/team-chat-doors'
+import { setTeamBotRuntime } from './bots/team-bot-runtime'
 import { isExpiredPairingOffer, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import type { TeamPairedDevice } from './admin/team-paired-devices'
 import { teamDeviceIdsOf } from './authz/team-device-ids'
@@ -29,6 +34,7 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   constructor(options: OrcaRuntimeRpcServerOptions) {
     super(options)
     this.runtime = options.runtime
+    setTeamBotRuntime(options.runtime)
     const { pairedDeviceContexts } = this.parts
     const contextFor = pairedDeviceContexts.contextFor.bind(pairedDeviceContexts)
     pairedDeviceContexts.contextFor = (device, ...rest) => {
@@ -162,6 +168,38 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
   rescanTeamProject(projectId: string): void {
     runWorktreeChangeInvalidators(projectId)
     this.runtime.parts.events.notifyWorktreesChangedForRemoteClients(projectId)
+  }
+
+  /** The home of every bot and every group of bots. */
+  botHomes(): string[] {
+    const groups = new Set(
+      this.runtime
+        .listProjectGroups()
+        .filter((group) => isBotsProjectGroup(group))
+        .map(({ id }) => id)
+    )
+    return this.runtime
+      .listFolderWorkspaces()
+      .filter(({ projectGroupId }) => groups.has(projectGroupId))
+      .map(({ id }) => `folder:${id}`)
+  }
+
+  /** What the ways in to this server for chats with an account of their own need, see team-chat-doors.ts. */
+  chatDoorServer(): Omit<
+    NonNullable<Parameters<typeof setChatDoorServer>[0]>,
+    'projectOf' | 'sharedBy'
+  > {
+    const { host } = this.runtime.parts
+    return {
+      runtime: () => ({ runtimeId: host.getRuntimeId(), startedAt: host.getStartedAt() }),
+      listen: (teamDoor, authToken) =>
+        new LocalRpcRequests({ ...this.parts.localHost, authToken, teamDoor }).receive
+    }
+  }
+
+  makerOfWorkspace(workspaceId: string): string | undefined {
+    const directory = activeTeamDirectory()
+    return directory ? makerOf(directory, this.runtime, workspaceId)?.id : undefined
   }
 
   /** Runs inside the call that made it, so the listener can tell whose it is. */

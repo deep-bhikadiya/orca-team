@@ -1,6 +1,6 @@
 // The projects a bot links for skills: which skills each has, read on this host, and the bot's one
 // skill-only folder its chats load them from.
-import { lstat, open, realpath } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import type { Bot } from '#shared/bot-types'
 import type { BotSkillProjectView } from '#shared/bots/skills/bot-skill-projects'
@@ -27,6 +27,12 @@ import {
   type BlockedWslDistro
 } from '../../wsl/filesystem/wsl-path-blocked-distro'
 import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
+import {
+  botSkillsRoot,
+  dropOtherCopies,
+  withSkillCopies
+} from '../../team/accounts/bot-skill-copies'
+import { isOfSameFolder, openOwnFile } from '../../team/accounts/files-in-folders'
 
 /** Where a project keeps skills for every agent, then Claude's own folder. */
 const SKILL_FOLDERS = ['.agents', '.claude'] as const
@@ -40,7 +46,7 @@ type ScannedProject = { skillsDir: string; skills: ScannedSkill[] }
 /** A file's text, up to the cap; null when it can't be read. */
 export async function readCapped(path: string, onUnreadable?: () => void): Promise<string | null> {
   try {
-    const file = await open(path, 'r')
+    const file = await openOwnFile(path)
     try {
       const buffer = Buffer.alloc(Math.min((await file.stat()).size, MAX_SKILL_FILE_BYTES))
       const { bytesRead } = await file.read(buffer, 0, buffer.length, 0)
@@ -77,6 +83,9 @@ export async function admittedSkill(
     }
     return null
   })
+  if (folder && !isOfSameFolder(skillFile, folder)) {
+    return null
+  }
   const text = folder ? await readCapped(join(folder, 'SKILL.md'), onUnreadable) : null
   const declared = text === null ? null : declaredSkillMetadata(text)
   if (!folder || !declared) {
@@ -133,7 +142,7 @@ const safeName = (name: string): string => name.replace(/[^A-Za-z0-9._-]+/g, '-'
 
 /** A bot's one linked-skills folder, outside its home: every chat of the bot loads it at launch. */
 export function botLinkedSkillsFolder(botId: string): string {
-  return join(getProfileUserDataPath(), 'bot-linked-skills', safeName(botId))
+  return join(botSkillsRoot(join(getProfileUserDataPath(), 'bot-linked-skills')), safeName(botId))
 }
 
 /** Each skills folder's link name for every skill, unique across the bot's projects even where
@@ -229,11 +238,13 @@ async function scanLinkedProjects(
 export async function linkedSkillListing(
   ids: readonly string[],
   repos: readonly Repo[],
-  disabledSkills?: ReadonlySet<string>
+  disabledSkills?: ReadonlySet<string>,
+  folder?: string
 ): Promise<LinkedSkillListing[]> {
   const { projects, unread } = await scanLinkedProjects(ids, repos, disabledSkills)
   assertLinkedSkillsRead(unread)
-  return projects.map(({ repo, skills }) => ({
+  const own = await serialized(folder ?? '', () => withSkillCopies(folder, projects))
+  return own.map(({ repo, skills }) => ({
     name: repo.displayName,
     skills: skills.map(({ folder: _folder, ...skill }) => skill)
   }))
@@ -258,7 +269,8 @@ export async function linkedSkillProjects(
 }> {
   // Rejects when the folder can't be brought up to date, so no caller takes a partial list.
   const scanned = await serialized(folder, async () => {
-    const read = await scanLinkedProjects(bot.skillProjects ?? [], repos, disabledSkills)
+    const found = await scanLinkedProjects(bot.skillProjects ?? [], repos, disabledSkills)
+    const read = { ...found, projects: await withSkillCopies(folder, found.projects) }
     const links = skillLinks(read.projects.flatMap((project) => project.skills))
     const unlinked = [
       ...(await syncSkillLinks(join(folder, 'skills'), links)),
@@ -267,6 +279,7 @@ export async function linkedSkillProjects(
     if (unlinked.length > 0) {
       throw new AggregateError(unlinked, 'Some linked project skills could not be linked')
     }
+    await dropOtherCopies(folder, read.projects)
     return read
   })
   const linked: Omit<LinkedSkills, 'codeWork'> = {

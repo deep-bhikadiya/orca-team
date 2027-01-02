@@ -8,6 +8,7 @@ import {
 } from '#shared/remote-runtime/orcad-distribution/orcad-artifacts'
 import { nodeFileContentsEqual } from '#shared/file-content/node-file-content-equality'
 import { buildUnixCliLauncher } from '../../cli/launchers/cli-dev-launcher'
+import { launcherWithChatDoor } from '../../team/bots/team-chat-doors'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { isBunAotExecutable } from '#shared/runtime/bun-compiled-executable'
 import {
@@ -42,13 +43,15 @@ export async function prepareOrcadCliLauncher(): Promise<void> {
     launcherPath = await prepareWindowsLauncher(installRoot, entry, userDataPath, binDir)
     return
   }
-  const script = buildUnixCliLauncher(
-    process.execPath,
-    entry,
-    userDataPath,
-    aotRuntime ? 'bun-aot' : isBunCompiledExecutable() ? 'bun-compiled' : 'node',
-    undefined,
-    orcadCompileCacheEnv(installRoot).NODE_COMPILE_CACHE
+  const script = launcherWithChatDoor(
+    buildUnixCliLauncher(
+      process.execPath,
+      entry,
+      userDataPath,
+      aotRuntime ? 'bun-aot' : isBunCompiledExecutable() ? 'bun-compiled' : 'node',
+      undefined,
+      orcadCompileCacheEnv(installRoot).NODE_COMPILE_CACHE
+    )
   )
   await mkdir(binDir, { recursive: true })
   // Older clients type the Linux desktop `orca-ide claude-teams` into server terminals.

@@ -28,11 +28,11 @@ Members keep opening the same address. A Cloudflare Tunnel on the Mac keeps poin
 
 Data lives in three Docker volumes, which survive `docker compose down`, restarts and upgrades:
 
-| Volume                 | In the container | Holds                                                                                                   |
-| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `orca-team_home`       | `/home/orca`     | AI and GitHub sign-ins, installed tools, the sealing key and machine ID, and the worktrees Orca creates |
-| `orca-team_data`       | `/data`          | The Orca profile: settings, projects, saved credentials (sealed) and the team database                  |
-| `orca-team_workspaces` | `/workspaces`    | The team's repositories                                                                                 |
+| Volume                 | In the container | Holds                                                                                                                                                                             |
+| ---------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orca-team_home`       | `/home/orca`     | AI and GitHub sign-ins, installed tools, the sealing key and machine ID, and the worktrees Orca creates. With [separate accounts](separate-accounts.md#bots) also the bots' homes |
+| `orca-team_data`       | `/data`          | The Orca profile: settings, projects, bots' homes, saved credentials (sealed) and the team database                                                                               |
+| `orca-team_workspaces` | `/workspaces`    | The team's repositories                                                                                                                                                           |
 
 `docker compose down -v` and `docker volume prune -a` delete volumes. Don't run them on this Mac
 without a [backup](#backup).

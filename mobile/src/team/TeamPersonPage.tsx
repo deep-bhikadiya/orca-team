@@ -8,6 +8,7 @@ import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-f
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { teamRoleLabel } from '../../../src/shared/team/words/team-role-labels'
 import { TeamAccessRow } from './TeamAccessRow'
+import { teamBotHomesQuery, withoutBotHomes } from './team-bot-homes'
 import { TeamFace } from './TeamFace'
 import { TeamLinkContent } from './TeamLinkContent'
 import {
@@ -179,12 +180,18 @@ function PersonProjects({ page, person }: { page: TeamPage; person: PhoneTeamUse
   const t = useMobileTranslation()
   const projects = useTeamProjects(page.server)
   const grants = useTeamQuery(teamGrantsQuery, page.server, NO_HOST_LIST_INPUT)
+  const botHomes = useTeamQuery(teamBotHomesQuery, page.server, NO_HOST_LIST_INPUT)
   const read = {
-    data: grants.data && projects.projects?.filter((project) => !project.isThread),
-    error: projects.error ?? grants.error,
+    data:
+      grants.data &&
+      botHomes.data &&
+      projects.projects &&
+      withoutBotHomes(projects.projects, botHomes.data).filter(({ isThread }) => !isThread),
+    error: projects.error ?? grants.error ?? botHomes.error,
     refetch: () => {
       projects.refetch()
       void grants.refetch()
+      void botHomes.refetch()
     }
   }
   return (

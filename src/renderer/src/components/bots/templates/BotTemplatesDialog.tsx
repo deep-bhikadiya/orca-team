@@ -12,6 +12,7 @@ import { useBots } from '@/lib/bot-catalog'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { NewBotDialog } from '../create/NewBotDialog'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
+import { TeamOffReason, useTeamBotLinkNote } from '@/components/settings/team/TeamBotLimits'
 import { templateProposal } from '../../../../../shared/bots/create/bot-proposal'
 import type {
   BotTemplate,
@@ -50,6 +51,7 @@ type Creating = { template: BotTemplate | null; purpose?: string }
 
 function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useTranslate()
+  const linkAdminsOnly = useTeamBotLinkNote()
   const asked = useAppStoreKey('modalData', (modalData) =>
     typeof modalData.templateId === 'string' ? modalData.templateId : null
   )
@@ -220,18 +222,21 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
             </Button>
           ) : (
             <div className="flex items-center gap-2 @max-[36rem]:col-span-full @max-[36rem]:row-start-2 @max-[36rem]:grid @max-[36rem]:grid-cols-2">
-              <Button
-                variant="ghost"
-                size="responsive-sm"
-                className="h-auto min-h-8 whitespace-normal"
-                onClick={() => {
-                  onClose()
-                  openBotShareLink(null)
-                }}
-              >
-                <Link2 className="size-4" />
-                {t('bots.templates.fromLink', 'From a link')}
-              </Button>
+              <TeamOffReason reason={linkAdminsOnly}>
+                <Button
+                  variant="ghost"
+                  size="responsive-sm"
+                  className="h-auto min-h-8 whitespace-normal"
+                  disabled={linkAdminsOnly !== null}
+                  onClick={() => {
+                    onClose()
+                    openBotShareLink(null)
+                  }}
+                >
+                  <Link2 className="size-4" />
+                  {t('bots.templates.fromLink', 'From a link')}
+                </Button>
+              </TeamOffReason>
               <Button
                 variant="outline"
                 size="responsive-sm"

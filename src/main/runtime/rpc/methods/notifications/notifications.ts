@@ -9,6 +9,7 @@ import {
 import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 import { setThreadNotificationSnooze } from '../../../push/notifications/thread-notification-snoozes'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
+import { isNoticeFor } from '../../../../team/bots/team-bot-news'
 import {
   NotificationGetMissedSinceParams,
   NotificationPushCoverageParams,
@@ -71,11 +72,11 @@ export const NOTIFICATION_METHODS = [
     share: 'not-shared',
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: NotificationsSubscribeParams,
-    handler: async (params, { runtime, connectionId }, emit) => {
+    handler: async (params, { runtime, connectionId, callerScope }, emit) => {
       const shouldEmit = createNotificationStreamFilter(params?.includeDesktopSuppressed)
       await new Promise<void>((resolve) => {
         const unsubscribe = runtime.parts.events.mobileNotifications.onDispatched((event) => {
-          if (shouldEmit(event)) {
+          if (shouldEmit(event) && isNoticeFor(event, callerScope)) {
             emit(event)
           }
         })
@@ -120,11 +121,10 @@ export const NOTIFICATION_METHODS = [
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: NotificationGetMissedSinceParams,
     // Runtime sequence/epoch is authoritative for notifications missed while the socket was reaped.
-    handler: async (params, { runtime }) => {
-      const missed = runtime.parts.events.mobileNotifications.getMissedSince(
-        params.lastSeenSeq,
-        params.epoch
-      )
+    handler: async (params, { runtime, callerScope }) => {
+      const missed = runtime.parts.events.mobileNotifications
+        .getMissedSince(params.lastSeenSeq, params.epoch)
+        .filter((event) => isNoticeFor(event, callerScope))
       return {
         notifications: missed.filter(
           createNotificationStreamFilter(params.includeDesktopSuppressed)

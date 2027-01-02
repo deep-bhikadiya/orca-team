@@ -266,6 +266,15 @@ it("tells a member's phone only of sessions they may open, and of news that ends
   expect(tell('colleagues', 'garden::/srv/garden', 'sam')).toEqual(toSam('colleagues'))
   expect(tell('elsewhere', 'canary::/srv/canary')).toEqual(toSam('elsewhere'))
   expect(tell('server-news')).toEqual(toSam('server-news'))
+  // An admin can open everyone's bots, but is not rung for them.
+  directory.noteBotHome('folder:home-nova', 'mia')
+  directory.noteBotHome('folder:home-helm', 'sam')
+  expect(tell('nova', 'folder:home-nova', 'bot-item:item-1')).toEqual([
+    'nova mia',
+    'dismiss nova mia',
+    'dismiss nova sam'
+  ])
+  expect(tell('helm', 'folder:home-helm', 'bot-group-room:room-1')).toEqual(toSam('helm'))
   // At once when an admin takes the project away.
   directory.replace(
     [mia, sam],

@@ -7,6 +7,7 @@ import { cn } from '@/lib/class-names'
 import { botRefKey, isSameBot, type BotRef } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botTargetLabel } from './automation-bot-target-label'
+import { TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 
 /** The bots the target picker offers, each marked with the paired server it runs on. */
 export function AutomationBotTargetOptions({
@@ -37,6 +38,7 @@ export function AutomationBotTargetOptions({
           />
           <BotAvatar bot={bot} className="size-4 rounded-[4px] text-3xs" />
           <span className="truncate">{botTargetLabel(bot.name)}</span>
+          <TeamBotOwnerFace listed={bot} />
           <BotMentionHostBadge label={hostLabels.get(bot.hostId)} />
         </CommandItem>
       ))}

@@ -4,6 +4,7 @@ import { MobileBotAvatar } from '../../bots/avatars/MobileBotAvatar'
 import { MobileBotFaceStack } from '../../bots/avatars/MobileBotFaceStack'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-row-views'
+import { otherTeamBotOwner } from '../../../../src/shared/team/team-bots'
 
 /** What a bot's face says at a glance: it asks you something (it has a Needs you line), it works, it
  *  finished, it sleeps. A room asks when one of its members' chats does. */
@@ -13,7 +14,8 @@ export function botFaceState(
   /** Its count says it asks, where the asks themselves aren't read. */
   counted = false
 ): BotFaceState {
-  if (counted) {
+  // What someone else's bot asks is in no list of asks, so its own row goes by its count.
+  if (counted || (row.kind === 'bot' && row.needsYou > 0 && otherTeamBotOwner(row.bot))) {
     return 'ask'
   }
   if (row.kind === 'bot' ? askingBotIds.has(row.bot.id) : row.dot === 'permission') {

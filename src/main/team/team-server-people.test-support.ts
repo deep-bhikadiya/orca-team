@@ -251,6 +251,7 @@ export async function startTeamServer() {
       ],
       {},
       {},
+      [],
       limits
     )
 

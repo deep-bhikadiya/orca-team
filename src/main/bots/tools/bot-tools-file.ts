@@ -1,6 +1,5 @@
 // A bot's own tools: a file in its home folder that Orca hands each of the bot's chats at launch (Claude
 // as extra MCP config, Codex as thread config), so nothing is written to the owner's own agent config.
-import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { writeFileAtomicallyIfUnchanged } from '../../filesystem/atomic-file-publication'
 import type { BotOwnTool, BotToolServer, ListedBotOwnTool } from '#shared/bot-tools'
@@ -13,7 +12,8 @@ import {
   botToolsRevision,
   type BotLaunchedTools
 } from './bot-tools-revision'
-import { assertBotHomePresent } from '../workspaces/bot-home'
+import { onOwnPath } from '../../team/accounts/files-in-folders'
+import { assertBotHomePresent, localBotHomeFilesystem } from '../workspaces/bot-home'
 import { botToolsPath } from './bot-tools-path'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
 import {
@@ -46,11 +46,12 @@ export { botToolsPath }
 export { botToolEntries, type BotToolsSnapshot } from './bot-tools-snapshot'
 
 /**
- * Writes `entries`, moving any header values into the host's credential store. An entry's `extras`
+ * Writes `entries` to `path`, the tools file of `folder`, moving any header values into the host's credential store. An entry's `extras`
  * replaces its server's kept extra keys; without them they carry over from its previous entry.
  */
 function writeServers(
   folder: string,
+  path: string,
   snapshot: BotToolsSnapshot,
   entries: readonly BotToolChange[],
   {
@@ -155,13 +156,11 @@ function writeServers(
       }
       created.push(id)
     }
-    written = writeFileAtomicallyIfUnchanged(
-      botToolsPath(folder),
-      snapshot.text,
-      text,
-      // Older files hold header values inline: an earlier copy is never kept beside it.
-      { mode: 0o600, credential: true }
-    )
+    // Older files hold header values inline: an earlier copy is never kept beside it.
+    written = writeFileAtomicallyIfUnchanged(path, snapshot.text, text, {
+      mode: 0o600,
+      credential: true
+    })
   } catch (error) {
     rollBack()
     throw error
@@ -180,8 +179,10 @@ async function readMigratedSnapshot(folder: string): Promise<BotToolsSnapshot> {
   if (!snapshot.servers.some(hasInlineHeaders)) {
     return snapshot
   }
-  await mkdir(dirname(botToolsPath(folder)), { recursive: true })
-  writeServers(folder, snapshot, botToolEntries(snapshot))
+  await localBotHomeFilesystem.makeDirectory(dirname(botToolsPath(folder)))
+  await onOwnPath(botToolsPath(folder), (path) =>
+    writeServers(folder, path, snapshot, botToolEntries(snapshot))
+  )
   return readRawSnapshot(folder)
 }
 
@@ -246,14 +247,16 @@ function changeSnapshot(
     const file = topLevel
       ? { ...topLevel(snapshot.file), servers: snapshot.file.servers }
       : undefined
-    await mkdir(dirname(botToolsPath(folder)), { recursive: true })
-    writeServers(folder, snapshot, entries, {
-      rename,
-      credentials,
-      file,
-      replaceSignInWithHeaders,
-      committed: () => advanceBotToolsEpoch(folder)
-    })
+    await localBotHomeFilesystem.makeDirectory(dirname(botToolsPath(folder)))
+    await onOwnPath(botToolsPath(folder), (path) =>
+      writeServers(folder, path, snapshot, entries, {
+        rename,
+        credentials,
+        file,
+        replaceSignInWithHeaders,
+        committed: () => advanceBotToolsEpoch(folder)
+      })
+    )
   })
 }
 

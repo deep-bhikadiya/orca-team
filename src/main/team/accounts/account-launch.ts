@@ -7,12 +7,13 @@ import { join } from 'node:path'
 import { readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { TEAM_PROVIDER_ENV_KEYS } from '#shared/team/provider-env-keys'
 import { isTeamModeEnabled } from '../is-team-mode'
-import { PEOPLE_ROOT, areTeamAccountsEnabled } from './given-files'
+import { BOT_HOMES, PEOPLE_ROOT, areTeamAccountsEnabled } from './given-files'
 import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
 export {
+  BOT_HOMES,
   GIVEN_FILES,
   PEOPLE_CHATS,
   PEOPLE_ROOT,
@@ -30,13 +31,15 @@ export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 /** Where people's chats without a project are. */
 export const NO_PROJECT_SHELF = `${SERVER_HOME}/orca/no-project`
 /** Only the server makes folders in these. */
-export const CLOSED_SHELVES = [NO_PROJECT_SHELF]
+export const CLOSED_SHELVES = [NO_PROJECT_SHELF, BOT_HOMES]
 /** Where Orca puts new projects and worktrees. They hold everyone's, so none opens as a project itself. */
 export const PROJECT_SHELVES = [
   `${SERVER_HOME}/orca/projects`,
   `${SERVER_HOME}/orca/workspaces`,
   ...CLOSED_SHELVES
 ]
+/** Copies of project skills, a folder for each bot. */
+export const BOT_SKILLS = join(PEOPLE_ROOT, '.skills')
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
 

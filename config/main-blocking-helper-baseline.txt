@@ -784,7 +784,7 @@
 4 src/main/orcad/host-lifecycle/orcad-lifecycle.ts
 3 src/main/orcad/host-runtime/orcad-entry.ts
 5 src/main/orcad/host-runtime/orcad-host-adapters.ts
-2 src/main/orcad/host-runtime/orcad-runtime-rpc.ts
+3 src/main/orcad/host-runtime/orcad-runtime-rpc.ts # +1 one-shot startOrcaTeamMode, which starts the move of bots' homes (team/accounts/bot-homes-move.ts)
 2 src/main/orcad/host-runtime/orcad-session-scanner-idle.ts
 1 src/main/orcad/host-runtime/orcad-speech-services.ts
 2 src/main/orcad/host-runtime/orcad-wsl-host-login-environment.ts
@@ -1551,7 +1551,7 @@
 10 src/main/startup/pty-startup/main-process-pty-startup.ts
 4 src/main/startup/quit/appimage-mount-exit.ts # moved from appimage-crashpad-handler-exit.ts (net -2 across quit/crashpad); Node exit hook requires sync /proc reads (#18200)
 5 src/main/startup/runtime-startup/launch-serve-mode.ts # one-shot headless serve startup split out of main-process-runtime-launch.ts for lazy desktop boot (net -1)
-8 src/main/startup/runtime-startup/main-process-runtime-launch.ts
+9 src/main/startup/runtime-startup/main-process-runtime-launch.ts # +1 one-shot startOrcaTeamMode, as in orcad-runtime-rpc.ts
 3 src/main/startup/runtime-startup/main-process-runtime-service.ts
 1 src/main/startup/serve-launch/headless-serve-ssh-registration.ts
 2 src/main/startup/serve-launch/main-process-serve.ts
@@ -1570,8 +1570,11 @@
 2 src/main/startup/wsl-startup/journaled-project-moves.ts # one-shot startup before the profile loads; one moved here from main-process-ready-foundation.ts and backend-wsl-startup.ts
 1 src/main/stats/collector.ts
 2 src/main/system/linux-rttime-limit.ts
+12 src/main/team/accounts/bot-homes-move.ts # bots' homes move once, at the first start with separate accounts: compared, sealed and renamed in one step, so that nothing written meanwhile is lost
 4 src/main/team/authz/team-orchestration-scope.ts # one indexed read of the run that a member names, as the call it guards makes itself
-1 src/main/team/authz/team-project-scope.ts # withTeamOrchestration: that read
+2 src/main/team/authz/team-project-scope.ts # withTeamOrchestration: that read; +1 withWorkerReports: one indexed read of the run that a worker reports to
+1 src/main/team/bots/team-worker-reports.ts # one indexed read of the run that a worker reports to, as the call it guards makes itself
+1 src/main/team/team-mode.ts # one-shot: startMovingBotHomes, see accounts/bot-homes-move.ts
 1 src/main/text-generation/agent-generation-request.ts
 1 src/main/text-generation/commit-message-text-generation.ts
 3 src/main/text-generation/execution/commit-message-agent-environment.ts

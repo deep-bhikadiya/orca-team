@@ -31,6 +31,7 @@ import type { MobileBotAvatarSource } from '../host-bot-row-facts'
 import { botAgentLabel } from '../core/mobile-bot-sheet-copy'
 import { MobileBotAvatar } from '../avatars/MobileBotAvatar'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { isTeamBotStopped } from '../../team/team-bot-owner'
 
 /** The pages the list opens. */
 export type SettingsRootPage =
@@ -217,7 +218,7 @@ export function MobileBotSettingsRoot(props: {
             label={t('bots.settings.active', 'Active')}
             detail={t('bots.settings.activeDetail', 'Answers messages and runs automations.')}
             value={!bot.paused}
-            disabled={props.locked}
+            disabled={props.locked || isTeamBotStopped(bot)}
             onChange={props.setActive}
           />
           {workChoice('codeWork')}

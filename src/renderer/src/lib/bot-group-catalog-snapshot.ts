@@ -1,5 +1,6 @@
 // Each listed host's last group list, held apart from bot-group-catalog so store code can read it without importing the store.
 import type { BotGroup } from '../../../shared/bots/groups/bot-group'
+import { sameTeamBotOwner } from '@/runtime/team/same-team-bot-owner'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -137,7 +138,8 @@ function sameBotGroup(a: BotGroup, b: BotGroup): boolean {
       sameMembers(a.members, b.members) &&
       sameRemoteMembers(a.remoteMembers, b.remoteMembers) &&
       sameStrings(a.formerSessionIds, b.formerSessionIds) &&
-      sameThreads(a.threads, b.threads))
+      sameThreads(a.threads, b.threads) &&
+      sameTeamBotOwner(a, b))
   )
 }
 

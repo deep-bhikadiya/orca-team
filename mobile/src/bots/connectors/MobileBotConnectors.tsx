@@ -43,6 +43,7 @@ import { usePhoneBotSlack } from './use-phone-bot-slack'
 import { MobileBotConnectorToolPages } from './MobileBotConnectorToolPages'
 import { useBotToolsPage } from '../tools/use-bot-tools-page'
 import { PushLevels } from '../../components/bottom-drawer/BottomDrawer'
+import { TeamLockedPage, TeamLockedRow } from '../../team/TeamBotLock'
 
 type ConnectorsContext = {
   client: RpcClient | null
@@ -61,12 +62,17 @@ type ConnectorsActions = {
   save: (updates: BotUpdateParams['updates']) => Promise<boolean>
   /** Settings' own save state, so a pending save locks the people page too. */
   locked: boolean
+  /** Why a team member can't change its connectors. An app's own page stays open: it is a tool of this bot alone. */
+  adminsOnly: string | null
   setSaving: (saving: boolean) => void
   /** The page Connectors opens on, from outside Settings; read as it mounts. */
   initialPage?: ConnectorPage
 }
 
 type Page = ConnectorPage
+
+const isToolPage = (page: Page): page is Extract<Page, { kind: 'tool' | 'add-tool' }> =>
+  page.kind === 'tool' || page.kind === 'add-tool'
 
 /** The Settings row and, while open, the page that replaces Settings (or Webhooks, opened from it). */
 export function useMobileBotConnectorSettings(
@@ -82,7 +88,9 @@ export function useMobileBotConnectorSettings(
     return { rows: [], page: webhooks.page }
   }
   const names = connectorNames(settings.routeBot.bot, webhooks.row !== null, t)
-  const row = (
+  const row = actions.adminsOnly ? (
+    <TeamLockedRow title={t('settings.bots.connectors', 'Connectors')} note={actions.adminsOnly} />
+  ) : (
     <ListRow
       title={t('settings.bots.connectors', 'Connectors')}
       subtitle={names.length > 0 ? names.join(', ') : undefined}
@@ -93,7 +101,13 @@ export function useMobileBotConnectorSettings(
   )
   return {
     // Access's first row, as on the desktop.
-    rows: [{ key: 'connectors', group: 'access', node: row }],
+    rows: [
+      { key: 'connectors', group: 'access', node: row },
+      // A team member uses webhooks of their own bot, which are not behind the locked row.
+      ...(actions.adminsOnly && webhooks.row
+        ? [{ key: 'webhooks', group: 'access' as const, node: webhooks.row }]
+        : [])
+    ],
     page: open ? (
       <ConnectorsPage
         {...settings}
@@ -167,6 +181,16 @@ function ConnectorsPage(
 
   // Each connector page slides in over the one it opened from.
   const levelNode = (): ReactNode => {
+    if (props.adminsOnly && !isToolPage(page)) {
+      return (
+        <TeamLockedPage
+          title={t('settings.bots.connectors', 'Connectors')}
+          note={props.adminsOnly}
+          banner={props.banner}
+          onBack={{ label: t('bots.lookAround.back', 'Back to Settings'), onPress: props.onBack }}
+        />
+      )
+    }
     if (page.kind === 'slack-setup') {
       return (
         <MobileBotSlackSetup
@@ -207,11 +231,15 @@ function ConnectorsPage(
         />
       )
     }
-    if (page.kind === 'tool' || page.kind === 'add-tool') {
+    if (isToolPage(page)) {
       return (
         <MobileBotConnectorToolPages
           page={page}
-          setPage={setPage}
+          setPage={
+            props.adminsOnly
+              ? (next) => (isToolPage(next) ? setPage(next) : props.onBack())
+              : setPage
+          }
           client={props.client}
           bot={bot}
           tools={tools}

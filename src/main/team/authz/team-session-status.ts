@@ -8,6 +8,8 @@ import {
   type WorktreeStatus
 } from '../../../shared/worktree/row-display/worktree-status-rollup'
 import type { RuntimeWorktreeAgentRow } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { narrowBotEvent, withoutOthersBots } from '../bots/team-bot-events'
 import type { PaneRuntime } from './team-pane-person'
 import { seesPane, type SessionReach } from './team-session-content'
 
@@ -233,20 +235,22 @@ const keep = (result: unknown, field: string, shown: (row: unknown) => boolean):
     ? { ...result, [field]: result[field].filter(shown) }
     : result
 
-/** What a call or stream frame says about sessions, for this member; null withholds a frame. */
+/** What a call or stream frame says about sessions and the bots behind them, for this member; null withholds a
+ *  frame. */
 export function narrowSessionStatus(
   method: string,
-  result: unknown,
-  runtime: PaneRuntime,
+  answer: unknown,
+  runtime: OrcaRuntimeService,
   member: SessionReach
 ): unknown {
   const sees = reachOf(runtime, member)
   if (method.startsWith('session.tabs.')) {
-    return sessionTabs(result, sees)
+    return sessionTabs(answer, sees)
   }
-  if (!isRow(result)) {
-    return result
+  if (!isRow(answer)) {
+    return answer
   }
+  const result = WORKSPACES.has(method) ? withoutOthersBots(answer, runtime, member.has) : answer
   switch (method) {
     case 'worktree.ps':
       return Array.isArray(result.worktrees)
@@ -273,7 +277,7 @@ export function narrowSessionStatus(
         result
       )
     case 'runtime.clientEvents.subscribe':
-      return clientEvent(result, sees)
+      return narrowBotEvent(clientEvent(result, sees), runtime, member.has)
   }
   return result
 }
@@ -292,11 +296,25 @@ function clientEvent(event: Row, sees: Sees): Row | null {
 
 const STATUS_METHODS: ReadonlySet<string> = new Set([
   'terminal.list',
-  'worktree.ps',
   'agent.list',
   'agentActivity.orchestration',
   'runtime.clientEvents.subscribe'
 ])
 
+/** Answers with workspaces in them, which name the bot that works there. */
+const WORKSPACES: ReadonlySet<string> = new Set([
+  'worktree.ps',
+  'worktree.list',
+  'worktree.detectedList',
+  'worktree.show',
+  'worktree.set',
+  'worktree.create',
+  'worktree.adoptProvisionedRoot',
+  'folderWorkspace.list',
+  'folderWorkspace.show',
+  'folderWorkspace.create',
+  'folderWorkspace.update'
+])
+
 export const carriesSessionStatus = (method: string): boolean =>
-  method.startsWith('session.tabs.') || STATUS_METHODS.has(method)
+  method.startsWith('session.tabs.') || WORKSPACES.has(method) || STATUS_METHODS.has(method)

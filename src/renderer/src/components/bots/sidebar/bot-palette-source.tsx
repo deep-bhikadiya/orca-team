@@ -65,6 +65,7 @@ import {
 import { botErrorMessage } from '../core/bot-presentation'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { useBotPurposes } from '../create/use-bot-purposes'
+import { TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 
 const BOT_PALETTE_EMPTY_QUERY_CAP = 3
 const PALETTE_BOT_VIEW = { ...DEFAULT_BOT_SIDEBAR_VIEW, sortBy: 'smart' } as const
@@ -308,6 +309,7 @@ function botRow(
     ),
     trailing: (
       <>
+        <TeamBotOwnerFace listed={bot} />
         {markerWindowKey ? <WindowMarkerBadge windowKey={markerWindowKey} /> : null}
         <PaletteHostBadgeChip badge={hostLabel ? { hostId: bot.hostId, label: hostLabel } : null} />
         {markerWindowKey ? null : <BotPaletteUpNext bot={bot} />}
@@ -367,6 +369,7 @@ function groupRow(
     line: <BotGroupPaletteLine group={group} home={home} members={members} />,
     trailing: (
       <>
+        <TeamBotOwnerFace listed={group} group />
         {markerWindowKey ? <WindowMarkerBadge windowKey={markerWindowKey} /> : null}
         <PaletteHostBadgeChip
           badge={hostLabel ? { hostId: group.hostId, label: hostLabel } : null}

@@ -50,6 +50,7 @@ import {
   filterByName
 } from '../groups/BotPickList'
 import { NewBotDialog } from '../create/NewBotDialog'
+import { teamBotPickDetail } from '@/components/team-people/TeamBotOwner'
 import { openBotSession } from '../chats/bot-session-open'
 import { botErrorMessage } from '../core/bot-presentation'
 import { botOfFolders, selectFolderAncestors } from '../workspaces/use-worktree-bot'
@@ -316,7 +317,7 @@ export function HandToBotFlow({
                       <BotPickRow
                         picture={<BotAvatar bot={bot} className="size-7 rounded-lg text-sm" />}
                         name={bot.name}
-                        detail={purposes.get(botRefKey(bot)) ?? null}
+                        detail={teamBotPickDetail(t, bot, purposes.get(botRefKey(bot)))}
                         on={key === pickedKey}
                         pop={popped === key}
                         trailing={

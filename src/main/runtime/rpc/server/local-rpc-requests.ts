@@ -6,6 +6,7 @@ import { localSocketRpcCaller } from '../callers/sidecar-person-input'
 import type { PairingAdminRpcContext, RpcRequest, RpcResponse } from '../core'
 import type { RpcDispatcher } from '../dispatcher'
 import type { BuildRpcError } from '../responses/rpc-response'
+import { admitLocalCall } from '../../../team/bots/team-bot-caller'
 import type { RpcMessageContext } from '../transport'
 import type { ClientAdmission } from './client-admission'
 import type { LongPollAdmission } from './long-poll-admission'
@@ -48,6 +49,8 @@ export class LocalRpcRequests {
       dispatcher: Pick<RpcDispatcher, 'dispatch' | 'dispatchStreaming'>
       buildError: BuildRpcError
       ownerPairingAdmin: () => PairingAdminRpcContext
+      /** orca-team: the project, or the home of a bot, whose chats alone can reach this socket. */
+      teamDoor?: string
     }
   ) {}
 
@@ -186,7 +189,10 @@ export class LocalRpcRequests {
       return { error: this.host.buildError(request.id, 'unauthorized', 'Missing auth token') }
     }
     if (request.authToken === this.host.authToken) {
-      return { request, callerScope: OWNER_RPC_CALLER_SCOPE }
+      const call = admitLocalCall(request, OWNER_RPC_CALLER_SCOPE, this.host.teamDoor)
+      return 'refusal' in call
+        ? { error: this.host.buildError(request.id, call.code, call.refusal) }
+        : call
     }
     return { error: this.host.buildError(request.id, 'unauthorized', 'Invalid auth token') }
   }

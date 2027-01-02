@@ -26,6 +26,7 @@ import { GH_AUTH_LOGIN } from '../../../bots/connectors/MobileGhSignedOutLine'
 import { usePhoneGitHubAccount } from '../../../bots/connectors/use-phone-connector-account'
 import { ghSignedOut } from '../../../../../src/shared/connector-bot-github-contract'
 import type { Translate } from '../../../i18n/mobile-i18n'
+import { useTeamBotCardLock } from '../../../team/TeamBotCardLock'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 
 type ConnectorCardOffer = ConnectorOffer & { source: ConnectorOfferSource }
@@ -152,8 +153,11 @@ export function MobileNativeChatConnectorOfferRow({
     ghSignedOut(github.view.value)
   const panel = useBotPanelOpener(offer.botId)
   const ownerOnly = signsInAsOwner(bot, offer.source)
+  const adminsOnly = useTeamBotCardLock()
   const openSetup =
-    panel && !ownerOnly ? () => panel.open({ settings: connectPage(offer.source, bot) }) : null
+    panel && !ownerOnly && !adminsOnly
+      ? () => panel.open({ settings: connectPage(offer.source, bot) })
+      : null
   const workspace = connectorOfferWorkspace(offer.source, offer.workspace)
   // As the desktop: a GitHub offer naming an org for a bot already on GitHub adds that org.
   const addsWorkspace =
@@ -215,9 +219,10 @@ export function MobileNativeChatConnectorOfferRow({
   }
   // Orca on the computer connects it where this phone has no page for it.
   const elsewhere =
-    openSetup || ownerOnly
+    adminsOnly ??
+    (openSetup || ownerOnly
       ? null
-      : t('chat.botCards.google.connect.inOrca', 'In Orca on your computer')
+      : t('chat.botCards.google.connect.inOrca', 'In Orca on your computer'))
   if (connected && addsAccess) {
     return (
       <MobileNativeChatCard

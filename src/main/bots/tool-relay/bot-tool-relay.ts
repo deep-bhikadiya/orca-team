@@ -19,6 +19,7 @@ import { header, readBody, RelayRefusal } from './bot-tool-relay-requests'
 import * as answers from './bot-tool-relay-sign-in-answer'
 import { streamRelayUpstreamResponse } from './bot-tool-relay-tools-list-response'
 import * as upstreamClient from './bot-tool-relay-upstream'
+import { refusesToolCall } from '../../team/bots/team-bot-tools'
 
 /** Why a call was aborted: the agent hung up, or the tool, its sign-in or the bot went. */
 const AGENT_LEFT = Symbol('agent left')
@@ -213,6 +214,9 @@ export class BotToolRelay {
           abort.abort(AGENT_LEFT)
         }
       })
+      if (await refusesToolCall(grant.owner, folder, match)) {
+        throw new RelayRefusal(404, 'This token has no such tool.')
+      }
       if (match.process === undefined) {
         const { scope, credentialId, normalizeForAntigravity } = match
         const target = { owner: grant.owner, scope, folder, credentialId, normalizeForAntigravity }

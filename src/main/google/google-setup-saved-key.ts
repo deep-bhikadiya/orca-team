@@ -3,7 +3,7 @@
 // recorded the setup's page downloading is used; otherwise the owner picks one. A file is removed
 // only after it was imported, and only if it is still the same file that was read.
 import { randomUUID } from 'node:crypto'
-import { readdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { readdir, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Bot } from '#shared/bot-types'
 import type { GoogleSetupKeyCandidate } from '#shared/rpc-contract/google-setup-params'
@@ -14,6 +14,7 @@ import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import { botHomeFolder } from '../bots/workspaces/bot-home'
 import { BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY } from '../runtime/browser/downloads/browser-client-download-transfers'
 import { clientDownloadCommits } from '../runtime/browser/downloads/client-download-provenance'
+import { readOwnText, refuseLinkOut } from '../team/accounts/files-in-folders'
 import { parseGoogleClientFile } from './google-client-file'
 import { resolveGoogleConnect } from './google-connect-slot'
 import { GOOGLE_KEY_FILE_NAME } from './google-key-download-watch'
@@ -104,6 +105,7 @@ export async function importGoogleSetupKeySavedHere(
     return { found: false, candidates: [] }
   }
   const folder = join(botHomeFolder(bot), BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY)
+  await refuseLinkOut(folder)
   await recoverStrandedClaims(folder)
   let name = pick ? basename(pick.name) : null
   if (!pick && run.browserPageId) {
@@ -136,7 +138,7 @@ export async function importGoogleSetupKeySavedHere(
   }
   let text: string
   try {
-    text = await readFile(claimed, 'utf8')
+    text = await readOwnText(claimed)
   } catch (error) {
     await putBack()
     throw error

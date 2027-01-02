@@ -1,10 +1,10 @@
 // The bot tools file as read: its servers, and the version an editor's stale check and a launch's
 // revision compare, counted from the credential store as read only when first asked for.
-import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { BotToolServerSchema, type BotToolServer } from '#shared/bot-tools'
+import { readOwnText } from '../../team/accounts/files-in-folders'
 import { botToolCredentialFingerprints } from './bot-tool-credentials'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
 import { botToolsPath } from './bot-tools-path'
@@ -25,7 +25,7 @@ export type BotToolsSnapshot = {
 export async function readRawBotToolsSnapshot(folder: string): Promise<BotToolsSnapshot> {
   let text: string | null
   try {
-    text = await readFile(botToolsPath(folder), 'utf8')
+    text = await readOwnText(botToolsPath(folder))
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
       throw error

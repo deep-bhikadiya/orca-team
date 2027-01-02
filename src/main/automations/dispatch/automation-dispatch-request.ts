@@ -1,5 +1,6 @@
 import { automationOpensChat } from '../../team/agents-in-chats'
 import { runAsAutomationPerson } from '../../team/attribution/team-automations'
+import { projectOfAutomation } from '../../team/authz/team-project-ids'
 import {
   botAutomationPrecheckEnv,
   type BotPrecheckHomeOf,
@@ -12,7 +13,6 @@ import type {
   AutomationRun,
   AutomationPrecheckResult
 } from '../../../shared/automations/history/automation-run'
-import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { Store } from '../../persistence/loading-store/store'
@@ -91,7 +91,7 @@ export async function requestAutomationDispatch(
       }
       return dispatchAutomation({ ...ctx, resolveTarget }, automation, ...rest)
     },
-    getAutomationRunRepoId(automation)
+    projectOfAutomation(automation)
   )
 }
 

@@ -32,6 +32,7 @@ import { areStructurallyEqual } from '../worktree/catalog/structural-equality'
 import { activityEntryNeedsYou, activityEntryUnread, type ActivityEntry } from './activity-entries'
 import { MobileProjectTile } from './MobileProjectTile'
 import type { ActivityProject } from './use-activity-projects'
+import { teamBotDetail } from '../team/team-bot-owner'
 
 type BotEntry = Extract<ActivityEntry, { kind: 'item' | 'access' }>
 type ItemEntry = Extract<ActivityEntry, { kind: 'item' }>
@@ -61,7 +62,7 @@ function rowText(entry: ActivityEntry, project: ActivityProject | null, t: Trans
       preview: [CONNECTOR_SOURCE_NAMES[request.source], request.workspaceName]
         .filter(Boolean)
         .join(' · '),
-      source: bot.title,
+      source: [bot.title, teamBotDetail(t, bot.bot)].filter(Boolean).join(' · '),
       failed: false
     }
   }

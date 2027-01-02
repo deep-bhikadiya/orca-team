@@ -17,6 +17,7 @@ import {
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { botHostMcpAccess } from './bot-host-mcp-access'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
+import { mayRunTool } from '../team/bots/team-bot-tools'
 
 /** `sessionId`: a chat's, whose agent may keep its tools across a restart (absent: a check's). */
 type LaunchRecord = { sessionId?: string; provider: string; location: { workspaceId: string } }
@@ -81,7 +82,7 @@ async function hostServersFor(
  * when the host list couldn't be read.
  */
 export async function sessionMcpLaunchTools(
-  bot: Pick<Bot, 'id' | 'hostMcpServers'> | null,
+  bot: (Pick<Bot, 'id' | 'hostMcpServers'> & Partial<Pick<Bot, 'folderWorkspaceId'>>) | null,
   record: LaunchRecord,
   launchDirectory: string,
   deps: {
@@ -133,7 +134,10 @@ export async function sessionMcpLaunchTools(
         ...keep,
         ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })
       },
-      { own: own.servers, ...(host ? { host } : {}) }
+      {
+        own: own.servers.filter((server) => mayRunTool(bot, server)),
+        ...(host ? { host } : {})
+      }
     )
     return {
       tools,

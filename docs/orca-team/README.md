@@ -22,6 +22,7 @@ with your macOS account name.
 | [move.md](move.md)                                 | Docker only: moving the server to another computer, with everything in it          |
 | [separate-accounts.md](separate-accounts.md)       | Docker only: an account for each person and each project, and GitHub in chats      |
 | [agents-in-chats.md](agents-in-chats.md)           | Why AI agents don't run in terminals, which ones have a chat, what isn't blocked   |
+| [bots.md](bots.md)                                 | Each person's own bots: who sees them, what they may do, when they stop            |
 | [model-limits.md](model-limits.md)                 | Which AI models, effort levels and speeds members can use, and who decides         |
 | [previews.md](previews.md)                         | Docker only: showing a running app in a browser tab, and the web address it needs  |
 | [shared-providers.md](shared-providers.md)         | One shared Claude and OpenAI setup for every member: login or API keys             |

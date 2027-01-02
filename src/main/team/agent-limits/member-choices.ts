@@ -20,6 +20,7 @@ import {
   withoutBlocked,
   type AgentChoice
 } from './agent-choice'
+import { isCallerLimited } from './limited-people'
 import { modelsOf, replaceBlocked } from './limits-in-force'
 
 type Row = Record<string, unknown>
@@ -51,7 +52,9 @@ export function withAllowedChoices<M extends RpcMethod | RpcStreamingMethod>(met
   const handler: RpcMethod['handler'] = async (params, context) => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: none of these streams.
     const result: unknown = await (method as RpcMethod).handler(params, context)
-    const limits = activeTeamDirectory()?.agentLimits ?? {}
+    const directory = activeTeamDirectory()
+    // A bot's commands come here too, and the bot of an admin isn't limited.
+    const limits = directory && isCallerLimited(directory) ? directory.agentLimits : {}
     return Object.keys(limits).length > 0
       ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each is listed under the method whose answer it takes.
         narrow(result as never, limits, (params ?? {}) as Row, context.runtime)

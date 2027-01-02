@@ -1,10 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { _resetSecretStoreForTests } from '../../../shared/secure-storage/secret-store'
 import { changeBotToolCredentials, useBotToolCredentialsRoot } from '../tools/bot-tool-credentials'
+import { makeTestBot } from '#shared/bots/core/bot.test-fixture'
+import { botToolsPath } from '../tools/bot-tools-file'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { TeamDirectory, setActiveTeamDirectory } from '../../team/authz/team-directory'
+import { setTeamBotRuntime } from '../../team/bots/team-bot-runtime'
 import { BotToolRelay, MCP_HOST_LIST_RELAY_OWNER } from './bot-tool-relay'
 import { RelayGrants } from './bot-tool-relay-grants'
 import {
@@ -171,6 +176,75 @@ describe("Orca's tool relay", () => {
       body: '{}'
     })
     expect(answer.status).toBe(401)
+  })
+
+  it("gives a member's bot only the host's servers that are on for it, and none once it has stopped", async () => {
+    const tool = await upstream((_seen, res) => res.end('{}'))
+    const hostFolder = toolsFolder(tool.url, 'cred-theirs-1')
+    changeBotToolCredentials(
+      hostFolder,
+      new Map(
+        ['cred-theirs-1', 'cred-others-1'].map((id) => [
+          id,
+          { url: tool.url, headers: { 'X-Api-Key': SECRET } }
+        ])
+      )
+    )
+    writeToolsFile(hostFolder, { 'cred-theirs-1': tool.url, 'cred-others-1': tool.url })
+    const { servers } = JSON.parse(readFileSync(botToolsPath(hostFolder), 'utf8'))
+    const onIn = (project: string) => ({ later: false, on: [project], off: [] })
+    servers[0].workspaces = onIn('folder:scout-home')
+    servers[1].workspaces = onIn('repo-secret')
+    writeFileSync(botToolsPath(hostFolder), JSON.stringify({ servers }))
+
+    const directory = new TeamDirectory()
+    const personIs = (role: 'member' | 'admin', status: 'active' | 'suspended') =>
+      directory.replace(
+        [
+          {
+            id: 'mia',
+            email: 'mia@example.com',
+            displayName: 'Mia',
+            gitName: null,
+            gitEmail: null,
+            role,
+            status,
+            hasPassword: true,
+            createdAt: 0,
+            updatedAt: 0,
+            lastSignInAt: null
+          }
+        ],
+        [],
+        [],
+        {},
+        {},
+        [{ projectId: 'folder:scout-home', userId: 'mia' }]
+      )
+    const bot = makeTestBot({ id: 'scout', folderWorkspaceId: 'scout-home' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a bot without a project reads nothing else.
+    setTeamBotRuntime({
+      parts: { bots: { wiredBots: () => [bot] } }
+    } as unknown as OrcaRuntimeService)
+    setActiveTeamDirectory(directory)
+    try {
+      const { origin, token } = await relay.grant('scout', { host: hostFolder })
+      const reach = (credential: string) =>
+        call(`${origin}/mcp-servers/${credential}/mcp`, {
+          headers: { ...json, authorization: `Bearer ${token}` },
+          body: '{}'
+        }).then((answer) => answer.status)
+      personIs('member', 'active')
+      expect(await reach('cred-theirs-1')).toBe(200)
+      expect(await reach('cred-others-1')).toBe(404)
+      personIs('admin', 'active')
+      expect(await reach('cred-others-1')).toBe(200)
+      personIs('member', 'suspended')
+      expect(await reach('cred-theirs-1')).toBe(404)
+    } finally {
+      setActiveTeamDirectory(null)
+      setTeamBotRuntime(null)
+    }
   })
 
   it('lets a token reach only the folders its grant names and revokes bot host access immediately', async () => {

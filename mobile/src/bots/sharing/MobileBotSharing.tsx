@@ -27,6 +27,7 @@ import { MobileBotShareFlow } from './MobileBotShareFlow'
 import { MobileSharedLinks } from './MobileSharedLinks'
 import { usePhoneBotShareLink, type PhoneShareLinkRead } from './use-phone-bot-share-link'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { TeamLockedRow } from '../../team/TeamBotLock'
 
 type SettingsContext = {
   client: RpcClient | null
@@ -46,7 +47,9 @@ type Step =
 /** The Settings row and, while open, the page that replaces Settings. */
 export function useMobileBotSharingSettings(
   settings: SettingsContext,
-  banner: ReactNode
+  banner: ReactNode,
+  /** Why a team member can't share it. */
+  adminsOnly: string | null
 ): SettingsFeature {
   const t = useMobileTranslation()
   const { bot, avatar, hostKey } = settings.routeBot
@@ -73,7 +76,9 @@ export function useMobileBotSharingSettings(
   )
   const { read } = linkState
   const link = read.kind === 'read' ? read.link : undefined
-  const row = (
+  const row = adminsOnly ? (
+    <TeamLockedRow title={t('bots.settingsView.sharing', 'Sharing')} note={adminsOnly} />
+  ) : (
     <DrillRow
       label={t('bots.settingsView.sharing', 'Sharing')}
       value={

@@ -6,6 +6,8 @@ const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
 /** On the server's own home volume: hard links between the two work, and one backup holds both. */
 export const PEOPLE_ROOT = '/home/orca/people'
 export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
+/** The homes of bots and of groups of bots. */
+export const BOT_HOMES = '/home/orca/orca/bots'
 
 export function areTeamAccountsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return process.platform === 'linux' && env[TEAM_ACCOUNTS_ENV] === '1'

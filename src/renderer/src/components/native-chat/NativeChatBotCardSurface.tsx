@@ -1,3 +1,4 @@
+import { useTeamChatCardNote } from '@/components/settings/team/TeamBotLimits'
 import { useChatMemberReason } from '@/lib/bots/use-bot-member-limit'
 import { BotMemberLimited } from '../bots/BotMemberLimited'
 import { ComposioSetupChatCard } from '../bots/composio/ComposioSetupChatCard'
@@ -79,7 +80,8 @@ export function NativeChatBotBlockCardSurface({
   card: NativeChatBlockBotCard
   context: NativeChatBotCardContext
 }): React.JSX.Element {
-  const reason = useChatMemberReason()
+  const teamNote = useTeamChatCardNote(card.kind)
+  const reason = useChatMemberReason() ?? teamNote
   // These only show something, or ask the person who reads them.
   const open = ['memoryUpdated', 'botRequest', 'sentFiles', 'sentSessionRequest'].includes(
     card.kind

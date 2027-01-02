@@ -13,9 +13,10 @@ import {
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { folderPackageStore } from '../accounts/package-stores'
 import { projectChatEnv } from '../accounts/project-chats'
+import { BOT_STOPPED } from '../bots/team-bot-people'
 import {
   activeTeamDirectory,
-  teamDirectoryOnceStarted,
+  loadedTeamDirectory,
   type TeamDirectory,
   type TeamDirectoryUser
 } from '../authz/team-directory'
@@ -32,8 +33,9 @@ export function teamPersonForCaller(
   caller: RpcCallerIdentity | undefined
 ): TeamDirectoryUser | undefined {
   if (caller?.kind !== 'paired-device') {
-    // This host's own windows and CLI belong to the owner.
-    return directory.owner()
+    const home = botActing()
+    // This host's own windows and CLI belong to the owner, and what a bot runs to the bot's person.
+    return home ? activeBotPerson(directory, home) : directory.owner()
   }
   const principal = directory.principalForDevice(caller.deviceId)
   if (principal.kind === 'owner-pairing') {
@@ -60,6 +62,8 @@ export function teamAttributionEnv(person: TeamDirectoryUser): Record<string, st
 
 const acting = new AsyncLocalStorage<{
   userId?: string
+  /** The home of the bot whose command is running. */
+  botHome?: string
   automation?: true
   /** Whoever opened the person's saved pane; null when the server did, or someone who may not use it. */
   openedBy?: string | null
@@ -82,14 +86,39 @@ export function runForPanePerson<T>(userId: string, openedBy: string | null, run
   return acting.run({ userId, openedBy }, run)
 }
 
+/** Runs a command of a bot as its person. */
+export function runAsBot<T>(botHome: string, run: () => T): T {
+  return acting.run({ botHome }, run)
+}
+
+export const botActing = (): string | undefined => acting.getStore()?.botHome
+
+function activeBotPerson(directory: TeamDirectory, home: string): TeamDirectoryUser | undefined {
+  const person = directory.botPerson(home)
+  return person?.status === 'active' ? person : undefined
+}
+
+/** A terminal runs under its person's own account, with their files and sign-ins. A bot does what others wrote in what
+ *  it reads, so it gets none. */
+function refuseTerminalOfBot(): void {
+  if (botActing() && areTeamAccountsEnabled()) {
+    throw new Error(
+      "A bot can't open terminals on this server. Start a chat in the project instead."
+    )
+  }
+}
+
 /** Whether an automation is doing this work, with or without a person. */
 export const isAutomationActing = (): boolean => acting.getStore()?.automation === true
 
 /** The person this code runs for. With people's own accounts on, work with no caller has nobody. */
 export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser | undefined {
-  const actor = acting.getStore()?.userId
+  const { userId: actor, botHome } = acting.getStore() ?? {}
   if (actor !== undefined) {
     return activeUser(directory, actor)
+  }
+  if (botHome) {
+    return activeBotPerson(directory, botHome)
   }
   const caller = getActiveRpcCaller()
   // An `orca` command counts as the person whose terminal or chat it ran in. That is its own word, so
@@ -98,7 +127,9 @@ export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser |
   if (areTeamAccountsEnabled()) {
     return caller && !from ? teamPersonForCaller(directory, caller) : undefined
   }
-  const starter = from ? directory.terminalOwner(from) : undefined
+  const starter = from
+    ? (directory.personOfBotChat(from) ?? directory.terminalOwner(from))
+    : undefined
   return starter ? activeUser(directory, starter.id) : teamPersonForCaller(directory, caller)
 }
 
@@ -106,6 +137,9 @@ export function currentTeamPerson(directory: TeamDirectory): TeamDirectoryUser |
  *  people, so what its agent writes is nobody's. An `orca` command only says which terminal it ran in, and
  *  the server's socket can't prove it: with accounts on it is nobody's, else its terminal's person's. */
 export function teamPersonWriting(directory: TeamDirectory): TeamDirectoryUser | undefined {
+  if (botActing()) {
+    return currentTeamPerson(directory)
+  }
   if (!hasPersonActing() && getActiveRpcAgentSessionId() !== undefined) {
     return undefined
   }
@@ -178,6 +212,7 @@ export function withTeamAttribution<
   if (!directory) {
     return args
   }
+  refuseTerminalOfBot()
   const caller = currentTeamPerson(directory)
   if (!caller) {
     refuseWithoutPerson()
@@ -214,6 +249,7 @@ export function refuseWithoutItsPerson(directory: TeamDirectory, pane: TeamPane)
 /** Notes a pane as the caller's before anything has started in it: they chose what will. */
 export function notePaneMaker(leafId: string, projectId: string | undefined): void {
   const directory = activeTeamDirectory()
+  refuseTerminalOfBot()
   const maker = directory && currentTeamPerson(directory)
   if (maker) {
     recordStart?.(maker, { handle: waitingPane(leafId), leafId, projectId, askedBy: null })
@@ -228,10 +264,19 @@ export function noteTeamChatStarter(sessionId: string): void {
   // One that another chat's agent makes shows that chat's starter. It only shows them: their GitHub is not
   // used for it, see `recordTeamStarts`.
   const parent = getActiveRpcAgentSessionId()
-  const person =
-    directory && !directory.terminalOwner(sessionId) && isSomeoneActing()
-      ? (currentTeamPerson(directory) ?? (parent ? directory.terminalOwner(parent) : undefined))
-      : undefined
+  if (!directory || directory.terminalOwner(sessionId)) {
+    return
+  }
+  const caller = isSomeoneActing() ? currentTeamPerson(directory) : undefined
+  const botPerson = directory.personOfBotChat(sessionId)
+  if (botPerson) {
+    // Whoever opens or wakes it, a bot's chat is its person's.
+    recordStart?.(botPerson, { handle: sessionId, askedBy: caller?.id ?? null })
+    return
+  }
+  const person = isSomeoneActing()
+    ? (caller ?? (parent ? directory.terminalOwner(parent) : undefined))
+    : undefined
   if (person) {
     recordStart?.(person, { handle: sessionId })
   }
@@ -253,14 +298,22 @@ function refuseWithoutPerson(): void {
  *  who started the chat, whoever wakes it later. */
 export async function teamChatEnv(sessionId: string): Promise<Record<string, string>> {
   // The server goes on with chats by itself when it starts, before it knows its team.
-  const directory = await teamDirectoryOnceStarted()
+  const directory = await loadedTeamDirectory()
   if (!directory) {
     return {}
   }
-  if (areTeamAccountsEnabled()) {
-    await directory.ready
+  const botPerson = directory.personOfBotChat(sessionId)
+  if (botPerson && botPerson.status !== 'active') {
+    throw new Error(BOT_STOPPED)
+  }
+  if (areTeamAccountsEnabled() || botPerson) {
     noteTeamChatStarter(sessionId)
+  }
+  if (areTeamAccountsEnabled()) {
     return projectChatEnv(sessionId)
+  }
+  if (botPerson) {
+    return teamPersonEnv(botPerson)
   }
   const starter = directory.terminalOwner(sessionId)
   const known = starter ? activeUser(directory, starter.id) : undefined

@@ -27,6 +27,7 @@ import { BotGroupRow } from './rows/BotGroupRow'
 import { SharedBotRequestRows } from '../sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from '../groups/use-bot-group-delete'
+import { useBotsForTeamGroup } from '@/components/team-people/TeamBotOwner'
 import { findBotGroupRoom, type BotGroup } from '../../../../../shared/bots/groups/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 
@@ -91,6 +92,7 @@ export function SidebarBotsSectionContent({
   const { windowClaims, allBots, bots, groups, savedEntries, allEntries, order } = scoped
   const { primaryBotId, primaryHostId, offlineStripDown } = scoped
   const activeGroupId = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group.id : null
+  const groupable = useBotsForTeamGroup(bots)
   const deleteGroup = useBotGroupDelete()
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
@@ -241,7 +243,7 @@ export function SidebarBotsSectionContent({
             showSearch={showSearch}
             newMenuOpen={newMenuOpen}
             onNewMenuOpenChange={setNewMenuOpen}
-            canCreateGroup={bots.length >= 2}
+            canCreateGroup={groupable.length >= 2}
             onNewBot={creation.openNew}
             onImport={creation.openImport}
             onNewGroup={() => setEditingGroup('new')}

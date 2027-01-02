@@ -40,6 +40,7 @@ import {
   filterByName
 } from '../groups/BotPickList'
 import { useBotHostLabels } from '../hosts/use-bot-host-label'
+import { teamBotPickDetail } from '@/components/team-people/TeamBotOwner'
 import { sendTaskToBot } from './send-task-to-bot'
 import { closeSendTaskToBot, type SendTaskToBotRequest } from './send-task-to-bot-open'
 
@@ -160,7 +161,7 @@ export function SendTaskToBotFlow({
                                 <BotAvatar bot={bot} className="size-7 rounded-lg text-sm" />
                               }
                               name={bot.name}
-                              detail={purposes.get(rowKey) ?? null}
+                              detail={teamBotPickDetail(t, bot, purposes.get(rowKey))}
                               on={picked === bot}
                               pop={pickedKey === rowKey}
                               trailing={

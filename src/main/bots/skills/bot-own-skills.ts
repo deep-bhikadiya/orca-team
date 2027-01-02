@@ -2,7 +2,7 @@
 // each agent's skills folder so skills added mid-chat load without restarting. For Antigravity on
 // Windows, where `agy` skips junctions/symlinks, `.agents/skills/<name>` is materialized as a
 // tracked copy instead. Legacy agent folders holding real files stay in per-skill link mode.
-import { lstat, mkdir, readdir, realpath } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   BOT_AGENT_SKILLS_FOLDERS,
@@ -11,6 +11,7 @@ import {
 } from '../../../shared/bots/sharing/bot-package'
 import type { BotOwnSkillsView } from '../../../shared/bots/skills/bot-skill-projects'
 import { realFolderUnderRoot } from '../../filesystem/real-folder-under-root'
+import { lstat, mkdir, readdir } from '../../team/accounts/skill-link-files'
 import {
   normalizeManagedAgentSkills,
   pruneOrphanedSkillCopies,

@@ -9,6 +9,7 @@ import type { NewWorktreeAgentOption } from '../creation/runtime/new-worktree-ag
 import type { LauncherSheetItem, LauncherSheetRow } from './LauncherSearchSheet'
 import type { LauncherBot } from './use-launcher-bots'
 import type { LauncherModels } from './use-launcher-models'
+import { teamBotDetail } from '../../team/team-bot-owner'
 
 /** The agent sheet's rows for bots, agents and models, and the one search over all of them. */
 export function useLauncherPickerRows(args: {
@@ -35,7 +36,12 @@ export function useLauncherPickerRows(args: {
   const blank = agents.find((agent) => agent.id === '__blank__')
 
   const botDetail = (bot: LauncherBot) =>
-    [bot.bot.paused ? t('bots.row.paused', 'Paused') : '', bot.computer].filter(Boolean).join(' · ')
+    teamBotDetail(
+      t,
+      bot.bot,
+      bot.bot.paused ? t('bots.row.paused', 'Paused') : undefined,
+      bot.computer
+    ) ?? ''
   const botRow = (bot: LauncherBot): LauncherSheetRow => ({
     kind: 'row',
     key: `bot:${bot.key}`,

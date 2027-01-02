@@ -61,16 +61,14 @@ async function readyPlace(cwd: string, target: string, isNew: boolean): Promise<
  *  projects keep theirs, each can rename or remove only its own. Says whether it is such a folder. */
 export async function openToAccount(parent: string, account: number): Promise<boolean> {
   const accounts = readFolderAccounts()
-  const isClosed = (path: string): boolean =>
-    CLOSED_SHELVES.some((shelf) => isPathInsideOrEqual(shelf, path))
-  if (!accounts || isClosed(realPath(parent))) {
+  if (!accounts || isInClosedShelf(realPath(parent))) {
     return false
   }
   await mkdir(parent, { recursive: true, mode: 0o711 })
   const real = realPath(parent)
   // Again: a link may have been put there in the meantime.
   if (
-    isClosed(real) ||
+    isInClosedShelf(real) ||
     folderAccountOf(real, accounts) ||
     !PROJECT_ROOTS.some((root) => real.startsWith(`${root}/`)) ||
     (await stat(real)).uid !== process.getuid?.()
@@ -87,6 +85,9 @@ export async function openToAccount(parent: string, account: number): Promise<bo
   ])
   return true
 }
+
+const isInClosedShelf = (path: string): boolean =>
+  CLOSED_SHELVES.some((shelf) => isPathInsideOrEqual(shelf, path))
 
 /** What an agent makes here with its own `git worktree add` is closed to everyone but the project's account,
  *  which owns it, and the server, until the server opens it to the project's people. */

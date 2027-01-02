@@ -8,6 +8,7 @@ import {
   claudeTakesFlagSettings,
   setClaudeStructuredOption
 } from '../../claude/structured/launch/claude-structured-options'
+import { keptCliRefusedFlagSettings } from '../../claude/relay/claude-kept-permission'
 import { activeTeamDirectory } from '../authz/team-directory'
 import { limitsOfMessage } from './chat-limits'
 
@@ -64,7 +65,11 @@ export function standardSpeedFirst(
   }
   return async () => {
     if (await claudeTakesFlagSettings(session)) {
-      await setClaudeStructuredOption(session, { key: 'fastMode', value: 'false' }, timeoutMs)
+      await setClaudeStructuredOption(
+        session,
+        { key: 'fastMode', value: 'false' },
+        timeoutMs
+      ).catch((error: unknown) => keptCliRefusedFlagSettings(session, error))
     }
     return { steers: false }
   }

@@ -1,5 +1,6 @@
 // Makes every call the server has as a team member, with colleagues' things in each of its fields, through the
 // real checks. A call that gets past them ends in a stand-in that only notes it: nothing is really done.
+import { vi } from 'vitest'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   denyRpcMethodForCaller,
@@ -19,6 +20,20 @@ import type { TeamDeviceLink, TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from './team-directory'
 import { setTeamOpenFolders } from './team-path-scope'
 import { admitTeamProjectCall } from './team-project-scope'
+
+vi.mock('../../bots/groups/bot-group-runtime-registry', async (original) => ({
+  ...(await original<object>()),
+  discoverStoredBotGroups: async () => ({
+    store: { list: () => ['a', 'b'].map((id) => botThing('bot-group', id)) }
+  })
+}))
+
+/** A bot or a group of bots, in a home of its own. */
+const botThing = (kind: string, id: string) => ({
+  id: `${kind}-${id}`,
+  name: `${kind}-${id}`,
+  folderWorkspaceId: `home-${id}`
+})
 
 const ALL_RPC_METHODS = await loadAllRpcMethods()
 
@@ -40,6 +55,8 @@ export const MIA: RpcCallerScope = {
 }
 /** Her phone. What it may call is Orca's own list for phones, cut down to what she may do on her computer. */
 export const MIAS_PHONE: RpcCallerScope = { kind: 'mobile', teamDeviceIds: ['mias-laptop'] }
+/** Her bot, when it runs `orca` in one of its chats. */
+export const MIAS_BOT: RpcCallerScope = { kind: 'owner', teamBotHome: 'folder:home-a' }
 const LEAF = '11111111-1111-4111-8111-111111111111'
 const SAMS_WORKSPACE = { id: 'repo-b::/srv/b', path: '/srv/b' }
 const MIAS_WORKSPACE = { id: 'repo-a::/srv/a', path: '/srv/a' }
@@ -57,7 +74,11 @@ const SAMS_THINGS = [
   'automation-b',
   'webhook-b',
   'group-b',
-  'setup-b'
+  'setup-b',
+  'bot-b',
+  'bot-group-b',
+  'item-b',
+  'folder:home-b'
 ]
 
 const samsRecord = { sessionId: SAMS_CHAT, location: { workspaceId: SAMS_WORKSPACE.id } }
@@ -95,6 +116,19 @@ const runtime = {
           : [{ handle: 'term_b', tabId: 'tab-b', leafId: LEAF, worktreeId: SAMS_WORKSPACE.id }]
       })
     },
+    bots: {
+      records: { list: () => ['a', 'b'].map((id) => botThing('bot', id)) },
+      botItems: {
+        store: () => ({
+          get: async (id: string) =>
+            id.startsWith('item-') ? { ownerBotId: id.replace('item', 'bot') } : null
+        })
+      }
+    },
+    orchestration: {
+      getExistingOrchestrationDb: () => null,
+      getExistingOrchestrationDbForReceipts: () => ({ inbox: { getMessageById: () => null } })
+    },
     layout: { subscribeWorkspaceLayouts: () => ({ snapshot: [], unsubscribe: () => {} }) },
     commands: {
       automations: {
@@ -109,6 +143,7 @@ const runtime = {
       })
     }
   },
+  listProjects: () => [],
   listProjectGroups: () => [{ id: 'group-b', parentGroupId: null, parentPath: '/srv/b' }],
   listVisibleProjectHostSetups: () =>
     ['a', 'b'].map((id) => ({ id: `setup-${id}`, hostId: 'local', repoId: `repo-${id}` })),
@@ -125,7 +160,12 @@ export function signMiaIn(): void {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only whose device it is is read.
     [{ deviceId: 'mias-laptop', userId: 'mia', revokedAt: null }] as TeamDeviceLink[],
     [{ userId: 'mia', projectId: 'repo-a' }],
-    { owners: [{ handle: 'term_b', userId: 'sam' }] }
+    { owners: [{ handle: 'term_b', userId: 'sam' }] },
+    undefined,
+    [
+      { projectId: 'folder:home-a', userId: 'mia' },
+      { projectId: 'folder:home-b', userId: 'sam' }
+    ]
   )
   setActiveTeamDirectory(directory)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: no project is really made.
@@ -142,11 +182,26 @@ export function signOut(): void {
 export const isAdminOnly = ({ name, permission, share }: AnyMethod): boolean =>
   denyRpcMethodForCaller(MIA, name, permission, share) !== null
 
+const MIAS_BOT_THINGS: Readonly<Record<string, string>> = {
+  botId: 'bot-a',
+  bot: 'bot-a',
+  item: 'item-a',
+  groupId: 'bot-group-a',
+  source: 'https://tools.example.com/mcp'
+}
+const isAboutBots = ({ name }: AnyMethod): boolean => name.startsWith('bots.')
+
+/** Mia, or her bot for the calls that only a bot itself can make. */
+const callerOf = (method: AnyMethod): RpcCallerScope =>
+  isAboutBots(method) && 'refusal' in admitTeamProjectCall(MIA, method, MIAS_BOT_THINGS)
+    ? MIAS_BOT
+    : MIA
+
 /** What becomes of the call when Mia makes it with these params. */
 export async function answerTo(
   method: AnyMethod,
   params: unknown,
-  caller = MIA
+  caller = callerOf(method)
 ): Promise<'ran' | 'refused' | 'crashed'> {
   let ran = false
   const handler = async (): Promise<void> => {
@@ -285,7 +340,8 @@ const MIAS_THINGS: Readonly<Record<string, string>> = {
  *  what it leaves out is refused whatever a field names, and every field would seem checked. */
 export async function miasOwnCall(method: AnyMethod): Promise<Record<string, unknown> | null> {
   const fields = new Set(textFields(method.params))
-  const own = Object.fromEntries(Object.entries(MIAS_THINGS).filter(([field]) => fields.has(field)))
+  const things = isAboutBots(method) ? { ...MIAS_THINGS, ...MIAS_BOT_THINGS } : MIAS_THINGS
+  const own = Object.fromEntries(Object.entries(things).filter(([field]) => fields.has(field)))
   return (await answerTo(method, own)) === 'refused' ? null : own
 }
 
@@ -293,7 +349,7 @@ export async function miasOwnCall(method: AnyMethod): Promise<Record<string, unk
 export async function uncheckedFields(
   method: AnyMethod,
   own: Record<string, unknown>,
-  caller = MIA
+  caller = callerOf(method)
 ): Promise<string[]> {
   const unchecked: string[] = []
   for (const field of new Set(textFields(method.params))) {

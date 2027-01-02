@@ -288,3 +288,38 @@ it('counts a message as the agent gets it, and hands over none whose writer lost
   )
   expect(seen).toHaveLength(2)
 })
+
+it("gives a bot nothing once its person can't use the server any more, nor an admin's GitHub before", async () => {
+  const bots = new TeamDirectory(undefined, () => 'folder:scout')
+  const ana = (status: TeamUser['status']) =>
+    bots.replace([user('owner', 'owner'), { ...user('ana', 'member'), status }], [], [], {}, {}, [
+      { projectId: 'folder:scout', userId: 'ana' }
+    ])
+  ana('active')
+  setActiveTeamDirectory(bots)
+  await runWithActiveRpcCaller({ kind: 'desktop' }, () =>
+    noteAnswerWords(CHAT, { kind: 'option', optionId: 'deny', feedback: 'push it' })
+  )
+  expect(chatWriter(CHAT)).toBeNull()
+
+  rig = await createQueuedMessageTestRig()
+  const current = rig
+  const finishTurn = await openBatchTurn(current)
+  const queued = current.send('go on with it', 'queue-if-active')
+  await queued.result
+  current.dispatch.mockClear()
+  ana('suspended')
+  await finishTurn('success')
+  await eventually(async () =>
+    expect(await current.handoff(queued.id)).toMatchObject({
+      dispatchState: 'rejected',
+      reason: expect.stringContaining('This bot has stopped')
+    })
+  )
+  const sent = current.send('are you there?')
+  await sent.result
+  await eventually(async () =>
+    expect(await current.submission(sent.id)).toMatchObject({ dispatchState: 'rejected' })
+  )
+  expect(current.dispatch).not.toHaveBeenCalled()
+})

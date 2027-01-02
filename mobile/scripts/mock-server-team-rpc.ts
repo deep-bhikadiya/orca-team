@@ -125,6 +125,10 @@ function answerFor(method: string, params: Record<string, string>): unknown {
       return { roles: { admin: TEAM_ROLE_CHOICES.admin, member: state.memberMay } }
     case 'team.agentLimits.get':
       return { limits: state.limits }
+    case 'bots.list':
+      return { bots: [], botsEnabled: true, hideBotCreatedWorkspaces: false }
+    case 'bots.groups.list':
+      return { groups: [] }
     case 'bots.agentChoices':
       return {
         newChatAgents: [

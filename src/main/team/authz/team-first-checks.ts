@@ -35,3 +35,21 @@ export async function runTeamChecks(
 ): Promise<void> {
   await method[CHECK]?.(params, context)
 }
+
+type Run = (params: unknown) => Promise<unknown>
+
+/** The call with another answer, which `run` can still get from the call itself. None of these stream. */
+export function withAnswer<M extends RpcMethod | RpcStreamingMethod>(
+  method: M,
+  answer: (run: Run, params: unknown, context: RpcContext) => Promise<unknown>
+): M {
+  const handler: RpcMethod['handler'] = (params, context) =>
+    answer(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers pass methods that answer once.
+      async (asked) => (method as RpcMethod).handler(asked, context),
+      params,
+      context
+    )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the handler is replaced, with one of the same signature.
+  return { ...method, handler } as M
+}

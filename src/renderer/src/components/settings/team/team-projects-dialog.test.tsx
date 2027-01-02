@@ -23,15 +23,19 @@ const folder = (id: string, projectGroupId: string, name: string): object => ({
   folderPath: `/srv/${id}`
 })
 
-it("leaves chats without a project out of a person's projects, and names them in the activity", async () => {
+it("leaves chats without a project and the homes of bots out of a person's projects, and names them in the activity", async () => {
   openWindowOnServer({
     'repo.list': { repos: [{ id: 'shop', displayName: 'Shop', path: '/srv/shop' }] },
     'folderWorkspace.list': {
       folderWorkspaces: [
         folder('both', 'group-1', 'Shop and API'),
-        folder('chat', 'thread-home-1', 'Plan the holidays')
+        folder('chat', 'thread-home-1', 'Plan the holidays'),
+        folder('bot-home', 'bots', 'Triage'),
+        folder('group-home', 'bots', 'Night shift')
       ]
     },
+    'bots.list': { bots: [{ id: 'bot-1', folderWorkspaceId: 'bot-home' }] },
+    'bots.groups.list': { groups: [{ id: 'group-1', folderWorkspaceId: 'group-home' }] },
     'team.projects.list': { grants: [{ userId: 'user-mia', projectId: 'folder:chat' }] }
   })
   render(
@@ -41,5 +45,7 @@ it("leaves chats without a project out of a person's projects, and names them in
   )
   const rows = (await screen.findAllByRole('listitem')).map((row) => row.textContent)
   expect(rows).toEqual(['Shop/srv/shop', 'Shop and API/srv/both'])
-  expect((await readTeamProjectNames(TEAM_SERVER)).get('folder:chat')).toBe('Plan the holidays')
+  const names = await readTeamProjectNames(TEAM_SERVER)
+  expect(names.get('folder:chat')).toBe('Plan the holidays')
+  expect(names.get('folder:bot-home')).toBe('Triage')
 })

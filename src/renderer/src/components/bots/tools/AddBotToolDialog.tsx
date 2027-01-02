@@ -24,6 +24,7 @@ import {
 import { useBotTools } from './bot-tool-checks'
 import { BotToolEditor } from './BotToolEditor'
 import { useBotHostLabel } from '../hosts/use-bot-host-label'
+import { BotToolCommandsLock } from '@/components/settings/team/TeamBotLimits'
 
 /** The tool editor once the bot's tool context (and a saved tool) is read; Add by URL hosts it too. */
 export function LoadedEditor({
@@ -101,27 +102,29 @@ export function LoadedEditor({
       : []
   )
   return (
-    <BotToolEditor
-      heading={heading}
-      {...loaded}
-      host={host}
-      taken={taken}
-      onCancel={close}
-      onSavingChange={onSavingChange}
-      onUnsavedChange={onUnsavedChange}
-      onSave={async (config) => {
-        const tool = await saveBotTool(
-          bot,
-          config,
-          loaded.saved && name ? { name, version: loaded.saved.version } : undefined
-        )
-        if (onSaved) {
-          onSaved(tool)
-        } else {
-          close()
-        }
-      }}
-    />
+    <BotToolCommandsLock bot={bot}>
+      <BotToolEditor
+        heading={heading}
+        {...loaded}
+        host={host}
+        taken={taken}
+        onCancel={close}
+        onSavingChange={onSavingChange}
+        onUnsavedChange={onUnsavedChange}
+        onSave={async (config) => {
+          const tool = await saveBotTool(
+            bot,
+            config,
+            loaded.saved && name ? { name, version: loaded.saved.version } : undefined
+          )
+          if (onSaved) {
+            onSaved(tool)
+          } else {
+            close()
+          }
+        }}
+      />
+    </BotToolCommandsLock>
   )
 }
 

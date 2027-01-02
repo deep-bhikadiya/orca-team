@@ -27,6 +27,7 @@ import { botHostTakes } from '../hosts/bot-host-capability'
 import { botErrorMessage } from '../core/bot-presentation'
 import { useBotItemOffline } from './bot-item-offline-context'
 import { rereadBotItemView } from './use-bot-item-view'
+import { TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 
 type HostIndex = { byId: Map<string, Bot>; names: Map<string, string> }
 type Choice = { kind: 'bot'; botId: string } | { kind: 'owner' }
@@ -116,6 +117,7 @@ function AssigneeOptions(p: {
           <DropdownMenuItem key={c.id} disabled={p.pending || cur} onSelect={onSelect}>
             <BotAvatar bot={c} className="size-4 shrink-0 rounded text-3xs" />
             <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <TeamBotOwnerFace listed={c} />
             {c.paused && <span className="shrink-0 text-2xs text-muted-foreground">{paused}</span>}
             {cur && check}
           </DropdownMenuItem>

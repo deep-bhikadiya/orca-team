@@ -29,6 +29,7 @@ import { MobileBotRowView } from './MobileBotRowView'
 import { MobileBotUpNextCount } from './MobileBotRowBadges'
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { teamBotRowMark } from '../team/TeamBotOwner'
 
 function BotActivityAge({ at }: { at: number }) {
   const t = useMobileTranslation()
@@ -164,6 +165,7 @@ export function MobileBotHomeRow({
         </>
       }
       age={age}
+      {...teamBotRowMark(t, bot.team)}
       active={item.isActive}
       dimmed={view.dimmed}
       disabled={isReadOnly}
@@ -225,6 +227,7 @@ export function MobileBotGroupRow({
   const line = mobileBotGroupLine(facts.group, facts.members.length, t)
   const down = facts.host?.word !== undefined
   const age = useTimeAgo(down ? null : line.at, t)
+  const team = teamBotRowMark(t, facts.team)
   return (
     <MobileBotRowView
       avatar={
@@ -251,7 +254,10 @@ export function MobileBotGroupRow({
       title={item.displayName}
       unread={item.unread}
       preview={down ? '' : line.text}
-      accessibilityContext={[facts.host?.label, facts.host?.word].filter(Boolean).join(', ')}
+      titleMark={team?.titleMark}
+      accessibilityContext={[team?.accessibilityContext, facts.host?.label, facts.host?.word]
+        .filter(Boolean)
+        .join(', ')}
       previewLeading={
         facts.host ? (
           <HostContextPill

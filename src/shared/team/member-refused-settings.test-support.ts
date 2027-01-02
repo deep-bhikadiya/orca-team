@@ -11,7 +11,7 @@ export const REFUSED_CALLS = {
   /** Settings turns these off for a member. The walk through Settings tries each, as an admin and a member. */
   offInSettings: list(`
     accounts.hostSignInStart accounts.selectCodex agentCliUpdate.run aiVault.setSearchEnabled
-    bitbucket.connect bitbucket.disconnect bots.github.unlink bots.linear.unlink
+    bitbucket.connect bitbucket.disconnect bots.composio.setKey bots.github.unlink bots.linear.unlink
     google.client.export google.default.set jira.disconnect linear.connect linear.disconnect
     mcpServers.copy mcpServers.move pairedServerAsks.setServerAccess settings.mutateAgentLaunch
     settings.update settings.updateTerminalQuickCommands terminalDaemon.setLimit
@@ -21,8 +21,8 @@ export const REFUSED_CALLS = {
   askedByPages: list(`
     accounts.antigravityChatAuthDetect accounts.antigravityChatAuthGet
     accounts.antigravityChatSignInSubscribe accounts.antigravityLoginSubscribe
-    agentCliUpdate.consentGet bots.discord.state bots.github.state bots.lark.state bots.linear.state
-    bots.slack.state bots.teams.offered bots.teams.state bots.telegram.state team.providerKeys`),
+    agentCliUpdate.consentGet bots.access.list bots.composio.key bots.composio.status bots.discord.state
+    bots.github.state bots.lark.state bots.linear.state bots.share.status bots.slack.state bots.teams.offered bots.teams.state bots.telegram.state team.providerKeys`),
 
   /** Next to those in Settings: other states of the same control, and the steps that follow it. */
   behindThose: list(`
@@ -36,7 +36,8 @@ export const REFUSED_CALLS = {
     accounts.hostSignInWait accounts.minimaxClear* accounts.minimaxSave* accounts.removeClaude
     accounts.removeCodex accounts.removeData accounts.renameClaude accounts.renameCodex
     accounts.selectClaude accounts.selectData accounts.zcodePlanClearApiKey
-    accounts.zcodePlanSaveApiKey agentCliUpdate.consentSet bots.connect.* bots.discord.*
+    accounts.zcodePlanSaveApiKey agentCliUpdate.consentSet bots.composio.checkLimit
+    bots.composio.removeKey bots.connect.* bots.discord.*
     bots.github.setDefaultBot bots.github.users bots.lark.* bots.linear.members
     bots.linear.setDefaultBot bots.links.* bots.slack.* bots.teams.* bots.telegram.* google.client.import
     google.disconnect google.finishSignIn google.signIn.* jira.connect mcpServers.agentFiles.allow
@@ -48,7 +49,12 @@ export const REFUSED_CALLS = {
   elsewhere: list(`
     accounts.antigravityMoveUnheldTerminals accounts.antigravitySelect
     accounts.consumeCodexResetCredit accounts.selectCodexForTarget accounts.useClaudeResetGrant
-    bots.imessage.setup google.bot.* jira.selectSite layout.reopenHeldPanes layout.startWslHeldPanes
+    bots.access.* bots.avatar.slackIcon.* bots.composio.add bots.composio.app bots.composio.apps
+    bots.composio.cancelConnect bots.composio.connect bots.composio.connections
+    bots.composio.declineKey bots.composio.disconnect bots.composio.eventsByHand
+    bots.composio.eventsStatus bots.composio.remove bots.composio.setUpEvents
+    bots.composio.startSetup bots.connection.set bots.googleSetup.*
+    bots.imessage.setup bots.share.* bots.teamShares.* bots.tools.setHostMcpServers google.bot.* jira.selectSite layout.reopenHeldPanes layout.startWslHeldPanes
     linear.selectWorkspace managedRuntime.cancel managedRuntime.install managedRuntime.remove
     pairedServerAsks.decide runtime.automaticWork.resume runtimeEnvironment.reconnectWslHost
     runtimeEnvironment.unsavedFiles settings.mutateNativeChatSessionOptions
@@ -61,7 +67,8 @@ export const REFUSED_CALLS = {
     accounts.addClaudeFromConfigDir accounts.addCodexFromHome accounts.addDataFromHome
     accounts.beginClaudeSignIn accounts.cancelClaudeSignIn accounts.finishClaudeSignIn
     accounts.continueLimitedAgents accounts.setHostLaunchEnv accounts.usageLimitedAgents
-    agentCliUpdate.auto* agentTeams.* botShare.* computer.click
+    agentCliUpdate.auto* agentTeams.* bots.offer.abandon bots.offer.create bots.offer.lookup
+    bots.offer.reserve bots.offer.settle botShare.* computer.click
     computer.drag computer.getAppState computer.hotkey computer.launchApp computer.listApps
     computer.listWindows computer.pasteText computer.performSecondaryAction computer.permissions
     computer.pressKey computer.scroll computer.setValue computer.typeText connector.act

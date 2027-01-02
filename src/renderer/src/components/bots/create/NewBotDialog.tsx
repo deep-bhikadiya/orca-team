@@ -68,6 +68,7 @@ import { useBotDialogNameRef, type BotDialogDismissRef } from './bot-dialog-layo
 import { NewBotDialogShell, useNewBotFocusReturn } from './NewBotDialogShell'
 import type { NewBotDialogProps } from './new-bot-dialog-types'
 import { useShareOrigin } from '../sharing/NewBotFromShareParts'
+import { useTeamBotHostChoice } from '@/components/settings/team/team-bot-hosts'
 
 export const NewBotDialog = NewBotDialogBody
 export function NewBotDialogBody({
@@ -103,7 +104,12 @@ export function NewBotDialogBody({
   const shown = shownDraft(proposal, draft, t)
   const keepDraft = (next: typeof draft): void => setDraft(canonicalDraft(proposal, next, t))
   const offer = useBotOfferHostChoice(open, hosts, offerHostId, offerAcceptance, proposal)
-  const { hostChoice, create } = offer
+  const { create } = offer
+  const hostChoice = useTeamBotHostChoice(
+    offer.hostChoice,
+    Boolean(fromShare),
+    offerAcceptance?.sourceHostId
+  )
   const { hostId, blocked, label } = hostChoice.host
   const hostBots = useHostBots(hostId)
   const name = typedName ?? (fromShare ? freeBotName(fromShare.review.bot.name, hostBots) : '')

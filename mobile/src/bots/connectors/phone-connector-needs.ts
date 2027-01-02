@@ -20,6 +20,7 @@ import { useReadsAtMostEveryMinute } from './phone-connector-reads'
 import { useSharedBotTools } from '../tools/use-bot-tools-page'
 import { usePhoneBotSlack } from './use-phone-bot-slack'
 import { usePhoneGitHubAccount, usePhoneLinearAccount } from './use-phone-connector-account'
+import { useTeamBotAdminsOnly } from '../../team/use-team-bots'
 
 export type PhoneConnectorNeed = {
   key: string
@@ -104,6 +105,8 @@ export function usePhoneConnectorNeeds({
 }): PhoneConnectorNeed[] {
   const t = useMobileTranslation()
   const shown = client !== null
+  // A team member can only fix the bot's own apps; the rest would wait in Needs you for good.
+  const appsOnly = useTeamBotAdminsOnly(hostKey, client) !== null
   const again = useReadsAtMostEveryMinute(reads)
   const slack = usePhoneBotSlack(
     client,
@@ -120,7 +123,7 @@ export function usePhoneConnectorNeeds({
   )
   const github = usePhoneGitHubAccount(client, hostKey, shown && bot.github !== null, again)
   const google = usePhoneGoogleStatus(client, hostKey, shown && bot.google === true, again)
-  const composio = useMobileComposio(client, hostKey, bot.id)
+  const composio = useMobileComposio(appsOnly ? null : client, hostKey, bot.id)
   const tools = useSharedBotTools(client, hostKey, bot.id, shown, again)
   return useMemo(
     () =>
@@ -138,7 +141,18 @@ export function usePhoneConnectorNeeds({
         },
         google.status !== null,
         t
-      ),
-    [bot, slack.view, linear.view, github.view, google.status, composio, tools, hostName, t]
+      ).filter((need) => !appsOnly || need.page.kind === 'tool'),
+    [
+      bot,
+      slack.view,
+      linear.view,
+      github.view,
+      google.status,
+      composio,
+      tools,
+      hostName,
+      t,
+      appsOnly
+    ]
   )
 }

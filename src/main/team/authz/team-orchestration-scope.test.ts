@@ -42,6 +42,14 @@ const dispatched = (id: string) =>
 const runtime = {
   parts: {
     records: { getTerminalHandleForPaneKey: () => null },
+    bots: {
+      records: {
+        list: () => [
+          { id: 'bot-1', name: 'Nova', folderWorkspaceId: 'home-nova' },
+          { id: 'bot-2', name: 'Scout', folderWorkspaceId: 'home-scout' }
+        ]
+      }
+    },
     host: {
       openAgentSessionRecordStore: async () => ({
         getConversation: (id: string) =>
@@ -52,6 +60,7 @@ const runtime = {
       })
     },
     orchestration: {
+      getExistingOrchestrationDbForReceipts: () => null,
       getExistingOrchestrationDb: () => ({
         runs: { getRun: (id: string) => [...RUNS, CHAT_RUN].find((row) => row.id === id) },
         tasks: { getTask: (id: string) => ({ run_id: id.replace('task', 'run') }) },
@@ -68,7 +77,7 @@ const runtime = {
 } as unknown as OrcaRuntimeService
 
 const member: Parameters<typeof workReach>[1] = {
-  has: (project) => project === 'repo-a',
+  has: (project) => project === 'repo-a' || project === 'folder:home-nova',
   terminal: (handle) =>
     handle === 'term_mine' ? 'owner' : handle === 'term_watched' ? 'view' : null
 }
@@ -103,6 +112,16 @@ describe("a member's reach into work agents hand to each other", () => {
     await expect(call('orchestration.send', to('writes'), { to: 'term_watched' })).rejects.toThrow()
     await expect(call('orchestration.send', to('writes'), { to: '@all' })).rejects.toThrow()
     expect(await call('orchestration.send', to('writes'), { to: 'term_mine' })).toBe('ran')
+  })
+
+  it("writes to their own bots, and can't tell someone else's from one that isn't there", async () => {
+    const send = (to: string) =>
+      call('orchestration.send', { kind: 'writes', targets: { to: 'party' } }, { to })
+    expect(await send('bot:nova')).toBe('ran')
+    expect(await send('bot:bot-1')).toBe('ran')
+    for (const to of ['bot:Scout', 'BOT:bot-2', 'bot:Nobody', 'bot-group-room:room-1']) {
+      await expect(send(to), to).rejects.toThrow('You have no bot or group of bots with that name.')
+    }
   })
 
   it('changes nothing through a session they only watch, also where Orca does not call it a change', async () => {

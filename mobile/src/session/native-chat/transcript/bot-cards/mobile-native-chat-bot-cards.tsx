@@ -9,6 +9,7 @@ import {
   type NativeChatMessageBotCard,
   type NativeChatPhoneBotCardRenderers
 } from '../../../../../../src/shared/native-chat/bot-cards/native-chat-bot-card-kind'
+import { TeamBotCardLock } from '../../../../team/TeamBotCardLock'
 import {
   isConnectorCardOffer,
   MobileNativeChatConnectorOfferRow
@@ -60,10 +61,14 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
     <MobileSentSessionRequest card={card} timestamp={timestamp} fontScale={fontScale} />
   ),
   googleSetup: (card, { fallback, fontScale }) => (
-    <MobileGoogleSetupCard card={card} fallback={fallback} fontScale={fontScale} />
+    <TeamBotCardLock kind="google" fontScale={fontScale}>
+      <MobileGoogleSetupCard card={card} fallback={fallback} fontScale={fontScale} />
+    </TeamBotCardLock>
   ),
   composioSetup: (card, { fallback, fontScale }) => (
-    <MobileComposioSetupCard card={card} fallback={fallback} fontScale={fontScale} />
+    <TeamBotCardLock kind="composio" fontScale={fontScale}>
+      <MobileComposioSetupCard card={card} fallback={fallback} fontScale={fontScale} />
+    </TeamBotCardLock>
   ),
   createOffer: (offer, { cardId, fallback, fontScale }) => (
     <MobileBotCreateOfferCard
