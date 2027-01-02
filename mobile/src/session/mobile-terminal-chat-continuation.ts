@@ -217,10 +217,12 @@ export async function continueMobileTerminalInChat(
 
 /** The first chat agent the host admits for this conversation, asked before the terminal closes;
  *  null once a refusal has been said. */
-async function admittedChatAgent(
+export async function admittedChatAgent(
   client: RpcClient,
   worktreeId: string,
-  source: MobileTerminalChatContinuation,
+  source: Pick<MobileTerminalChatContinuation, 'agent' | 'providerSessionId'> & {
+    paneKey?: string
+  },
   closes: boolean,
   report: (message: string) => void
 ): Promise<TuiAgent | null> {
@@ -228,7 +230,7 @@ async function admittedChatAgent(
     const refusal = await preflightMobileStructuredAgentResume(client, worktreeId, agent, {
       providerSessionId: source.providerSessionId,
       // Only the pane this closes: another split running the conversation must still refuse.
-      ...(closes ? { closingPaneKeys: [source.paneKey] } : {})
+      ...(closes && source.paneKey ? { closingPaneKeys: [source.paneKey] } : {})
     })
     if (!refusal) {
       return agent
@@ -249,7 +251,7 @@ async function admittedChatAgent(
   return null
 }
 
-function refusalWords(
+export function refusalWords(
   refusal: AgentSessionRefusalReference | undefined,
   fallback = copy.tryAgain(),
   hostUpdate?: string
@@ -263,7 +265,7 @@ function refusalWords(
   return refusal ? mobileAgentSessionRefusalText(refusal, translate, hostUpdate) : fallback
 }
 
-const copy = {
+export const copy = {
   busy: () =>
     translate(
       'session.terminalChatContinuation.busy',

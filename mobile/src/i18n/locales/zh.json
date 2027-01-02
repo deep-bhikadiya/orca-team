@@ -79,6 +79,7 @@
       "showAllAgents": "显示所有智能体",
       "needsNewerOrca": "智能体历史记录需要较新的版本",
       "missingResumeId": "此对话缺少恢复 ID",
+      "noChatTakesOver": "聊天无法接续此 {{agent}} 对话。请改用“交接给智能体”。",
       "noSearchResults": "没有符合搜索条件的对话",
       "noSessions": "暂无智能体对话",
       "placeholder": "搜索",

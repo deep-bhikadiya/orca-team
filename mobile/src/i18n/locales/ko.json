@@ -151,6 +151,7 @@
       "showAllSessions": "모든 스레드 유형 표시",
       "needsNewerOrca": "에이전트 기록을 사용하려면 더 최신 버전이 필요합니다.",
       "missingResumeId": "이 스레드에는 재개 ID가 없습니다.",
+      "noChatTakesOver": "이 {{agent}} 스레드는 채팅으로 이어갈 수 없습니다. 대신 '에이전트에게 넘기기'를 사용하세요.",
       "noSearchResults": "검색 조건에 맞는 스레드가 없습니다.",
       "noSessions": "에이전트 스레드 없음",
       "placeholder": "검색",
