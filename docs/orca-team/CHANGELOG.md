@@ -1,5 +1,10 @@
 # Orca Team changelog
 
+## Unreleased
+
+- Fixed: where the speeds for members are limited, a goal in a Codex chat that is set to Fast could run at the standard
+  speed although whoever set the goal may use Fast. That could also happen to the owner and admins.
+
 ## v0.1.18
 
 - New: everyone on the team can make their own bots, in the browser, the desktop app and the phone app. Each person sees
