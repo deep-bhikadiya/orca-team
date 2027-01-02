@@ -135,7 +135,8 @@ const AgentLimitsSchema = z.looseObject({
     z.string(),
     z.looseObject({
       models: z.array(z.looseObject({ id: z.string(), label: z.string() })).optional(),
-      efforts: z.array(z.string()).optional()
+      efforts: z.array(z.string()).optional(),
+      speeds: z.array(z.looseObject({ id: z.string(), label: z.string() })).optional()
     })
   )
 })

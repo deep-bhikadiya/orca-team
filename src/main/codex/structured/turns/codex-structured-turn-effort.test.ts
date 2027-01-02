@@ -257,6 +257,28 @@ it('installs the model default for work that starts without a turn, and remember
   expect(session.appliedTurnInputOptions.effort).toBe('minimal')
 })
 
+it('sets the speed of work that starts without a turn, where only that differs', async () => {
+  const runs = { model: MODEL, effort: 'medium' }
+  const { host, sent } = await codexHost(row(LEVELS, 'medium'), runs, 'medium')
+  const appliedSettings = new CodexAppliedSettings()
+  appliedSettings.observe(runs)
+  const appliedTurnOptions = { ...runs, serviceTier: 'priority' }
+  const session = { ...host, fence: 1, appliedSettings, appliedTurnOptions }
+  for (const _again of [1, 2]) {
+    await installCodexRequestedSettings(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the install reads only these session fields.
+      session as unknown as Parameters<typeof installCodexRequestedSettings>[0],
+      { fence: 1, executionOptions: { ...runs, serviceTier: 'default' } },
+      1000,
+      () => true
+    )
+  }
+  expect(sent.map(({ params }) => params)).toEqual([
+    { threadId: 'thread', ...runs, serviceTier: 'default' }
+  ])
+  expect(session.appliedTurnOptions.serviceTier).toBe('default')
+})
+
 async function coldBotKickoff(listModels: (activeTurnIds: Set<string>) => unknown) {
   const saved = { model: MODEL, effort: 'minimal' }
   const { host, sent } = await codexHost(null, saved)

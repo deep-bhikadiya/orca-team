@@ -1,5 +1,5 @@
-// Orca Team: keeps generated commit messages and pull request texts within the limits on models and effort
-// levels. The app sends the model, and it can come from the server's or the project's settings as well.
+// Orca Team: keeps generated commit messages and pull request texts within the limits on models, effort levels
+// and speeds. The app sends the model, and it can come from the server's or the project's settings as well.
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type { Repo } from '#shared/repository/repo-types'
 import { automationArgumentChoices } from '#shared/automations/launch/automation-launch-choices'
@@ -15,7 +15,7 @@ import {
   type SourceControlAiSettingsInput
 } from '#shared/source-control/ai/source-control-ai-operation-resolution'
 import type { SourceControlAiOperation } from '#shared/source-control/ai/settings/source-control-ai-settings-types'
-import type { TeamAgentLimit } from '#shared/team/agent-limits'
+import { ULTRACODE, type TeamAgentLimit } from '#shared/team/agent-limits'
 import type { AgentChoice } from './agent-choice'
 import { blockedWords } from './limit-words'
 import { anyCallerLimit, callerLimit, replaceBlocked, settle } from './limits-in-force'
@@ -77,42 +77,61 @@ export async function gitTextWithinLimits(
     }
   }
   const { agentArgs: _sent, ...rest } = sent
-  const params: Params =
-    args && ours && (await namesNothingBlocked(agent, limit, ours))
-      ? { ...rest, agentArgs: ours }
-      : rest
+  const agentArgs = await argumentsWithin(agent, limit, args && ours)
+  const params: Params = { ...rest, ...(agentArgs && { agentArgs }) }
   const choice = choiceOf(params)
   const settled = await settle(agent, limit, choice)
-  if ('choice' in settled) {
-    return { params: withChoice(params, settled.choice) }
+  const blocked = 'blocked' in settled ? settled.blocked : settled.slowed
+  const allowed = { params: withChoice(params, limit, await replaceBlocked(agent, limit, choice)) }
+  if (!blocked) {
+    return allowed
   }
   // What the settings or Orca itself named isn't a pick, so an allowed one takes its place.
   const standard = getCommitMessageModel(agent, params.model)?.defaultThinkingLevel
   const picked =
-    settled.blocked.part === 'effort'
+    blocked.part === 'effort'
       ? params.thinkingLevel !== standard && params.thinkingLevel !== same?.thinkingLevel
       : !params.usesOrcaDefaultModel && params.model !== same?.model
-  return picked
-    ? { error: blockedWords(agent, limit, settled.blocked) }
-    : { params: withChoice(params, await replaceBlocked(agent, limit, choice)) }
+  return picked ? { error: blockedWords(agent, limit, blocked) } : allowed
 }
 
-async function namesNothingBlocked(
+/** `args` unless they name something blocked. */
+async function argumentsWithin(
   agent: TuiAgent,
   limit: TeamAgentLimit,
-  args: string
-): Promise<boolean> {
-  const { model, options } = automationArgumentChoices(agent, args).sourceChoices
-  const named = await settle(agent, limit, { ...stringsOf(options), ...(model && { model }) })
-  return !(model || options?.effort) || 'choice' in named
+  args: string | undefined
+): Promise<string> {
+  const named = args ? argumentChoice(agent, args) : {}
+  const settled = await settle(agent, limit, named)
+  const keeps = Object.keys(named).length === 0 || ('choice' in settled && !settled.slowed)
+  const kept = keeps ? args : undefined
+  // Codex goes by its own settings otherwise, and those can name a fast one.
+  const namesStandard = agent === 'codex' && limit.speeds && !(kept && named.serviceTier)
+  return [kept, namesStandard && '-c service_tier=default'].filter(Boolean).join(' ')
 }
+
+/** What arguments name of what can be limited. */
+function argumentChoice(agent: TuiAgent, args: string): AgentChoice {
+  const { model, options } = automationArgumentChoices(agent, args).sourceChoices
+  return Object.fromEntries(
+    Object.entries({ ...options, model }).filter((entry): entry is [string, string] =>
+      Boolean(LIMITED.includes(entry[0]) && entry[1])
+    )
+  )
+}
+
+const LIMITED = ['model', 'effort', ULTRACODE, 'serviceTier', 'fastMode']
 
 const choiceOf = ({ model, thinkingLevel }: Params): AgentChoice => ({
   ...(model && { model }),
   ...(thinkingLevel && { effort: thinkingLevel })
 })
 
-function withChoice(params: Params, { model = params.model, effort }: AgentChoice): Params {
+function withChoice(
+  params: Params,
+  limit: TeamAgentLimit,
+  { model = params.model, effort }: AgentChoice
+): Params {
   const { thinkingLevel: _sent, usesOrcaDefaultModel, ...rest } = params
   const agent = params.agentId
   // Some agents take no level here, whatever their chats take.
@@ -123,13 +142,8 @@ function withChoice(params: Params, { model = params.model, effort }: AgentChoic
   return {
     ...rest,
     model,
-    noOtherModel: true,
+    ...((limit.models || limit.efforts) && { noOtherModel: true }),
     ...(effort && levels && { thinkingLevel: effort }),
     ...(usesOrcaDefaultModel && model === params.model && { usesOrcaDefaultModel })
   }
 }
-
-const stringsOf = (options: Readonly<Record<string, string | null>> | undefined): AgentChoice =>
-  Object.fromEntries(
-    Object.entries(options ?? {}).filter((entry): entry is [string, string] => entry[1] !== null)
-  )

@@ -236,7 +236,7 @@ function baseWriteNoticeSentences(
     notForMembers: () =>
       t(
         'session.writeNotice.notForMembers',
-        "Members of this team can't use this model or effort level."
+        "Members of this team can't use this model, effort level or speed."
       ),
     askAnAdmin: () =>
       t('session.writeNotice.askAnAdmin', 'Pick another one, or ask an admin to allow it.'),

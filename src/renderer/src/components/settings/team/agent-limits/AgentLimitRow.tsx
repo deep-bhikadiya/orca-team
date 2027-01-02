@@ -20,11 +20,20 @@ import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/ru
 import {
   allowsTheSame,
   limitEffortsOf,
-  limitModelsOf,
+  limitNamesOf,
   limitProblem
 } from '#shared/team/agent-limit-draft'
-import { limitEffortRows, limitModelRows, type LimitRow } from '#shared/team/agent-limit-rows'
-import type { TeamAgentLimit, TeamAgentLimits } from '#shared/team/agent-limits'
+import {
+  limitEffortRows,
+  limitModelRows,
+  limitSpeedRows,
+  type LimitRow
+} from '#shared/team/agent-limit-rows'
+import {
+  limitsAnything,
+  type TeamAgentLimit,
+  type TeamAgentLimits
+} from '#shared/team/agent-limits'
 import { agentLimitSummary, agentLimitWords } from '#shared/team/words/team-agent-limit-words'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsGroupNestedRows } from '../../section-layout/SettingsGroup'
@@ -94,7 +103,8 @@ export function AgentLimitRow({
 
   const rows = {
     models: limitModelRows(models ?? [], limit),
-    efforts: limitEffortRows(models ?? [], limit).map(withLevelName)
+    efforts: limitEffortRows(models ?? [], limit).map(withLevelName),
+    speeds: limitSpeedRows(agent, models ?? [], limit)
   }
   const isEdited =
     edit !== undefined && allowsTheSame(edit.from, limit) && !allowsTheSame(edit.to, limit)
@@ -104,7 +114,7 @@ export function AgentLimitRow({
   const save = (): void => {
     setSaving(true)
     saveAgentLimit(target, agent, {
-      limit: shown.models || shown.efforts ? shown : null,
+      limit: limitsAnything(shown) ? shown : null,
       was: limit ?? null
     })
       .then(
@@ -184,7 +194,7 @@ export function AgentLimitRow({
                   ticked={shown.models?.map(({ id }) => id)}
                   listed={models.length > 0}
                   onChange={(ticked) =>
-                    change({ ...shown, models: ticked && limitModelsOf(ticked) })
+                    change({ ...shown, models: ticked && limitNamesOf(ticked) })
                   }
                 />
               ) : null}
@@ -200,7 +210,20 @@ export function AgentLimitRow({
                   }
                 />
               ) : null}
-              {rows.models.length > 0 || rows.efforts.length > 0 ? (
+              {rows.speeds.length > 0 ? (
+                <LimitPart
+                  label={words.limitSpeeds}
+                  hint={words.limitSpeedsHint}
+                  rows={rows.speeds}
+                  ticked={shown.speeds?.map(({ id }) => id)}
+                  tickedFirst={[]}
+                  listed={models.length > 0}
+                  onChange={(ticked) =>
+                    change({ ...shown, speeds: ticked && limitNamesOf(ticked) })
+                  }
+                />
+              ) : null}
+              {Object.values(rows).some((part) => part.length > 0) ? (
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                   {problem ? (
                     <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
@@ -234,6 +257,7 @@ function LimitPart({
   hint,
   rows,
   ticked,
+  tickedFirst = rows,
   listed,
   onChange
 }: {
@@ -242,6 +266,8 @@ function LimitPart({
   rows: readonly LimitRow[]
   /** Undefined while this isn't limited. */
   ticked: readonly string[] | undefined
+  /** As the switch goes on. */
+  tickedFirst?: readonly LimitRow[]
   listed: boolean
   onChange: (ticked: readonly LimitRow[] | undefined) => void
 }): React.JSX.Element {
@@ -251,7 +277,7 @@ function LimitPart({
         label={label}
         description={hint}
         checked={ticked !== undefined}
-        onChange={(on) => onChange(on ? rows : undefined)}
+        onChange={(on) => onChange(on ? tickedFirst : undefined)}
       />
       {ticked ? (
         <AgentLimitChecklist

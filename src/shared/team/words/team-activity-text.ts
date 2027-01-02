@@ -5,6 +5,7 @@ import {
   sayNativeChatSessionOptionEnglish
 } from '../../native-chat/input/session-options/native-chat-session-option-labels'
 import { TEAM_ADMIN_CHOICES } from '../team-role-permissions'
+import { standardSpeedName } from './team-agent-limit-words'
 import { teamPermissionLabel, type TeamTranslate } from './team-role-labels'
 
 /** An agent can list hundreds of models. */
@@ -254,7 +255,8 @@ export function teamActivityText(
       const choices = [
         ...models.slice(0, LISTED_MODELS),
         ...(models.length > LISTED_MODELS ? ['…'] : []),
-        ...listed(detail.efforts).map(levelName)
+        ...listed(detail.efforts).map(levelName),
+        ...(detail.speeds ? [standardSpeedName(t), ...listed(detail.speeds)] : [])
       ]
       const change = {
         ...names,
@@ -269,7 +271,7 @@ export function teamActivityText(
           )
         : t(
             'settings.team.activity.agentUnlimited',
-            '{{actor}} let members use every model and effort level of {{agent}}',
+            '{{actor}} let members use every model, effort level and speed of {{agent}}',
             change
           )
     }

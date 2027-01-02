@@ -15,7 +15,8 @@ import {
   type ProviderDiagnostic
 } from '../../../../shared/agent-session/failures/agent-session-failure'
 
-type Settings = { model?: string; effort?: string | null }
+/** Codex doesn't always say the tier, so nothing waits for it. */
+type Settings = { model?: string; effort?: string | null; serviceTier?: string }
 
 /** Only explicit method declarations permit compatibility fallback. */
 export function codexMethodUnavailable(error: unknown, method: string): boolean {
@@ -128,7 +129,7 @@ export class CodexAppliedSettings {
     awaitEcho = true
   ): Promise<{ ok: true } | { ok: false; rejected: string; refusal?: ProviderDiagnostic }> {
     throwIfSignalAborted(signal)
-    if (this.unsupported || this.equivalent(choices)) {
+    if (this.unsupported || (!choices.serviceTier && this.equivalent(choices))) {
       return { ok: true }
     }
     const deadline = Date.now() + timeoutMs

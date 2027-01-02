@@ -40,6 +40,7 @@ import { ClaudeConversationNaming } from '../conversation-naming/claude-conversa
 import { syncClaudePromptSuggestionPause } from './claude-prompt-suggestion-pause'
 import { ClaudePromptSuggestionReaders } from './claude-prompt-suggestion-readers'
 import * as keptPermission from '../relay/claude-kept-permission'
+import { standardSpeedFirst } from '../../team/agent-limits/claude-limits'
 
 export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, claudeState.ClaudeSession>()
@@ -176,8 +177,11 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   stopProviderNaming = (): void => this.naming?.stop()
   nameProviderConversation: StructuredAgentSessionAdapter['nameProviderConversation'] = (input) =>
     this.naming?.accept(input)
-  compact: NonNullable<StructuredAgentSessionAdapter['compact']> = (input) =>
-    dispatchClaudeCommand(this.session(input.sessionId), input.command)
+  compact: NonNullable<StructuredAgentSessionAdapter['compact']> = (input) => {
+    const session = this.session(input.sessionId)
+    const first = standardSpeedFirst(session, input, this.deps.requestTimeoutMs)
+    return dispatchClaudeCommand(session, input.command, first)
+  }
 
   cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = (request) =>
     cancelClaudeStructuredTurn({

@@ -1,9 +1,10 @@
-// Members may not get past the limits on models and effort levels, whichever way their words reach an agent.
+// Members may not get past the limits on models, effort levels and speeds, whichever way their words reach an agent.
 // The messages here go through the real chat host.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentJournalTypedBy } from '#shared/agent-session/journal/agent-journal-typed-by'
 import type { AgentMessageSource } from '#shared/agent-session/journal/agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '#shared/agent-session/options/protocol/agent-session-execution-options'
+import type { AgentLaunchParams } from '#shared/rpc-contract/agent-launch/agent-launch-params'
 import type { TeamAgentLimit } from '#shared/team/agent-limits'
 import type { StructuredAgentSessionDispatchInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
 import {
@@ -33,7 +34,7 @@ import type { Repo } from '#shared/repository/repo-types'
 import { resolveCommitMessageSettings } from '../../text-generation/commit-message-text-generation'
 import { gitTextWithinLimits } from './git-text-limits'
 import { goalWithinLimits } from './chat-limits'
-import { refuseBlockedAutomation } from './launch-limits'
+import { refuseBlockedAutomation, refuseBlockedLaunch } from './launch-limits'
 import { isWriterLimited, noteLimitedWriter, noteSender } from './limited-people'
 import { allowedModels, settleChoice, type AgentChoice, type AgentModel } from './agent-choice'
 
@@ -137,6 +138,37 @@ describe('what a member picks', () => {
     expect(settle({ model: 'claude-fable-5' }, LIMIT, [])).toHaveProperty('blocked.part', 'model')
     expect(settle({}, LIMIT, [])).toEqual({
       choice: { model: 'claude-opus-5', effort: 'medium', ultracode: 'false' }
+    })
+  })
+
+  const TIERS = [
+    { value: 'priority', label: 'Fast' },
+    { value: 'ultrafast', label: 'Ultrafast' }
+  ]
+  const GPT: AgentModel = { id: 'gpt-5.5', label: 'GPT-5.5', isDefault: true, efforts: [] }
+  it.each<[string, string[], AgentChoice, AgentChoice, string]>([
+    ['codex', [], { serviceTier: 'priority' }, { serviceTier: 'default' }, 'Fast'],
+    ['codex', ['fast'], { serviceTier: 'ultrafast' }, { serviceTier: 'default' }, 'Ultrafast'],
+    ['codex', ['fast'], { serviceTier: 'priority' }, { serviceTier: 'priority' }, ''],
+    // As older apps say it.
+    ['codex', [], { fastMode: 'true' }, { fastMode: 'true', serviceTier: 'default' }, 'Fast'],
+    // Its own settings can name a fast one.
+    ['codex', ['fast'], {}, { serviceTier: 'default' }, ''],
+    ['claude', [], { fastMode: 'true' }, { fastMode: 'false' }, 'Fast'],
+    ['claude', [], {}, { fastMode: 'false' }, ''],
+    [
+      'cursor',
+      [],
+      { model: 'gpt-5.5-high-fast' },
+      { model: 'gpt-5.5-high', fastMode: 'false' },
+      'Fast'
+    ]
+  ])('runs only at an allowed speed: %s with %j, %j', (agent, speeds, choice, runs, slowed) => {
+    const takes = (key: string) => key === (agent === 'codex' ? 'serviceTier' : 'fastMode')
+    const models = [{ ...GPT, ...(agent === 'codex' && { serviceTiers: TIERS }) }]
+    expect(settleChoice(agent, { speeds: only(...speeds) }, choice, models, takes)).toEqual({
+      choice: runs,
+      ...(slowed && { slowed: { part: 'speed', name: slowed } })
     })
   })
 
@@ -325,7 +357,7 @@ describe('a message in a chat', () => {
     listen()
     await write(by('mia'))
     await eventually(async () =>
-      expect(await shown()).toContain("effort level that members of this team can't use")
+      expect(await shown()).toContain("effort level or speed that members of this team can't use")
     )
     await write(by('sam'))
     await eventually(() => expect(ran).toEqual([{}]))
@@ -398,6 +430,24 @@ describe('what a chat does by itself', () => {
     await edit(MIAS_CHAT, daily.prompt)
     await edit(SAMS_CHAT, 'Fix the logout')
     vi.unstubAllEnvs()
+  })
+})
+
+describe('a new chat', () => {
+  afterEach(() => setActiveTeamDirectory(null))
+
+  it('with a saved setup, such as an automation, stops on a blocked model but not on a speed', async () => {
+    signInTeam({ limits: { claude: { models: only('claude-sonnet-5'), speeds: [] } } })
+    const launch = (options: Pick<AgentLaunchParams, 'chatOptions' | 'sessionOptions'>) =>
+      runWithActiveRpcCaller({ kind: 'paired-device', deviceId: 'mia-laptop' }, () =>
+        refuseBlockedLaunch({ agent: 'claude', ...options }, Error)
+      )
+    const fast = { model: 'claude-sonnet-5', fastMode: 'true' }
+    await launch({ chatOptions: fast })
+    await expect(launch({ sessionOptions: fast })).rejects.toThrow("can't use Fast in Claude")
+    await expect(launch({ chatOptions: { model: 'claude-opus-5' } })).rejects.toThrow(
+      'claude-opus-5'
+    )
   })
 })
 

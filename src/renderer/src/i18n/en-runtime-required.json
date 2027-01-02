@@ -3177,7 +3177,7 @@
         "notDoneStop": "The agent wasn't stopped.",
         "notDoneStopTask": "The background task wasn't stopped.",
         "notDoneStopTasks": "The background tasks weren't stopped.",
-        "notForMembers": "Members of this team can't use this model or effort level.",
+        "notForMembers": "Members of this team can't use this model, effort level or speed.",
         "openCurrentConversation": "Open the current conversation to continue.",
         "optionRejected": "The agent didn't accept this setting.",
         "outcomeUnknown": "Orca couldn't confirm what happened. Check the chat.",

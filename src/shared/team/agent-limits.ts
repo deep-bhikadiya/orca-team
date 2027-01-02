@@ -1,4 +1,4 @@
-// Orca Team: which AI models and effort levels members may use with each agent.
+// Orca Team: which AI models, effort levels and speeds members may use with each agent.
 import { optionCatalogAgent } from '../agent-session/options/option-catalog-agent'
 
 /** A model with the name that whoever allowed it saw: a server that can't list it still knows what to call it. */
@@ -9,7 +9,12 @@ export type TeamAgentLimit = {
   models?: readonly TeamLimitModel[]
   /** Besides the agent's own levels, `ultracode`, which Claude's chats offer beside them. */
   efforts?: readonly string[]
+  /** Besides the standard speed, which always stays allowed. Empty where that is the only one. */
+  speeds?: readonly TeamLimitModel[]
 }
+
+export const limitsAnything = ({ models, efforts, speeds }: TeamAgentLimit): boolean =>
+  Boolean(models || efforts || speeds)
 
 /** By agent. An agent that is missing isn't limited. */
 export type TeamAgentLimits = Readonly<Record<string, TeamAgentLimit>>

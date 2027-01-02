@@ -2,8 +2,8 @@
 import type { LimitRow } from './agent-limit-rows'
 import { ULTRACODE, type TeamAgentLimit } from './agent-limits'
 
-/** These rows, as a limit keeps them. */
-export const limitModelsOf = (rows: readonly LimitRow[]): TeamAgentLimit['models'] =>
+/** These models or speeds, as a limit keeps them. */
+export const limitNamesOf = (rows: readonly LimitRow[]): TeamAgentLimit['models'] =>
   rows.map(({ id, label }) => ({ id, label }))
 
 export const limitEffortsOf = (rows: readonly LimitRow[]): TeamAgentLimit['efforts'] =>
@@ -14,13 +14,15 @@ const sameIds = (a: readonly string[] | undefined, b: readonly string[] | undefi
   return a?.length === b?.length && (a ?? []).every((id) => inB.has(id))
 }
 
-const modelIds = (limit: TeamAgentLimit | undefined): string[] | undefined =>
-  limit?.models?.map(({ id }) => id)
+const ids = (rows: TeamAgentLimit['models']): string[] | undefined => rows?.map(({ id }) => id)
 
 export const allowsTheSame = (
   a: TeamAgentLimit | undefined,
   b: TeamAgentLimit | undefined
-): boolean => sameIds(modelIds(a), modelIds(b)) && sameIds(a?.efforts, b?.efforts)
+): boolean =>
+  sameIds(ids(a?.models), ids(b?.models)) &&
+  sameIds(a?.efforts, b?.efforts) &&
+  sameIds(ids(a?.speeds), ids(b?.speeds))
 
 /** Why the server would refuse it; each names the words that say so. */
 export function limitProblem({

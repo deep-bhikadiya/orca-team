@@ -1,4 +1,4 @@
-// Orca Team: the models and effort levels of Settings › Team, for screenshots.
+// Orca Team: the models, effort levels and speeds of Settings › Team, for screenshots.
 import { TeamAgentLimitParams } from '#shared/rpc-contract/team/team-agent-limit-params'
 import type { AgentSessionModelOption } from '#shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { TeamAgentLimits as Limits } from '#shared/team/agent-limits'
@@ -33,9 +33,10 @@ const LIMITS: Limits = {
       { id: 'sonnet', label: 'Sonnet' },
       { id: 'sonnet-4', label: 'Sonnet 4' }
     ],
-    efforts: ['low', 'medium', 'high', 'xhigh']
+    efforts: ['low', 'medium', 'high', 'xhigh'],
+    speeds: []
   },
-  codex: { efforts: ['medium', 'xhigh'] }
+  codex: { efforts: ['medium', 'xhigh'], speeds: [{ id: 'fast', label: 'Fast' }] }
 }
 
 /** A made-up team server, and what the page has to do once it is there. */

@@ -7,7 +7,13 @@ import {
   orderEffortLevels,
   strongestEffortLevelUpTo
 } from '#shared/agent-session/options/view/effort-level-order'
-import { isNotPicked, ULTRACODE, type TeamAgentLimit } from '#shared/team/agent-limits'
+import {
+  isNotPicked,
+  ULTRACODE,
+  type TeamAgentLimit,
+  type TeamLimitModel
+} from '#shared/team/agent-limits'
+import { FAST, speedIdOf, speedsOf } from '#shared/team/agent-speeds'
 import { matchListedModel } from '../../native-chat/agent-model-catalog/listed-model-match'
 
 export type AgentModel = Pick<
@@ -20,9 +26,12 @@ export type AgentModel = Pick<
   | 'effortsKnown'
   | 'defaultEffort'
   | 'declaredDefaultEffort'
+  | 'serviceTiers'
+  | 'supportsFastMode'
+  | 'defaultFastMode'
 >
 
-/** As chats save it. What isn't about the model or the effort passes through. */
+/** As chats save it. What isn't about the model, the effort or the speed passes through. */
 export type AgentChoice = Readonly<Record<string, string>>
 
 export type BlockedChoice =
@@ -30,8 +39,10 @@ export type BlockedChoice =
   | { part: 'effort'; name: string }
   /** Allowed, but it has none of the allowed levels. */
   | { part: 'levels'; name: string }
+  | { part: 'speed'; name: string }
 
-type Settled = { choice: AgentChoice } | { blocked: BlockedChoice }
+/** `slowed` is a speed that was picked though it is blocked. */
+export type Settled = { choice: AgentChoice; slowed?: BlockedChoice } | { blocked: BlockedChoice }
 
 const named = (value: string): string => value.trim().toLowerCase()
 
@@ -43,6 +54,27 @@ export function settleChoice(
   models: readonly AgentModel[],
   takes: (key: string) => boolean
 ): Settled {
+  const model = isNotPicked(choice.model)
+    ? modelToUse(limit, models)
+    : allowedModel(agent, limit, choice.model ?? '', models)
+  if (!model) {
+    return { blocked: { part: 'model', name: nameOf(choice.model ?? '', models) } }
+  }
+  const level = settleLevel(
+    limit,
+    { ...choice, ...(model.id && { model: model.id }) },
+    model,
+    takes
+  )
+  return 'blocked' in level ? level : settleSpeed(agent, limit, level.choice, model, models, takes)
+}
+
+function settleLevel(
+  limit: TeamAgentLimit,
+  choice: AgentChoice,
+  model: Model,
+  takes: (key: string) => boolean
+): Settled {
   const efforts = limit.efforts && new Set(limit.efforts.map(named))
   // Claude's chats can also name ultracode as a level.
   const ultracodeLevel = named(choice.effort ?? '') === ULTRACODE
@@ -50,16 +82,10 @@ export function settleChoice(
   if (ultracode && efforts && !efforts.has(ULTRACODE)) {
     return { blocked: { part: 'effort', name: ULTRACODE } }
   }
-  const model = isNotPicked(choice.model)
-    ? modelToUse(limit, models)
-    : allowedModel(agent, limit, choice.model ?? '', models)
-  if (!model) {
-    return { blocked: { part: 'model', name: nameOf(choice.model ?? '', models) } }
-  }
-  const settled: Record<string, string> = { ...choice, ...(model.id && { model: model.id }) }
   if (!efforts || ultracodeLevel) {
-    return { choice: settled }
+    return { choice }
   }
+  const settled: Record<string, string> = { ...choice }
   const { row } = model
   const level = (isNotPicked(choice.effort) ? undefined : choice.effort) ?? model.effort
   if (row && hasNoLevels(row)) {
@@ -82,6 +108,71 @@ export function settleChoice(
   return { choice: settled }
 }
 
+/** A blocked one is replaced and not refused: the answers stay the same. Where nobody picked one, an allowed one is
+ *  named, or an agent would run at what its own settings say. */
+function settleSpeed(
+  agent: string,
+  limit: TeamAgentLimit,
+  choice: AgentChoice,
+  { id, row, fast }: Model,
+  models: readonly AgentModel[],
+  takes: (key: string) => boolean
+): { choice: AgentChoice; slowed?: BlockedChoice } {
+  const speeds = allowedSpeeds(limit)
+  if (!speeds) {
+    return { choice }
+  }
+  // Codex gets `fastMode` from older apps, and goes by the tier where it has both.
+  const tier = takes('serviceTier') ? choice.serviceTier : undefined
+  const speed = speedPicked({ fastMode: choice.fastMode, serviceTier: tier }, models, fast)
+  // Without a name it can also be another model that runs, such as one from the project's settings.
+  const listed =
+    id && row && (row.serviceTiers ?? row.supportsFastMode) !== undefined
+      ? speedsOf(row).map((one) => one.id)
+      : undefined
+  const isListed = (one: string): boolean => listed?.includes(one) !== false
+  if (speed === null || (speed && speeds.has(speed.id) && (fast || isListed(speed.id)))) {
+    return { choice }
+  }
+  const settled: Record<string, string> = { ...choice }
+  if (fast && choice.model) {
+    settled.model = withoutFastName(agent, choice.model)
+  }
+  if (takes('serviceTier')) {
+    const ownDefault =
+      !speed && row?.defaultFastMode && speeds.has(FAST.id)
+        ? row.serviceTiers?.find((listedTier) => speedIdOf(listedTier) === FAST.id)
+        : undefined
+    settled.serviceTier = ownDefault?.value ?? 'default'
+  } else if (takes('fastMode') && !speeds.has(FAST.id) && (speed || isListed(FAST.id))) {
+    settled.fastMode = 'false'
+  }
+  return speed && !speeds.has(speed.id)
+    ? { choice: settled, slowed: { part: 'speed', name: speed.label } }
+    : { choice: settled }
+}
+
+const allowedSpeeds = ({ speeds }: TeamAgentLimit): ReadonlySet<string> | undefined =>
+  speeds && new Set(speeds.map(({ id }) => named(id)))
+
+/** Null for the standard one; undefined where nothing says it. `fast`: the model's name does. */
+function speedPicked(
+  { serviceTier, fastMode }: { serviceTier?: string; fastMode?: string },
+  models: readonly AgentModel[],
+  fast = false
+): TeamLimitModel | null | undefined {
+  if (serviceTier?.trim()) {
+    const tier = models
+      .flatMap(({ serviceTiers }) => serviceTiers ?? [])
+      .find(({ value }) => value === serviceTier) ?? { value: serviceTier, label: serviceTier }
+    return isNotPicked(serviceTier) ? null : { id: speedIdOf(tier), label: tier.label }
+  }
+  if (fastMode) {
+    return fastMode === 'true' ? FAST : null
+  }
+  return fast ? FAST : undefined
+}
+
 /** What of `picks` is blocked, each looked at by itself: for a change, where the other half stays as it was. */
 export function blockedPick(
   agent: string,
@@ -97,12 +188,20 @@ export function blockedPick(
   }
   const picked = isNotPicked(picks.effort) ? model?.effort : picks.effort
   const level = picks.ultracode === 'true' ? ULTRACODE : picked
-  return level && limit.efforts && !limit.efforts.map(named).includes(named(level))
-    ? { part: 'effort', name: level }
-    : undefined
+  if (level && limit.efforts && !limit.efforts.map(named).includes(named(level))) {
+    return { part: 'effort', name: level }
+  }
+  const speeds = allowedSpeeds(limit)
+  const { serviceTier, fastMode } = picks
+  const speed = [
+    speedPicked({ serviceTier }, models),
+    speedPicked({ fastMode }, models, model?.fast)
+  ].find((one) => one && speeds && !speeds.has(one.id))
+  return speed ? { part: 'speed', name: speed.label } : undefined
 }
 
-type Model = { id?: string; row?: AgentModel; effort?: string }
+/** `effort` and `fast` are what its name says besides the model. */
+type Model = { id?: string; row?: AgentModel; effort?: string; fast?: boolean }
 
 function allowedModel(
   agent: string,
@@ -112,13 +211,22 @@ function allowedModel(
 ): Model | null {
   const allowed = limit.models && new Set(limit.models.map(({ id }) => named(id)))
   const listed = listedModel(agent, model, models, allowed)
+  const says = {
+    row: listed?.row,
+    effort: listed?.effort,
+    fast: listed ? listed.fast : model !== withoutFastName(agent, model)
+  }
   if (!allowed) {
-    return { id: model, row: listed?.row, effort: listed?.effort }
+    return { id: model, ...says }
   }
   return allowed.has(named(model)) || (listed && allowed.has(named(listed.row.id)))
-    ? { id: listed?.runs ?? model, row: listed?.row, effort: listed?.effort }
+    ? { id: listed?.runs ?? model, ...says }
     : null
 }
+
+/** Cursor's command has no option for the speed: `gpt-5.5-high-fast` says it. */
+const withoutFastName = (agent: string, model: string): string =>
+  agent === 'cursor' ? model.replace(/-fast$/i, '') : model
 
 const usableModels = <T extends AgentModel>(
   { models: allowed, efforts }: TeamAgentLimit,
@@ -152,7 +260,7 @@ function listedModel(
   model: string,
   models: readonly AgentModel[],
   allowed: ReadonlySet<string> | undefined
-): { row: AgentModel; effort?: string; runs?: string } | undefined {
+): { row: AgentModel; effort?: string; fast?: boolean; runs?: string } | undefined {
   const wanted = named(model)
   const exact = models.find(({ id }) => named(id) === wanted)
   const isAllowed = ({ id }: AgentModel): boolean => !allowed || allowed.has(named(id))
@@ -161,7 +269,9 @@ function listedModel(
   }
   if (agent !== 'claude') {
     const match = matchListedModel(agent, model, models)
-    return match ? { row: match.row, effort: match.impliedEffort } : undefined
+    return match
+      ? { row: match.row, effort: match.impliedEffort, fast: match.impliedFastMode }
+      : undefined
   }
   const sameWindow = models.filter(({ id }) => hasWindowSuffix(id) === hasWindowSuffix(wanted))
   // Claude names one model in several ways: `sonnet` is also in the list as the Sonnet that it runs.
@@ -208,12 +318,19 @@ export function allowedModels(
   const standard = modelToUse(limit, models).row
   const levels = <T extends { value: string }>(choices: readonly T[]): T[] =>
     choices.filter(({ value }) => !efforts || efforts.has(named(value)))
+  const speeds = allowedSpeeds(limit)
+  const shows = (speed: string): boolean => !speeds || speeds.has(speed)
   const shown = usableModels(limit, models).map((row) => {
     const { chatEfforts, ultracodeAtAnyLevel, defaultEffort, declaredDefaultEffort, ...rest } = row
     const beside = levels(chatEfforts ?? [])
     const level = efforts && hasLevels(row) ? levelToUse(row, efforts) : undefined
     return {
       ...rest,
+      ...(row.serviceTiers && {
+        serviceTiers: row.serviceTiers.filter((tier) => shows(speedIdOf(tier)))
+      }),
+      ...(row.supportsFastMode && { supportsFastMode: shows(FAST.id) }),
+      ...(row.defaultFastMode && { defaultFastMode: shows(FAST.id) }),
       isDefault: row === standard,
       efforts: levels(row.efforts),
       ...(beside.length > 0 && { chatEfforts: beside }),
@@ -262,7 +379,11 @@ export function builtInModels(agent: string): AgentModel[] {
       resolvedModel: model.resolvedModel,
       ...(model.effortsKnown === false ? { effortsKnown: false as const } : {}),
       efforts: effort?.type === 'select' ? effort.choices : [],
-      ...(effort?.type === 'select' ? { defaultEffort: effort.defaultValue } : {})
+      ...(effort?.type === 'select' ? { defaultEffort: effort.defaultValue } : {}),
+      // Codex's tiers are only in its own list.
+      ...(agent !== 'codex' && {
+        supportsFastMode: model.options.some(({ id }) => id === 'fastMode')
+      })
     }
   })
 }
