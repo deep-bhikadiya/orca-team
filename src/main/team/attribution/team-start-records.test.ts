@@ -116,7 +116,8 @@ const accessService = (store = team.file()) =>
     store,
     reloadDirectory: () => {},
     noteProjects: () => {},
-    unsavedStarts: () => team.directory.unsavedStarts()
+    unsavedStarts: () => team.directory.unsavedStarts(),
+    isOwnChat: () => false
   })
 
 it('shows an admin with whom a terminal is shared, also before its start is written down', async () => {

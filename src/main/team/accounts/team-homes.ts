@@ -45,13 +45,15 @@ fi
 /** What Claude and Codex are told in every chat of a project, beside the project's own notes. */
 export const PROJECT_NOTES = `# Working on this server
 
-Several people share this project and its chats. You run under the project's own account.
+Several people can share this project and its chats. You run under an account of its own, and so does a chat
+without a project.
 
-- Save files in the project's folder. Other projects and people's home folders are closed to you.
+- Save files in the folder you start in. Other projects and people's home folders are closed to you.
 - \`git\` and \`gh\` use the GitHub account of whoever wrote the last message in the chat. They need no
   sign-in, and there is no token to look for or to set.
 - If GitHub refuses, say so to that person. They connect their account in Orca, under Settings > Your
   account, and it needs access to the repository.
+- A chat without a project can only read public repositories. For others, suggest a chat in their project.
 `
 
 // Notes that are there already may have been changed on purpose.

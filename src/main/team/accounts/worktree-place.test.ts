@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,12 +22,18 @@ import { moveWorktree } from '../../git/worktrees/movement/worktree-move'
 import { runTaskFolderGit } from '../../runtime/workspaces/task-folder/task-folder-git'
 import type * as AccountLaunch from './account-launch'
 import type * as AccountCommands from './account-commands'
+import { openToAccount } from './worktree-place'
 
-const places = vi.hoisted(() => ({ roots: new Array<string>(), shelves: new Array<string>() }))
+const places = vi.hoisted(() => ({
+  roots: new Array<string>(),
+  shelves: new Array<string>(),
+  closed: new Array<string>()
+}))
 vi.mock('./account-launch', async (original) => ({
   ...(await original<typeof AccountLaunch>()),
   PROJECT_ROOTS: places.roots,
-  PROJECT_SHELVES: places.shelves
+  PROJECT_SHELVES: places.shelves,
+  CLOSED_SHELVES: places.closed
 }))
 // Changing accounts and rights needs a real server. This notes who would do what, and makes the folder.
 vi.mock('./account-commands', async (original) => ({
@@ -67,6 +74,7 @@ beforeEach(() => {
   shelf = join(base, 'workspaces')
   places.roots.splice(0, 1, base)
   places.shelves.splice(0, 1, shelf)
+  places.closed.splice(0, 1, join(base, 'no-project'))
   mkdirSync(join(shop, 'src'), { recursive: true })
   writeFileSync(join(shop, 'src', 'index.ts'), 'export {}\n')
   git('init', '-q', '-b', 'main')
@@ -132,5 +140,18 @@ it.skipIf(platform === 'win32')(
     await moveWorktree(shop, from, to)
     expect(steps()).toEqual([`server setfacl ${join(shelf, 'renamed')}`, '30001 git worktree move'])
     expect(existsSync(join(to, '.git'))).toBe(true)
+  }
+)
+
+it.skipIf(platform === 'win32')(
+  "opens no place among people's chats without a project, also not through a link",
+  async () => {
+    mkdirSync(join(base, 'no-project'))
+    mkdirSync(shelf)
+    symlinkSync(join(base, 'no-project'), join(shelf, 'link'))
+    for (const place of [join(base, 'no-project', 'ben'), join(shelf, 'link', 'ben')]) {
+      expect(await openToAccount(place, 30_001)).toBe(false)
+    }
+    expect(existsSync(join(base, 'no-project', 'ben'))).toBe(false)
   }
 )

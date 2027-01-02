@@ -3,9 +3,8 @@
 import { join } from 'node:path'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import type { CloneTargetCheck } from '../../../shared/git/clone/clone-target-check'
-import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import type { RpcMethod } from '../../runtime/rpc/core'
-import { areTeamAccountsEnabled } from '../accounts/account-launch'
+import { CLOSED_SHELVES } from '../accounts/account-launch'
 import { TeamAdminError } from '../admin/team-admin-service'
 import { requireTeamRuntime } from '../admin/team-runtime'
 import {
@@ -146,7 +145,6 @@ const REFUSAL =
   'That folder belongs to a project you do not have access to. Ask a team admin to add you.'
 const sharedFolder = (places: readonly string[]): string =>
   `This folder is in or around another project. Choose a different one in ${places.join(' or ')}.`
-const NEEDS_PROJECT = "A chat without a project can't run on this server. Choose a project for it."
 const NAME_TAKEN = 'A folder with that name is already there. Choose another name or parent folder.'
 
 /** True when a folder is in, around or the same as another project's, and in none of the member's. */
@@ -184,7 +182,8 @@ async function sharesFolder(
     ({ project, path }) => project !== changed && !holdsEveryonesProjects(path)
   )
   const lost = await lostFolders(await accounts.keptFolders(), member.userId)
-  const others = [...lost, ...(looks ? [] : known)]
+  const closed = CLOSED_SHELVES.map((path) => ({ path }))
+  const others = [...lost, ...closed, ...(looks ? [] : known)]
   // A repository of theirs is found again; anything else there would be a second project.
   const isOwn = (path: string): boolean =>
     findsOwn === true &&
@@ -220,13 +219,6 @@ export function withTeamProjectCreation(method: RpcMethod, userId: string, has: 
   }
   const handler: RpcMethod['handler'] = async (params, context) => {
     const { runtime } = context
-    // Its folder is outside the folders that separate accounts can use, so no agent could start in it.
-    if (
-      isThreadHomeRequestOrGroup(text(row(params).projectGroupId) ?? '') &&
-      areTeamAccountsEnabled()
-    ) {
-      throw new TeamAdminError('forbidden', NEEDS_PROJECT)
-    }
     const opened = creation.opens?.(row(params), runtime) ?? []
     const madeIn = creation.makesIn?.(row(params)) ?? []
     await requireProjectPlace({ opened, madeIn }, runtime, has)
