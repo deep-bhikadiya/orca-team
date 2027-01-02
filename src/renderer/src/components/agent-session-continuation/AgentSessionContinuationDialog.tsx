@@ -1,14 +1,11 @@
 import { useAgentPickerDraftScope } from '../agent/AgentLaunchSetupButton'
 import { agentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program'
+import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import {
-  agentLaunchRouteStoreFor,
-  worktreeLaunchWorkspace
-} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import {
-  agentsOnlyInChatsIn,
-  noAgentCanChatMessage
+  hostOfDetection,
+  noAgentCanChatMessage,
+  useAgentsOnlyInChatsOnHost
 } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
-import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
@@ -109,11 +106,7 @@ export function AgentSessionContinuationDialog({
   const starting = open && startingFor?.request === request
   const [showStarting, setShowStarting] = useState(false)
 
-  const chatsOnly = useAppStateValueWithHostStatuses(
-    (state, statuses) =>
-      !!request &&
-      agentsOnlyInChatsIn(agentLaunchRouteStoreFor(state, statuses), request.worktreeId)
-  )
+  const chatsOnly = useAgentsOnlyInChatsOnHost(hostOfDetection(detectionTarget))
   // Orca Team: a chat starts at the workspace's root; the handoff text names the conversation's own folder.
   const initialCwd = chatsOnly ? undefined : request?.initialCwd
   const observation = useAgentMenuObservation(

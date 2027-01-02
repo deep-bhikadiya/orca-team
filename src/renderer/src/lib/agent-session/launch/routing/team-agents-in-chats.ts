@@ -7,6 +7,7 @@ import {
   worktreeLaunchWorkspace,
   type AgentLaunchRouteStore
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { recomputeOn } from '@/lib/recompute-on'
 import {
   chatProviderAgents,
@@ -19,6 +20,10 @@ import {
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '#shared/execution-host/execution-host'
 import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 
 export const agentsOnlyInChatsMessage = (): string =>
@@ -59,6 +64,14 @@ export function useAgentsOnlyInChatsOnHost(executionHostId: string | null | unde
       !!executionHostId &&
       hostRunsAgentsInChatsOnly(hostCapabilitiesFrom(statuses, executionHostId))
   )
+}
+
+/** The host whose agents a menu lists; none over SSH, where no chat runs. */
+export function hostOfDetection(target: AgentDetectionTarget | undefined): string | null {
+  if (target?.kind === 'runtime') {
+    return toRuntimeExecutionHostId(target.environmentId)
+  }
+  return target?.kind === 'local' ? LOCAL_EXECUTION_HOST_ID : null
 }
 
 /** Which of these agents that host can start: on a team server, only those with a chat there. */

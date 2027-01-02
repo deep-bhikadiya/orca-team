@@ -14,7 +14,7 @@ import {
 } from '@/lib/workspace/creation/work-item/launch-work-item-direct-agent'
 import { acquireAgentLaunchChoices } from '../../../agent-session/launch/inventory/host-chat-program-acquisition'
 import { useAppStore } from '@/store/index'
-import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AppState } from '@/store/types'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'

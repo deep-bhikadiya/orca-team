@@ -10,9 +10,9 @@ import type {
   AutomationCreateInput
 } from '../../../../../shared/automations/automation-definition'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import { ALL_TUI_AGENTS } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
-import { pickTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import { ALL_TUI_AGENTS } from '#shared/agent-launch/catalog/tui-agent-display-names'
+import { pickTuiAgent } from '#shared/agent-launch/catalog/tui-agent-selection'
 import { AUTOMATION_SURFACE_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import {
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY,

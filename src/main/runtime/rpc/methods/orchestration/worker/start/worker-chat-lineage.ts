@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../../../../shared/schema/lazy-zod-schema'
-import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { isInBotHome } from '../../../../../../bots/workspaces/bot-home-membership'
 import { agentsRunOnlyInChats } from '../../../../../../team/agents-in-chats'
 import {
