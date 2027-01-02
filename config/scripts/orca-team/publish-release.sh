@@ -95,6 +95,10 @@ cd "$ASSETS/release"
 # A leftover zip or bundle from another version would otherwise ship under this tag.
 VERSION="$(unzip -p "$MAC_ZIP" Orca.app/Contents/Resources/app.asar.unpacked/out/package.json | jq -r .version)"
 [[ "$VERSION" == *"orcateam.$TAG" ]] || fail "$MAC_ZIP holds version $VERSION, not a build of $TAG"
+# One built by hand easily lacks it, and then can't connect to a Linux computer over SSH.
+unzip -p "$MAC_ZIP" Orca.app/Contents/Resources/orcad-template/orcad-template.json |
+  jq -e '.targets | has("linux-x64-glibc") and has("linux-arm64-glibc")' >/dev/null ||
+  fail "$MAC_ZIP brings no server for Linux; see release-and-rollback.md"
 settings="$(tar -xzOf "$BUNDLE" orca-team-docker/.env.example)"
 grep -qxF "ORCA_TEAM_VERSION=$TAG" <<<"$settings" || fail "$BUNDLE was packed for another version"
 for server in "${SERVERS[@]}"; do

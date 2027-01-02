@@ -14,6 +14,9 @@
   conversation from a terminal, choose **Resume in New Chat** in the history.
 - Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
   helper app connection closed".
+- Fixed in the Mac apps: a Linux computer under **SSH Hosts**, such as a VPS, signed in and then failed with "This SSH
+  host isn't supported by this version of Orca". Update the app and choose **Connect**, even while the host's settings
+  still say so: [which computers work](desktop-apps.md#servers-over-ssh).
 
 ## v0.1.17
 

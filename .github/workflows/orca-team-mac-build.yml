@@ -76,7 +76,7 @@ jobs:
 
   build-mac:
     name: build-mac-${{ matrix.arch }}
-    needs: identity
+    needs: [identity, build-ssh-server-slot]
     strategy:
       fail-fast: false
       matrix:
@@ -100,8 +100,8 @@ jobs:
       # Unsigned build: no Developer ID lookup, no notarization, ad-hoc signature only.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       ORCA_MAC_ADHOC_SIGN: '1'
-      # Packaging fails without the orcad template, and accepts one built for this target only.
-      ORCA_ORCAD_TEMPLATE_TARGETS: darwin-${{ matrix.arch }}
+      # Packaging fails without the orcad template, and accepts one built for exactly these targets.
+      ORCA_ORCAD_TEMPLATE_TARGETS: darwin-${{ matrix.arch }},linux-x64-glibc,linux-arm64-glibc
       ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
     steps:
       - name: Checkout
@@ -249,13 +249,23 @@ jobs:
             echo "::warning::Bun AOT runtime did not build; packaging without it (the app falls back to its Node runtime)."
           fi
 
+      # Outside the checkout, because packaging puts unknown folders in the app.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ssh-server-slot-*
+          path: ${{ runner.temp }}/ssh-server-slots
+
       # orcad is Orca's Node server. The team server runs as a LaunchDaemon with no desktop login, where
-      # the app's Electron server aborts, so every release must carry it (for this Mac's target only).
+      # the app's Electron server aborts, so every release must carry it for this Mac. It carries the one
+      # for Linux too, because the app installs it from here on a computer that it connects to over SSH.
       - name: Build the orcad server template
         shell: bash
         run: |
           set -euo pipefail
           pnpm run build:orcad-prebuilds
+          slots="$RUNNER_TEMP/ssh-server-slots"
+          mv out/orcad-prebuilds "$slots/this-mac"
+          node config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs "$slots"/*
           pnpm run build:orcad-template --targets "$ORCA_ORCAD_TEMPLATE_TARGETS"
 
       - name: Prepare Electron native runtime
@@ -328,7 +338,7 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # The Windows and Linux apps carry the server for Linux hosts, so they can set one up over SSH or in WSL.
+  # Every app carries the server for Linux hosts, so it can set one up over SSH, and on Windows in WSL.
   # Upstream puts all eight targets in every app, but that needs both macOS runners before any app can build.
   build-ssh-server-slot:
     name: build-ssh-server-slot-${{ matrix.arch }}
@@ -365,7 +375,7 @@ jobs:
           path: out/orcad-prebuilds/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   build-ssh-server:
     needs: [identity, build-ssh-server-slot]

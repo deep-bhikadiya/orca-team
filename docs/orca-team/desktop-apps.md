@@ -79,6 +79,9 @@ The app doesn't update itself. Download the new release and install it the same 
 
 ## Servers over SSH
 
-- The Windows and Linux apps can set up a server on a Linux computer over SSH, and the Windows app also in WSL.
-- The Mac apps bring only the server for a Mac of their own kind, so they can't set one up on a Linux computer.
+- Every app can set up a server on a Linux computer over SSH, such as a VPS, and the Windows app also in WSL. The computer
+  needs a 64-bit Intel, AMD or ARM system with glibc 2.28 or newer: Ubuntu 20.04, Debian 10, RHEL 8 and later have it.
+  Alpine Linux doesn't work.
+- The Mac apps can also set one up on a Mac of their own kind.
+- On other computers, Orca says that the host isn't supported.
 - None of this matters for a team server, which is already there.

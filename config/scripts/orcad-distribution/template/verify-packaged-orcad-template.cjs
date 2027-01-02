@@ -280,7 +280,7 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** orca-team: a build may ship the server for named targets only (its macOS app serves just this Mac). */
+/** orca-team: a build may ship the server for named targets only (Linux, and on a Mac also its own). */
 function packagedTemplateTargets(env = process.env) {
   const named = (env.ORCA_ORCAD_TEMPLATE_TARGETS ?? '').split(',').filter(Boolean)
   return named.length > 0 ? named : ORCAD_TEMPLATE_TARGETS
