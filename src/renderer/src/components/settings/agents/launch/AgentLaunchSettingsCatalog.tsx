@@ -160,14 +160,15 @@ export function AgentLaunchSettingsCatalog({
       .join(' ')
   })
   const chatOnly = new Set(chatOnlyKey.split(' '))
-  const catalog = getAgentCatalog()
-  const installedAgents = catalog.filter(
-    (agent) => detectedIds?.has(agent.id) || chatOnly.has(agent.id)
-  )
-  // Orca Team: a team server's default is an agent with a chat there; a saved one without is Auto.
+  const allAgents = getAgentCatalog()
+  // Orca Team: a team server lists the agents with a chat there; a saved default without one is Auto.
   const startableAgents = useAgentsHostCanStart(
     hostOfDetection(detectionTarget),
-    catalog.map((agent) => agent.id)
+    allAgents.map((agent) => agent.id)
+  )
+  const catalog = allAgents.filter((agent) => startableAgents.includes(agent.id))
+  const installedAgents = catalog.filter(
+    (agent) => detectedIds?.has(agent.id) || chatOnly.has(agent.id)
   )
   const undetectedAgents = catalog.filter(
     (agent) =>
@@ -353,7 +354,7 @@ export function AgentLaunchSettingsCatalog({
             value={
               chosen && chosen !== 'blank' && !startableAgents.includes(chosen) ? null : chosen
             }
-            agents={installedAgents.filter((agent) => startableAgents.includes(agent.id))}
+            agents={installedAgents}
             disabledTuiAgents={settings.disabledTuiAgents}
             catalog={catalog}
             onChange={(agent) => save({ type: 'default', agent })}
