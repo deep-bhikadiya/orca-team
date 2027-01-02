@@ -55,7 +55,7 @@ Then add this to the `EnvironmentVariables` of the LaunchDaemon
 <string>/Users/orca-agent/.config/orca-team/providers.env</string>
 ```
 
-`orca serve` reads the file at start and passes these variables to the sessions it runs. Only
+`orca serve` reads the file at start and passes these variables to the chats it runs, not to terminals. Only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`,
 `OPENAI_BASE_URL` and `CODEX_API_KEY` are taken; other lines are ignored. It refuses to start if the
 file can be read by other users or is owned by another account, so keys cannot leak through a
