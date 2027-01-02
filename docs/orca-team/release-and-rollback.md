@@ -14,6 +14,9 @@ public repos. Never use the larger ones, such as `*-xlarge`: they are always bil
   `dist/orca-macos-arm64.dmg` to `dist/orca-team-macos-arm64.dmg`, and wait for the tag run's other jobs. Then publish
   everything with
   `config/scripts/orca-team/publish-release.sh <tag> dist/orca-team-macos-arm64.zip`.
+  The app needs the server for Linux from that run. Before you build, delete `out/orcad-prebuilds` and get it with
+  `gh run download <run> --pattern 'ssh-server-slot-*' --dir <new folder outside the checkout>`. Then build the template
+  as the workflow's step "Build the orcad server template" does, with the same `ORCA_ORCAD_TEMPLATE_TARGETS`.
 - **When only the Intel Mac job still waits for a runner:** wait. GitHub gives up after about 15 minutes, and the release
   then goes out without that app. The run is still marked as failed: look at its publish job, and don't run it again.
   To publish sooner, cancel the run, download its `orca-team-macos-arm64` files, and publish the same way. The apps for Intel Macs and Windows on ARM are extras: a release goes out without one that
