@@ -21,6 +21,8 @@ overrides:
   'css-what@>=2.0.0 <8.1.0': ^8.1.0
   # react-native-svg@15.16.2 depends on css-select@^5.1.0 which requests domutils@^3.0.1; GHSA-67qx-9g9r-35qr and related advisories are fixed in 4.1.0.
   'domutils@>=2.8.0 <4.1.0': ^4.1.0
+  # jsdom@20.0.3 and @types/jsdom@20.0.1 (test tools) still request parse5 ^7; GHSA-wp8c-jm64-5g84 is fixed in 8.1.1.
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
 
 patchedDependencies:
   # Native Sitemap lacks a browser location and mounts outside the layout that hides the splash.
