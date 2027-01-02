@@ -29,6 +29,7 @@ import type { PreKillPaneResume } from '../../terminal/recovery/restored-pane-st
 import { agentProviderSessionsEqual } from '#shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import type { MobileTerminalResumeCommand } from '../../terminal/launch/mobile-terminal-startup'
 import { claimSleepRecordForPane, isUnclaimedRunningSleepRecord } from './sleep-record-pane-claim'
+import { agentsRunOnlyInChats } from '../../../team/agents-in-chats'
 import { savedForPane } from '../../../team/attribution/team-saved-panes'
 
 /** A pane's resume launch, holding the conversation until the pane's spawn binds or releases it. */
@@ -111,6 +112,10 @@ export class PaneOwnedResume {
     reboot?: ResumedAgentSession,
     preKillResume?: PreKillPaneResume
   ): Promise<PaneStartupResolution> {
+    // Orca Team: a tab that had an agent opens as a plain shell, with its record kept.
+    if (agentsRunOnlyInChats()) {
+      return { startup: {} }
+    }
     const stored = this.recordOf(worktreeId, tab)
     const stablePaneKey = makePaneKey(tab.parentTabId, tab.leafId)
     const identity = this.host.readPaneAgentIdentity(stablePaneKey, stored)

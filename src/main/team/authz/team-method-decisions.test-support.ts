@@ -77,7 +77,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
       managedRuntime.subscribe managedServer.status mcpServers.previewPaste mobileWeb.* orcaAccount.status
       orcaAccount.subscribe pairedServerAsks.list pairedServerAsks.servers plugins.list
       plugins.readPanelEntry preflight.* repo.defaultCreateParent repo.gitAvailable
-      runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch settings.get
+      runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch
       skills.planBundledOrca skills.getInstallProgress
       ssh.getState ssh.listTargets ssh.listTargetSummaries
       ssh.listRemovedTargetLabels ssh.listEditableTargets terminalDaemon.limit

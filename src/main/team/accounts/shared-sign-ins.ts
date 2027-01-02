@@ -1,12 +1,24 @@
-// Orca Team: the team's one Claude and one Codex sign-in, which every person's agents use and renew.
-// They live in a folder all accounts here can write; the server's own files link to them.
+// Orca Team: the team's one Claude and one Codex sign-in, which every project's chats use and renew. They live
+// in a folder that only the server's and the projects' accounts can enter, and that all of those can write in;
+// the server's own files link to them. People's accounts, and so their terminals, are kept out.
 import { randomUUID } from 'node:crypto'
 import { constants, watch, type Stats } from 'node:fs'
-import { chmod, copyFile, lstat, mkdir, open, readdir, rename, rm, symlink } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
-import { runAccountCommand } from './account-commands'
-import { ORCA_AS, SERVER_HOME, SHARED_SIGN_INS } from './account-launch'
+import { SETFACL, runAccountCommand } from './account-commands'
+import { ORCA_AS, SERVER_HOME, SHARED_SIGN_INS, isProjectAccount } from './account-launch'
 
 const SETTLE_MS = 300
 const SIGN_INS = [
@@ -15,11 +27,51 @@ const SIGN_INS = [
 ]
 
 export async function shareSignIns(): Promise<void> {
-  await mkdir(SHARED_SIGN_INS, { recursive: true })
-  await chmod(SHARED_SIGN_INS, 0o711)
+  await mkdir(SHARED_SIGN_INS, { recursive: true, mode: 0o700 })
+  const tools = await readdir(SHARED_SIGN_INS)
+  // As their owners, who can't come here any more once it is closed.
+  await Promise.all(tools.map((tool) => openToAll(join(SHARED_SIGN_INS, tool))))
+  await allowSignIns('u::rwx,g::---,o::---')
+  await Promise.all(tools.map((tool) => replacePeoplesFiles(join(SHARED_SIGN_INS, tool))))
   for (const { tool, folder, file } of SIGN_INS) {
     await mkdir(folder, { recursive: true, mode: 0o700 })
     await shareSignIn(folder, file, join(SHARED_SIGN_INS, tool), true)
+  }
+}
+
+let lastChange: Promise<unknown> = Promise.resolve()
+
+/** Adds to who may enter, one change at a time: each reads the list and writes it back. Never `chmod` this
+ *  folder: that would shut out every project. */
+function allowSignIns(entries: string): Promise<unknown> {
+  const change = (): Promise<unknown> =>
+    runAccountCommand(SETFACL, ['-m', entries, '--', SHARED_SIGN_INS])
+  lastChange = lastChange.then(change, change)
+  return lastChange
+}
+
+/** Lets a project's chats use the sign-ins. */
+export async function openSignInsTo(project: number): Promise<void> {
+  await mkdir(SHARED_SIGN_INS, { recursive: true, mode: 0o700 })
+  await allowSignIns(`u:${project}:x`)
+}
+
+/** People's terminals could once write here. A file that is still theirs, or that has a second name
+ *  somewhere, gives way to a copy. */
+async function replacePeoplesFiles(folder: string): Promise<void> {
+  for (const name of await readdir(folder).catch(() => [])) {
+    const path = join(folder, name)
+    const stat = await lstat(path).catch(() => null)
+    const isKept =
+      stat?.nlink === 1 && (stat.uid === process.getuid?.() || isProjectAccount(stat.uid))
+    if (!stat?.isFile() || isKept) {
+      continue
+    }
+    const copy = `${path}.${randomUUID()}`
+    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+    await writeFile(copy, await file.readFile().finally(() => file.close()))
+    await chmod(copy, 0o666)
+    await rename(copy, path)
   }
 }
 

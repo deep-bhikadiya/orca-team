@@ -40,6 +40,8 @@ import {
 import { useNativeChatTerminalSignIn } from './native-chat-terminal-sign-in'
 import { useSavedAccountChat } from './use-native-chat-failed-turn-setup'
 import { nativeChatSignInHostLabel } from '../pane/ownership/use-structured-agent-session-host-label'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 const SIGN_IN_FAILURE_KINDS: ReadonlySet<string> = new Set([
   'notSignedIn',
@@ -287,7 +289,11 @@ export function useNativeChatHostSetup(input: NativeChatHostSetupInput): NativeC
     input.hasSignInNotice ? nativeChatSignInHostLabel(s, input.target, t) : null
   )
   // One terminal for both, so a double press across them can't open two.
-  const terminal = useNativeChatHostCommandTerminal(input)
+  const hostTerminal = useNativeChatHostCommandTerminal(input)
+  // Orca Team: a team server's terminals belong to one person, so signing in or installing there helps no chat.
+  const terminal = useAgentsOnlyInChatsOnHost(getRuntimeTargetHostId(input.target))
+    ? null
+    : hostTerminal
   const signInFailureRows = input.startFailures.filter((fact) =>
     isNativeChatSignInFailureKind(fact.kind)
   ).length

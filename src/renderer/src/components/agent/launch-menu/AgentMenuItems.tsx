@@ -190,7 +190,7 @@ export function ProjectedAgentMenuItems({
               {shortcutLabel ? <DropdownMenuShortcut>{shortcutLabel}</DropdownMenuShortcut> : null}
             </>
           )
-          const other = otherSurfaceRow(row, detectedIds)
+          const other = otherSurfaceRow(row, model.chatsOnly ? null : detectedIds)
           return (
             <React.Fragment key={rowId(row)}>
               {startsCliGroup ? <DropdownMenuSeparator /> : null}

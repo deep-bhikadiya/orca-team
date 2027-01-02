@@ -85,6 +85,12 @@ export function sourceControlActionAgentPreview(
   observation: ReturnType<typeof useAgentMenuObservation>,
   agent: TuiAgent | null
 ) {
+  const { model } = observation
+  // Orca Team: a team server starts only agents that have a chat there.
+  const startable = (found: TuiAgent[]): TuiAgent[] =>
+    model.state === 'settled' && model.chatsOnly
+      ? found.filter((id) => model.rows.some((row) => row.kind === 'chat' && row.agent === id))
+      : found
   return observation.preferencesPending || observation.detection.detectedIds === null
     ? { status: 'pending' as const }
     : {
@@ -93,7 +99,7 @@ export function sourceControlActionAgentPreview(
           savedAgent: agent,
           defaultAgent: observation.preferences.defaultTuiAgent,
           disabledAgents: observation.preferences.disabledTuiAgents,
-          detectedAgents: observation.detection.detectedIds
+          detectedAgents: startable(observation.detection.detectedIds)
         })
       }
 }

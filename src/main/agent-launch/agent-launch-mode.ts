@@ -22,6 +22,9 @@ import type { StructuredAgentCreateSupportReason } from '../../shared/agent-sess
 import type { WorkspaceLaunchKind } from '../../shared/agent-launch/contracts/workspace-launch-kind'
 import type { AgentLaunchSurface } from '../../shared/agent-launch/contracts/agent-launch-surface'
 import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
+import { ONLY_IN_CHATS, agentsRunOnlyInChats } from '../team/agents-in-chats'
+import { AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE } from '#shared/agent-launch/contracts/agent-launch-surface'
+import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { AgentLaunchSurfaceUnavailableError } from './agent-launch-surface-refusal'
 import {
   DOWNGRADE_DETAIL,
@@ -93,7 +96,14 @@ export function decideAgentLaunchMode(args: {
   chatLineage?: boolean
   vocabulary?: AgentLaunchModeVocabulary
 }): AgentLaunchModeReceipt {
-  const { placement, settings, surface } = args
+  const { placement, settings } = args
+  // Orca Team: agents start in chats only. One that already runs in a terminal, or on another server, may stay.
+  const keepsTerminal = Boolean(placement.on || placement.terminal)
+  const chatsOnly = agentsRunOnlyInChats() && !keepsTerminal
+  const surface = chatsOnly && !args.chatLineage ? 'chat' : args.surface
+  if (chatsOnly && args.terminalOnly) {
+    throw new AgentLaunchSurfaceUnavailableError(`${ONLY_IN_CHATS} Start a chat instead.`)
+  }
   const vocabulary = args.vocabulary ?? DEFAULT_LAUNCH_VOCABULARY
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an unrecognized agent name is handled rather than trusted; the registered-agent check rejects it and the launch downgrades to a terminal.
   const agent = placement.agent as TuiAgent
@@ -110,7 +120,8 @@ export function decideAgentLaunchMode(args: {
   const blocked = (reason: AgentLaunchDowngradeReason): AgentLaunchModeReceipt =>
     unavailableLaunchMode(reason, vocabulary, preference, {
       agent,
-      phase: 'before-effects'
+      phase: 'before-effects',
+      ...(keepsTerminal ? { keepsTerminal } : {})
     })
   if (
     args.terminalOnly ||
@@ -216,7 +227,14 @@ export function downgradeAgentLaunchModeForHost(
   }
   const preference = chatPreferenceOf(receipt)
   if (support === null) {
-    return downgraded(BLOCKER_REASON['runtime-capability-unknown'], vocabulary, preference)
+    // Not conclusive, so only a server without terminal agents refuses for it.
+    return unavailableLaunchMode(
+      BLOCKER_REASON['runtime-capability-unknown'],
+      vocabulary,
+      preference,
+      context,
+      false
+    )
   }
   if (support.chatToolIdentityGap) {
     const reason = 'chat_cannot_run_orca_commands'
@@ -266,6 +284,8 @@ export type AgentLaunchModeSettlement = {
   agent?: TuiAgent
   workspacePath?: string
   cwd?: string
+  /** Orca Team: the agent runs in a terminal already, or on another server. */
+  keepsTerminal?: boolean
 }
 
 function launchCwdRelation(placement: Pick<AgentLaunchModePlacement, 'cwd' | 'workspacePath'>) {
@@ -286,6 +306,14 @@ function unavailableLaunchMode(
   conclusive = true,
   detailOverride?: string
 ): AgentLaunchModeReceipt {
+  if (agentsRunOnlyInChats() && !context?.keepsTerminal) {
+    const agent = context?.agent ? formatAgentTypeLabel(context.agent) : 'This agent'
+    const message = `${agent} can't open as a chat here because ${detailOverride ?? DOWNGRADE_DETAIL[reason]}. ${ONLY_IN_CHATS}`
+    // The other error says that nothing was made yet.
+    throw context?.phase === 'created-workspace'
+      ? new OrchestrationError(AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE, message)
+      : new AgentLaunchSurfaceUnavailableError(message, reason)
+  }
   if (preference === 'requested' && conclusive && context?.phase === 'before-effects') {
     throw new AgentLaunchSurfaceUnavailableError(
       `${formatAgentTypeLabel(context.agent)} can't open as a chat here because ${detailOverride ?? DOWNGRADE_DETAIL[reason]}. Start it in a terminal instead.`,
@@ -309,6 +337,9 @@ export function readAgentLaunchModeSettings(
   host: { requireStore(): { getSettings(): AgentLaunchModeSettings | null } },
   caller?: { agent?: string; nativeChatDefault?: boolean }
 ): AgentLaunchModeSettings | null {
+  if (agentsRunOnlyInChats()) {
+    return { agentDefaultSurface: 'chat' }
+  }
   if (caller?.nativeChatDefault !== undefined) {
     return caller.agent === undefined
       ? {}

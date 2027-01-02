@@ -5,6 +5,7 @@ import { TeamAccountsPane } from '../team/TeamAccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
+import { WhereAgentsUseTerminals } from '../team/WhereAgentsUseTerminals'
 import { ComputerUsePane } from '../computer-use/ComputerUsePane'
 import { LinearAgentSkillPane } from '../skills/linear/LinearAgentSkillPane'
 import { OrchestrationPane } from '../orchestration/OrchestrationPane'
@@ -37,13 +38,15 @@ export function renderAgentsSettingsSection(
         <div className="space-y-10">
           {/* A web page's server is set from a desktop; its caption names "this computer". */}
           {model.showDesktopOnlySettings || model.settingsHostScope.target.kind === 'local' ? (
-            <TeamAdminOnly target={model.settingsHostScope.target}>
-              <AgentDefaultSurfaceSection
-                key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
-                settings={model.settings}
-                hostScope={model.settingsHostScope}
-              />
-            </TeamAdminOnly>
+            <WhereAgentsUseTerminals target={model.settingsHostScope.target}>
+              <TeamAdminOnly target={model.settingsHostScope.target}>
+                <AgentDefaultSurfaceSection
+                  key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
+                  settings={model.settings}
+                  hostScope={model.settingsHostScope}
+                />
+              </TeamAdminOnly>
+            </WhereAgentsUseTerminals>
           ) : null}
           <AgentsPane
             settings={model.settings}

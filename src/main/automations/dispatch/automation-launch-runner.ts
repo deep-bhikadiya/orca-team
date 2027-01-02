@@ -25,6 +25,7 @@ import { parseWslDistroHold } from '../../../shared/remote-runtime/wsl-hosts/wsl
 import { errorMessage } from '../../../shared/errors/error-message'
 import { AwakeDeadlineError, withinAwakeDeadline } from '../../power/awake-deadline'
 import { dispatchStep, precheckStep, type AutomationLaunchStep } from './automation-launch-steps'
+import { automationOpensChat } from '../../team/agents-in-chats'
 import { createAutomationLaunchGate } from '../launch/automation-launch-gate'
 import type { TrackRunCompletion } from '../run-history/run-writer'
 
@@ -150,7 +151,7 @@ export async function runAutomationLaunch<Target extends RunTarget>(
         ...(retryableStart
           ? { notStarted: true as const, retryableStartFailure: true as const }
           : {}),
-        ...(automation.surface === 'chat' ? { dispatchedAt, precheckResult } : {}),
+        ...(automationOpensChat(automation) ? { dispatchedAt, precheckResult } : {}),
         ...(refusal ?? (expired ? handOff.failure : { error: errorMessage(error) }))
       })
       return expired ? timedOut(ctx, failed) : failed.run

@@ -1,6 +1,7 @@
 import { STRUCTURED_AGENT_RUNTIME_METADATA } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { StructuredChatHost } from '../runtime/session-tabs/chat/structured-chat-host-contract'
+import type { NewFolderPlace } from '../runtime/session-tabs/chat/structured-session-locations'
 
 export type StructuredCreateSupport = Awaited<
   ReturnType<StructuredChatHost['getStructuredAgentSessionCreateSupport']>
@@ -9,9 +10,12 @@ export type StructuredCreateSupport = Awaited<
 export const REGISTERED_STRUCTURED_AGENTS: readonly string[] =
   STRUCTURED_AGENT_RUNTIME_METADATA.map(({ definition }) => definition.agent)
 
-/** Where a launch's chat support is read: its workspace, or the repo a workspace is about to be
- *  created in, which runs where the repo does. */
-export type AgentLaunchSupportPlace = { worktreeId: string } | { repoSelector: string }
+/** Where a launch's chat support is read: its workspace, or the repo or folder a workspace is about
+ *  to be created in, which runs where that does. */
+export type AgentLaunchSupportPlace =
+  | { worktreeId: string }
+  | { repoSelector: string }
+  | NewFolderPlace
 
 export type CreateSupportRuntime = {
   parts: { chatHost: Pick<StructuredChatHost, 'getStructuredAgentSessionCreateSupport'> }
@@ -31,7 +35,11 @@ export async function readStructuredCreateSupport(
   const options = { requireInstalledChatProgram: true, requireChatToolIdentity }
   try {
     return await runtime.parts.chatHost.getStructuredAgentSessionCreateSupport(
-      'worktreeId' in place ? `id:${place.worktreeId}` : { repo: place.repoSelector },
+      'worktreeId' in place
+        ? `id:${place.worktreeId}`
+        : 'repoSelector' in place
+          ? { repo: place.repoSelector }
+          : place,
       agent,
       options
     )

@@ -3,6 +3,7 @@ import type { ProjectGroup } from '#shared/project/groups/project-group-types'
 import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
 import { repoIsRemote } from '#shared/agent-launch/startup/agent-launch-remote'
 import { projectGroupHookOwner } from '#shared/workspace-setup/hooks/workspace-hook-owner'
+import { refuseAgentInNewWorkspace } from '../../../team/agents-in-chats'
 import { FolderWorkspaceCreateRefusedError } from '../../../project-groups/folder-workspace-create-refusal'
 import { isWslHostOrcadProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
@@ -20,6 +21,10 @@ export async function refuseGroupFolderWindowsOnlyAgent(
   folderPath: string,
   settings: ReturnType<RuntimeStore['getSettings']>
 ): Promise<void> {
+  refuseAgentInNewWorkspace({
+    ...input,
+    startup: { command: input.startupCommand, env: input.startupEnv }
+  })
   // An agent disabled on this host never starts.
   const hostStartsAgent =
     !input.startupCommand &&

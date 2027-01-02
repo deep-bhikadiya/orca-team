@@ -30,14 +30,23 @@ import type { AiVaultResumeCommandSession } from '../../../../../../shared/ai-va
 import { agentForksThroughChat } from '../../../../../../shared/agent-launch/startup/agent-resume-argv'
 import { translate } from '@/i18n/i18n'
 
-export function prepareAiVaultSessionForResume(session: AiVaultSession): Promise<AiVaultSession> {
+/** What a resume needs of a session; a dragged one carries no more. */
+export type AiVaultResumableSession = Pick<
+  AiVaultSession,
+  'agent' | 'sessionId' | 'filePath' | 'codexHome' | 'executionHostId'
+> &
+  Partial<Pick<AiVaultSession, 'structuredSession' | 'installedAgentCommand'>>
+
+export async function prepareAiVaultSessionForResume<S extends AiVaultResumableSession>(
+  session: S
+): Promise<S> {
   const followSelectedAccount =
     session.agent === 'codex' &&
     session.codexHome === null &&
     isLocalExecutionHost(session.executionHostId)
   return session.structuredSession ||
     !(followSelectedAccount || aiVaultSessionNeedsResumePreparation(session))
-    ? Promise.resolve(session)
+    ? session
     : prepareAiVaultSessionHome(session, { followSelectedAccount })
 }
 
@@ -181,8 +190,8 @@ export function aiVaultCliForkHostTooOldMessage(): string {
   )
 }
 
-async function prepareAiVaultSessionHome(
-  session: AiVaultSession,
+async function prepareAiVaultSessionHome<S extends AiVaultResumableSession>(
+  session: S,
   {
     fork,
     followSelectedAccount,
@@ -192,7 +201,7 @@ async function prepareAiVaultSessionHome(
     terminalResume?: boolean
     request?: ForkPreparationRequest
   }
-): Promise<AiVaultSession> {
+): Promise<S> {
   if (fork && !aiVaultSessionNeedsResumePreparation(session)) {
     return session
   }

@@ -73,13 +73,21 @@ function firstOf<T>(paths: string[], find: (path: string) => T | undefined): T |
   return undefined
 }
 
-/** Everyone in the project can read what its programs are given. */
+/** Everyone in the project can read what its programs are given: a Git hook of theirs is enough. Agents that
+ *  Orca runs come with an account already, and get the sign-ins there. */
 const SERVER_ONLY_ENV: ReadonlySet<string> = new Set([
   'GH_CONFIG_DIR',
   'GH_TOKEN',
   'GITHUB_TOKEN',
   'GH_ENTERPRISE_TOKEN',
-  'GITHUB_ENTERPRISE_TOKEN'
+  'GITHUB_ENTERPRISE_TOKEN',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_BASE_URL',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+  'OPENAI_API_KEY',
+  'OPENAI_BASE_URL',
+  'CODEX_API_KEY'
 ])
 
 function asAccount(spec: ProcessSpec, folder: FolderEntry, helper: string): ProcessSpec {

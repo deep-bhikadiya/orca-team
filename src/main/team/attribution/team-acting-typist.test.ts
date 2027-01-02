@@ -6,15 +6,15 @@ import { hostTestMessage } from '../../native-chat/agent-session-wire/host/testi
 import { sendToAgentConversation } from '../../runtime/agent-conversations/agent-conversation-send'
 import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import { prepareStructuredAgentSessionCreateForWorktree } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
-import type * as AccountLaunch from '../accounts/account-launch'
+import type * as GivenFiles from '../accounts/given-files'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import type { TeamUser } from '../store/team-store-types'
 import { runAsTeamPerson } from './team-attribution'
 import { withActingTypist } from './team-typist'
 
 const accounts = vi.hoisted(() => ({ on: true }))
-vi.mock('../accounts/account-launch', async (actual) => ({
-  ...(await actual<typeof AccountLaunch>()),
+vi.mock('../accounts/given-files', async (actual) => ({
+  ...(await actual<typeof GivenFiles>()),
   areTeamAccountsEnabled: () => accounts.on
 }))
 const send = vi.hoisted(() =>

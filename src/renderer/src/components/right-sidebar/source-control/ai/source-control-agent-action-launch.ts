@@ -73,7 +73,7 @@ export async function launchInNewTab(
   const inBackground = Boolean(placementWorkspaceId) && !inPlaceWorkspaceId
   const result = launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
-    ...(inBackground ? { activate: false } : {}),
+    ...(inBackground ? { activate: false, opensChatBehind: true as const } : {}),
     agent: args.selectedAgent,
     worktreeId: inPlaceWorkspaceId ?? worktreeId,
     ...(inPlaceWorkspaceId && inPlaceWorkspaceId !== worktreeId

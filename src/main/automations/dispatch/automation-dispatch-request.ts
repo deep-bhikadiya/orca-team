@@ -1,3 +1,4 @@
+import { automationOpensChat } from '../../team/agents-in-chats'
 import { runAsAutomationPerson } from '../../team/attribution/team-automations'
 import {
   botAutomationPrecheckEnv,
@@ -158,7 +159,7 @@ async function dispatchAutomation(
     target,
     canDispatch: canDispatchTo(
       {
-        repo: Boolean(automation.surface === 'chat' ? ctx.chatDispatcher : ctx.launcher()),
+        repo: Boolean(automationOpensChat(automation) ? ctx.chatDispatcher : ctx.launcher()),
         bot: Boolean(ctx.botDispatcher)
       },
       target
@@ -267,7 +268,7 @@ async function dispatchAutomation(
         )
       : refuse(automationRunFailure('noDispatchHost'))
   }
-  const dispatcher = automation.surface === 'chat' ? ctx.chatDispatcher : ctx.launcher()
+  const dispatcher = automationOpensChat(automation) ? ctx.chatDispatcher : ctx.launcher()
   return dispatcher
     ? launchInMain(
         target,

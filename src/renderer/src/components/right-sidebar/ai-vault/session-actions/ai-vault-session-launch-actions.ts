@@ -39,6 +39,7 @@ import type {
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import type { AiVaultSessionResumeTargetState } from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
 
@@ -168,10 +169,43 @@ export function useAiVaultSessionLaunchActions({
     [activeWorktree?.id, activeWorktreeId, targetState]
   )
 
+  const handleResumeInNewChat = useCallback(
+    (session: AiVaultSession, targetWorktreeId?: string): void => {
+      if (!adoptsCliConversations(session.agent)) {
+        return
+      }
+      const worktreeId = targetWorktreeId ?? activeWorktreeId ?? activeWorktree?.id ?? null
+      if (!worktreeId) {
+        toast.error(
+          translate(
+            'auto.components.right.sidebar.AiVaultPanel.openWorkspaceBeforeResuming',
+            'Open a workspace before resuming a session.'
+          )
+        )
+        return
+      }
+      void resumeAiVaultSessionInNewChat(
+        session,
+        session.agent,
+        worktreeId,
+        createNonSecureContextUuid()
+      )
+    },
+    [activeWorktree?.id, activeWorktreeId]
+  )
+
   const handleResume = useCallback(
     (session: AiVaultSession, targetWorktreeId?: string): void => {
       if (session.structuredSession) {
         void activateAiVaultStructuredSession(session)
+        return
+      }
+      // Orca Team: a team server continues a terminal conversation in a chat.
+      if (
+        agentsOnlyInChatsOnHost(session.executionHostId) &&
+        adoptsCliConversations(session.agent)
+      ) {
+        handleResumeInNewChat(session, targetWorktreeId)
         return
       }
       launchInTerminal(
@@ -190,7 +224,7 @@ export function useAiVaultSessionLaunchActions({
         (message) => describeAiVaultResumeFailure(new Error(message), session.agent)
       )
     },
-    [buildResumeStartup, launchInTerminal]
+    [buildResumeStartup, handleResumeInNewChat, launchInTerminal]
   )
 
   // Native chat keeps the conversation it owns; the terminal gets a copy (see the fork builder).
@@ -216,31 +250,6 @@ export function useAiVaultSessionLaunchActions({
       )
     },
     [activeWorktree?.id, activeWorktreeId, confirm, targetState]
-  )
-
-  const handleResumeInNewChat = useCallback(
-    (session: AiVaultSession, targetWorktreeId?: string): void => {
-      if (!adoptsCliConversations(session.agent)) {
-        return
-      }
-      const worktreeId = targetWorktreeId ?? activeWorktreeId ?? activeWorktree?.id ?? null
-      if (!worktreeId) {
-        toast.error(
-          translate(
-            'auto.components.right.sidebar.AiVaultPanel.openWorkspaceBeforeResuming',
-            'Open a workspace before resuming a session.'
-          )
-        )
-        return
-      }
-      void resumeAiVaultSessionInNewChat(
-        session,
-        session.agent,
-        worktreeId,
-        createNonSecureContextUuid()
-      )
-    },
-    [activeWorktree?.id, activeWorktreeId]
   )
 
   const handleContinueInNewSession = useCallback(

@@ -76,6 +76,8 @@ export type NewWorkspaceComposerCardProps = {
   defaultTuiAgent: GlobalSettings['defaultTuiAgent'] | undefined
   onSetDefaultAgent: (next: TuiAgent | 'blank') => void
   agentPickerDraft?: AgentPickerDraft
+  /** Orca Team: why the quick agent can't start on this host, while it can't. */
+  agentRefusal?: string
   agentSetupDisabled?: boolean
   onQuickAgentChange: (
     agent: TuiAgent | null,

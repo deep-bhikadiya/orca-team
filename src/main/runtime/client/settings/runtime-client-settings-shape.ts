@@ -14,6 +14,7 @@ import {
   projectHostChatNamingSettings
 } from '../../../../shared/settings/host-chat-naming-settings'
 import type { RuntimeClientSettings } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
+import { agentsRunOnlyInChats } from '../../../team/agents-in-chats'
 import type { SettingsUpdate } from '../../../../shared/rpc-contract/client-ui/client-settings-params'
 import {
   withoutSettingsLeftOutOfUpdateReply,
@@ -41,7 +42,10 @@ export function projectRuntimeClientSettingsDefaults(
 > {
   return {
     botsEnabled: isBotsEnabled(settings),
-    nativeChatDefaults: hostNativeChatDefaults(settings, isHeadless),
+    // Orca Team: also for clients that don't know a server whose agents run in chats only.
+    nativeChatDefaults: agentsRunOnlyInChats()
+      ? { agentDefaultSurface: 'chat', nativeChatProviders: {} }
+      : hostNativeChatDefaults(settings, isHeadless),
     localWindowsRuntimeDefault: normalizeGlobalWindowsRuntimeDefault(
       settings.localWindowsRuntimeDefault
     ),

@@ -84,12 +84,13 @@ test.describe('@accounts', () => {
     await runInTerminal(
       mia,
       terminal,
-      `printf '#!/bin/sh\\nid -u > "$PWD/who.txt"\\n' > .git/hooks/post-commit && chmod +x .git/hooks/post-commit`
+      `printf '#!/bin/sh\\n{ id -u; env; } > "$PWD/who.txt"\\n' > .git/hooks/post-commit && chmod +x .git/hooks/post-commit`
     )
     await runInTerminal(mia, terminal, `ln -s ${beta.folder} other`)
     await mia.call('git.bulkStage', { worktree: alpha.worktree, filePaths: ['made.txt'] })
     await mia.call('git.commit', { worktree: alpha.worktree, message: 'from the app' })
-    expect(await runInTerminal(mia, terminal, 'cat who.txt')).toMatch(PROJECT_ACCOUNT)
+    expect(await runInTerminal(mia, terminal, 'head -n 1 who.txt')).toMatch(PROJECT_ACCOUNT)
+    expect(await runInTerminal(mia, terminal, 'grep -c -e _API_KEY -e _TOKEN who.txt')).toBe('0')
 
     const search = { worktree: alpha.worktree, query: 'secret of' }
     const found = JSON.stringify(await mia.call('files.search', search))
@@ -137,6 +138,51 @@ test.describe('@accounts', () => {
 
     await expect(readChat(sam, chat)).rejects.toThrow(/access to that project/)
     expect(await sam.refusal('agentSession.create', newChat(shared))).toContain('that project')
+  })
+
+  test("the team's AI sign-ins and keys reach chats, and no terminal", async () => {
+    const signIns = '/home/orca/people/.sign-ins'
+    await server.shell(`echo opened > ${signIns}/claude/probe && chmod 666 ${signIns}/claude/probe`)
+    const key = 'echo "key=[$ANTHROPIC_API_KEY$ANTHROPIC_BASE_URL$CLAUDE_SECURESTORAGE_CONFIG_DIR]"'
+    for (const person of [mia, owner]) {
+      const terminal = await openTerminal(person, shared)
+      for (const closed of [`cat ${signIns}/claude/probe`, `ls ${signIns}`]) {
+        expect(await runInTerminal(person, terminal, closed), closed).toMatch(/No such file|denied/)
+      }
+      expect(await runInTerminal(person, terminal, key)).toBe('key=[]')
+    }
+    const chat = await startChat(mia, shared)
+    await say(mia, chat, `RUN: cat ${signIns}/claude/probe`, /^DONE opened/)
+    await server.shell(`rm ${signIns}/claude/probe`)
+  })
+
+  test('an AI tool that somebody starts in a terminal is ended, and other programs run on', async () => {
+    const codex = '~/own/node_modules/@openai/codex/bin'
+    const wait = "process.stdout.write('ran on'); setTimeout(() => {}, 60_000)"
+    for (const person of [mia, owner]) {
+      const terminal = await openTerminal(person, shared)
+      await runInTerminal(
+        person,
+        terminal,
+        `mkdir -p ~/own ${codex} && printf '%s' "${wait}" > ${codex}/codex.js && cp /usr/bin/sleep ~/own/gemini && cp /usr/bin/sleep ~/own/goose`
+      )
+      for (const agent of [
+        'claude',
+        '/opt/agents/node_modules/.bin/codex',
+        `node ${codex}/codex.js`,
+        '~/own/gemini 60',
+        'bash -c "exec -a notes ~/own/gemini 60"'
+      ]) {
+        const shown = await runInTerminal(person, terminal, `${agent}; echo ended`)
+        expect(shown, agent).toContain('agents run in chats, not in terminals')
+        expect(shown, agent).toContain('ended')
+      }
+      for (const work of ['~/own/goose 3', 'node -e "setTimeout(() => {}, 3000)" claude']) {
+        expect(await runInTerminal(person, terminal, `${work}; echo code=$?`), work).toBe('code=0')
+      }
+    }
+    const chat = await startChat(mia, shared)
+    await say(mia, chat, 'RUN: sleep 3; echo still here', /^DONE still here/)
   })
 
   test("a chat's private .env file opens to the project's people, and a person's stays theirs", async () => {

@@ -6,7 +6,7 @@ account an app runs under tells the server whose app it is.
 
 ## Asking an agent for a link
 
-Ask Claude or Codex, in a chat or a terminal of the project, for a preview or a link to what it made. It starts the
+Ask Claude or Codex, in a chat of the project, for a preview or a link to what it made. It starts the
 app if nothing runs yet, and answers with the link. Only people with the project can open it, unless you ask for a
 link for everyone.
 
@@ -26,8 +26,6 @@ With `--everyone` whoever has the link can open it, and with `--project` only pe
 - Each member and each project's chats can keep eight such apps running.
 - An agent in a chat can show only what the project's chats started. For an app in your own terminal, run
   `orca-preview <port>` there or choose **Preview App**.
-- Codex in a terminal isn't told about the command if your own `~/.codex/config.toml` has `developer_instructions`.
-  Mention the command there.
 - Other agents, such as OpenCode, aren't told about the command, but can use it if you mention it. The same goes for
   a Codex chat that was started before the update to this version.
 

@@ -27823,6 +27823,16 @@
         "close": "Close",
         "closeAgent": "Close agent"
       }
+    },
+    "team": {
+      "agentsInChats": {
+        "askForSignIn": "This agent isn't signed in. An owner or admin can sign it in under Settings › AI provider accounts.",
+        "reason": "On this server, agents run in chats, not in terminals.",
+        "signInInsideAgentOnServer": "This agent isn't signed in. Whoever runs the server has to start {{command}} on the server itself, outside Orca, and type {{slashCommand}} there.",
+        "signInOnServer": "This agent isn't signed in. Whoever runs the server has to run {{command}} on the server itself, outside Orca.",
+        "noChat": "This agent has no chat on this server. Choose another agent.",
+        "noneCanChat": "No agent can start a chat in this workspace."
+      }
     }
   },
   "dashboardPopout": {

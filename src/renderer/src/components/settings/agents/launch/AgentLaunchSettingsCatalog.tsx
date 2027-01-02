@@ -50,6 +50,10 @@ import {
   resolveChatProgramContext
 } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import { agentLaunchRouteStoreFor } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  hostOfDetection,
+  useAgentsHostCanStart
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { readNativeDetectedAgents } from '@/store/slices/agent-inventory/local-detected-agent-store-state'
 import {
   useDetectedAgents,
@@ -156,7 +160,13 @@ export function AgentLaunchSettingsCatalog({
       .join(' ')
   })
   const chatOnly = new Set(chatOnlyKey.split(' '))
-  const catalog = getAgentCatalog()
+  const allAgents = getAgentCatalog()
+  // Orca Team: a team server lists the agents with a chat there; a saved default without one is Auto.
+  const startableAgents = useAgentsHostCanStart(
+    hostOfDetection(detectionTarget),
+    allAgents.map((agent) => agent.id)
+  )
+  const catalog = allAgents.filter((agent) => startableAgents.includes(agent.id))
   const installedAgents = catalog.filter(
     (agent) => detectedIds?.has(agent.id) || chatOnly.has(agent.id)
   )
@@ -341,7 +351,9 @@ export function AgentLaunchSettingsCatalog({
       <AgentLaunchDefaultsGroup
         defaultAgent={
           <DefaultAgentSetting
-            value={chosen}
+            value={
+              chosen && chosen !== 'blank' && !startableAgents.includes(chosen) ? null : chosen
+            }
             agents={installedAgents}
             disabledTuiAgents={settings.disabledTuiAgents}
             catalog={catalog}

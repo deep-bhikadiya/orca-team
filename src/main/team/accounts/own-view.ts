@@ -7,6 +7,8 @@ import {
   PEOPLE_ROOT,
   PROJECT_ROOTS,
   PROJECT_SHELVES,
+  QUESTIONS_ACCOUNT,
+  isProjectAccount,
   personFolder,
   personTmp
 } from './account-launch'
@@ -18,8 +20,15 @@ const each = (option: string, paths: readonly string[]): string[] =>
   paths.flatMap((path) => [option, path, path])
 
 /** What goes before a program, up to where its own options and `--` follow. */
-function view(account: number, folders: readonly string[], tmp: string): string[] {
-  const shared = ['.sign-ins', '.chats'].map((name) => join(PEOPLE_ROOT, name))
+function view(
+  account: number,
+  folders: readonly string[],
+  tmp: string,
+  hasSignIns: boolean
+): string[] {
+  const shared = [...(hasSignIns ? ['.sign-ins'] : []), '.chats'].map((name) =>
+    join(PEOPLE_ROOT, name)
+  )
   const given = ['.tools', join('.github', String(account))].map((name) => join(PEOPLE_ROOT, name))
   return [
     BWRAP,
@@ -50,11 +59,11 @@ function view(account: number, folders: readonly string[], tmp: string): string[
 }
 
 export const ownView = (account: number, folders: readonly string[]): string[] =>
-  view(account, folders, personTmp(account))
+  view(account, folders, personTmp(account), isProjectAccount(account))
 
 /** For Orca's own Git, which also makes and moves project folders. It may pass through the places for them
- *  but can't list those, so a hook in a project finds no more there than a chat does. */
-export const gitView = (account: number): string[] => view(account, PROJECT_ROOTS, '/tmp')
+ *  but can't list those, so a hook in a project finds no more there than a chat does, and not the team's sign-ins. */
+export const gitView = (account: number): string[] => view(account, PROJECT_ROOTS, '/tmp', false)
 
 export function ownViews(deps: {
   people: ReadonlyMap<string, number>
@@ -82,7 +91,7 @@ export function ownViews(deps: {
       )
     return [...own, ...parents]
   }
-  const views: OwnViews = {}
+  const views: OwnViews = { [QUESTIONS_ACCOUNT]: ownView(QUESTIONS_ACCOUNT, []) }
   for (const [project, account] of deps.projects) {
     views[account] = ownView(account, withParents([project]))
   }

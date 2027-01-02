@@ -27,6 +27,7 @@ import type { MobileTerminalSurfaces } from '../view/mobile-terminal-surfaces'
 import type { RendererTerminalRescue } from '../../session-tabs/restoration/renderer-session-terminal-rescue'
 import type { MainLayoutTabMoves } from '../../session-tabs/layout/main-layout-session-tab-move'
 import type { PendingMobileTerminalCreate } from '../../construction/runtime-session-state-types'
+import { refuseTerminalAgents } from '../../../team/agents-in-chats'
 import type { MobileTerminalCreateOptions } from './mobile-terminal-create-options'
 
 export type MobileTerminalCreateRunsHost = {
@@ -84,6 +85,7 @@ export class MobileTerminalCreateRuns {
         ? undefined
         : requestedAfterTabId
     if (opts.sourceChatFork) {
+      refuseTerminalAgents()
       return this.parts.chatForks.create({
         workspace,
         worktreeId,

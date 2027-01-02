@@ -3,8 +3,8 @@
 By default every terminal and agent on the team server runs as the same Linux account. Orca hides the
 projects a member doesn't have, but a program that member starts can still open them on disk.
 
-With separate accounts on, each person's terminals, and the agents in them, run under an account of their
-own. Each project has an account too, and its agent chats run under that one. A project's folder opens only
+With separate accounts on, each person's terminals run under an account of their own. Each project has an
+account too, and its agent chats run under that one. Agents run [in chats only](agents-in-chats.md). A project's folder opens only
 for its own account and for the people who have the project. The system refuses everyone else, so it doesn't
 matter what somebody asks an agent to do.
 
@@ -18,7 +18,7 @@ This needs the [Docker setup](docker.md). It is off until you turn it on.
 | Owner or admin, in a terminal | yes            | every project      | –              | no                          | no                    |
 | Agent chat, whoever writes    | –              | only the chat's    | no             | no                          | no                    |
 
-This covers terminals, Claude, Codex and other agents, everything those start, and worktrees. Orca's own
+This covers terminals, chats with Claude, Codex and other agents, everything those start, and worktrees. Orca's own
 file and Git actions in a project run under an account that belongs to that project, so a link, a Git
 hook or a filter in one project can't reach another.
 
@@ -33,15 +33,15 @@ denied".
 - **A project's chats:** everyone who has the project, which the owner and admins always do, and nobody else.
   All of them can read, write, answer, approve, change the model or permission mode, rewind, stop, rename and
   delete.
-- **A terminal, and the agent in it:** the person who started it, the owner and admins, and members an admin
+- **A terminal:** the person who started it, the owner and admins, and members an admin
   shared it with.
 - **A file that someone imports into a project with the app:** everyone who has the project, even if it was private on
   that person's computer.
 - **The files that chats leave in their home folder:** every chat of the same project.
-- **What was said in a terminal's agent:** the same people as the terminal. Once its person opens it as a chat,
-  everyone who has the project.
+- **A conversation with an agent in a terminal, from before agents moved to chats:** the person who had it. Once they
+  open it as a chat, everyone who has the project.
 - **Someone's GitHub sign-in:** programs in that person's own terminals. No chat, and nobody else.
-- **The team's Claude and Codex sign-ins:** every agent and terminal. See [What stays shared](#what-stays-shared).
+- **The team's Claude and Codex sign-ins:** every chat, and no terminal. See [What stays shared](#what-stays-shared).
 
 ### When someone loses a project
 
@@ -63,8 +63,8 @@ running is stopped. Taking a project off the server stops what its chats have ru
 ## Agent chats
 
 A chat belongs to its project, and its agent can reach that project and nothing else. That is the same
-whoever started it and whoever writes in it, the owner included. For work across several projects, use an
-agent in a terminal.
+whoever started it and whoever writes in it, the owner included. For work across several projects, use a chat
+in each.
 
 - **GitHub.** Git and GitHub act as the person who wrote the last message, and commits carry their name.
   Words typed with an answer or a decline count as a message; just approving something doesn't. After a
@@ -110,12 +110,12 @@ being sent, it stops. The agent can run it again, as whoever wrote last.
 
 ### What chats can't use
 
-Use an agent in a terminal for work that needs one of these. It keeps all of yours.
+For work that needs one of these, run the command yourself in a terminal.
 
 - Other projects, and people's home folders.
 - Your own Claude and Codex settings, memory, skills and MCP servers. What is in the project's folder counts,
   such as its `CLAUDE.md`, `AGENTS.md` and `.claude` folder.
-  The connectors of the Claude account that the server is signed in to are different: every chat and terminal gets
+  The connectors of the Claude account that the server is signed in to are different: every chat gets
   them. Disconnect the ones you don't want to share in that account's settings on claude.ai.
 - Your SSH keys, and logins such as `~/.npmrc`. A GitHub remote with an SSH address works all the same.
 - `$GH_TOKEN`: the agent never sees anyone's sign-in. Scripts that need it fail. Cargo's own Git and tools
@@ -128,7 +128,7 @@ Use an agent in a terminal for work that needs one of these. It keeps all of you
   [`orca-preview`](previews.md#asking-an-agent-for-a-link) counts for whoever wrote last in the chat.
 
 A chat outside a project, or in a folder that spans several, can't run at all: "This chat has no project
-folder of its own". Start it in a project, or use a terminal.
+folder of its own". Start it in a project.
 
 ### pnpm
 
@@ -139,19 +139,15 @@ Run pnpm for a project in a terminal that you opened in that project. A terminal
 project it started in, also after you go to another folder. If pnpm says that it wants to use another store,
 or stops with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`, reinstall there with `CI=true pnpm install`.
 
-### Forking, and moving between chats and terminals
+### Forking, and conversations from terminals
 
 **Forking** a chat works for everyone who has the project. The copy stays in the same project.
 
-**Continuing a chat in a terminal** gives you a copy of the conversation in your own home folder. The chat
-keeps its own, so neither sees what the other does next. The agent in the terminal runs as you, with your
-own settings and projects. If you have an earlier copy and went on with it, that one stays too, with a name
-that ends in `.jsonl.old`, or `.jsonl.old.2` and so on. To go on with it, give it back its old name.
-
-**Opening a conversation from a terminal as a chat** moves it to the project, where everyone who has the
+**Opening a conversation from a terminal as a chat** is for the ones people had before agents moved to chats. It moves
+the conversation to the project, where everyone who has the
 project can read it. You can do that with your own conversations only, and with a Codex conversation only in
 the project it was held in. Your old copy of a Claude conversation gets another name, ending in
-`.jsonl.moved`, so that `claude --resume` doesn't go on with it by mistake.
+`.jsonl.moved`.
 
 ## Hiding the rest of the server
 
@@ -159,14 +155,14 @@ Separate accounts refuse what someone may not open, but a member can still walk 
 folders, and see the commands that others are running. Add `:compose.own-view.yaml` at the end of
 `COMPOSE_FILE` to hide that too, and run `docker compose up -d`. It restarts the server.
 
-Members' terminals, agents in them, and all chats then start in a view of their own, made by
+Members' terminals and all chats then start in a view of their own, made by
 [bubblewrap](https://github.com/containers/bubblewrap). It holds their projects, their home folder and the
 system's programs, read-only. Other projects, `/data` and other people's programs aren't there at all. The
 owner and admins still see everything in their terminals.
 
 - **A project someone gets while a terminal is open** shows up in the next terminal they open. The same goes for
   the first worktree of a project. A project they lose is refused at once, also in a terminal that is open.
-- **The AI sign-ins stay readable**, because Claude and Codex run under the same account as the terminal.
+- **The AI sign-ins aren't there in terminals.** Chats can read them, because their agents need them.
 - **The network is shared.** A member can open another project's dev server at `127.0.0.1` if they know its port.
   To show an app to somebody in the browser, use a [preview](previews.md).
 - **What it changes in Docker:** five more system calls (`clone`, `unshare`, `mount`, `umount2`, `pivot_root`) and
@@ -177,10 +173,10 @@ owner and admins still see everything in their terminals.
 
 ## What stays shared
 
-- **The AI sign-ins.** Everyone's agents use the team's Claude and Codex accounts, including those added
-  in Orca, so a program someone starts can read those sign-ins. Give project access only to people you
-  trust with them. After you choose another account, new terminals and agents use it; open ones keep the
-  one they started with.
+- **The AI sign-ins, in chats.** Every chat uses the team's Claude and Codex accounts, including those added
+  in Orca, so a program that a chat starts can read those sign-ins. Terminals can't. Give project access only to
+  people you trust with them. After you choose another account, new chats use it; open ones keep the one they
+  started with.
 - **What people already took.** Closing a project doesn't take back copies someone made of its files, or
   changes they made while they had it, including to its Git hooks. Look at those when somebody leaves on
   bad terms.
@@ -386,7 +382,7 @@ on again as above, so that the server sets the access lists anew.
 | "This project's folder is not open yet"                              | The server is still starting, or the folder stays closed. Try again after a moment, then look for the folder in the log.      |
 | "This chat has no project folder of its own"                         | The chat is outside a project, in a folder that spans several, or in one that stays closed. The log names closed folders.     |
 | "This chat's saved conversation could not be moved to its project"   | The log says which file. The conversation is still where it was, so try again once that is fixed.                             |
-| "Part of this chat's saved conversation is missing in its project"   | A program in the project removed or replaced it. The chat may still go on in Orca, but not in a terminal.                     |
+| "Part of this chat's saved conversation is missing in its project"   | A program in the project removed or replaced it. The chat may still go on in Orca.                                            |
 | "This chat's folder leads out of its project"                        | Someone put a link in place of the chat's folder. Remove the link, or start the chat in another workspace.                    |
 | "This conversation belongs to someone else"                          | Only the person who had it in a terminal can open it as a chat.                                                               |
 | "… is not linked to this project"                                    | [Link the repository](#linking-a-projects-github-repository) in the project's menu.                                           |

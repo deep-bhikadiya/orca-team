@@ -117,6 +117,8 @@ describe('underFolderAccount', () => {
       ORCA_TEAM_SECRET: 'x',
       GH_TOKEN: 'x',
       GITHUB_TOKEN: 'x',
+      ANTHROPIC_API_KEY: 'x',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: 'x',
       LANG: 'C'
     }
     expect(underFolderAccount({ program: 'git', cwd: project, env }, accounts).env).toEqual({

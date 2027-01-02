@@ -48,6 +48,7 @@ export function VaultSessionRow({
   detailsExpanded,
   resumeDisabled,
   resumeHidden,
+  continuesOnlyInChat = false,
   onToggleDetails,
   originalPaneTarget,
   onJumpToOriginalPane,
@@ -84,6 +85,8 @@ export function VaultSessionRow({
   detailsExpanded: boolean
   resumeDisabled: boolean
   resumeHidden?: boolean
+  /** Orca Team: a terminal conversation on a team server, which continues in a chat or not at all. */
+  continuesOnlyInChat?: boolean
   onToggleDetails: () => void
   originalPaneTarget?: AiVaultOriginalPaneTarget | null
   onJumpToOriginalPane?: () => void
@@ -138,7 +141,8 @@ export function VaultSessionRow({
           'The transcript source is unavailable.'
         )
   const requestDelete = (): void => onRequestDelete?.(session)
-  const draggable = !resumeDisabled && !onPick
+  const draggable =
+    !resumeDisabled && !onPick && (!continuesOnlyInChat || Boolean(onResumeInNewChat))
   const detailsTooltip = detailsExpanded
     ? t('auto.components.right.sidebar.AiVaultSessionRow.hideDetails', 'Hide Details')
     : t('auto.components.right.sidebar.AiVaultSessionRow.showDetails', 'Show Details')
@@ -294,6 +298,7 @@ export function VaultSessionRow({
           worktreeInfo={worktreeInfo}
           vaultScope={vaultScope}
           resumeActions={resumeActions}
+          continuesOnlyInChat={continuesOnlyInChat}
           onResumeInWorktree={onResumeInWorktree}
           onResumeInNewTab={onResumeInNewTab}
           subagentResume={onPick ? null : subagentResume}

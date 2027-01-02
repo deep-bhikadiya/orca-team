@@ -36,6 +36,7 @@ import {
   hasAiVaultSearchHitPath
 } from '../search/ai-vault-search-session'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export type AiVaultListRow =
   | { type: 'group'; group: AiVaultSessionGroup }
@@ -91,6 +92,9 @@ function sameRowProps(previous: AiVaultVirtualRowProps, next: AiVaultVirtualRowP
   return sameRow && shallow(previousRest, nextRest)
 }
 
+const useChatsOnlyForRow = (row: AiVaultListRow | undefined): boolean =>
+  useAgentsOnlyInChatsOnHost(row?.type === 'session' ? row.session.executionHostId : null)
+
 export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   row,
   index,
@@ -131,6 +135,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   onPickSession
 }: AiVaultVirtualRowProps): React.JSX.Element | null {
   const t = useTranslate()
+  const chatsOnly = useChatsOnlyForRow(row)
   if (!row) {
     return null
   }
@@ -189,6 +194,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   const searchResumeAllowed = searchHit ? canResumeAiVaultSearchHit(searchHit) : true
   const searchPathAllowed = searchHit ? hasAiVaultSearchHitPath(searchHit) : true
   const usesLegacyResumeCommand = row.type === 'session' && !row.session.structuredSession
+  // Orca Team: on a team server a terminal conversation continues in a chat, which has its own button.
+  const continuesOnlyInChat = chatsOnly && usesLegacyResumeCommand
   const canBuildResumeStartup =
     row.type === 'session' &&
     searchResumeAllowed &&
@@ -198,7 +205,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
     ? buildResumeStartup(row.session, resumeState?.worktreeId)
     : { command: '' }
   const visibleResumeActions =
-    searchResumeAllowed && resumeActions
+    searchResumeAllowed && resumeActions && !continuesOnlyInChat
       ? resumeActions
       : {
           worktree: { worktreeId: null, disabled: true },
@@ -257,7 +264,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
           onJumpToOriginalPane={
             canJumpToOriginalPane ? () => onJumpToOriginalPane(row.session) : undefined
           }
-          resumeHidden={structuredSessionOpen}
+          resumeHidden={structuredSessionOpen || continuesOnlyInChat}
+          continuesOnlyInChat={continuesOnlyInChat}
           showJumpToWorktree={showJumpToWorktree}
           onJumpToWorktree={worktreeJumpId ? () => onJumpToWorktree(worktreeJumpId) : undefined}
           subagentResume={{ getState: getSessionResumeState, onResume }}
@@ -277,7 +285,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
               : undefined
           }
           onResumeInNewCli={
-            resumeInNewCliWorktreeId
+            resumeInNewCliWorktreeId && !chatsOnly
               ? () => onResumeInNewCli(row.session, resumeInNewCliWorktreeId)
               : undefined
           }
@@ -292,7 +300,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
             }
           }}
           onCopyResume={
-            searchResumeAllowed && resumeGating.canCopyResumeCommand
+            searchResumeAllowed && resumeGating.canCopyResumeCommand && !chatsOnly
               ? () => onCopyResume(row.session, resumeState?.worktreeId)
               : undefined
           }

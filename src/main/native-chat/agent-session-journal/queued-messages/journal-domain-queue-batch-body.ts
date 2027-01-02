@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { areTeamAccountsEnabled } from '../../../team/accounts/account-launch'
+import { areTeamAccountsEnabled } from '../../../team/accounts/given-files'
 import { typedOnAnotherDevice } from '../../../bots/turns/bot-typed-in-orca'
 import {
   personTypistOf,

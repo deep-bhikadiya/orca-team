@@ -27,14 +27,14 @@ import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
 import { noClientBrowserPages } from '../../runtime/rpc/testing/no-client-browser-pages.test-fixtures'
 import { CLIPBOARD_METHODS } from '../../runtime/rpc/methods/clipboard/clipboard'
 import { saveClipboardImageBufferAsTempFile } from '../../window/clipboard/clipboard-image-temp-file'
-import type * as AccountLaunch from './account-launch'
-import type { GIVEN_FILES } from './account-launch'
+import type * as GivenFiles from './given-files'
+import type { GIVEN_FILES } from './given-files'
 
 // The real rules, in a temporary folder that stands for /home/orca: that one can't be made here.
 const disk = vi.hoisted(() => ({ home: '' }))
 const here = vi.hoisted(() => (path: string) => path.replace(/^\/home\/orca/, disk.home))
-vi.mock('./account-launch', async (original) => {
-  const real = await original<typeof AccountLaunch>()
+vi.mock('./given-files', async (original) => {
+  const real = await original<typeof GivenFiles>()
   return {
     ...real,
     chatFilesRoot: (own: string) => here(real.chatFilesRoot(own)),

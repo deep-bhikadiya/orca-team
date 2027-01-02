@@ -18,6 +18,8 @@ import {
   sourceControlAgentPickerSelection,
   type SourceControlAgentRows
 } from '@/lib/source-control/ai/source-control-agent-picker'
+import { useAgentsHostCanStart } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 import { isSourceControlAgentDetectedAndEnabled } from './source-control-agent-action-dialog-support'
 
 const NO_AGENTS: TuiAgent[] = []
@@ -53,8 +55,10 @@ export function useSourceControlActionAgentChoice(args: {
     [args.worktreeId, args.repoId, args.repo, worktreeDetectionTarget]
   )
   const observation = useAgentMenuObservation(rows.target, args.open, rows.detectionTarget)
+  // Orca Team: a team server starts a chat in the repo's own workspace, not a terminal in this one.
+  const terminalOnly = args.terminalOnly && !hostRunsAgentsInChatsOnly(observation.hostCapabilities)
   const { detectedIds, detectionFailed, needsServerUpdate } = observation.detection
-  const detectedAgents = args.terminalOnly
+  const detectedAgents = terminalOnly
     ? (detectedIds ?? NO_AGENTS)
     : observation.model.state === 'settled'
       ? [
@@ -68,26 +72,31 @@ export function useSourceControlActionAgentChoice(args: {
   const detecting = detectedIds === null && !detectionFailed && !needsServerUpdate
   const { preferences } = observation
   const disabledAgents = preferences.disabledTuiAgents
+  // Orca Team: a team server's default is an agent with a chat there.
+  const defaultCandidates = useAgentsHostCanStart(
+    observation.model.state === 'settled' ? observation.model.pickerContext?.executionHostId : null,
+    detectedIds ?? NO_AGENTS
+  )
   const selectedAgent =
     recipe.agentId && !isCustomAgentId(recipe.agentId)
       ? recipe.agentId
       : pickSourceControlLaunchAgent({
           defaultAgent: preferences.defaultTuiAgent,
-          detectedAgents: detectedIds ?? NO_AGENTS,
+          detectedAgents: [...defaultCandidates],
           disabledAgents,
           chosenOpensAsChat: (agent) =>
-            !args.terminalOnly &&
+            !terminalOnly &&
             observation.model.state === 'settled' &&
             observation.model.rows.some((row) => row.kind === 'chat' && row.agent === agent)
         })
   const savedSurface = recipe.agentId === selectedAgent ? recipe.surface : undefined
-  const liveSurface = args.terminalOnly ? 'terminal' : (args.livePick ?? savedSurface)
+  const liveSurface = terminalOnly ? 'terminal' : (args.livePick ?? savedSurface)
   const selection = observation.selectionFor(
     selectedAgent,
-    args.terminalOnly
+    terminalOnly
       ? 'terminal'
       : (args.livePick ?? (savedSurface === 'terminal' ? 'terminal' : undefined)),
-    !args.terminalOnly && savedSurface === 'chat' ? 'chat' : undefined
+    !terminalOnly && savedSurface === 'chat' ? 'chat' : undefined
   )
   const enabledDetectedAgents = detectedAgents.filter((agent) =>
     isTuiAgentEnabled(agent, disabledAgents)

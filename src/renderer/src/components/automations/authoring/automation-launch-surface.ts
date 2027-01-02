@@ -10,6 +10,9 @@ import type {
   AutomationCreateInput
 } from '../../../../../shared/automations/automation-definition'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import { ALL_TUI_AGENTS } from '#shared/agent-launch/catalog/tui-agent-display-names'
+import { pickTuiAgent } from '#shared/agent-launch/catalog/tui-agent-selection'
 import { AUTOMATION_SURFACE_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import {
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY,
@@ -19,10 +22,12 @@ import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '.
 import { nativeChatPreferenceFor } from '../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import {
   buildAgentLaunchRouteInput,
+  resolveAgentLaunchHost,
   type AgentLaunchRouteStore,
   type ProspectiveWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { structuredAgentLaunchSupport } from '@/lib/agent-session/launch/routing/agent-launch-routing'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import type { AutomationCreateDestinationResolution } from './automation-create-destination'
 
@@ -80,6 +85,29 @@ export function automationChatSupport(
     : structuredAgentLaunchSupport(input).supported
       ? true
       : null
+}
+
+/** Orca Team: a team server runs every automation in a chat, also one that was saved for a terminal. */
+export const automationChatsOnly = (
+  state: AgentLaunchRouteStore,
+  workspace: ProspectiveWorkspace
+): boolean => hostRunsAgentsInChatsOnly(resolveAgentLaunchHost(state, workspace).hostCapabilities)
+
+/** Orca Team: what a new automation on a team server starts with when the default has no chat there. */
+export function automationDefaultChatAgent(
+  state: AgentLaunchRouteStore,
+  draft: AutomationDraft,
+  workspace: ProspectiveWorkspace,
+  settings: GlobalSettings | null
+): TuiAgent | null {
+  // An agent picked or set up by hand stays; the form says why it can't run.
+  if (draft.bot || draft.surface !== undefined || draft.launchSetupPatch || draft.extraAgentArgs) {
+    return null
+  }
+  const withChat = ALL_TUI_AGENTS.filter(
+    (agentId) => automationChatSupport(state, { ...draft, agentId }, workspace) === true
+  )
+  return pickTuiAgent(null, withChat, settings?.disabledTuiAgents)
 }
 
 export function automationDraftSurface(

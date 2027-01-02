@@ -106,6 +106,7 @@ export function surfaceRowValue(
 const rowOffersTerminal = (model?: NewTabAgentMenuModel, row?: NewTabAgentMenuRow): boolean =>
   row?.kind === 'chat' &&
   model?.state === 'settled' &&
+  !model.chatsOnly &&
   model.detection.detectedIds?.includes(row.agent) === true
 
 /** cmdk keeps focus in the search box, so ArrowRight arms the highlighted row's terminal button. */

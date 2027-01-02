@@ -13,8 +13,13 @@ import type { PaneAgentsPart } from '../../../agent-session/status/pane-agents-p
 import type { TerminalQueriesPart } from '../../../terminal/query/terminal-queries-part'
 import { assertTerminalLaunchAdmissible } from '../../../../agent-launch/agent-launch-surface-factories'
 import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
-import { resolveAgentLaunchModeOnHost } from '../../../../agent-launch/agent-launch-mode'
+import {
+  resolveAgentLaunchModeOnHost,
+  type AgentLaunchSupportPlace
+} from '../../../../agent-launch/agent-launch-mode'
 import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
+import { agentsRunOnlyInChats } from '../../../../team/agents-in-chats'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 
 import type { EarlyAgentLaunchTab } from './agent-launch-tab-publication'
 
@@ -97,6 +102,44 @@ async function validateReusedTerminal(
   }
 }
 
+/** Undefined for a group or folder that is not there: the creation refuses it and says which. */
+async function newWorkspacePlace(
+  runtime: OrcaRuntimeService,
+  target: AgentLaunchParams['target']
+): Promise<AgentLaunchSupportPlace | undefined> {
+  if (target.kind !== 'create-folder-workspace') {
+    return target.kind === 'create-worktree' ? { repoSelector: target.create.repo } : undefined
+  }
+  const { projectGroupId, folderPath: chosen, connectionId: chosenConnection } = target.create
+  const groups = runtime.parts.host.requireStore().getProjectGroups()
+  const group = groups.find((entry) => entry.id === projectGroupId)
+  const path = chosen?.trim() ? chosen : group?.parentPath
+  if (!group || !path) {
+    return undefined
+  }
+  const connectionId = chosenConnection ?? group.connectionId
+  const folder = await runtime.getFolderWorkspacePathStatus({ scope: 'path', path, connectionId })
+  const { executionHostId } = group
+  return folder.exists
+    ? {
+        folderPath: path,
+        executionHostId: getRepoExecutionHostId({ executionHostId, connectionId })
+      }
+    : undefined
+}
+
+/** Orca Team: without a terminal to fall back on, a launch asks for its chat before it makes a workspace. */
+async function refuseWithoutChat(
+  runtime: OrcaRuntimeService,
+  mode: AgentLaunchModeReceipt,
+  { agent, target }: AgentLaunchParams
+): Promise<void> {
+  const place = agentsRunOnlyInChats() ? await newWorkspacePlace(runtime, target) : undefined
+  await resolveAgentLaunchModeOnHost(runtime, mode, place, agent, undefined, {
+    phase: 'before-effects'
+  })
+}
+
 /** Resolve and validate before creation so a throw proves failed rather than unknown in the ledger. */
 export async function resolveUnlaunchedIntent(
   params: AgentLaunchParams,
@@ -131,5 +174,6 @@ export async function resolveUnlaunchedIntent(
         )
       : preflight
   assertTerminalLaunchAdmissible(intent, decidedMode.mode)
+  await refuseWithoutChat(runtime, decidedMode, params)
   return { intent, decidedMode }
 }

@@ -1,7 +1,10 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { openAntigravitySignInSettings } from '@/components/provider-accounts/open-antigravity-sign-in-settings'
-import { agentSessionSetupFor } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
+import {
+  agentSessionSetupFor,
+  agentSessionSignInDisplayCommand
+} from '../../../../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
 import type { AgentSessionAccountKind } from '../../../../../shared/agent-session/failures/agent-session-availability'
 import type { AgentSessionFailureFact } from '../../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureSentence } from '../../../../../shared/agent-session/failures/agent-session-failure-words'
@@ -11,6 +14,8 @@ import {
   type NativeChatHostSetup,
   type NativeChatSignIn
 } from './native-chat-host-setup'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 export type NativeChatSignInButton = {
   label: string
@@ -161,7 +166,12 @@ export function nativeChatSignInNoticeView(
   }
   const signIn = input.setup?.signIn
   if (!signIn) {
-    return null
+    const host = input.setup?.host
+    const steps =
+      host && agentsOnlyInChatsOnHost(getRuntimeTargetHostId(host))
+        ? chatsOnlySignInSteps(entry, t)
+        : null
+    return steps ? { signedIn: false, button: null, steps } : null
   }
   if (signIn.signedIn) {
     const nextAccount = input.setup?.nextAccountLabel
@@ -203,6 +213,35 @@ export function nativeChatSignInNoticeView(
         }
       : {})
   }
+}
+
+/** Orca Team: a team server ends a login command typed in one of its terminals, so this says who can sign in where. */
+function chatsOnlySignInSteps(
+  entry: ReturnType<typeof agentSessionSetupFor>,
+  t: Translate
+): string | null {
+  // The only two that Settings signs in on a server; Antigravity has its own button.
+  if (entry?.agent === 'claude' || entry?.agent === 'codex') {
+    return t(
+      'components.team.agentsInChats.askForSignIn',
+      "This agent isn't signed in. An owner or admin can sign it in under Settings › AI provider accounts."
+    )
+  }
+  const command = agentSessionSignInDisplayCommand(entry?.agent, { remote: true })
+  if (!entry || !command) {
+    return null
+  }
+  return 'slashCommand' in entry
+    ? t(
+        'components.team.agentsInChats.signInInsideAgentOnServer',
+        "This agent isn't signed in. Whoever runs the server has to start {{command}} on the server itself, outside Orca, and type {{slashCommand}} there.",
+        { command, slashCommand: entry.slashCommand }
+      )
+    : t(
+        'components.team.agentsInChats.signInOnServer',
+        "This agent isn't signed in. Whoever runs the server has to run {{command}} on the server itself, outside Orca.",
+        { command }
+      )
 }
 
 function signInDescription(

@@ -256,6 +256,8 @@ const PORTS: Rule = {
   })
 }
 
+const SECRET_NAME = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTH/i
+
 const RULES: Readonly<Record<string, Rule>> = {
   // A desktop app that hears of the browser tunnel draws pages itself and loads them over it, which is for the
   // owner and admins. Port forwarding stays named: the app looks for it before it leads a member to the previews.
@@ -285,6 +287,18 @@ const RULES: Readonly<Record<string, Rule>> = {
       /:(?:getScanState|getDaily|getApiSpend)$/.test(String(method))
         ? undefined
         : 'Only team admins can see usage by project and session.'
+  },
+  // An agent's own variables can hold a key to one of the team's subscriptions, which are for chats only.
+  'settings.get': {
+    keeps: ({ agentDefaultEnv, ...settings }) => ({
+      ...settings,
+      agentDefaultEnv: Object.fromEntries(
+        Object.entries(row(agentDefaultEnv)).map(([agent, env]) => [
+          agent,
+          Object.fromEntries(Object.entries(row(env)).filter(([name]) => !SECRET_NAME.test(name)))
+        ])
+      )
+    })
   },
   'settings.getTerminalQuickCommands': {
     keeps: (result, _runtime, member) => ({

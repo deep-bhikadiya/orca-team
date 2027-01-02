@@ -54,6 +54,7 @@ import {
 } from './agent-launch-created-workspace'
 
 import { opening, type AgentLaunchOpening } from './agent-launch-opening'
+import { agentsRunOnlyInChats } from '../team/agents-in-chats'
 
 export type { AgentLaunchExecution } from './agent-launch-execution'
 
@@ -182,7 +183,7 @@ export async function openAgentLaunch(
       }
       if (
         intent.target.kind === 'existing' &&
-        intent.surface === 'chat' &&
+        (intent.surface === 'chat' || agentsRunOnlyInChats()) &&
         error.refusal.createAttemptRefusedBeforeCommit
       ) {
         throw new AgentLaunchSurfaceUnavailableError(
@@ -190,7 +191,7 @@ export async function openAgentLaunch(
           error.code
         )
       }
-      if (!isDefinitiveAgentSessionCreateRefusal(error.code)) {
+      if (!isDefinitiveAgentSessionCreateRefusal(error.code) || agentsRunOnlyInChats()) {
         throw error
       }
       // Cancellation must prevent a fallback from starting a new agent and argv prompt.

@@ -23,6 +23,7 @@ import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/inst
 import { readPiSessionHeader } from '../../pi/rpc/launch/rpc-launch-resolution'
 import { copyStructuredChatRecordConversation } from './structured-chat-conversation-copy'
 import { isAiVaultAgent } from '../listing/session-list-result-validation'
+import { refuseTerminalAgents } from '../../team/agents-in-chats'
 import { lendChatConversation } from '../../team/accounts/conversation-lending'
 import type { JournalSavedContent } from '../../native-chat/agent-session-journal/forks/journal-domain-fork-reads'
 
@@ -52,6 +53,7 @@ export async function prepareStructuredChatCliFork(
   args: AiVaultPrepareChatForkArgs,
   prepare: AiVaultSessionResumePreparation
 ): Promise<AiVaultPrepareSessionResumeResult> {
+  refuseTerminalAgents()
   const host = getStructuredAgentSessionHost()
   const record =
     host && host.deps.store.selectWritableRecord(args.sourceChat.sessionId).kind !== 'missing'

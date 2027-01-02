@@ -37,6 +37,10 @@ import {
 import type { LaunchWorkItemDirectArgs } from '@/lib/workspace/creation/work-item/launch-work-item-direct-types'
 import { prepareDirectWorkItemAgentLaunch } from '@/lib/workspace/creation/work-item/launch-work-item-direct-route-preparation'
 import { planAgentSessionLaunch } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
+import {
+  agentsOnlyInChatsMessage,
+  agentsOnlyInChatsOnHost
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
@@ -158,6 +162,13 @@ export async function launchWorkItemDirect(
     })
     if (args.signal?.aborted) {
       return 'cancelled'
+    }
+    // Orca Team: said before the workspace exists, since its agent's terminal would be refused.
+    if (
+      preflightPlan?.route === 'terminal-tui' &&
+      agentsOnlyInChatsOnHost(context.executionHostId)
+    ) {
+      return reportFailure(agentsOnlyInChatsMessage())
     }
     const agentArgsError = directWorkItemAgentArgsError(
       preflightInputs ? preflightInputs.agentArgs : args.agentArgs,

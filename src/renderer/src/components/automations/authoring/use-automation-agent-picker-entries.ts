@@ -13,7 +13,7 @@ import {
 import { automationLaunchChoices } from '../../../../../shared/automations/launch/automation-launch-choices'
 import { mergeExtraAgentArgs } from '../../../../../shared/agent-launch/startup/automation-extra-agent-args'
 import type { AutomationDraft } from './AutomationEditorDialog'
-import { automationChatSupport } from './automation-launch-surface'
+import { automationChatSupport, automationChatsOnly } from './automation-launch-surface'
 import { keptSetupCatalog } from '../../../../../shared/agent-launch/picker/agent-launch-kept-setup-catalog'
 
 type Projection = { signature: unknown[]; entry: AgentPickerEntry; draft: AgentPickerDraft }
@@ -27,6 +27,7 @@ export function useAutomationAgentPickerEntries(
   surface: 'chat' | 'terminal'
 ) {
   const projections = useMemo(() => new WeakMap<AgentPickerEntry, Projection>(), [])
+  const chatsOnly = automationChatsOnly(state, workspace)
   const entries = observed.map((entry): AgentPickerEntry => {
     const own = entry.agent === draft.agentId
     const chat =
@@ -34,7 +35,7 @@ export function useAutomationAgentPickerEntries(
     const label = visibleAgents.find((agent) => agent.id === entry.agent)?.label ?? entry.label
     const defaultSurface = own ? surface : entry.defaultSurface
     const merged =
-      surface === 'terminal' && draft.extraAgentArgs && own
+      (surface === 'terminal' || chatsOnly) && draft.extraAgentArgs && own
         ? mergeExtraAgentArgs({
             agent: entry.agent,
             defaultArgs: entry.arguments,
@@ -53,7 +54,10 @@ export function useAutomationAgentPickerEntries(
       ...entry,
       catalog: keptSetupCatalog(entry.agent, entry.catalog),
       label,
-      surfaces: chat ? ['chat', 'terminal'] : ['terminal'],
+      surfaces: [
+        ...(chat ? (['chat'] as const) : []),
+        ...(chatsOnly ? [] : (['terminal'] as const))
+      ],
       defaultSurface,
       arguments: args
     }

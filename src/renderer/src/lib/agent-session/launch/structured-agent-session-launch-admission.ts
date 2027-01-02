@@ -31,6 +31,7 @@ import { notifyHostPermissionRefused } from '@/lib/agent-session/launch/structur
 import { readAgentInventoryForTarget } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import type { WebRuntimeTerminalCreateOutcome } from '@/runtime/hosted-terminals/creation/terminal-create-contracts'
 import { structuredLaunchTerminalFromOutcome } from './structured-launch-terminal-outcome'
+import { agentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 export type AgentTerminalLaunchCompletion = {
   outcome: WebRuntimeTerminalCreateOutcome
@@ -125,6 +126,10 @@ export function declinedTerminalCanOpen(
 ): boolean {
   if (opensCallerSurface) {
     return true
+  }
+  // Orca Team: a team server has no terminal for an agent.
+  if (agentsOnlyInChatsOnHost(host)) {
+    return false
   }
   const parsed = parseExecutionHostId(host)
   const inventory = readAgentInventoryForTarget(

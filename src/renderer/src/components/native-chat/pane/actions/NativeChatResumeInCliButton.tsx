@@ -21,6 +21,7 @@ import {
   type NativeChatCliForkIdentity,
   type NativeChatTabSession
 } from '../../../tab-bar/session-actions/tab-session-history-switch'
+import { useAgentsOnlyInChatsOnHost } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 function createExecutionHostSelector(
   tabId: string,
@@ -82,7 +83,8 @@ export function NativeChatResumeInCliButton({
     'components.tab.bar.SortableTabContextMenu.openTerminalCopy',
     'Open a copy in terminal'
   )
-  if (!executionHostScope || !agent) {
+  const chatsOnly = useAgentsOnlyInChatsOnHost(executionHostScope)
+  if (!executionHostScope || !agent || chatsOnly) {
     return null
   }
   return (

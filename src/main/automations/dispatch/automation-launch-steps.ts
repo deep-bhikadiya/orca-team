@@ -8,6 +8,7 @@ import {
   type AutomationLaunchStepTimeoutCode,
   type AutomationRunFailure
 } from '#shared/automations/history/automation-run-failure-copy'
+import { automationOpensChat } from '../../team/agents-in-chats'
 import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
 
 /** After its own timeout the precheck's process tree is killed (SIGKILL 2 s later); this is the
@@ -37,7 +38,7 @@ export function dispatchStep(
   automation: Pick<Automation, 'surface' | 'workspaceMode'>,
   toBot: boolean
 ): AutomationLaunchStep {
-  const chat = toBot || automation.surface === 'chat'
+  const chat = toBot || automationOpensChat(automation)
   const startMs = chat ? STRUCTURED_AGENT_SESSION_START_WAIT_MS : TERMINAL_AGENT_START_LIMIT_MS
   if (!toBot && automation.workspaceMode === 'new_per_run') {
     return step('newWorkspaceDidNotStart', resolveWorktreeAddTimeoutMs() + startMs)

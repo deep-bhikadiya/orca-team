@@ -152,6 +152,39 @@ test("a terminal belongs to its person until it's shared", async () => {
     .toContain(SOMEONE_ELSES)
 })
 
+test('an agent never opens in a terminal, for the owner either', async () => {
+  for (const person of [owner, mia]) {
+    for (const start of [{ command: 'claude', launchAgent: 'claude' }, { command: 'codex' }]) {
+      const refused = await person.refusal('terminal.create', {
+        worktree: shared.worktree,
+        ...start
+      })
+      expect(refused).toContain('agents run in chats, not in terminals')
+    }
+    const terminal = await openTerminal(person, shared)
+    const key = 'echo "key=[$ANTHROPIC_API_KEY$ANTHROPIC_BASE_URL]"'
+    expect(await runInTerminal(person, terminal, key)).toBe('key=[]')
+    // One that somebody installed themselves, and starts by typing.
+    const own = `$(mktemp -d)/node_modules/@openai/codex/bin`
+    const wait =
+      'process.stdin.isTTY && process.stdin.setRawMode(true); setTimeout(() => {}, 60_000)'
+    const made = `own=${own}; mkdir -p $own; echo '${wait}' > $own/codex.js`
+    const typed = `${made}; sh -c "node $own/codex.js; stty -a"; echo ended`
+    expect(await runInTerminal(person, terminal, typed)).toMatch(
+      /agents run in chats, not in terminals[^]* icanon[^]*ended/
+    )
+    // Sent to the background, where it no longer belongs to the shell.
+    for (const away of ['(node $own/codex.js &)', 'setsid -f node $own/codex.js']) {
+      const shown = await runInTerminal(
+        person,
+        terminal,
+        `${away}; sleep 8; echo left=$(pgrep -fc $own/codex.js)`
+      )
+      expect(shown, away).toContain('left=0')
+    }
+  }
+})
+
 test('taking a project away counts at once, and giving it back needs no new sign-in', async () => {
   const outcome = (): Promise<string> => readNotes(mia, shared).then(() => 'reads it', String)
   // The server may have only just started: every project stays closed until its folders are ready.

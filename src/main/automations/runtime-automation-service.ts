@@ -20,6 +20,7 @@ import type { AutomationLaunch, AutomationLauncher } from './launch/automation-l
 import type { launchAutomationChatAgent } from './launch/automation-chat-agent-launch'
 import type { launchAutomationTerminalAgent } from './launch/automation-terminal-launch'
 import type { automationRunSetupSkip } from './launch/automation-run-setup-skip'
+import { automationOpensChat } from '../team/agents-in-chats'
 
 const MAX_REMEMBERED_LAUNCHES = 256
 
@@ -163,7 +164,7 @@ export function createRuntimeAutomationService(input: {
           // its owner told, by observeCompletion, not stranded silently.
           if (
             (records && readAutomationRunReceipt(records, run)) ||
-            automation?.surface === 'chat' ||
+            (automation && automationOpensChat(automation)) ||
             automation?.bot
           ) {
             return `automation:${run.id}`

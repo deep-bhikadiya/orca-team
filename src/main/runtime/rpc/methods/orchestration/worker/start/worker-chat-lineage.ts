@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../../../../shared/schema/lazy-zod-schema'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { isInBotHome } from '../../../../../../bots/workspaces/bot-home-membership'
+import { agentsRunOnlyInChats } from '../../../../../../team/agents-in-chats'
 import {
   sessionCallerOf,
   type OrchestrationEntryCaller
@@ -9,6 +11,7 @@ import type { OrchestrationDb } from '../../../../../orchestration/db/orchestrat
 import type { RuntimeBotsPart } from '../../../../../agent-session/runtime-bots-part'
 import { resolveDispatchCreator } from '../../runs/dispatch-creator'
 import {
+  WORKER_START_VOCABULARY,
   decideWorkerStartMode,
   readWorkerStartModeSettings
 } from '../../structured-workers/orchestration-worker-start-mode'
@@ -41,6 +44,10 @@ export function startsInChatLineage(
   )
 }
 
+// Orca Team: the agent check settles an alias, a wrong name or none at all; only then can a missing chat refuse.
+const modeWaitsForAgent = (params: Parameters<typeof decideWorkerStartMode>[0]['params']) =>
+  agentsRunOnlyInChats() && !params.on && !params.terminal && !isTuiAgent(params.agent)
+
 /** The start's mode: the host's settings, unless the caller's lineage starts its workers as chats. */
 export function decideStartMode(
   runtime: Parameters<typeof startsInChatLineage>[0] & {
@@ -56,6 +63,13 @@ export function decideStartMode(
   followUp: { of: string } | undefined
 ): { mode: ReturnType<typeof decideWorkerStartMode>; chatLineage: boolean } {
   const chatLineage = startsInChatLineage(runtime, db, params, caller, followUp?.of)
+  if (modeWaitsForAgent(params)) {
+    const detail = `Started ${WORKER_START_VOCABULARY.structured}, as requested.`
+    return {
+      mode: { mode: 'structured', preferred: 'structured', reason: 'requested', detail },
+      chatLineage
+    }
+  }
   const settings = readWorkerStartModeSettings(runtime.parts.host)
   return { mode: decideWorkerStartMode({ params, settings, chatLineage }), chatLineage }
 }
@@ -71,13 +85,14 @@ export function lineageModeForResolvedAgent(
     agent: string | undefined
   }
 ): ReturnType<typeof decideWorkerStartMode> {
-  if (!start.chatLineage || !start.agent || start.agent === start.params.agent) {
+  const decidesAgain = start.chatLineage || modeWaitsForAgent(start.params)
+  if (!decidesAgain || !start.agent || start.agent === start.params.agent) {
     return decided
   }
   return decideWorkerStartMode({
     params: { ...start.params, agent: start.agent },
     settings: readWorkerStartModeSettings(runtime.parts.host),
-    chatLineage: true
+    chatLineage: start.chatLineage
   })
 }
 

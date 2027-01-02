@@ -1,6 +1,8 @@
 import { translate } from '../../i18n/mobile-i18n'
 import type { WorkspaceCreationModel } from './use-workspace-creation'
 import { taskRepoClient } from '../repositories/task-repo-host-routing'
+import { hostRunsAgentsInChatsOnly } from '../../../../src/shared/team/agents-in-chats'
+import { readMobileRegisteredAgents } from '../../session/native-chat/agent-session/use-mobile-registered-agent'
 import { getDefaultSetupDecision } from '../../../../src/shared/workspace-setup/hooks/orca-hook-setup-config'
 import { readRepoHooksSetupCommand } from '../../new-workspace/creation/setup-hook-trust'
 import {
@@ -25,6 +27,7 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceCreationModel) {
   const {
     client,
     form,
+    hostCapabilities,
     runtimeTaskSettings,
     setWorkspaceDetectedAgentIds,
     setWorkspaceSshConnecting,
@@ -111,6 +114,7 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceCreationModel) {
     [client, tasksSupported, workspaceSshState]
   )
 
+  const chatsOnly = hostRunsAgentsInChatsOnly(hostCapabilities)
   useEffect(() => {
     if (!tasksSupported || !form.target || !client || !workspaceCreateTargetRepo) {
       setWorkspaceDetectedAgentIds(null)
@@ -138,12 +142,19 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceCreationModel) {
           })
         }
     void detection.reply
-      .then((reply) => {
-        if (stale) {
-          return
-        }
+      .then(async (reply) => {
         const detected = detection.operation.interpret(reply)
-        setWorkspaceDetectedAgentIds(detected.accepted ? new Set(detected.value) : new Set())
+        let agents: readonly string[] = detected.accepted ? detected.value : []
+        // Orca Team: a team server starts only agents that have a chat there, and a chat doesn't run over SSH.
+        if (chatsOnly && repoClient === client) {
+          const chats = workspaceCreateTargetRepo.connectionId
+            ? null
+            : await readMobileRegisteredAgents(client)
+          agents = agents.filter((id) => chats?.some((row) => row.agent === id))
+        }
+        if (!stale) {
+          setWorkspaceDetectedAgentIds(new Set(agents))
+        }
       })
       .catch(() => {
         if (!stale) {
@@ -153,7 +164,14 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceCreationModel) {
     return () => {
       stale = true
     }
-  }, [client, tasksSupported, form.target, workspaceCreateSshStatus, workspaceCreateTargetRepo])
+  }, [
+    chatsOnly,
+    client,
+    tasksSupported,
+    form.target,
+    workspaceCreateSshStatus,
+    workspaceCreateTargetRepo
+  ])
 
   const workspaceAgentSelection = resolveWorkspaceAgentSelection({
     selectionActive: tasksSupported && form.target !== null,
