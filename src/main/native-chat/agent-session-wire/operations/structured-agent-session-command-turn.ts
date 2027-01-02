@@ -45,6 +45,7 @@ import {
   structuredAgentSessionCommandTurn
 } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
 import { errorMessage } from '../../../../shared/errors/error-message'
+import type { CompactLimits } from '../../../team/agent-limits/chat-limits'
 import { refuseQueuedCommand } from '../delivery/structured-agent-session-queued-command-refusal'
 import {
   contextStructuredAgentSessionCurrentWork,
@@ -147,10 +148,11 @@ export type StructuredAgentSessionCommandHandoverContext = {
 export async function handOverStructuredAgentSessionCommand(
   ctx: StructuredAgentSessionCommandHandoverContext,
   submission: AgentJournalSubmission,
-  body: AgentJournalMessageItem
+  body: AgentJournalMessageItem,
+  limits: CompactLimits
 ): Promise<void> {
   const { clientMessageId } = submission
-  const blocked = await commandBlocked(ctx, body)
+  const blocked = (await commandBlocked(ctx, body)) ?? limits.blocked
   if (blocked) {
     const refused = {
       state: 'rejected' as const,
@@ -182,7 +184,7 @@ export async function handOverStructuredAgentSessionCommand(
     admission = await ctx.adapter.compact!({
       sessionId: ctx.sessionId,
       fence: ctx.fence,
-      executionOptions: submission.options,
+      executionOptions: limits.options,
       command: {
         clientMessageId,
         ...turn,

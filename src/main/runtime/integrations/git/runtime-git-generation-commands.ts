@@ -13,6 +13,7 @@ import { sshHostNotServedMessage } from '../../../providers/ssh-host-not-served-
 import { loadPullRequestLinkedIssue } from '../../../source-control/pull-request-linked-issue'
 import { resolveHostedReviewBodyForGeneration } from '../../../source-control/pull-request-template'
 import { prepareLocalCommitMessageAgentEnv } from '../../../text-generation/execution/commit-message-agent-environment'
+import { gitTextWithinLimits } from '../../../team/agent-limits/git-text-limits'
 import { assertWslDistroRunningForExec } from '../../../wsl/discovery/wsl-background-exec-gate'
 import { discoverClaudeModelsFromHostCatalog } from './runtime-git-claude-host-catalog'
 import {
@@ -84,6 +85,16 @@ export class RuntimeGitGenerationCommands {
       }
     }
 
+    const allowed = await gitTextWithinLimits(resolvedSettings.params, {
+      settings: this.host.getRuntimeSettings(),
+      hostKey: discoveryHostKey,
+      operation: 'commitMessage',
+      repo: target.repo
+    })
+    if ('error' in allowed) {
+      return { success: false, error: allowed.error }
+    }
+
     if (route.kind === 'ssh') {
       return { success: false, error: sshHostNotServedMessage(route.connectionId) }
     }
@@ -126,7 +137,7 @@ export class RuntimeGitGenerationCommands {
         }
         return generateCommitMessageFromContext(
           context,
-          resolvedSettings.params,
+          allowed.params,
           localTextGenerationTargetForTarget(target, localEnv.env)
         )
       }
@@ -184,6 +195,16 @@ export class RuntimeGitGenerationCommands {
       }
     }
 
+    const allowed = await gitTextWithinLimits(resolvedSettings.params, {
+      settings: this.host.getRuntimeSettings(),
+      hostKey: discoveryHostKey,
+      operation: 'pullRequest',
+      repo: target.repo
+    })
+    if ('error' in allowed) {
+      return { success: false, error: allowed.error }
+    }
+
     if (route.kind === 'ssh') {
       return { success: false, error: sshHostNotServedMessage(route.connectionId) }
     }
@@ -238,7 +259,7 @@ export class RuntimeGitGenerationCommands {
     }
     return generatePullRequestFieldsFromContext(
       context,
-      resolvedSettings.params,
+      allowed.params,
       localTextGenerationTargetForTarget(target, localEnv.env)
     )
   }

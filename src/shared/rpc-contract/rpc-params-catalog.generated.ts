@@ -1213,6 +1213,7 @@ import {
   TeamTerminalsDescribeParams,
   TeamUserIdParams
 } from './team/team-admin-params'
+import { TeamAgentLimitParams } from './team/team-agent-limit-params'
 import { TeamAuditListParams } from './team/team-audit-params'
 import {
   TeamPicturesReadParams,
@@ -2667,6 +2668,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'team.account.setPicture': TeamSetPictureParams,
   'team.account.signOut': null,
   'team.account.watchAccess': null,
+  'team.agentLimits.get': null,
+  'team.agentLimits.set': TeamAgentLimitParams,
   'team.audit.list': TeamAuditListParams,
   'team.devices.list': null,
   'team.devices.revoke': TeamDeviceIdParams,

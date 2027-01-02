@@ -18,6 +18,7 @@ import { UnreadableBotGroupError } from '../../runtime/orchestration/db/bot-grou
 import { botWorkAttempt, pendingBotWorkResume } from '../../runtime/construction/bot-work-allowed'
 import { AutomationLaunchWithdrawnError } from '../../automations/launch/automation-launch-gate'
 import { isHostShuttingDown } from '../../host/host-shutdown-state'
+import { noteSender, senderLimits } from '../../team/agent-limits/limited-people'
 import { requireStructuredHost } from '../chats/bot-chat-session'
 import { structuredAgentSessionCompactBody } from '../../native-chat/agent-session-wire/operations/structured-agent-session-command-turn'
 import { botRunAdmission, type BotRunFields } from '../runs/bot-run-message-body'
@@ -108,6 +109,7 @@ export async function sendBotGroupMessage(
         groupId: group.id,
         ...(input.threadId ? { threadId: input.threadId } : {}),
         author: { kind: 'owner' },
+        ...senderLimits(),
         text: input.text,
         ...(input.followUps ? { followUps: input.followUps } : {}),
         ...(images.length > 0 ? { images } : {}),
@@ -196,6 +198,7 @@ export async function deliverTurn(
           run,
           cliCommand: botSessionCliCommand(turn.sessionId)
         })
+    noteSender(turn.sessionId, turn.operationId, { limited: original.limited })
     const outcome = await sendGroupTurnInMode(groups, message, run, {
       kind: 'structured-session',
       host,

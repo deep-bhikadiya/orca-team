@@ -35,6 +35,8 @@ export type TeamMe = {
   previewsApps?: boolean
   /** People can have a profile picture. */
   keepsPictures?: boolean
+  /** The owner and admins can limit what members use with each agent. */
+  limitsAgents?: boolean
 }
 export type TeamInviteLink = { invite: TeamInvite; url: string | null }
 export type TeamProject = {
@@ -49,9 +51,13 @@ export type AssignableTeamRole = Exclude<TeamRole, 'owner'>
 export const teamAllows = (me: TeamMe, permission: TeamRoleChoice): boolean =>
   me.permissions.includes(permission)
 
+/** The owner and admins can, whatever else the owner lets admins do. */
+export const canLimitAgents = (me: TeamMe): boolean =>
+  me.limitsAgents === true && me.permissions.includes('team.settings.manage')
+
 /** Whether the Team page has anything for this person. */
 export const canManageTeam = (me: TeamMe): boolean =>
-  TEAM_ADMIN_CHOICES.some((permission) => teamAllows(me, permission))
+  canLimitAgents(me) || TEAM_ADMIN_CHOICES.some((permission) => teamAllows(me, permission))
 
 export const canListTeamPeople = (me: TeamMe): boolean =>
   TEAM_PEOPLE_READERS.some((permission) => teamAllows(me, permission))

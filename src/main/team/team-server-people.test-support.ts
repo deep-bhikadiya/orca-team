@@ -22,6 +22,7 @@ import {
 } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
+import type { TeamAgentLimits } from '#shared/team/agent-limits'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { AgentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { agentHookRuntimeDeps } from '../agent-hooks/runtime/agent-hook-runtime-deps'
@@ -236,11 +237,23 @@ export async function startTeamServer() {
     return open(deviceId, pairedRuntimeConnectionFromOffer(pairing))
   }
   /** The team as its store would answer now. */
-  const setPeople = (people: readonly TeamUser[], miasProjects: readonly string[]) =>
-    directory.replace(people, links, [
-      ...miasProjects.map((projectId) => ({ userId: MIA.id, projectId })),
-      ...idsOf(projects.canary).map((projectId) => ({ userId: BEN.id, projectId }))
-    ])
+  const setPeople = (
+    people: readonly TeamUser[],
+    miasProjects: readonly string[],
+    limits?: TeamAgentLimits
+  ) =>
+    directory.replace(
+      people,
+      links,
+      [
+        ...miasProjects.map((projectId) => ({ userId: MIA.id, projectId })),
+        ...idsOf(projects.canary).map((projectId) => ({ userId: BEN.id, projectId }))
+      ],
+      {},
+      {},
+      [],
+      limits
+    )
 
   // The owner's own pairing, made the way `orca pair` makes it: no person is linked to it.
   const setup = offer('Own computer')

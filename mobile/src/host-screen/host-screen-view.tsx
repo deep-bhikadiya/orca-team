@@ -14,6 +14,7 @@ import { useHostScreenController, type HostScreenController } from './use-host-s
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { useMobileBotGroupEditor } from '../bots/use-mobile-bot-group-editor'
 import { useThemedStyles } from '../theme/themed-styles'
+import { TeamWorkspaceListPeople } from '../team/team-workspace-people'
 import { SentWorkspaceCards } from '../new-workspace/sent/SentWorkspaceCards'
 
 // As long as the app's other transient toasts stay up.
@@ -95,12 +96,14 @@ export function HostScreenView({ controller }: { controller: HostScreenControlle
       <SafeAreaView style={styles.topChromeSafeArea} edges={['top']}>
         <HostScreenHeader controller={controller} />
       </SafeAreaView>
-      <HostWorkspaceListWhenVisible
-        hidden={controller.hidden}
-        controller={controller}
-        botGroupEditor={botGroupEditor}
-        bottomBarHeight={bottomBarHeight}
-      />
+      <TeamWorkspaceListPeople controller={controller}>
+        <HostWorkspaceListWhenVisible
+          hidden={controller.hidden}
+          controller={controller}
+          botGroupEditor={botGroupEditor}
+          bottomBarHeight={bottomBarHeight}
+        />
+      </TeamWorkspaceListPeople>
       <HostBottomBar controller={controller} onCoveredHeightChange={setBottomBarHeight} />
       <SentWorkspaceCards
         bottomInset={bottomBarHeight}

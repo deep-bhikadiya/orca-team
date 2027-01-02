@@ -1,13 +1,14 @@
 // Orca Team: who made each workspace, so that lists can say whose it is. Orca itself keeps only the device,
 // and a browser's is forgotten after a while.
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import type { TeamWorkspaceMaker } from '#shared/team/team-pictures'
+import type { TeamWorkspaceMaker, TeamWorkspacePerson } from '#shared/team/team-pictures'
 import {
   activeTeamDirectory,
   type TeamDirectory,
   type TeamDirectoryUser
 } from '../authz/team-directory'
 import { teamDevice, teamDeviceIdsOf } from '../authz/team-device-ids'
+import { terminalOfPane } from '../authz/team-pane-person'
 import { projectOfWorktree } from '../authz/team-project-ids'
 import type { TeamUser } from '../store/team-store-types'
 import { currentTeamPerson } from './team-attribution'
@@ -70,6 +71,25 @@ export function makerOf(
   return device?.kind === 'paired-device' ? personOfDevice(directory, device.deviceId) : undefined
 }
 
+/** Whose terminals and chats a workspace's tabs show, in the order of the tabs. */
+function peopleInTabs(
+  directory: TeamDirectory,
+  runtime: WorkspaceRecords,
+  workspaceId: string
+): TeamDirectoryUser[] {
+  const tabs = runtime.parts.tabs.mobileSessionTabsByWorktree.get(workspaceId)?.tabs ?? []
+  const people = tabs.flatMap((tab) => {
+    const session =
+      tab.type === 'agent-session'
+        ? tab.sessionId
+        : tab.type === 'terminal'
+          ? terminalOfPane(`${tab.parentTabId}:${tab.leafId}`, runtime)
+          : undefined
+    return (session && directory.terminalOwner(session)) || []
+  })
+  return [...new Map(people.map((person) => [person.id, person])).values()]
+}
+
 export function describeTeamWorkspaces(
   directory: TeamDirectory,
   runtime: WorkspaceRecords,
@@ -77,17 +97,21 @@ export function describeTeamWorkspaces(
   workspaces: readonly string[]
 ): TeamWorkspaceMaker[] {
   const mine = directory.projectsOf(actor.id)
+  const shown = ({ id, displayName }: TeamDirectoryUser): TeamWorkspacePerson => ({
+    id,
+    displayName,
+    isYou: id === actor.id
+  })
   return workspaces.map((workspace) => {
     const project = projectOfWorktree(workspace)
     if (actor.role === 'member' && (project === undefined || !mine.has(project))) {
-      return { workspace, madeBy: null }
+      return { workspace, madeBy: null, sessionsOf: [] }
     }
     const person = makerOf(directory, runtime, workspace)
     return {
       workspace,
-      madeBy: person
-        ? { id: person.id, displayName: person.displayName, isYou: person.id === actor.id }
-        : null
+      madeBy: person ? shown(person) : null,
+      sessionsOf: peopleInTabs(directory, runtime, workspace).map(shown)
     }
   })
 }

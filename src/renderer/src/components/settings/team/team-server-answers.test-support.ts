@@ -110,6 +110,8 @@ export const SERVER_ANSWERS: Record<string, unknown> = {
   'accounts.list': accounts,
   'accounts.subscribe': { type: 'snapshot', snapshot: accounts },
   'team.providerKeys': { claude: null, codex: null },
+  'team.agentLimits.get': { limits: { claude: { efforts: ['high'] } } },
+  'team.agentLimits.set': { limits: {} },
   'accounts.antigravityList': antigravity,
   'accounts.listData': {
     opencode: { profiles: [], activeAccountId: null },

@@ -1,6 +1,7 @@
 // Stands in for the AI model, so that the real Claude Code can work in a chat without an account.
 // A prompt with "RUN: <command>" becomes a real call of its shell tool; whatever the tool gives back is
-// answered as "DONE <result>". Runs inside the server's container: node scripted-model.mjs <port>
+// answered as "DONE <result>". "HELPER: <model>" starts a subagent on that model, and "MODEL?" is answered with
+// the model that was asked. Runs inside the server's container: node scripted-model.mjs <port>
 import { createServer } from 'node:http'
 
 const textOf = (content) =>
@@ -8,7 +9,7 @@ const textOf = (content) =>
     ? content
     : (content ?? []).map((part) => (part.type === 'text' ? part.text : '')).join('\n')
 
-function answerTo(messages) {
+function answerTo({ messages = [], model }) {
   const last = messages.findLast((message) => message.role === 'user')
   const result = Array.isArray(last?.content)
     ? last.content.findLast((part) => part.type === 'tool_result')
@@ -16,15 +17,21 @@ function answerTo(messages) {
   if (result) {
     return { text: `DONE ${textOf(result.content)}` }
   }
-  const command = [...textOf(last?.content).matchAll(/^RUN: (.+)$/gm)].at(-1)?.[1]
-  return command ? { command } : { text: `DONE ${textOf(last?.content)}` }
+  const text = textOf(last?.content)
+  const command = [...text.matchAll(/^RUN: (.+)$/gm)].at(-1)?.[1]
+  if (command) {
+    return { tool: 'Bash', input: { command } }
+  }
+  const helper = /^HELPER: (.+)$/m.exec(text)?.[1]
+  if (helper) {
+    const input = { description: 'Ask', prompt: 'MODEL?', subagent_type: 'general-purpose' }
+    return { tool: 'Agent', input: { ...input, model: helper, run_in_background: false } }
+  }
+  return { text: `DONE ${/^MODEL\?$/m.test(text) ? model : text}` }
 }
 
-function contentOf({ command, text }) {
-  return command
-    ? { type: 'tool_use', id: `toolu_${Date.now()}`, name: 'Bash', input: { command } }
-    : { type: 'text', text }
-}
+const contentOf = ({ tool, input, text }) =>
+  tool ? { type: 'tool_use', id: `toolu_${Date.now()}`, name: tool, input } : { type: 'text', text }
 
 function stream(response, message, content) {
   response.setHeader('content-type', 'text/event-stream')
@@ -66,10 +73,10 @@ createServer(async (request, response) => {
     response.end('{"data":[]}')
     return
   }
-  const answer = answerTo(asked.messages ?? [])
+  const answer = answerTo(asked)
   // Side requests, such as one for a title, come without the tools.
-  const canRun = (asked.tools ?? []).some((tool) => tool.name === 'Bash')
-  const content = contentOf(answer.command && !canRun ? { text: 'A title' } : answer)
+  const canRun = (asked.tools ?? []).some(({ name }) => name === answer.tool)
+  const content = contentOf(answer.tool && !canRun ? { text: 'A title' } : answer)
   const message = {
     id: `msg_${Date.now()}`,
     type: 'message',

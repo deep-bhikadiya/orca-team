@@ -130,6 +130,15 @@ const RolesSchema = z.looseObject({
     member: z.array(z.enum(TEAM_ADMIN_CHOICES))
   })
 })
+const AgentLimitsSchema = z.looseObject({
+  limits: z.record(
+    z.string(),
+    z.looseObject({
+      models: z.array(z.looseObject({ id: z.string(), label: z.string() })).optional(),
+      efforts: z.array(z.string()).optional()
+    })
+  )
+})
 const Done = z.unknown()
 
 export const teamMe = operation('team.me', MeSchema)
@@ -168,6 +177,8 @@ export const teamStatusSet = operation('team.members.setStatus', Done)
 export const teamAccessReset = operation('team.members.resetAccess', InviteLinkSchema)
 export const teamRolesRead = operation('team.roles.get', RolesSchema)
 export const teamRolePermissionSet = operation('team.roles.setPermission', RolesSchema)
+export const teamAgentLimitsRead = operation('team.agentLimits.get', AgentLimitsSchema)
+export const teamAgentLimitSet = operation('team.agentLimits.set', AgentLimitsSchema)
 export const teamInvitesRead = operation(
   'team.invites.list',
   z.looseObject({ invites: z.array(InviteSchema) })
@@ -217,6 +228,24 @@ export const teamPreviewStop = operation('team.previews.stop', Done)
 export const teamPreviewOpen = operation('team.previews.open', z.looseObject({ url: z.string() }))
 
 export const teamTerminalsRead = operation('team.terminals.describe', TerminalsSchema)
+const WorkspacePersonSchema = z.looseObject({
+  id: z.string(),
+  displayName: z.string(),
+  isYou: z.boolean()
+})
+export type PhoneTeamWorkspacePerson = z.output<typeof WorkspacePersonSchema>
+export const teamWorkspacesRead = operation(
+  'team.workspaces.describe',
+  z.looseObject({
+    workspaces: z.array(
+      z.looseObject({
+        workspace: z.string(),
+        madeBy: WorkspacePersonSchema.nullable(),
+        sessionsOf: z.array(WorkspacePersonSchema).optional()
+      })
+    )
+  })
+)
 export const teamSessionAccessRead = operation(
   'team.sessionAccess.list',
   z.looseObject({

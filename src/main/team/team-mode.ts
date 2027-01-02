@@ -5,6 +5,9 @@ import { TeamAdminService } from './admin/team-admin-service'
 import { TeamAccountService } from './admin/team-account-service'
 import { TeamAccessNotices, addStoppedNotices } from './admin/team-access-notices'
 import { TeamRoleService } from './admin/team-role-service'
+import { setAgentFacts } from './agent-limits/limits-in-force'
+import { AgentLimitService } from './agent-limits/agent-limit-service'
+import { savedAgentLimits } from './agent-limits/saved-agent-limits'
 import { TeamPersonViews, setTeamPersonViews } from './views/team-person-views'
 import { TeamAccessService } from './admin/team-access-service'
 import { setTeamRuntime } from './admin/team-runtime'
@@ -82,6 +85,7 @@ export function startOrcaTeamMode(
     | 'makerOfWorkspace'
     | 'pairedDevice'
     | 'letPhonesIn'
+    | 'agentFacts'
   >,
   userDataPath: string,
   pairingAddress: string | null,
@@ -168,6 +172,7 @@ export function startOrcaTeamMode(
     readyProjectFolders(serverAccounts)
     setChatDoorServer({
       ...rpc.chatDoorServer(),
+      projectOf: projectOfChat,
       sharedBy: (project) => serverAccounts.sharedBy(project)
     })
     setProjectChats({
@@ -232,7 +237,9 @@ export function startOrcaTeamMode(
     // Left empty, the start is refused rather than run as the server.
     ...(serverAccounts && { [TEAM_ACCOUNT_ENV]: String(serverAccounts.accountOf(person.id) ?? '') })
   }))
+  setAgentFacts(rpc.agentFacts())
   const roles = new TeamRoleService({ store, reloadDirectory: requestTeamDirectoryReload })
+  const agentLimits = new AgentLimitService({ store, reloadDirectory: requestTeamDirectoryReload })
   setTeamRuntime({
     store,
     directory,
@@ -241,6 +248,7 @@ export function startOrcaTeamMode(
     account,
     notices,
     roles,
+    agentLimits,
     github,
     serverAccounts,
     previews,
@@ -293,22 +301,33 @@ export async function reloadTeamDirectory(
     | 'listChatWriters'
     | 'listBotHomes'
     | 'permissionsForRole'
+    | 'listSettings'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants, writers, bots, admin, member] = await Promise.all([
-    store.listUsers(true),
-    store.listDevices(),
-    store.listProjectAccess(),
-    store.listTerminalOwners(),
-    store.listSessionAccess(),
-    store.listChatWriters(),
-    store.listBotHomes(),
-    store.permissionsForRole('admin'),
-    store.permissionsForRole('member')
-  ])
+  const [users, links, projects, owners, grants, writers, bots, admin, member, settings] =
+    await Promise.all([
+      store.listUsers(true),
+      store.listDevices(),
+      store.listProjectAccess(),
+      store.listTerminalOwners(),
+      store.listSessionAccess(),
+      store.listChatWriters(),
+      store.listBotHomes(),
+      store.permissionsForRole('admin'),
+      store.permissionsForRole('member'),
+      store.listSettings()
+    ])
   // First, so nobody asks who wrote in a chat before the saved answer is there.
   restoreChatWriters(writers)
-  return directory.replace(users, links, projects, { owners, grants }, { admin, member }, bots)
+  return directory.replace(
+    users,
+    links,
+    projects,
+    { owners, grants },
+    { admin, member },
+    bots,
+    savedAgentLimits(settings)
+  )
 }
 
 let requestReload: (() => void) | null = null

@@ -156,6 +156,22 @@ test.describe('@accounts', () => {
     expect(await sam.refusal('agentSession.create', newChat(shared))).toContain('that project')
   })
 
+  test('a chat keeps to the models that its writer may use, and so do its helpers', async () => {
+    const limitClaude = (limit: object | null): Promise<unknown> =>
+      owner.call('team.agentLimits.set', { agent: 'claude', limit })
+    const chat = await startChat(mia, shared)
+    await limitClaude({ models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low', 'medium'] })
+    try {
+      await expect.poll(() => mia.call('team.me').then(() => 'back', String)).toBe('back')
+      await say(mia, chat, 'MODEL?', /^DONE claude-sonnet/)
+      await say(mia, chat, 'MODEL?', /can't use Opus in Claude. Pick Sonnet/, { model: 'opus' })
+      await say(mia, chat, 'HELPER: opus', /^DONE [^]*DONE claude-sonnet/)
+      await say(owner, chat, 'HELPER: opus', /^DONE [^]*DONE claude-opus/, { model: 'sonnet' })
+    } finally {
+      await limitClaude(null)
+    }
+  })
+
   test('a chat without a project runs in a folder of its own person, for everyone', async () => {
     const ada = await joinTeam(server, owner, 'Ada', 'admin')
     const phone = await signIn(server, mia, 'mobile')

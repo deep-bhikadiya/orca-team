@@ -28,6 +28,7 @@ import { TEAM_PEOPLE_METHODS } from './team-people-methods'
 import { TEAM_PREVIEW_METHODS } from './team-preview-methods'
 import { TEAM_PROJECT_GITHUB_METHODS } from './team-project-github-methods'
 import { TEAM_ROLE_METHODS } from './team-role-methods'
+import { AGENT_LIMIT_METHODS } from '../agent-limits/agent-limit-methods'
 import { describeTeamTerminals } from './team-terminal-people'
 import { teamProviderKeys } from './team-provider-keys'
 import { memberProjectPlaces } from '../authz/team-project-places'
@@ -41,6 +42,7 @@ export const TEAM_ADMIN_METHODS = [
   ...TEAM_PREVIEW_METHODS,
   ...TEAM_PROJECT_GITHUB_METHODS,
   ...TEAM_ROLE_METHODS,
+  ...AGENT_LIMIT_METHODS,
   defineTeamMethod({
     name: 'team.me',
     permission: 'workspace',
@@ -50,6 +52,7 @@ export const TEAM_ADMIN_METHODS = [
       const me = await withActor(ctx, async (team, actor) => ({
         ...(await team.admin.me(actor)),
         keepsPictures: true,
+        limitsAgents: true,
         ...(team.repositories && { linksRepositories: true }),
         ...(team.previews && { previewsApps: true })
       }))

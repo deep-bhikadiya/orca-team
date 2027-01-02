@@ -165,6 +165,9 @@ const SENTENCES: Record<AgentSessionWriteNoticeSentence, () => string> = {
     translate('components.native-chat.writeNotice.shortenMessage', COPY.shortenMessage),
   optionRejected: () =>
     translate('components.native-chat.writeNotice.optionRejected', COPY.optionRejected),
+  notForMembers: () =>
+    translate('components.native-chat.writeNotice.notForMembers', COPY.notForMembers),
+  askAnAdmin: () => translate('components.native-chat.writeNotice.askAnAdmin', COPY.askAnAdmin),
   pickDropsApprovals: () =>
     translate('components.native-chat.writeNotice.pickDropsApprovals', COPY.pickDropsApprovals),
   pickUnavailable: () =>

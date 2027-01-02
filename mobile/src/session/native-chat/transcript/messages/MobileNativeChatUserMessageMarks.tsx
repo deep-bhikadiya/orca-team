@@ -22,7 +22,9 @@ import { chatMetaType, chatRowType } from './mobile-native-chat-message-styles'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { MobileSlackMirrorPostLine } from '../../slack-mirror/MobileSlackMirrorPost'
+import { TeamTypistFace } from '../../../../team/team-session-people'
 import { useMobileSlackMirrorContext } from '../../slack-mirror/use-mobile-slack-mirror'
+import { useNativeChatFontScale } from '../../preferences/native-chat-text-settings'
 import { slackMirrorPostedAsker } from '../../../../../../src/shared/connectors/slack-mirror-state'
 import {
   otherPersonTypistWords,
@@ -119,6 +121,7 @@ function MobileNativeChatTypedByTag({
       accessible
       accessibilityLabel={label}
     >
+      <TeamTypistFace typist={typist} size={16 * fontScale} />
       <Text numberOfLines={1} style={[tagText, styles.name]}>
         {name}
       </Text>
@@ -190,12 +193,14 @@ export function MobileQueuedTypedByLine({
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const fontScale = useNativeChatFontScale()
   const { name, computer, label } = otherPersonTypistWords(typist, t)
   return (
     <View style={styles.queuedTypist} accessible accessibilityLabel={label}>
       <Text style={[textStyle, styles.fixed]}>
         {t('session.agentMessageAttribution.fromSender', 'From')}
       </Text>
+      <TeamTypistFace typist={typist} size={16 * fontScale} />
       <Text numberOfLines={1} style={[textStyle, styles.queuedTypistName]}>
         {name}
       </Text>

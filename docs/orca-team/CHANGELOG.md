@@ -10,6 +10,11 @@
 - New, with separate accounts on: bots work too, each under an account of its own. Bots that you have already move from
   `/data/profile/bots` to `/home/orca/orca/bots` at the first start: [separate-accounts.md](separate-accounts.md#bots).
 - New, with separate accounts on: an agent in a project's chat that was given work by another one can report back.
+- New: the owner and admins choose which AI models and effort levels members can use with each agent, under **Settings ›
+  Team** or under **Team** on the phone. Members are offered only those, and the server refuses the rest, also from older
+  apps, the `orca` command, automations, bots and agents. Until you set limits, everything is allowed as before. Chats,
+  automations and bots that are on a model you block stop and ask for an allowed one. More:
+  [model-limits.md](model-limits.md).
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
   on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat,
   with separate accounts on under the project's account.
@@ -29,6 +34,11 @@
   Before, members were refused and the owner and admins got no answer. It runs in a private folder that only the person
   who started it, the owner and admins can open, and its agent can't reach any project
   ([more](separate-accounts.md#chats-without-a-project)). If you started one before, start a new one.
+- New on the phone: the same profile pictures as on a computer. Open a server in the Orca app, and a workspace in its
+  list has the picture and name of whoever made it, and the pictures of others with an open terminal or chat in it. On
+  your own there is only your picture. A tab that someone else started has their picture and name, and so do a
+  teammate's terminal and the messages in a shared chat. The app's own first screen, with all your servers, has no
+  pictures. If the app was open during the server's update, close it completely and open it again.
 - Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
   helper app connection closed".
 - Fixed in the Mac apps: a Linux computer under **SSH Hosts**, such as a VPS, signed in and then failed with "This SSH

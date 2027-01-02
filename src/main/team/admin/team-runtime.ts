@@ -9,6 +9,7 @@ import type { TeamAdminService } from './team-admin-service'
 import type { TeamAccountService } from './team-account-service'
 import type { TeamAccessNotices } from './team-access-notices'
 import type { TeamRoleService } from './team-role-service'
+import type { AgentLimitService } from '../agent-limits/agent-limit-service'
 import type { TeamAccessService } from './team-access-service'
 import type { TeamAccounts } from '../accounts/team-accounts'
 import type { TeamGithubAccounts } from '../github/team-github-accounts'
@@ -23,6 +24,7 @@ export type TeamRuntime = {
   account: TeamAccountService
   notices: TeamAccessNotices
   roles: TeamRoleService
+  agentLimits: AgentLimitService
   github: TeamGithubAccounts
   /** Set only where people have their own accounts on the server. */
   serverAccounts?: TeamAccounts

@@ -39,7 +39,8 @@ function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: 
         : t('bots.new.validation.botsUnavailable', 'Bots unavailable')
     case 'needs-server':
       return t('bots.new.hostNeedsServer', 'Needs Orca server')
-    default:
+    case 'team-link':
+    case 'team-offer':
       return teamBotHostBlockedHint(blocked, t)
   }
 }

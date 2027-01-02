@@ -12,6 +12,7 @@ import {
   type TeamPairedDevice
 } from './team-paired-devices'
 import { createTeamToken, hashTeamPassword, hashTeamToken } from '../auth/team-secrets'
+import { isAgentLimitSetting } from '../agent-limits/saved-agent-limits'
 
 import { TEAM_INVITE_MAX_HOURS } from '../../../shared/rpc-contract/team/team-admin-params'
 
@@ -268,6 +269,9 @@ export class TeamAdminService {
 
   async setSetting(actor: TeamUser, key: string, value: unknown): Promise<void> {
     await this.require(actor, 'team.settings.manage')
+    if (isAgentLimitSetting(key)) {
+      throw new TeamAdminError('invalid_argument', 'Change this in Settings > Team.')
+    }
     await this.deps.store.setSetting(key, value, actor.id)
     await this.audit(actor, 'team.settings.changed', 'setting', key)
   }

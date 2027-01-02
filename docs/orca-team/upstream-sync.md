@@ -88,12 +88,14 @@ survive the sync** in the PR's list of checks: a check that isn't listed didn't 
   | Every call the server has, and every field that names a project, chat or terminal     | `src/main/team/authz/team-method-census.test.ts`                                                               |
   | Chats, terminals and orchestration stay with their person                             | the other tests in `src/main/team/authz`                                                                       |
   | Agents run in chats, never in a terminal                                              | `src/main/team/agents-in-chats.test.ts`, `src/main/team/terminal-agents`, `tests/orca-team-e2e`                |
+  | Members use only the AI models and effort levels they may                             | `src/main/team/agent-limits`, `src/main/team/team-member-connection.test.ts`                                   |
   | Programs run under the account of the person or the project                           | `src/main/team/accounts`, `config/scripts/orca-team/program-starts.test.mjs`                                   |
   | Whose bot is whose, and what a bot may do for its person                              | `src/main/team/bots`, `src/main/team/accounts/bot-homes-move.test.ts`, `tests/orca-team-e2e/own-bots.spec.ts`  |
   | Who sees a preview of a running app                                                   | `src/main/team/previews`, `tests/orca-team-e2e/project-previews.spec.ts`                                       |
   | A server moves to another computer whole, or not at all                               | `config/scripts/orca-team/move.test.mjs`, `config/scripts/orca-team/move-check.test.mjs`                       |
   | Who wrote a prompt, for every agent and in every history                              | `src/main/team/attribution`                                                                                    |
   | Whose workspace is whose in the side bar, and who may see a person's picture          | `src/renderer/src/components/team-sessions`, `src/main/team/admin/team-pictures.test.ts`                       |
+  | Whose work is whose on the phone, with pictures                                       | `config/scripts/mobile-web-app/session/mobile-web-team-people-scenario.mjs`                                    |
   | Settings that members see locked, and the team's own pages, buttons and notices       | `src/renderer/src/components/settings/team`, `src/renderer/src/components/team-*`, `src/renderer/src/web/team` |
   | Signing in and logging out inside the desktop app, and its first start                | `src/main/team/app-sign-in`, `src/renderer/src/components/settings/team/app-sign-in`                           |
   | Servers behind Cloudflare Access                                                      | `src/shared/team/edge-access-dials.test.ts`, `src/main/team/edge-access`                                       |

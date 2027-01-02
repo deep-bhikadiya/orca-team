@@ -139,6 +139,17 @@ function botAtWork(team: TeamDirectory | null, sessionId: string): TeamDirectory
   return person
 }
 
+/** Without accounts GitHub follows nobody, and the writer is kept only for the limits on AI models. */
+export function keepChatWriter(sessionId: string, userId: string | null): void {
+  if (!server || areTeamAccountsEnabled() || writers.get(sessionId)?.userId === userId) {
+    return
+  }
+  writers.set(sessionId, { userId })
+  void server
+    .save({ sessionId, userId })
+    .catch((error: unknown) => console.warn('[team] could not save who wrote a message:', error))
+}
+
 /** GitHub follows the writer only where chats have accounts of their own. */
 const directoryWithAccounts = (): TeamDirectory | null =>
   areTeamAccountsEnabled() ? activeTeamDirectory() : null
@@ -154,7 +165,7 @@ function isOrcasContinue(message: AgentJournalMessageItem): boolean {
 }
 
 /** Only stamps the server made itself name a person; an agent's or an unsigned message is nobody's. */
-function stampedPerson(
+export function stampedPerson(
   directory: TeamDirectory,
   typedBy: AgentJournalTypedBy | undefined
 ): TeamDirectoryUser | undefined {

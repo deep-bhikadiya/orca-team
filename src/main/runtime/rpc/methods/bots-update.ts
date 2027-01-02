@@ -3,6 +3,7 @@ import { BOT_WORK_CHOICES_REFUSAL } from '#shared/bots/settings/bot-work-choices
 import { ownersRequestOnly } from './bots/access/owner-turn'
 import type { BotHostUpdates, BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
 import { ownerOnly } from './bots/access/caller-gates'
+import { refuseBlockedBotUpdate } from '../../../team/agent-limits/launch-limits'
 import { prepareBotAgentSetupUpdate } from '../../../bots/settings/bot-agent-setup-validation'
 import { createBotUpdateSwitchTracker } from '../../../telemetry/bot-outcomes'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
@@ -83,6 +84,10 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   }
   const hasSetupMutation =
     u.setupEdit !== undefined || u.agent !== undefined || u.launch !== undefined
+  await refuseBlockedBotUpdate(
+    u,
+    context.runtime.parts.bots.records.list().find(({ id }) => id === params.botId)
+  )
   const sw = createBotUpdateSwitchTracker(
     u.setupEdit ? 'bot_set' : 'settings',
     isAgentRpcCaller(context.caller),

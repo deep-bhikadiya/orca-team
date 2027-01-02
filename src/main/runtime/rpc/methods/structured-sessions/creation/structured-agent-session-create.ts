@@ -36,8 +36,10 @@ import {
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
+import { noteSender } from '../../../../../team/agent-limits/limited-people'
 import { withActingTypist } from '../../../../../team/attribution/team-typist'
 import { noteTeamChatStarter } from '../../../../../team/attribution/team-attribution'
+import { seedsWithinLimits } from '../../../../../team/agent-limits/chat-limits'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
 import { captureDesktopBrowserBridgeSessionCreatePin } from '../../../../desktop-browser-bridge/desktop-browser-bridge-requester'
@@ -142,11 +144,15 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   const overlays = atRest
     ? args.optionsMode !== 'replace-model-selection'
     : Object.keys(args.options ?? {}).every((id) => id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
+  const seeds = await seedsWithinLimits(args.agent, resolved.options)
   const picked = args.options
     ? overlays
-      ? { ...resolved.options, ...args.options }
-      : { ...seededPermissionMode(resolved.options), ...args.options }
-    : resolved.options
+      ? { ...seeds, ...args.options }
+      : { ...seededPermissionMode(seeds), ...args.options }
+    : seeds
+  if (args.firstMessage) {
+    noteSender(args.envelope.sessionId, args.firstMessage.clientMessageId)
+  }
   return {
     host,
     ...(hostLaunchDirectory ? { hostLaunchDirectory } : {}),

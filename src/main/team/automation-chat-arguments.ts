@@ -9,13 +9,15 @@ import type { Automation } from '#shared/automations/automation-definition'
 import { automationCanonicalLaunchSetup } from '#shared/automations/launch/automation-canonical-launch-setup'
 import { automationArgumentChoices } from '#shared/automations/launch/automation-launch-choices'
 import type { AutomationLaunchSetup } from '#shared/automations/launch/automation-launch-types'
-import { requireStructuredHost } from '../../bots/hosts/bot-structured-host'
-import { writeStructuredAgentSessionOrcaNote } from '../../native-chat/agent-session-wire/structured-agent-session-orca-note'
-import type { ChatHostRuntime } from '../../runtime/session-tabs/chat/structured-chat-host-contract'
-import { agentsRunOnlyInChats } from '../../team/agents-in-chats'
+import { requireStructuredHost } from '../bots/hosts/bot-structured-host'
+import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-session-wire/structured-agent-session-orca-note'
+import type { ChatHostRuntime } from '../runtime/session-tabs/chat/structured-chat-host-contract'
+import { agentsRunOnlyInChats } from './agents-in-chats'
 
 /** The launch setup a chat reads its options from, and the arguments that are no option of a chat. */
-export function automationChatSetup(automation: Automation): {
+export function automationChatSetup(
+  automation: Pick<Automation, 'agentId' | 'launchSetup'> & AutomationLaunchSetup
+): {
   setup: AutomationLaunchSetup
   unused: string
 } {

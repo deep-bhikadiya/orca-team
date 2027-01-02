@@ -24,6 +24,7 @@ export function MobileSessionTitleBlock({
   forked = false,
   leading,
   subtitle,
+  subtitleLeading,
   status,
   accessibilityLabel,
   onPress,
@@ -38,6 +39,8 @@ export function MobileSessionTitleBlock({
   /** Before the title: the tab's mark, or a bot's avatar. */
   leading?: ReactNode
   subtitle: string
+  /** Before the subtitle: who started the open tab, on a team server. */
+  subtitleLeading?: ReactNode
   /** The connection's dot, shown only while something is wrong with it. */
   status: { state: ConnectionState; verdict?: ConnectionVerdict } | null
   accessibilityLabel: string
@@ -52,6 +55,7 @@ export function MobileSessionTitleBlock({
   const subtitleRow = (
     <>
       {status ? <StatusDot state={status.state} verdict={status.verdict} /> : null}
+      {subtitleLeading}
       {/* An outage is said here only, so here it is read out. */}
       <Text
         style={styles.subtitle}

@@ -19,12 +19,15 @@ import {
 } from '../authz/team-method-census.test-support'
 import type { TeamUser } from '../store/team-store-types'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
+import { projectOfChat } from '../authz/team-named-projects'
 import { teamProjectMembership } from '../authz/team-project-scope'
 import { admitLocalCall } from './team-bot-caller'
+import { setChatDoorServer } from './team-chat-doors'
 
 beforeEach(signMiaIn)
 afterEach(() => {
   setStructuredAgentSessionHost(null)
+  setChatDoorServer(null)
   signOut()
   vi.unstubAllEnvs()
 })
@@ -136,6 +139,12 @@ function startChats(): void {
   setStructuredAgentSessionHost({
     deps: { store: { getConversation } }
   } as unknown as StructuredAgentSessionHost)
+  setChatDoorServer({
+    projectOf: projectOfChat,
+    sharedBy: (project) => project,
+    runtime: () => ({ runtimeId: 'runtime', startedAt: 0 }),
+    listen: () => () => {}
+  })
 }
 
 const local = (claims: object, door?: string) =>

@@ -82,12 +82,12 @@ export const CALL_DECISIONS: readonly Decision[] = [
       accounts.minimaxCredentialsStatus accounts.zcodePlanCredentialsStatus
       accounts.deepseekCredentialsStatus agentCliUpdate.subscribe
       agentHooks.getClaudeSideloadPolicy agentHooks.status agentSession.agents
-      agentSession.subscribeAvailability agentSession.modelCatalog aiVault.searchStatus computer.*
+      agentSession.subscribeAvailability aiVault.searchStatus computer.*
       host.platform host.wsl.* host.pwsh.* host.gitBash.* host.peerDesktops linkPreview.*
       managedRuntime.subscribe managedServer.status mcpServers.previewPaste mobileWeb.* orcaAccount.status
       orcaAccount.subscribe pairedServerAsks.servers plugins.list
       plugins.readPanelEntry preflight.* repo.defaultCreateParent repo.gitAvailable
-      runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch
+      runtimeEnvironment.wakeRecipeVm
       skills.planBundledOrca skills.getInstallProgress
       ssh.getState ssh.listTargets ssh.listTargetSummaries
       ssh.listRemovedTargetLabels ssh.listEditableTargets terminalDaemon.limit

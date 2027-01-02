@@ -14,15 +14,9 @@ import { teamPictureRows, useTeamPictureChange } from './team-picture-change'
 import { teamReadRows, useTeamDateTime } from './team-read-rows'
 import { TeamPasswordSheet } from './TeamPasswordSheet'
 import { TEAM_WRITE, type TeamPage } from './use-team-page'
-import {
-  canManageTeam,
-  teamDevicesQuery,
-  teamGithubQuery,
-  useTeamPictures,
-  useTeamQuery
-} from './use-team'
+import { teamDevicesQuery, teamGithubQuery, useTeamPictures, useTeamQuery } from './use-team'
 
-export function TeamAccountSections({ page }: { page: TeamPage }) {
+export function TeamAccountSections({ page, first }: { page: TeamPage; first: boolean }) {
   const { me, server } = page
   const t = useMobileTranslation()
   const dateTime = useTeamDateTime()
@@ -66,10 +60,7 @@ export function TeamAccountSections({ page }: { page: TeamPage }) {
 
   return (
     <>
-      <SettingsSection
-        first={!canManageTeam(me)}
-        title={t('settings.teamAccount.signedInAs', 'Signed in as')}
-      >
+      <SettingsSection first={first} title={t('settings.teamAccount.signedInAs', 'Signed in as')}>
         <ListRow
           leading={
             <TeamFace

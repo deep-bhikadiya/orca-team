@@ -10,6 +10,7 @@ import type { TeamInvite, TeamUser } from '../../../../../shared/team/team-recor
 import { teamRoleLabel } from '../../../../../shared/team/words/team-role-labels'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import {
+  canLimitAgents,
   canListTeamPeople,
   readTeamPeople,
   resetTeamAccess,
@@ -18,6 +19,7 @@ import {
   setTeamStatus,
   teamAllows
 } from './team-client'
+import { TeamAgentLimits } from './agent-limits/TeamAgentLimits'
 import { TeamActivity } from './TeamActivity'
 import { TeamDevices } from './TeamDevices'
 import { TeamInviteDialog } from './TeamInviteDialog'
@@ -240,6 +242,7 @@ export function TeamPane({ host }: { host: TeamHost }): React.JSX.Element {
         </SettingsGroup>
       ) : null}
       {me.user.role === 'owner' ? <TeamRoles target={target} /> : null}
+      {canLimitAgents(me) ? <TeamAgentLimits target={target} /> : null}
       {teamAllows(me, 'devices.manage') ? <TeamDevices host={host} whose="others" /> : null}
       {teamAllows(me, 'team.audit.read') ? <TeamActivity target={target} /> : null}
       {dialog?.kind === 'invite' ? (

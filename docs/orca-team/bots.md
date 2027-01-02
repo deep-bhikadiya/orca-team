@@ -30,6 +30,8 @@ A bot can do what its person can, and no more. That stays so when the owner or a
   command, because it runs with the server's own rights.
 - **`orca` commands** that the bot runs are its person's: it sees their projects and bots, and what it starts is theirs.
 - **Automations** of a bot run for its person, also those that the bot sets up itself.
+- **Models and effort levels.** What a member writes to their bot, and the bot's automations, keep to
+  [the limits for members](model-limits.md#who-is-limited).
 - **Slack, GitHub, Linear and other connections** are shared by all bots, so the owner and admins set them up and choose
   who can write to a bot there. Somebody who may write to it gets answers from what the bot's person has.
 - **Notifications** about a bot go to its person. When the owner or an admin opens somebody's bot, its mark in the side

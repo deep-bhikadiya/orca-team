@@ -19,7 +19,11 @@ export function getTeamPaneSearchEntries(t: Translate = translate): SettingsSear
           ['settings.team.search.activity', 'activity'],
           ['settings.team.search.auditLog', 'audit log'],
           ['settings.team.search.permissions', 'permissions'],
-          ['settings.team.search.roles', 'roles']
+          ['settings.team.search.roles', 'roles'],
+          ['settings.team.search.agents', 'agents'],
+          ['settings.team.search.models', 'models'],
+          ['settings.team.search.effort', 'effort'],
+          ['settings.team.search.limits', 'limits']
         ],
         t
       )

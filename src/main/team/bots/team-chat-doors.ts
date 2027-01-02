@@ -11,9 +11,10 @@ import {
 import { UnixSocketTransport } from '../../runtime/rpc/transports/unix-socket-transport'
 import { peopleToolPath } from '../accounts/account-launch'
 import { PEOPLE_ROOT, areTeamAccountsEnabled } from '../accounts/given-files'
-import { projectOfChat } from '../authz/team-named-projects'
 
 type DoorServer = {
+  /** Given, not imported: what tells a chat's project would put most of the server in the desktop app's first load. */
+  projectOf: (sessionId: string) => string | undefined
   /** The project whose account a project's chats run under: a person's chats without one share theirs. */
   sharedBy: (project: string) => string
   runtime: () => Pick<RuntimeMetadata, 'runtimeId' | 'startedAt'>
@@ -38,8 +39,8 @@ const doorFolder = (account: number | string): string =>
 
 /** The project whose door the commands of this chat go through. */
 export function doorOfChat(sessionId: string): string | undefined {
-  const project = projectOfChat(sessionId)
-  return project && server ? server.sharedBy(project) : project
+  const project = server?.projectOf(sessionId)
+  return project && server?.sharedBy(project)
 }
 
 /** Opens the door of this chat's project. Call after the account's own folder in `.github` is there. */

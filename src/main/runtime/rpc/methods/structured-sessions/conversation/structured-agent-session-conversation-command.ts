@@ -9,6 +9,7 @@ import {
   structuredCallerFor
 } from '../creation/structured-agent-session-gate'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
+import { noteSender } from '../../../../../team/agent-limits/limited-people'
 
 /** A person's slash command runs as their send; the desktop composer counts it as one too. */
 export async function runConversationCommandForClient(
@@ -23,6 +24,9 @@ export async function runConversationCommandForClient(
   await ensureStructuredHostInstalled(ctx)
   const host = requireStructuredSessionHost(ctx, params.envelope.sessionId)
   await host.reads.revealSession(params.envelope.sessionId)
+  if (params.command === 'compact') {
+    noteSender(params.envelope.sessionId, params.envelope.clientOperationId)
+  }
   const result = await host.conversationCommand(structuredCallerFor(ctx), {
     ...params,
     userSend: true

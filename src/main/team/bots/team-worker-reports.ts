@@ -29,7 +29,12 @@ function isInRun(db: OrchestrationDb, kind: OrchestrationSubjectKind, id: string
         id === `run:${run}` ||
         (parseOrcaSessionAddress(id) ?? id) === db.runs.getRun(run)?.coordinator_orca_session_id
       )
-    default:
+    // A report that names one of these is refused.
+    case 'conversation':
+    case 'gate':
+    case 'request':
+    case 'session':
+    case 'worker':
       return false
   }
 }
