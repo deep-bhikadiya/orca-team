@@ -291,6 +291,9 @@ started it. Its tab still says who started it, and each prompt says who wrote it
 and taking the project away from someone ends that at once. There is nothing to share: **Share with a
 Teammate…** is for terminals only. The activity log names who approved something and who deleted a chat.
 
+Two kinds of chat aren't shared like this: one [without a project](separate-accounts.md#chats-without-a-project), and
+one with somebody's [bot](bots.md). Only that person, the owner and admins can open them.
+
 A chat's tab is there for everyone in the project, so closing it closes it for all of them. The agent
 keeps working. When it needs an answer after that, the tab comes back for everyone, with a notification for
 those who have them on. Until then, open the chat
@@ -316,8 +319,8 @@ Members connect their own GitHub account so `git` and `gh` in their sessions act
    requests.
 2. In Orca, open **Settings › Your account** and choose **Connect** under GitHub. Paste the token. The
    page then says which GitHub account is connected.
-3. Open a new terminal. Terminals that were already open, and the agents in them, keep the old setting. With
-   separate accounts on, chats use the new account at once.
+3. Open a new terminal. Terminals that were already open keep the old setting. With separate accounts on, chats use the
+   new account at once.
 
 The same place replaces the token or disconnects it. The token is never shown again. Until they
 connect or close the notice, Orca tells a member or admin when it opens that GitHub is missing.
@@ -329,8 +332,9 @@ else. Failed attempts count toward the same limit as sign-in.
 
 Orca checks the token with GitHub, seals it with the server's secret store before saving it, and
 gives it only to that person's terminals (`GH_TOKEN`, plus a git credential helper for
-github.com). With [separate accounts](separate-accounts.md#agent-chats) on, a chat's agent never gets it:
-the server uses it for the chat's Git and GitHub commands while that person wrote the last message.
+github.com). Without separate accounts, the chats they start and their bots' chats get it too. With
+[separate accounts](separate-accounts.md#agent-chats) on, a chat's agent never gets it: the server uses it for the
+chat's Git and GitHub commands while that person wrote the last message.
 
 A member who has not connected gets a clear "connect your GitHub account" error from git and `gh`,
 never the server account's GitHub login. The owner keeps the server's own GitHub setup until they

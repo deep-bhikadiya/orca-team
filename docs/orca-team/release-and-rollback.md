@@ -106,6 +106,10 @@ A version before v0.1.14 doesn't note which person's terminal runs in which tab.
 update again later, a saved tab that changed hands in between can count as its earlier person's. An admin can
 then open it and share it, or close it.
 
+In v0.1.17 and older, members see and can change everyone's bots in Settings and can't chat with their own, agents run in
+terminals, and limits on models, effort levels and speeds don't count. With separate accounts on, those versions don't
+find the bots' memory and skills either. Updating again puts all of this right.
+
 ## Checking a release by hand
 
 - `https://team.example.com/web-index.html` loads.
