@@ -169,7 +169,7 @@ async function extractInspectedTar(
         async open(path, flags, mode) {
           const handle = await fs.open(path, flags, mode)
           return {
-            // The tar writer assumes each write consumes the entire chunk.
+            // Without a byte count, the tar writer takes each write as complete.
             write: (bytes) => writeAll(handle, bytes, lifetime),
             utimes: handle.utimes.bind(handle),
             chown: handle.chown.bind(handle),
