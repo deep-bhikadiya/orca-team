@@ -15,6 +15,7 @@ import { createIMessageSession } from './imessage-session'
 import { imessageConnectorOn } from './imessage-switch'
 import type { Probe, Setup, Transport } from './imessage-transport'
 import { createIMessageWorkerQueue as worker } from './imessage-worker-queue'
+import { botsAtWork } from '../team/bots/team-bot-people'
 
 export function installIMessageHost(options: ConnectorHostOptions) {
   const { runtime, store, userDataPath, isFenced } = options
@@ -170,7 +171,7 @@ export function installIMessageHost(options: ConnectorHostOptions) {
         host: () => runtimeConversationHost(runtime),
         bot: () =>
           enabled() && runtime.parts.bots.records.enabled()
-            ? store.getBots().find((b) => b.id === binding.botId)
+            ? botsAtWork(store.getBots()).find((b) => b.id === binding.botId)
             : undefined,
         journal: () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
       })

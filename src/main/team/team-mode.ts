@@ -20,6 +20,7 @@ import { setProviderLaunchAccount } from './accounts/provider-account'
 import { providerLaunchForPerson } from './accounts/provider-launch'
 import { readyProjectFolders } from './accounts/shared-env-files'
 import { TeamAccounts } from './accounts/team-accounts'
+import { startMovingBotHomes } from './accounts/bot-homes-move'
 import { setConversationAccounts } from './authz/team-adoption'
 import { setTeamOpenFolders } from './authz/team-path-scope'
 import { TeamGithubAccounts, teamGithubEnv } from './github/team-github-accounts'
@@ -29,6 +30,9 @@ import { startProjectGithub } from './github/start-project-github'
 import { startAgentPreviews } from './previews/start-agent-previews'
 import { startPreviews } from './previews/start-previews'
 import { mkdir } from 'node:fs/promises'
+import { followBotPeople } from './bots/team-bot-changes'
+import { keepChatDoors, setChatDoorServer } from './bots/team-chat-doors'
+import { noteOlderBotHomes, recordBotHomes } from './bots/team-bot-homes'
 import { TeamSignInService, type TeamOfferMinter } from './auth/team-sign-in'
 import { createTeamHttpRoutes } from './http/team-http-routes'
 import { TeamSignInThrottle } from './http/team-sign-in-throttle'
@@ -76,6 +80,9 @@ export function startOrcaTeamMode(
     | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
     | 'onWorkspaceMade'
+    | 'botHomes'
+    | 'chatDoorServer'
+    | 'makerOfWorkspace'
     | 'pairedDevice'
     | 'letPhonesIn'
     | 'agentFacts'
@@ -115,7 +122,7 @@ export function startOrcaTeamMode(
     }
   }
   const store = teamStoreWorkerClient().store(join(userDataPath, 'orca-team', 'team.db'))
-  const directory = new TeamDirectory((handle) => rpc.projectOfTerminal(handle))
+  const directory = new TeamDirectory((handle) => rpc.projectOfTerminal(handle), projectOfChat)
   const notices = new TeamAccessNotices()
   setTeamDeviceLookup((deviceId) => rpc.pairedDevice(deviceId))
   setActiveTeamDirectory(directory)
@@ -138,15 +145,22 @@ export function startOrcaTeamMode(
         onFolderOpened: (project) => rpc.rescanTeamProject(project)
       })
     : undefined
+  startMovingBotHomes()
   const views = new TeamPersonViews(join(userDataPath, 'orca-team', 'views'))
   setTeamPersonViews(views)
   const syncAccounts = (): void => void serverAccounts?.sync()
   const previews =
     serverAccounts &&
     startPreviews({ store, directory, accounts: serverAccounts, rpc, publicAddress: address, env })
+  const changeBots = followBotPeople()
   const onLoaded = (): void => {
+    noteOlderBotHomes(directory, rpc.botHomes(), (project) => rpc.makerOfWorkspace(project))
+    changeBots()
     syncAccounts()
     previews?.recheck()
+    if (serverAccounts) {
+      void keepChatDoors((account) => serverAccounts.projectOfAccount(account))
+    }
   }
   keepTeamDirectoryFresh(directory, store, views.load(), onLoaded, (userIds) =>
     rpc.reconnectTeamMembers(userIds)
@@ -156,6 +170,11 @@ export function startOrcaTeamMode(
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
     readyProjectFolders(serverAccounts)
+    setChatDoorServer({
+      ...rpc.chatDoorServer(),
+      projectOf: projectOfChat,
+      sharedBy: (project) => serverAccounts.sharedBy(project)
+    })
     setProjectChats({
       projectOf: projectOfChat,
       accountFor: (project) => serverAccounts.chatAccount(project),
@@ -246,6 +265,7 @@ export function startOrcaTeamMode(
   })
   logOwnerSetupCode(service, address ?? null)
   recordTeamStarts(directory, store)
+  recordBotHomes(directory, store)
   rpc.onWorkspaceMade(noteWorkspaceMade)
   endAgentsInTerminals()
   return true
@@ -279,11 +299,12 @@ export async function reloadTeamDirectory(
     | 'listTerminalOwners'
     | 'listSessionAccess'
     | 'listChatWriters'
+    | 'listBotHomes'
     | 'permissionsForRole'
     | 'listSettings'
   >
 ): Promise<string[]> {
-  const [users, links, projects, owners, grants, writers, admin, member, settings] =
+  const [users, links, projects, owners, grants, writers, bots, admin, member, settings] =
     await Promise.all([
       store.listUsers(true),
       store.listDevices(),
@@ -291,6 +312,7 @@ export async function reloadTeamDirectory(
       store.listTerminalOwners(),
       store.listSessionAccess(),
       store.listChatWriters(),
+      store.listBotHomes(),
       store.permissionsForRole('admin'),
       store.permissionsForRole('member'),
       store.listSettings()
@@ -303,6 +325,7 @@ export async function reloadTeamDirectory(
     projects,
     { owners, grants },
     { admin, member },
+    bots,
     savedAgentLimits(settings)
   )
 }

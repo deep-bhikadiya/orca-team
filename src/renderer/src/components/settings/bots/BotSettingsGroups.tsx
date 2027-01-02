@@ -53,6 +53,7 @@ import { PairedServerAgentAccessSection } from './PairedServerAgentAccessSwitch'
 import { PairedHostServerAccessSwitches } from './PairedHostServerAccessSwitches'
 import { usePairedServerAgentAccess } from './use-paired-server-agent-access'
 import { BotAvatar } from '@/components/bots/avatars/BotAvatar'
+import { teamBotListDetail } from '@/components/team-people/TeamBotOwner'
 import { botAgentLabel } from '@/components/bots/core/bot-presentation'
 import { openBotSettingsPage } from '@/lib/bots/settings/bot-settings-open'
 import { SettingsInsetRow } from '@/components/bots/settings-view/BotSettingsRows'
@@ -216,12 +217,14 @@ function ComputerBots({ computer }: { computer: BotSettingsComputer }): React.JS
             key={bot.id}
             icon={<BotAvatar bot={bot} className="size-6 rounded-md text-xs" />}
             title={bot.name}
-            detail={[
+            detail={teamBotListDetail(
+              t,
+              bot,
               botAgentLabel(bot.agent),
               bot.paused
                 ? t('bots.settingsPage.paused', 'Paused')
                 : t('bots.settingsPage.active', 'Active')
-            ].join(' · ')}
+            )}
             onOpen={() => openBotSettingsPage(botSettingsKey(bot))}
             className="text-sm"
           />
@@ -360,7 +363,9 @@ function ComposioKeySection({ computer }: { computer: BotSettingsComputer }): Re
         title={t('settings.bots.composioKey', 'Composio key')}
         description={description}
       />
-      <ComposioKeyControl hostId={computer.hostId} />
+      <TeamAdminOnly target={botHostTarget(computer.hostId)} onServer>
+        <ComposioKeyControl hostId={computer.hostId} />
+      </TeamAdminOnly>
       {holder === null ? null : (
         <p role="status" className="text-xs text-muted-foreground">
           {t(

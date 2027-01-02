@@ -52,7 +52,7 @@ function personOfDevice(directory: TeamDirectory, deviceId: string): TeamDirecto
 
 type WorkspaceRecords = Pick<OrcaRuntimeService, 'parts' | 'listFolderWorkspaces'>
 
-function makerOf(
+export function makerOf(
   directory: TeamDirectory,
   runtime: WorkspaceRecords,
   workspaceId: string

@@ -58,6 +58,7 @@ export function signInTeam({
     ),
     { owners: Object.entries(terminals).map(([handle, userId]) => ({ handle, userId })) },
     {},
+    [],
     limits
   )
   setActiveTeamDirectory(directory)

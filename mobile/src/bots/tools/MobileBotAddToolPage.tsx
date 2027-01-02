@@ -13,6 +13,7 @@ import { toolChangeErrorText } from '../core/bot-failure-message'
 import { botAgentLabel } from '../core/mobile-bot-sheet-copy'
 import { botToolAdd, type PhoneOwnTool } from './bot-tool-operations'
 import type { ToolsBot } from './bot-tool-words'
+import { useTeamCommandToolLock } from '../../team/TeamBotLock'
 
 export function MobileBotAddToolPage(props: {
   client: RpcClient | null
@@ -39,11 +40,13 @@ export function MobileBotAddToolPage(props: {
   })
   const typed = source.trim()
   const url = /^https?:\/\//i.test(typed)
+  const noCommands = useTeamCommandToolLock()
+  const addable = typed !== '' && (url || noCommands === null)
   const name = typed
     ? freeBotToolName(props.preset?.name ?? botToolNameFrom(typed), props.taken)
     : ''
   const add = () => {
-    if (!props.client || !typed || saving || !props.online) {
+    if (!props.client || !addable || saving || !props.online) {
       return
     }
     setSaving(true)
@@ -60,6 +63,9 @@ export function MobileBotAddToolPage(props: {
         setError(toolChangeErrorText(caught))
       })
   }
+  const sourceLabel = noCommands
+    ? t('bots.tools.url', 'Server URL')
+    : t('bots.tools.sourceLabel', 'Server URL or start command')
   return (
     <>
       <SheetHeader
@@ -69,20 +75,24 @@ export function MobileBotAddToolPage(props: {
         trailing={{
           label: t('bots.tools.addButton', 'Add'),
           onPress: add,
-          disabled: !typed || !props.online,
+          disabled: !addable || !props.online,
           busy: saving
         }}
       />
       {props.banner}
-      <SectionHeader title={t('bots.tools.sourceLabel', 'Server URL or start command')} first />
+      <SectionHeader title={sourceLabel} first />
       <TextField
         value={source}
         onChangeText={(next) => {
           setSource(next)
           setError(null)
         }}
-        placeholder={t('bots.tools.sourcePlaceholder', 'https://… or npx …')}
-        accessibilityLabel={t('bots.tools.sourceLabel', 'Server URL or start command')}
+        placeholder={
+          noCommands
+            ? t('bots.tools.urlPlaceholder', 'https://example.com/mcp')
+            : t('bots.tools.sourcePlaceholder', 'https://… or npx …')
+        }
+        accessibilityLabel={sourceLabel}
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus
@@ -91,7 +101,8 @@ export function MobileBotAddToolPage(props: {
         onSubmitEditing={add}
       />
       {error ? <SettingsNote error>{error}</SettingsNote> : null}
-      {typed ? (
+      {noCommands ? <SettingsNote>{noCommands}</SettingsNote> : null}
+      {addable ? (
         <SettingsSection
           title={t('bots.tools.details', 'Details')}
           footer={url ? undefined : t('bots.tools.trust', 'Only add software you trust.')}

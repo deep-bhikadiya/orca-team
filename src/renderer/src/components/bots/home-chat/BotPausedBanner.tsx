@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { updateBot } from '@/lib/bot-catalog'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botErrorMessage } from '../core/bot-presentation'
+import { useTeamBotStoppedNote } from '@/components/team-people/TeamBotOwner'
 
 /** Across the top of a paused bot's page until it is resumed. */
 export function BotPausedBanner({
@@ -13,6 +14,7 @@ export function BotPausedBanner({
   ...rest
 }: { bot: Bot } & React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
   const t = useTranslate()
+  const stopped = useTeamBotStoppedNote(bot)
   const [resuming, setResuming] = useState(false)
   const resume = (): void => {
     setResuming(true)
@@ -29,11 +31,14 @@ export function BotPausedBanner({
     >
       <Pause className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
       <p className="min-w-0 flex-1 font-medium text-foreground">
-        {t('bots.paused.banner', 'Paused. Nothing runs for you until you turn it back on.')}
+        {stopped ??
+          t('bots.paused.banner', 'Paused. Nothing runs for you until you turn it back on.')}
       </p>
-      <Button type="button" variant="outline" size="xs" disabled={resuming} onClick={resume}>
-        {t('bots.paused.resume', 'Resume')}
-      </Button>
+      {stopped ? null : (
+        <Button type="button" variant="outline" size="xs" disabled={resuming} onClick={resume}>
+          {t('bots.paused.resume', 'Resume')}
+        </Button>
+      )}
     </div>
   )
 }

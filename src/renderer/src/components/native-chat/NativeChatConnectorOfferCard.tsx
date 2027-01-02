@@ -33,6 +33,7 @@ import {
   NativeChatCardStatus
 } from './NativeChatCardFrame'
 import { NativeChatOfferActions, useNativeChatOffer } from './NativeChatOfferActions'
+import { useTeamConnectFooter } from './TeamConnectFooter'
 import { NativeChatGoogleOfferCard } from './NativeChatGoogleOfferCard'
 import { notReaching, ServerSignInOffer, SignInOffer } from './NativeChatSignInOffer'
 import { OrcaCloudSignInLine, orcaCloudSignInReason } from '../bots/connectors/orca-cloud-sign-in'
@@ -244,7 +245,7 @@ function OfferCard({
         ) : null
       }
       title={onGitHub ? undefined : title}
-      footer={footer}
+      footer={useTeamConnectFooter(bot, answering, connected, footer)}
     >
       {paused ? (
         <div className="mt-0.5">{pause}</div>

@@ -32,6 +32,7 @@ import {
   BotToolSecretPage
 } from './MobileBotToolDraftValuePages'
 import { BotToolValueRows, type BotToolValue } from './MobileBotToolValueRows'
+import { useTeamCommandToolLock } from '../../team/TeamBotLock'
 
 type Loaded = { platform: NodeJS.Platform; saved: BotToolDetails }
 export function MobileBotEditToolPage(props: {
@@ -64,6 +65,7 @@ export function MobileBotEditToolPage(props: {
   })
   // Read again when the host comes back if the first read never landed.
   const needsRead = loaded === null && props.online
+  const noCommands = useTeamCommandToolLock()
   useEffect(() => {
     if (!client || !needsRead) {
       return
@@ -154,6 +156,9 @@ export function MobileBotEditToolPage(props: {
             <ListRow title={urlLabel} selected={url} onPress={() => patch({ mode: 'url' })} />
             <ListRow
               title={commandLabel}
+              subtitle={noCommands ?? undefined}
+              subtitleLines={0}
+              disabled={noCommands !== null}
               selected={!url}
               onPress={() => patch({ mode: 'command' })}
             />

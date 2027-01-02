@@ -12,6 +12,7 @@ import { areStructurallyEqual } from '../../worktree/catalog/structural-equality
 import type { HomeBotRow } from './home-bot-rows'
 import { homeBotPreview } from './home-bot-row-views'
 import { botFaceState, MobileHomeBotFace } from './MobileHomeBotFace'
+import { homeBotTeamMark } from '../../team/TeamBotOwner'
 
 const NO_ASKS: ReadonlySet<string> = new Set()
 
@@ -59,6 +60,7 @@ function HomeBotRowComponent(props: {
   const state = botFaceState(row, NO_ASKS, row.needsYou > 0)
   // Counted asks stay off the line, as in the Bots tab: the ring says it asks.
   const said = limitText ?? homeBotPreview(row, t)
+  const owned = homeBotTeamMark(t, row)
   return (
     <MobileBotRowView
       avatar={
@@ -86,8 +88,11 @@ function HomeBotRowComponent(props: {
       titleMark={
         row.kind === 'shared' ? (
           <Users size={14} color={colors.textSecondary} accessibilityLabel={row.preview} />
-        ) : null
+        ) : (
+          owned?.titleMark
+        )
       }
+      accessibilityContext={owned?.accessibilityContext}
     />
   )
 }

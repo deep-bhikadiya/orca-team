@@ -42,6 +42,9 @@ import { botSaveErrorMessage } from '../core/mobile-bot-sheet-copy'
 import { useBotScheduleSettings } from './MobileBotScheduleSettings'
 import { whoCanAskLine } from './bot-settings-lines'
 import { DrillRow } from '../../host-screen/workspace-options/workspace-option-rows'
+import { TeamBotLockContext, TeamLockedPage, TeamLockedRow } from '../../team/TeamBotLock'
+import { teamBotOwnerSetting } from '../../team/TeamBotOwner'
+import { isTeamRefusal, useTeamBotAdminsOnly } from '../../team/use-team-bots'
 
 /** Pages that claim Back themselves, for the pages they open. */
 const OWN_BACK: readonly SettingsRootPage[] = ['tools', 'look-around', 'tidy-up', 'original']
@@ -96,7 +99,8 @@ export function MobileBotSettingsTab(props: {
       : null
   )
   const access = props.accessRequests
-  const sharing = useMobileBotSharingSettings(props, offlineBanner)
+  const adminsOnly = useTeamBotAdminsOnly(props.routeBot.hostKey, props.client)
+  const sharing = useMobileBotSharingSettings(props, offlineBanner, adminsOnly)
   const backToSettings = {
     label: pageOnly
       ? t('bots.settings.backToChat', 'Back to chat')
@@ -131,6 +135,7 @@ export function MobileBotSettingsTab(props: {
   const connectors = useMobileBotConnectorSettings(props, offlineBanner, {
     accessBot,
     locked,
+    adminsOnly,
     save,
     setSaving,
     initialPage: target?.kind === 'work-choice' ? undefined : target
@@ -149,7 +154,9 @@ export function MobileBotSettingsTab(props: {
       {
         key: 'who-can-ask',
         group: 'access',
-        node: (
+        node: adminsOnly ? (
+          <TeamLockedRow title={t('bots.settings.whoCanAsk', 'Who can ask')} note={adminsOnly} />
+        ) : (
           <DrillRow
             label={t('bots.settings.whoCanAsk', 'Who can ask')}
             value={whoCanAskLine(
@@ -165,7 +172,14 @@ export function MobileBotSettingsTab(props: {
       }
     ],
     page:
-      page === 'who-can-ask' ? (
+      page === 'who-can-ask' && adminsOnly ? (
+        <TeamLockedPage
+          title={t('bots.settings.whoCanAsk', 'Who can ask')}
+          note={adminsOnly}
+          banner={offlineBanner}
+          onBack={backToSettings}
+        />
+      ) : page === 'who-can-ask' ? (
         <MobileBotWhoCanAskPage
           {...props}
           bot={accessBot}
@@ -180,7 +194,8 @@ export function MobileBotSettingsTab(props: {
   }
   // In the desktop's order within each group: Access is Connectors, Who can ask, Tools, then Skills.
   const sharedFrom = useBotSharedFromSettings(props, { banner: offlineBanner, page, setPage })
-  const features = [sharedFrom, schedule, connectors, whoCanAsk, knows, sharing]
+  const owner = teamBotOwnerSetting(bot, props.routeBot.hostKey)
+  const features = [owner, sharedFrom, schedule, connectors, whoCanAsk, knows, sharing]
 
   const upload = async (png: string): Promise<boolean> => {
     if (!props.client) {
@@ -214,7 +229,7 @@ export function MobileBotSettingsTab(props: {
     } catch (error) {
       triggerError()
       props.showToast(
-        isHostNotConnectedError(error)
+        isHostNotConnectedError(error) || (adminsOnly && isTeamRefusal(error))
           ? errorMessage(error)
           : error instanceof Error && error.message === UNSAVED_DRAFTS_REMOVAL_REFUSAL
             ? t(
@@ -369,8 +384,10 @@ export function MobileBotSettingsTab(props: {
   // Each page slides in over the list, and back off it, as the pages the Items page pushes do.
   const level = page ?? (featurePage ? 'feature' : null)
   return (
-    <PushLevels level={level ?? 'list'} depth={level ? 1 : 0}>
-      {levelNode()}
-    </PushLevels>
+    <TeamBotLockContext.Provider value={adminsOnly}>
+      <PushLevels level={level ?? 'list'} depth={level ? 1 : 0}>
+        {levelNode()}
+      </PushLevels>
+    </TeamBotLockContext.Provider>
   )
 }

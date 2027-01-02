@@ -42,6 +42,7 @@ import { BotAutomationTargetRows } from './BotAutomationTargetRows'
 import { BotAutomationWhenRows } from './BotAutomationWhenRows'
 import type { PresentAutomationSheet } from './AutomationSheets'
 import { useAutomationLeaveGuard, type AutomationLeaveSlot } from './AutomationEditorNavigation'
+import { teamBotDetail } from '../team/team-bot-owner'
 
 type Trigger = { id: string; source: AutomationEventSource; event?: string }
 
@@ -269,6 +270,7 @@ export function BotAutomationEditor(props: {
       options: props.bots.map((entry) => ({
         value: entry.id,
         label: botLabel(entry.name),
+        subtitle: teamBotDetail(t, entry),
         renderIcon: () => <MobileBotAvatar avatar={mobileBotAvatarSource(entry)} size={24} />
       })),
       selected: target?.botId ?? '',

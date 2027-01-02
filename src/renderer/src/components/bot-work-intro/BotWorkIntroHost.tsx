@@ -6,6 +6,7 @@ import {
   SIDEBAR_SECTIONS_INTRO_BLOCKERS,
   sidebarSectionsIntroDue
 } from '@/components/sidebar/sections-intro/sidebar-sections-intro-due'
+import { useAnswerableOnBotHosts } from '@/components/settings/team/TeamBotLimits'
 import { useUnifiedIntroShowing } from '@/components/sidebar/unified-intro/launcher-intro'
 import { readBots, useBotsEnabled, useBotWorkIntros } from '@/lib/bot-catalog'
 import { botHostTarget } from '@/lib/bot-hosts'
@@ -45,7 +46,7 @@ export function BotWorkIntroHost({
   /** Another card is about to open in the stack. */
   noticeDue: boolean
 }): React.JSX.Element | null {
-  const intros = useBotWorkIntros()
+  const intros = useAnswerableOnBotHosts(useBotWorkIntros())
   const [closed, setClosed] = useState(false)
   const [hadTurn, setHadTurn] = useState(false)
   const stackOccupied = useNotificationCardStackOccupied()

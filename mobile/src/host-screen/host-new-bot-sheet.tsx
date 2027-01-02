@@ -42,6 +42,7 @@ export function HostNewBotSheet({ controller }: { controller: HostScreenControll
       visible={newBot.hostId !== null}
       computerId={newBot.hostId}
       computers={computers}
+      pairedHostId={hostId}
       botsOn={botsOn}
       clientFor={clientFor}
       pairedClientFor={() => clientFor(LOCAL_EXECUTION_HOST_ID)}

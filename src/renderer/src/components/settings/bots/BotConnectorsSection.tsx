@@ -32,6 +32,11 @@ import { BotCloudSignInNotice } from '@/components/bots/connectors/BotCloudSignI
 import { BotConnectorsHostNotice } from '@/components/bots/connectors/BotConnectorsHostNotice'
 import { botMemberReason } from '@/lib/workspace/ownership/bot-member-limit'
 import {
+  TeamConnectorLimit,
+  TeamConnectorsNote,
+  useTeamMembersBot
+} from '@/components/settings/team/TeamBotLimits'
+import {
   ConnectorMemberReason,
   BotConnectorPageShown,
   BotConnectorRowKey,
@@ -198,7 +203,8 @@ export function BotConnectorsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const memberReason = botMemberReason(bot)
-  const canAdd = !readOnly && memberReason === null
+  const teamMember = useTeamMembersBot(bot)
+  const canAdd = !readOnly && memberReason === null && !teamMember
   const webhooks = useWebhooksConnector(bot)
   const inventory = useBotConnectorInventory(bot, 'apps')
   const entries = inventory.entries.filter(
@@ -211,7 +217,9 @@ export function BotConnectorsSection({
   )
   // Keyed by host and bot too, so showing another bot gives each of its rows a fresh mount.
   const rows = entries.map((entry) => (
-    <BotConnectorEntryRow key={botConnectorRowKey(bot, entry.key)} bot={bot} entry={entry} />
+    <TeamConnectorLimit key={botConnectorRowKey(bot, entry.key)} bot={bot} kind={entry.kind}>
+      <BotConnectorEntryRow bot={bot} entry={entry} />
+    </TeamConnectorLimit>
   ))
   const onKeyDown = (event: React.KeyboardEvent): void => {
     // Esc from within the page (not a menu or dialog it opened, which take their own) goes back.
@@ -234,6 +242,7 @@ export function BotConnectorsSection({
           <section className="flex flex-col gap-0.5">
             {memberReason ? null : <BotConnectorsHostNotice bot={bot} />}
             <NoConnectors bot={bot} onAdd={canAdd ? open : null} />
+            <TeamConnectorsNote bot={bot} />
           </section>
         ) : (
           <section className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
@@ -246,6 +255,7 @@ export function BotConnectorsSection({
                   <>
                     <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
                     <BotConnectorsHostNotice bot={bot} />
+                    <TeamConnectorsNote bot={bot} />
                   </>
                 )
               }

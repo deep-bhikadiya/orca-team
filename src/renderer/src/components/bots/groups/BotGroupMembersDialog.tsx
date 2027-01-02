@@ -23,6 +23,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
+import { useBotsForTeamGroup } from '@/components/team-people/TeamBotOwner'
 import { publishCreatedBotGroup } from '@/lib/bot-group-catalog-snapshot'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import { openCreatedBotGroup } from '../create/bot-create-open'
@@ -72,7 +73,7 @@ export function BotGroupMembersDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const allListedBots = useBots()
-  const listedBots = availableBots ?? allListedBots
+  const listedBots = useBotsForTeamGroup(availableBots ?? allListedBots, group)
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
   const canMix = !isPairedWebClientWindow() && (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)

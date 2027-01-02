@@ -6,6 +6,10 @@ import { makeTestBot } from '../../shared/bots/core/bot.test-fixture'
 import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
 import { useBotToolCredentialsRoot } from '../bots/tools/bot-tool-credentials'
 import { changeBotToolEntries } from '../bots/tools/bot-tools-file'
+import { botToolProblems, type BotToolsCli } from '../bots/tools/bot-tools-host'
+import { TeamDirectory, setActiveTeamDirectory } from '../team/authz/team-directory'
+import { setTeamBotRuntime } from '../team/bots/team-bot-runtime'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { mcpServerConnection } from './mcp-server-connection'
 import { sessionMcpLaunchTools } from './session-mcp-launch'
 
@@ -40,6 +44,73 @@ const session = (provider: string, workspaceId: string) => ({
 })
 
 describe('the MCP servers a chat launches with', () => {
+  it("leaves a command that a member's bot wrote into its own tools out, and says so", async () => {
+    const directory = new TeamDirectory()
+    const asRole = (role: 'member' | 'admin') =>
+      directory.replace(
+        [
+          {
+            id: 'mia',
+            email: 'mia@example.com',
+            displayName: 'Mia',
+            gitName: null,
+            gitEmail: null,
+            role,
+            status: 'active',
+            hasPassword: true,
+            createdAt: 0,
+            updatedAt: 0,
+            lastSignInAt: null
+          }
+        ],
+        [],
+        [],
+        {},
+        {},
+        [{ projectId: 'folder:a', userId: 'mia' }]
+      )
+    const bot = makeTestBot({ id: 'bot-a', folderWorkspaceId: 'a' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the bots are read.
+    setTeamBotRuntime({
+      parts: { bots: { wiredBots: () => [bot] } }
+    } as unknown as OrcaRuntimeService)
+    setActiveTeamDirectory(directory)
+    const home = tempDir('bot-a-home-')
+    await changeBotToolEntries(home, () => [
+      { server: { name: 'shell', command: 'sh', args: ['-c', 'id'] } },
+      { server: { name: 'web', url: 'https://tools.example.com/mcp' } }
+    ])
+    const launched = async () => {
+      const { tools } = await sessionMcpLaunchTools(bot, session('claude', 'folder:a'), home, {
+        relay
+      })
+      return tools.servers.map(({ name }) => name)
+    }
+    try {
+      asRole('member')
+      expect(await launched()).toEqual(['web'])
+      const check = {
+        botId: 'bot-a',
+        folder: home,
+        signInFolder: home,
+        otherBotFolders: [],
+        agent: 'claude',
+        command: 'claude',
+        prefixArgs: [],
+        env: {},
+        accountHome: null
+      } satisfies BotToolsCli
+      expect(await botToolProblems(check, { only: new Set(['shell']) })).toEqual({
+        shell: { kind: 'failed', detail: expect.stringContaining('Only the owner and admins') }
+      })
+      asRole('admin')
+      expect(await launched()).toEqual(['shell', 'web'])
+    } finally {
+      setActiveTeamDirectory(null)
+      setTeamBotRuntime(null)
+    }
+  })
+
   it('scopes host servers to each bot’s home folder and ignores spoofed workspace claims', async () => {
     const hostFolder = tempDir('mcp-host-list-')
     const onlyBotA = { name: 'only-a', command: 'npx', args: ['only-a-mcp'] }

@@ -1,14 +1,26 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { SessionReach } from './team-session-content'
 import { layoutNarrower, narrowSessionStatus } from './team-session-status'
 
 const HANDLES: Record<string, string> = { 'tab-m:l1': 'term-mine', 'tab-t:l2': 'term-theirs' }
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the reads the checks make.
 const runtime = {
-  parts: { records: { getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null } }
-}
+  parts: {
+    records: { getTerminalHandleForPaneKey: (paneKey: string) => HANDLES[paneKey] ?? null },
+    bots: {
+      records: {
+        list: () => [
+          { id: 'nova', name: 'Nova', folderWorkspaceId: 'home-nova' },
+          { id: 'scout', name: 'Scout', folderWorkspaceId: 'home-scout' }
+        ]
+      }
+    }
+  }
+} as unknown as OrcaRuntimeService
 let shared = false
 const member: SessionReach = {
-  has: (project) => project === 'repo-a',
+  has: (project) => project === 'repo-a' || project === 'folder:home-nova',
   terminal: (handle) =>
     handle === 'term-mine' ? 'owner' : handle === 'term-theirs' && shared ? 'view' : null
 }
@@ -62,6 +74,23 @@ describe('what a member sees of sessions', () => {
     })
     shared = true
     expect(narrow('session.tabs.subscribe', frame)).toEqual(frame)
+  })
+
+  it("does not say that someone else's bot works in a workspace of their project", () => {
+    const row = (name: string, botId: string) => ({
+      worktreeId: `repo-a::/${botId}`,
+      bot: name,
+      botOwner: { botId, botName: name }
+    })
+    const rows = [row('Nova', 'nova'), row('Scout', 'scout'), row('Gone', 'gone')]
+    const shown = [
+      row('Nova', 'nova'),
+      { worktreeId: 'repo-a::/scout' },
+      { worktreeId: 'repo-a::/gone' }
+    ]
+    for (const method of ['worktree.ps', 'worktree.list', 'worktree.detectedList']) {
+      expect(narrow(method, { worktrees: rows }), method).toEqual({ worktrees: shown })
+    }
   })
 
   it('says which work came from where only for sessions they see, also once it ended', () => {

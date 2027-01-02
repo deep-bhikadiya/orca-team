@@ -6,6 +6,7 @@ import { botToolRelay, MCP_HOST_LIST_RELAY_OWNER } from '../tool-relay/bot-tool-
 import { SessionMcpTools, withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
 import { botHostMcpAccess } from '../../mcp-servers/bot-host-mcp-access'
 import { sharedMcpProcessIds } from '../../mcp-servers/mcp-shared-process-servers'
+import { toolsOn } from '../../team/bots/team-bot-tools'
 
 /** The bot's servers as its CLI gets them for a turn, and the CLI with the env that goes with them. */
 export async function cliWithLaunchTools(
@@ -36,7 +37,7 @@ export async function cliWithLaunchTools(
               cli.hostRevocationGeneration ?? botToolRelay.hostRevocationGeneration(cli.botId)
           },
           // The bot's token is its running chats' too: a check keeps their reach to the host list.
-          { own: servers, host: botHostMcpAccess(cli.hostMcpServers === true) }
+          { own: toolsOn(cli.botId, servers), host: botHostMcpAccess(cli.hostMcpServers === true) }
         )
   return { cli: { ...cli, env: withSessionMcpToolsEnv(cli.env, tools) }, tools }
 }

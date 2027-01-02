@@ -52,11 +52,9 @@ export function planTeamFolders<F extends TeamProjectFolder>(
 ): TeamFolderPlan<F> {
   const places = [...roots, ...shelves]
   const holdsProjects = ({ path }: TeamProjectFolder): boolean => holdsPlaces(path, places)
-  const own = added.filter(
-    (folder) => folder.own && !holdsProjects(folder) && !isMisplaced(folder.project, folder.path)
-  )
-  const isStray = ({ project, path, account }: TeamProjectFolder): boolean =>
-    isMisplaced(project, path) ||
+  const own = added.filter((folder) => folder.own && !holdsProjects(folder) && !isMisplaced(folder))
+  const isStray = ({ project, path, account, own: isOwn }: TeamProjectFolder): boolean =>
+    isMisplaced({ project, path, own: isOwn }) ||
     (!own.some((folder) => folder.project === project && isPathInsideOrEqual(folder.path, path)) &&
       (own.some((folder) => folder.project !== project && overlap(folder.path, path)) ||
         kept.some(

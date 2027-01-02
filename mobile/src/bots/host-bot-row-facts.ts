@@ -28,6 +28,7 @@ import type {
 import type { botGroupStatusOf } from '../../../src/shared/bots/groups/bot-group-status'
 import type { botFoldLiveStatus } from '../../../src/shared/bots/sidebar/bot-sidebar-workspaces'
 import { hostKeyOfBot } from './core/host-bot-store'
+import type { TeamBotMark } from '../team/team-bot-owner'
 
 export type MobileBotAvatarSource =
   /** `color` is its tile's, drawn behind the transparent picture; absent, the mascots' own sky blue. */
@@ -65,6 +66,8 @@ export type MobileBotRowFacts = {
   paused: boolean
   /** A server's bot: its computer, and that computer's word while it is down. */
   host?: { id: ExecutionHostId; label: string; word?: string }
+  /** On a team server: whose it is, when it is someone else's. */
+  team?: TeamBotMark
 }
 
 /** What a group's row draws over its hidden home's row. */
@@ -74,6 +77,8 @@ export type MobileBotGroupRowFacts = {
   dot: ReturnType<typeof botGroupStatusOf>
   /** A server's room: the computer it runs on, and that computer's word while it is down. */
   host?: { id: ExecutionHostId; label: string; word?: string }
+  /** On a team server: whose it is, when it is someone else's. */
+  team?: TeamBotMark
 }
 
 /** What a bot's chat row draws: the shared tree's chat, and where its fold is kept. */

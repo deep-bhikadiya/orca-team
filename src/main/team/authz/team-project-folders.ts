@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises'
 import type { RpcContext } from '../../runtime/rpc/core'
 import type { WorkspaceLookupsPart } from '../../runtime/workspaces/catalog/workspace-lookups-part'
 import { PROJECT_ROOTS, PROJECT_SHELVES } from '../accounts/account-launch'
+import { botHomesMoved } from '../accounts/bot-homes-move'
 import { holdsPlaces } from '../accounts/team-folder-plan'
 
 export type Runtime = Pick<
@@ -26,6 +27,7 @@ export async function spellings(path: string): Promise<string[]> {
 export async function projectFolders(
   runtime: Pick<Runtime, 'listFolderWorkspaces' | 'parts'>
 ): Promise<{ project: string; path: string; own: boolean }[]> {
+  await botHomesMoved()
   const { catalog } = runtime.parts
   const { worktrees } = await catalog.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
   const known = [

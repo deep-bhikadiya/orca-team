@@ -16,6 +16,8 @@ import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
 import { openBotTemplates } from '../templates/bot-templates-open'
+import { useTeamBotImportNote, useTeamBotLinkNote } from '@/components/settings/team/TeamBotLimits'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 
 export function BotSidebarNewMenu({
   open,
@@ -42,6 +44,11 @@ export function BotSidebarNewMenu({
     (settings) => !isSecondaryAppWindow() && settings?.experimentalUnifiedSidebar === true
   )
   const newBotLabel = t('bots.section.newBot', 'New bot')
+  const linkLabel = t('bots.share.receive.fromLinkMenu', 'From a link…')
+  const linkAdminsOnly = useTeamBotLinkNote()
+  const importLabel = t('bots.import.menu', 'Import from another app…')
+  // Only a browser's own server is the team's here; the app can still import on this computer.
+  const importAdminsOnly = useTeamBotImportNote(LOCAL_EXECUTION_HOST_ID)
   const groupLabel = onNewFolder
     ? t('bots.folders.newChat', 'New group chat')
     : t('bots.groups.newGroup', 'New group')
@@ -102,14 +109,28 @@ export function BotSidebarNewMenu({
           <LayoutTemplate />
           {t('bots.templates.browse', 'Browse templates')}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => openBotShareLink(null)}>
-          <Link2 />
-          {t('bots.share.receive.fromLinkMenu', 'From a link…')}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onImport}>
-          <Download />
-          {t('bots.import.menu', 'Import from another app…')}
-        </DropdownMenuItem>
+        <MenuItemBlockedReason
+          reason={linkAdminsOnly}
+          label={linkLabel}
+          side="right"
+          render={(blocked) => (
+            <DropdownMenuItem {...blocked} onSelect={() => openBotShareLink(null)}>
+              <Link2 />
+              {linkLabel}
+            </DropdownMenuItem>
+          )}
+        />
+        <MenuItemBlockedReason
+          reason={importAdminsOnly}
+          label={importLabel}
+          side="right"
+          render={(blocked) => (
+            <DropdownMenuItem {...blocked} onSelect={onImport}>
+              <Download />
+              {importLabel}
+            </DropdownMenuItem>
+          )}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   )

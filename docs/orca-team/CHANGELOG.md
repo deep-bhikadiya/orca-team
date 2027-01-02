@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New: everyone on the team can make their own bots, in the browser, the desktop app and the phone app. Each person sees
+  only theirs. The owner and admins see all of them, and whose each one is. Before, only the owner and admins could use
+  bots: [bots.md](bots.md).
+- A bot works in the projects that its person has, and its automations run for that person. It stops when they are
+  suspended or removed. Connections such as Slack, GitHub and Linear stay with the owner and admins.
+- New, with separate accounts on: bots work too, each under an account of its own. Bots that you have already move from
+  `/data/profile/bots` to `/home/orca/orca/bots` at the first start: [separate-accounts.md](separate-accounts.md#bots).
+- New, with separate accounts on: an agent in a project's chat that was given work by another one can report back.
 - New: the owner and admins choose which AI models and effort levels members can use with each agent, under **Settings ›
   Team** or under **Team** on the phone. Members are offered only those, and the server refuses the rest, also from older
   apps, the `orca` command, automations, bots and agents. Until you set limits, everything is allowed as before. Chats,

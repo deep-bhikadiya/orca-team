@@ -12,6 +12,7 @@ import {
 } from '../../runtime/rpc/callers/active-call'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import {
+  botActing,
   currentTeamPerson,
   hasPersonActing,
   isAutomationActing,
@@ -104,7 +105,13 @@ export function isCallerLimited(directory: TeamDirectory): boolean {
   const terminal = getActiveRpcTerminalHandle()
   return chat
     ? isChatLimited(directory, chat)
-    : isLimited(terminal ? directory.terminalOwner(terminal) : undefined)
+    : isLimited(
+        botActing()
+          ? currentTeamPerson(directory)
+          : terminal
+            ? directory.terminalOwner(terminal)
+            : undefined
+      )
 }
 
 type Message = Pick<AgentJournalMessageItem, 'typedBy' | 'from' | 'origin' | 'automationRun'>
@@ -127,7 +134,7 @@ export function isWriterLimited(
   sessionId: string,
   ids: readonly (string | undefined)[]
 ): boolean | undefined {
-  const known = isSignerLimited(directory, message)
+  const known = isSignerLimited(directory, message, sessionId)
   return (
     known ??
     ids
@@ -136,7 +143,11 @@ export function isWriterLimited(
   )
 }
 
-function isSignerLimited(directory: TeamDirectory, message: Message): boolean | undefined {
+function isSignerLimited(
+  directory: TeamDirectory,
+  message: Message,
+  sessionId: string
+): boolean | undefined {
   if (message.from) {
     const senders = message.from.senders.flatMap(({ party: { orcaSessionId, terminalHandle } }) =>
       orcaSessionId
@@ -149,7 +160,11 @@ function isSignerLimited(directory: TeamDirectory, message: Message): boolean | 
   }
   if (message.origin === 'automation-run') {
     const automation = message.automationRun?.automation.id
-    return isLimited(automation ? automationPerson(directory, automation) : undefined)
+    // A bot's automations are its person's, whoever saved them.
+    return isLimited(
+      directory.personOfBotChat(sessionId) ??
+        (automation ? automationPerson(directory, automation) : undefined)
+    )
   }
   if (message.origin === 'connector') {
     return true

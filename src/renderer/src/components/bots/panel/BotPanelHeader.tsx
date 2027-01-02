@@ -39,6 +39,8 @@ import { useBotUsageLimitStops } from '../core/use-bot-usage-limit-stops'
 import { UsageLimitStopMark } from '../core/BotUsageLimitMark'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { appStoreActions } from '@/store/actions'
+import { isTeamBotStopped, TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
+import { useTeamMembersBot } from '@/components/settings/team/TeamBotLimits'
 
 type BotNowCounts = Pick<BotNow, 'needsYou' | 'working'>
 
@@ -210,7 +212,10 @@ export function BotPanelHeader({
         </BotPictureButton>
       </fieldset>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold leading-5">{bot.name}</div>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="truncate text-sm font-semibold leading-5">{bot.name}</div>
+          <TeamBotOwnerFace listed={bot} />
+        </div>
         {home ? (
           <BotNowLine
             bot={bot}
@@ -260,6 +265,7 @@ function BotPanelHeaderActions({
   const t = useTranslate()
   const moreLabel = t('bots.panel.more', 'More')
   const { sharing, setSharing, sharingOffered } = useBotPanelSharing()
+  const sharingLocked = useTeamMembersBot(bot)
   return (
     <>
       <Tooltip>
@@ -293,13 +299,14 @@ function BotPanelHeaderActions({
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
-            {sharingOffered ? (
+            {sharingOffered && !sharingLocked ? (
               <DropdownMenuItem onSelect={() => setSharing('people')}>
                 <UserPlus />
                 {t('bots.teamShare.shareWithTeammates', 'Share with teammates…')}
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem
+              disabled={isTeamBotStopped(bot)}
               onSelect={() =>
                 void updateBot(bot, { paused: !bot.paused }).catch((error: unknown) =>
                   toast.error(botErrorMessage(error))
@@ -309,12 +316,14 @@ function BotPanelHeaderActions({
               {bot.paused ? <Play /> : <Pause />}
               {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setSharing('copy')}>
-              <Share2 />
-              {sharingOffered
-                ? t('bots.share.shareCopy', 'Send a copy…')
-                : t('bots.share.shareBot', 'Share bot…')}
-            </DropdownMenuItem>
+            {sharingLocked ? null : (
+              <DropdownMenuItem onSelect={() => setSharing('copy')}>
+                <Share2 />
+                {sharingOffered
+                  ? t('bots.share.shareCopy', 'Send a copy…')
+                  : t('bots.share.shareBot', 'Share bot…')}
+              </DropdownMenuItem>
+            )}
             {folderPath ? (
               <>
                 <DropdownMenuSeparator />

@@ -438,6 +438,7 @@
 3 src/main/startup/windows-startup/windows-user-data-acl.ts
 2 src/main/stats/stats-file-loader.ts
 1 src/main/system/linux-rttime-limit.ts
+7 src/main/team/accounts/bot-homes-move.ts # bots' homes move once, at the first start with separate accounts: compared, sealed and renamed in one step, so that nothing written meanwhile is lost
 2 src/main/text-generation/prompts/source-control-prompt-files.ts
 1 src/main/updater/lifecycle/windows-update-install-directory.ts
 5 src/main/updater/linux-package/appimage-descriptor.ts # one-shot AppImage O_NOFOLLOW descriptor open/fstat/read/close split out of appimage-runtime-identity.ts (net 0 sync fs, #17321)

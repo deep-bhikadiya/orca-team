@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select'
 import { BotToolSecretRows } from './BotToolSecretRows'
 import type { BotToolDraft } from '../../../../../shared/bots/tools/bot-tool-draft'
+import { useBotToolCommandsLocked } from '@/components/settings/team/TeamBotLimits'
 
 export function BotToolDetailsFields({
   draft,
@@ -27,6 +28,7 @@ export function BotToolDetailsFields({
   forBot?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const commandsLocked = useBotToolCommandsLocked()
   const patch = (changes: Partial<BotToolDraft>) => onChange({ ...draft, ...changes })
   return (
     <div className="space-y-3">
@@ -49,7 +51,7 @@ export function BotToolDetailsFields({
             <SelectItem value="url">
               {t('settings.bots.tools.details.urlMode', 'Connect to a URL')}
             </SelectItem>
-            <SelectItem value="command">
+            <SelectItem value="command" disabled={commandsLocked}>
               {t('settings.bots.tools.details.commandMode', 'Run a command')}
             </SelectItem>
           </SelectContent>

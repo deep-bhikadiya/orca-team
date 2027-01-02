@@ -30,7 +30,8 @@ What counts is who does something, not whose chat it is:
 
 - **In a chat,** each message keeps to the limits of whoever wrote it. An admin can use Opus in a chat where the next
   member can't.
-- **An automation** keeps to the limits of the person it belongs to.
+- **An automation** keeps to the limits of the person it belongs to, and one of a bot to those of
+  [the bot's person](bots.md).
 - **Workers** that an agent starts keep to the limits of whoever wrote the last message in its chat. So do messages that
   it sends to other chats.
 - **Work that no person is behind,** such as an answer to a message from a connected chat app, is limited like a

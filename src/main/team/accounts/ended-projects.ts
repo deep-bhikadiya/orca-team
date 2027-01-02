@@ -24,6 +24,7 @@ export class EndedProjects {
       /** The same for each folder, by path: one that is closed now is looked through once it opens again. */
       folderPeople: ProjectPeople
       accountOf: (project: string) => number | undefined
+      isBot: (project: string) => boolean
       openFolders: (project: string) => readonly string[]
       codexAccounts: () => readonly string[]
       run?: AccountCommand
@@ -65,21 +66,32 @@ export class EndedProjects {
   private async stopGone(project: string): Promise<void> {
     const account = this.deps.accountOf(project)
     if (account !== undefined && !this.gone.has(project)) {
-      await stopAccount(account, this.deps.run)
+      if (this.deps.isBot(project)) {
+        // A deleted bot never comes back, and a project might.
+        await this.startAnew(account)
+        await this.deps.people.forget(project)
+      } else {
+        await stopAccount(account, this.deps.run)
+      }
       this.gone.add(project)
     }
   }
 
+  private async startAnew(account: number): Promise<void> {
+    const { codexAccounts, run } = this.deps
+    await stopAccount(account, run)
+    await resetProjectHome(account, codexAccounts(), run)
+    // Something may have been starting with the old home the first time.
+    await stopAccount(account, run)
+  }
+
   private async clear(project: string): Promise<void> {
-    const { people, folderPeople, accountOf, openFolders, codexAccounts, run } = this.deps
+    const { people, folderPeople, accountOf, openFolders, run } = this.deps
     this.gone.delete(project)
     const lost = await people.lost(project)
     const account = accountOf(project)
     if (account !== undefined && lost.length > 0) {
-      await stopAccount(account, run)
-      await resetProjectHome(account, codexAccounts(), run)
-      // Something may have been starting with the old home the first time.
-      await stopAccount(account, run)
+      await this.startAnew(account)
     }
     const folders = await this.lostFolders(project)
     if (account !== undefined && folders.length > 0) {

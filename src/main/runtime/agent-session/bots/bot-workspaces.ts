@@ -45,8 +45,7 @@ export class BotWorkspaces {
     if (!bot) {
       return null
     }
-    const { store } = this.deps.host
-    const projectIds = store ? mergeBotEffectiveSkillRepoIds(bot, store) : (bot.skillProjects ?? [])
+    const projectIds = mergeBotEffectiveSkillRepoIds(bot, this.deps.host.store ?? undefined)
     // Unlinking every project hides its skills at once, before the folder's links are removed.
     return projectIds.length > 0 ? botLinkedSkillsFolder(bot.id) : null
   }

@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { NO_TOKENS, TEAM_ACCOUNT_ENV } from './account-launch'
 import { openChatFolder } from './chat-folder'
 import { accountPackageStore } from './package-stores'
+import { openChatDoor } from '../bots/team-chat-doors'
 
 type ProjectChats = {
   /** Undefined for a chat outside every project. */
@@ -47,6 +48,7 @@ export async function projectChatEnv(sessionId: string): Promise<Record<string, 
     ...(await githubEnv(sessionId, account)),
     [TEAM_ACCOUNT_ENV]: String(account)
   }
+  await openChatDoor(sessionId, account)
   await openChatFolder(sessionId, env)
   return env
 }

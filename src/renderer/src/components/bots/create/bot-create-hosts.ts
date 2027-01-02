@@ -23,8 +23,12 @@ import { useBotWslSetup, type BotWslSetup } from '../hosts/use-bot-wsl-setup'
 import { useBotWslWakes } from '../hosts/use-bot-wsl-wakes'
 import { useBotCreateDefaultHost } from './bot-create-default-host'
 import { useServerAccounts } from './bot-create-server-accounts'
+import {
+  teamBotHostBlockedHint,
+  type TeamBotHostBlock
+} from '@/components/settings/team/team-bot-hosts'
 
-export type BotCreateHostBlock = 'offline' | 'no-bots' | 'needs-server'
+export type BotCreateHostBlock = 'offline' | 'no-bots' | 'needs-server' | TeamBotHostBlock
 
 export type BotCreateHost = {
   hostId: ExecutionHostId
@@ -148,7 +152,7 @@ export function botCreateHostBlockedHint(
       }
     )
   }
-  return null
+  return host.blocked ? teamBotHostBlockedHint(host.blocked, t) : null
 }
 
 export type BotCreateHostChoice = {

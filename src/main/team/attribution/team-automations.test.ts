@@ -56,6 +56,24 @@ it('runs an automation only while its person may use its project', async () => {
   await expect(dispatch('suspended', [], '')).rejects.toThrow('no longer has access')
 })
 
+it("runs no automation of a bot whose person can't use the server any more", async () => {
+  const run = (status: TeamUser['status']) => {
+    const directory = new TeamDirectory()
+    directory.replace([mia(status)], [], [], {}, {}, [{ projectId: 'folder:scout', userId: 'mia' }])
+    setActiveTeamDirectory(directory)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stopped service reads nothing else.
+    const args = [
+      { isActive: () => false },
+      { id: 'auto-2', projectId: '', workspaceId: 'folder:scout', bot: { botId: 'scout' } },
+      { id: 'run-2' },
+      { ok: false }
+    ] as unknown as Parameters<typeof requestAutomationDispatch>
+    return requestAutomationDispatch(...args)
+  }
+  await expect(run('active')).rejects.toThrow('Orca stopped')
+  await expect(run('suspended')).rejects.toThrow('This bot has stopped')
+})
+
 it('waits for the team list before it decides who an automation runs as', async () => {
   const directory = new TeamDirectory()
   const run = dispatchWith(directory, 'repo-a')

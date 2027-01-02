@@ -30,6 +30,7 @@ import {
 import { sliceAtCodeUnitLimit } from '../../../src/shared/text/surrogate-safe-text-slice'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useThemedStyles } from '../theme/themed-styles'
+import { teamBotsForGroup } from '../../../src/shared/team/team-bots'
 
 /** New group and Edit group in one sheet: a live picture, the name, then the bots to pick. */
 export function MobileBotGroupMembers({
@@ -193,7 +194,7 @@ export function MobileBotGroupMembers({
         ) : null}
       </View>
       <ListGroup separatorInset={LIST_FACE_INSET}>
-        {bots.map((bot) => {
+        {teamBotsForGroup(bots, group).map((bot) => {
           const checked = selected.includes(bot.id)
           return (
             <ListRow

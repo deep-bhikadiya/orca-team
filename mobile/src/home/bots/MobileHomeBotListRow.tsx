@@ -13,6 +13,7 @@ import { BOT_LANE, type BotFaceState } from '../../bots/avatars/BotFace'
 import { useHomeBotRowLimit } from './MobileHomeBotRow'
 import { pinPlaceLabel, pinRowProps, type PinnableProps } from './use-home-bot-pins'
 import { LineageRail } from '../list-style/LineageRail'
+import { homeBotTeamMark } from '../../team/TeamBotOwner'
 
 /** Where a folder's line runs down its tile's middle. */
 export const BOT_RAIL_CENTER = spacing.lg + BOT_LANE / 2
@@ -60,6 +61,7 @@ function HomeBotListRowComponent(props: {
   const more = ask && ask.more > 0 ? `+${ask.more}` : null
   const age = ask?.age ?? row.age
   const asleep = state === 'asleep'
+  const owned = homeBotTeamMark(t, row)
   return (
     <View style={styles.cell}>
       {props.nested ? (
@@ -70,6 +72,7 @@ function HomeBotListRowComponent(props: {
         accessibilityRole="button"
         accessibilityLabel={[
           row.title,
+          owned?.accessibilityContext,
           line,
           more,
           age,
@@ -101,6 +104,7 @@ function HomeBotListRowComponent(props: {
             {row.kind === 'shared' ? (
               <Users size={14} color={colors.textMuted} accessibilityLabel={row.preview} />
             ) : null}
+            {owned?.titleMark}
             {props.marksPin && props.place ? <Pin size={14} color={colors.textMuted} /> : null}
           </View>
           <View style={styles.subLine}>

@@ -31,6 +31,7 @@ import { readHostBotById, subscribeHostBots, useListedHostBots } from '../core/h
 import type { useTaskBotHosts } from './use-task-bot-hosts'
 import type { TaskBotHost } from './task-bot-hosts'
 import { createKeyedUpdateListeners } from '../../host-screen/identity/updates/keyed-update-listeners'
+import { teamBotDetail } from '../../team/team-bot-owner'
 type Picker = ReturnType<typeof useTaskBotHosts>
 type Heading = Picker['heading']
 const rowKey = (host: string, id: string) => `${host}\0${id}`
@@ -216,7 +217,7 @@ const HostSectionBody = memo(
                 {(picked) => (
                   <ListRow
                     title={bot.name}
-                    subtitle={purposes.get(bot.id)}
+                    subtitle={teamBotDetail(t, bot, purposes.get(bot.id))}
                     subtitleLines={1}
                     leading={<MobileBotAvatar avatar={avatar} size={28} />}
                     value={off ? (bot.paused ? paused : offline) : undefined}

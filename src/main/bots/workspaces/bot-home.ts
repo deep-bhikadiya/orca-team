@@ -17,6 +17,8 @@ import { writeLocalTextFileWithDiskPrecondition } from '../../filesystem/local-f
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import { InvalidArgumentError } from '../../runtime/rpc/rpc-argument-errors'
+import { teamBotHome, teamBotsRoot, teamBotsRoots } from '../../team/accounts/bot-homes-place'
+import { withoutLinksOut } from '../../team/accounts/files-in-folders'
 import { profileStateRoot, type ProfileStatePaths } from '../core/profile-state-root'
 
 type BotFileStamp = { size: number; mtimeMs: number; ctimeMs?: number; ino?: number }
@@ -46,7 +48,7 @@ export type BotHomeFilesystem = {
   removeTree(path: string): Promise<void>
 }
 
-export const localBotHomeFilesystem: BotHomeFilesystem = {
+export const localBotHomeFilesystem: BotHomeFilesystem = withoutLinksOut({
   readText: (path) => readFile(path, 'utf8').catch(() => null),
   readBytes: (path) => readFile(path).catch(() => null),
   listNames: (path) => readdir(path).catch(() => []),
@@ -91,7 +93,7 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
     await mkdir(path, { recursive: true })
   },
   removeTree: (path) => rm(path, { recursive: true, force: true })
-}
+})
 
 export type BotsRootPaths = ProfileStatePaths
 
@@ -99,6 +101,10 @@ export type BotsRootPaths = ProfileStatePaths
  *  (desktop, shared dev, orcad's defaults, shared-home servers), `<userData>/bots` for any other
  *  data folder, so isolated runs never write into the real setup. */
 export function botsRootFolder(paths: BotsRootPaths = currentBotsRootPaths()): string {
+  return teamBotsRoot(usualBotsRoot(paths))
+}
+
+export function usualBotsRoot(paths: BotsRootPaths = currentBotsRootPaths()): string {
   return join(profileStateRoot(paths), 'bots')
 }
 
@@ -116,11 +122,14 @@ export function isBotsProjectGroup(
   group: Pick<ProjectGroup, 'parentPath' | 'connectionId'>,
   botsRoot: string = botsRootFolder()
 ): boolean {
+  const { connectionId, parentPath } = group
   return (
-    !group.connectionId &&
-    typeof group.parentPath === 'string' &&
-    normalizeRuntimePathForComparison(group.parentPath) ===
-      normalizeRuntimePathForComparison(botsRoot)
+    !connectionId &&
+    typeof parentPath === 'string' &&
+    teamBotsRoots(botsRoot).some(
+      (root) =>
+        normalizeRuntimePathForComparison(parentPath) === normalizeRuntimePathForComparison(root)
+    )
   )
 }
 
@@ -129,7 +138,7 @@ export function botHomeFolder(
   bot: Pick<Bot, 'folder'>,
   botsRoot: string = botsRootFolder()
 ): string {
-  return join(botsRoot, bot.folder)
+  return teamBotHome(botsRoot, bot.folder)
 }
 
 export type BotSpecialty = {

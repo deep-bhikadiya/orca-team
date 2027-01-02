@@ -122,6 +122,14 @@ function serverOf() {
     emulatorKill: doing('stop phone'),
     emulatorShutdown: doing('shut down phone'),
     parts: {
+      bots: {
+        records: {
+          list: () => [
+            { id: 'helper', folderWorkspaceId: 'notes' },
+            { id: 'payroll', folderWorkspaceId: 'taxes' }
+          ]
+        }
+      },
       browser: noClientBrowserPages,
       catalog,
       commands: {
@@ -211,6 +219,12 @@ const PREPARED: Record<string, unknown> = {
       skills: [{ name: 'deploy', description: null }]
     }))
   },
+  'google.status': {
+    bots: [
+      { id: 'helper', name: 'Helper' },
+      { id: 'payroll', name: 'Payroll', accounts: ['ben@example.com'] }
+    ]
+  },
   'layout.getRemoteSnapshots': { snapshots: { 'another-server': { workspaces: [] } } },
   'mobileRelay.hosts.list': { hosts: [{ hostId: 'runtime:home', label: 'At home' }] },
   'mobileRelay.projectSections': { catalog: { repos: [{ id: 'billing' }] } },
@@ -265,6 +279,10 @@ it('a member sees, reads and changes only the webhooks of their projects', async
   await mia('webhooks.reveal', { hookId: LOGIN_HOOK })
   await call('sam', 'webhooks.reveal', { hookId: BILLING_HOOK })
   expect(done).toEqual([`reveal ${LOGIN_HOOK}`, `reveal ${BILLING_HOOK}`])
+})
+
+it("a member isn't told which bots of others use Google, and as whom", async () => {
+  expect(await mia('google.status')).toEqual({ bots: [{ id: 'helper', name: 'Helper' }] })
 })
 
 it('a member sees and changes only project groups that hold their own projects or none', async () => {

@@ -18,6 +18,8 @@ export const runAccountCommand: AccountCommand = (file, args, input) =>
       program: file,
       args,
       cwd: '/',
+      // The account it runs as can read what it is given here, and the server's own holds keys.
+      env: { PATH: process.env.PATH, LANG: process.env.LANG, LC_ALL: process.env.LC_ALL },
       stdio: [typeof input === 'number' ? input : 'pipe', 'pipe', 'pipe']
     })
     const printed: Buffer[] = []

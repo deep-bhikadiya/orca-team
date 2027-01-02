@@ -14,7 +14,7 @@ import {
   type NamedInCall
 } from './team-named-projects'
 import { projectOfWorktree } from './team-project-ids'
-import { activeTeamDirectory } from './team-directory'
+import { activeTeamDirectory, type TeamDirectory } from './team-directory'
 import { withTeamProjectCreation } from './team-project-creation'
 import { withClonedRepositoryLink } from './team-clone-link'
 import { ownListChanges } from './team-list-changes'
@@ -27,7 +27,7 @@ import { withTeamRestartOffers } from './team-restart-offers'
 import { withAllowedChoices } from '../agent-limits/member-choices'
 import { withPaneMakers } from '../attribution/team-made-panes'
 import { withProjectFolderPicker } from './team-project-places'
-import { withTeamOrchestration } from './team-orchestration-scope'
+import { checksChatAsTerminal, withTeamOrchestration } from './team-orchestration-scope'
 import { withServerWideCalls } from './team-server-wide'
 import { withTeamStreamScope } from './team-stream-scope'
 import {
@@ -39,6 +39,14 @@ import { carriesSessionStatus, layoutNarrower, narrowSessionStatus } from './tea
 import { endsAnothersSession, terminalsEndedBy } from './team-ended-sessions'
 import { panesPlacedBy, placesAnothersPane } from './team-placed-panes'
 import { withTeamTerminalStreams, type TerminalReach } from './team-terminal-scope'
+import { isStructuredWorkerHandle } from '#shared/orchestration/workers/structured-worker-handle'
+import { isTerminalHandle } from '#shared/terminal/terminal-handle-prefix'
+import { areTeamAccountsEnabled } from '../accounts/given-files'
+import { refusesBotCall, withOwnBots, withTeamBots } from '../bots/team-bot-calls'
+import { forItsBot } from '../bots/team-bot-caller'
+import { botHomeRefusal } from '../bots/team-bot-home-changes'
+import { viewerOf } from '../bots/team-bot-people'
+import { withWorkerReports } from '../bots/team-worker-reports'
 
 type Row = Record<string, unknown>
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
@@ -48,6 +56,8 @@ type Membership = TerminalReach & {
   userId: string
   has: (project: string | undefined) => boolean
   projects: () => ReadonlySet<string>
+  /** The home of the bot that makes the call, from one of its chats. */
+  botHome?: string
 }
 
 /** Calls that only look at a terminal; everything else on one needs it to be theirs or `control`. */
@@ -62,14 +72,19 @@ const TERMINAL_VIEW_METHODS: ReadonlySet<string> = new Set([
 /** The project test for a restricted member's call; null when the caller sees every project. */
 export function teamProjectMembership(scope: RpcCallerScope | undefined): Membership | null {
   const directory = activeTeamDirectory()
-  if (!directory || (scope?.kind !== 'runtime-paired' && scope?.kind !== 'mobile')) {
+  if (!directory || !scope || scope.kind === 'bot-share') {
     return null
+  }
+  if (scope.kind === 'owner') {
+    return scope.teamBotHome ? botMembership(directory, scope.teamBotHome) : null
   }
   const principal = directory.principalFor(scope.teamDeviceIds ?? [])
-  if (principal.kind !== 'member' || principal.role !== 'member') {
-    return null
-  }
-  const { userId } = principal
+  return principal.kind === 'member' && principal.role === 'member'
+    ? membershipOf(directory, principal.userId)
+    : null
+}
+
+function membershipOf(directory: TeamDirectory, userId: string): Membership {
   return {
     userId,
     // Read on every use: a stream outlives the grants it was opened with.
@@ -79,6 +94,32 @@ export function teamProjectMembership(scope: RpcCallerScope | undefined): Member
     isAnothers: (handle) =>
       directory.terminalOwner(handle) !== undefined &&
       !['owner', 'control'].includes(directory.terminalAccess(userId, handle) ?? '')
+  }
+}
+
+/** A bot reaches what its person does. Where chats have accounts of their own it reaches no terminal, which runs under
+ *  the person's, and the bot of an admin no bot of others. */
+function botMembership(directory: TeamDirectory, botHome: string): Membership | null {
+  const person = directory.botPerson(botHome)
+  const isWalled = areTeamAccountsEnabled()
+  if (!person || (person.role !== 'member' && !isWalled)) {
+    return null
+  }
+  const theirs = membershipOf(directory, person.id)
+  const isTerminal = (handle: string): boolean =>
+    isTerminalHandle(handle) && !isStructuredWorkerHandle(handle)
+  return {
+    ...theirs,
+    botHome,
+    has: (project) =>
+      theirs.has(project) ||
+      (person.role !== 'member' && project !== undefined && !directory.isBotHome(project)),
+    ...(isWalled
+      ? {
+          terminal: (handle) => (handle && isTerminal(handle) ? null : theirs.terminal(handle)),
+          isAnothers: (handle) => isTerminal(handle) || theirs.isAnothers(handle)
+        }
+      : {})
   }
 }
 
@@ -258,14 +299,32 @@ export type TeamProjectAdmission<M> = { method: M } | { refusal: string }
 /** Refuses a call naming a project the member was not granted, and narrows the lists they read. */
 export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
   scope: RpcCallerScope | undefined,
-  called: M,
+  asked: M,
   params: unknown
 ): TeamProjectAdmission<M> {
+  const admitted = admitCall(scope, asked, params)
+  return 'method' in admitted ? { method: forItsBot(admitted.method, scope) } : admitted
+}
+
+function admitCall<M extends RpcMethod | RpcStreamingMethod>(
+  scope: RpcCallerScope | undefined,
+  asked: M,
+  params: unknown
+): TeamProjectAdmission<M> {
+  if (scope?.kind === 'owner' && scope.teamWorker !== undefined) {
+    return { method: withWorkerReports(asked, scope.teamWorker) }
+  }
   const member = teamProjectMembership(scope)
+  const called = activeTeamDirectory() ? withTeamBots(asked, viewerOf(scope)) : asked
   if (!member) {
     return {
       method: withClonedRepositoryLink(withChatRecords(withPaneMakers(called), scope), scope)
     }
+  }
+  const notForBots =
+    refusesBotCall(called.name, params, member) ?? botHomeRefusal(called.name, params)
+  if (notForBots) {
+    return { refusal: notForBots }
   }
   const named = namedInCall(called.name, params)
   if (named.projects.some((project) => !member.has(project))) {
@@ -275,11 +334,12 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
     return { refusal: 'Name the workspace or the page this is for.' }
   }
   const answered = withChatRecords(withTeamRestartOffers(withPaneMakers(called), member), scope)
-  const content = withSessionContent(withAllowedChoices(answered), member)
+  const own = withOwnBots(withAllowedChoices(answered), params, member)
+  const content = withSessionContent(own, member)
   const scoped = withServerWideCalls(withTeamPathScope(content, member), member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined
-  if (handle !== undefined) {
+  if (handle !== undefined && !checksChatAsTerminal(called, handle)) {
     const access = member.terminal(handle)
     if (access === null || (access === 'view' && !TERMINAL_VIEW_METHODS.has(method.name))) {
       return {

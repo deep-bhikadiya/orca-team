@@ -1,7 +1,7 @@
 // Orca Team: opens each project's folder for the accounts of the people who have the project, and for
 // nobody else. The project's top folder is the gate: it names its people, and everything in it is
 // open to whoever gets through, so people can work on each other's files. The server owns the gates.
-import { CLOSED_SHELVES, ORCA_AS, PEOPLE_ROOT } from './account-launch'
+import { NO_PROJECT_SHELF, ORCA_AS, PEOPLE_ROOT } from './account-launch'
 import { folderIdentity, gateEntries, openInside } from './folder-gate'
 import type { FolderAccount } from './folder-account-list'
 import { assignFolders, type FolderToClose } from './folder-assignment'
@@ -260,7 +260,8 @@ export class TeamProjectFolders {
       await this.gate(path, [], owner)
       this.unsettled.delete(path)
       await openInside(path, owner, (file, args) => this.run(file, args))
-      if (CLOSED_SHELVES.includes(dirname(path))) {
+      // Not a bot's home: its agent changes the files there that the server made.
+      if (dirname(path) === NO_PROJECT_SHELF) {
         await keepSticky(path)
       }
     }

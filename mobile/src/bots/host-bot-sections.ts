@@ -31,6 +31,7 @@ import {
 import { lazyHostBotLineage } from './work/host-bot-worker-lines'
 import type { Translate } from '../i18n/mobile-i18n'
 import { capHostBotEntries, type HostBotsCap } from './host-bots-cap'
+import { teamBotsForGroup } from '../../../src/shared/team/team-bots'
 
 export type { HostBotListing } from './host-bot-listing'
 
@@ -249,7 +250,7 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
         ...(showLoading && !searching ? { loading: true } : {}),
         ...(newBotHostId ? { newBotHostId } : {}),
         // Groups are this computer's: New group counts its bots alone, whatever the search hides.
-        botCount: local?.kind === 'listed' ? local.bots.length : 0,
+        botCount: local?.kind === 'listed' ? teamBotsForGroup(local.bots).length : 0,
         botPreview: arranged.flatMap(({ preview }) => preview ?? []),
         data: [...entryRows.flatMap(({ items }) => items), ...pausedItems]
       })

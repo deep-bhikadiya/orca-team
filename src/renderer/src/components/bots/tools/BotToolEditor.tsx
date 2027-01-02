@@ -26,6 +26,10 @@ import { BotToolNameCollision } from './BotToolNameCollision'
 import { BotToolPasteDecision } from './BotToolPasteDecision'
 import { BotToolPastedServers } from './BotToolPastedServers'
 import { BotToolSourceField } from './BotToolSourceField'
+import {
+  BotToolCommandsLockNote,
+  useBotToolCommandsLocked
+} from '@/components/settings/team/TeamBotLimits'
 
 /** The editor outside a bot (Settings › MCP servers): its own words, and no bot facts. */
 export type BotToolEditorWords = {
@@ -165,6 +169,8 @@ export function BotToolEditor({
 
   const warnsAboutCommand = (next: BotToolDraft): boolean => next.mode === 'command' && !words
   const commandWarned = warnsAboutCommand(draft)
+  const commandsLocked = useBotToolCommandsLocked()
+  const refusesCommand = (next: BotToolDraft): boolean => next.mode === 'command' && commandsLocked
 
   /** The one server the text names; null when it names several or can't be read. */
   const apply = (text: string): BotToolDraft | null => {
@@ -223,7 +229,11 @@ export function BotToolEditor({
   const canSubmit =
     !busy &&
     !pending &&
-    (unread || (!pasteError && !collision && (!invalid || canSubmitUntouchedInitial)))
+    (unread ||
+      (!pasteError &&
+        !collision &&
+        !refusesCommand(draft) &&
+        (!invalid || canSubmitUntouchedInitial)))
   return (
     <form
       className={cn('flex min-h-0 min-w-0 flex-col gap-4', heading && 'flex-1')}
@@ -238,6 +248,7 @@ export function BotToolEditor({
           if (
             next &&
             (commandWarned || !warnsAboutCommand(next)) &&
+            !refusesCommand(next) &&
             !taken.has(next.name) &&
             !botToolDraftError(next, context.platform, t, saved)
           ) {
@@ -382,7 +393,8 @@ export function BotToolEditor({
               {pasteError ?? error ?? invalid}
             </p>
           ) : null}
-          {commandWarned ? <CommandWarning host={host} /> : null}
+          {commandWarned && !commandsLocked ? <CommandWarning host={host} /> : null}
+          {commandWarned || !saved ? <BotToolCommandsLockNote /> : null}
         </fieldset>
       </div>
       <BotToolEditorFooter

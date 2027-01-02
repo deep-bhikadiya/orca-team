@@ -30,6 +30,8 @@ import {
 } from '@/lib/workspace/ownership/window-ownership-index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import { useTeamMembersBot } from '@/components/settings/team/TeamBotLimits'
+import { useTeamBotStoppedNote } from '@/components/team-people/TeamBotOwner'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../../shared/bots/groups/bot-group'
 import {
@@ -114,6 +116,8 @@ export function BotRowMenuItems({
   onShare?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const sharingLocked = useTeamMembersBot(bot)
+  const stopped = useTeamBotStoppedNote(bot)
   const run = (work: Promise<unknown>): void => {
     work.catch((error: unknown) => toast.error(botErrorMessage(error)))
   }
@@ -123,7 +127,7 @@ export function BotRowMenuItems({
         <Settings className="size-3.5" />
         {t('bots.row.settings', 'Bot settings…')}
       </ContextMenuItem>
-      {onShare ? (
+      {onShare && !sharingLocked ? (
         <ContextMenuItem disabled={offline} onSelect={onShare}>
           <UserPlus className="size-3.5" />
           {t('bots.row.share', 'Share…')}
@@ -131,6 +135,7 @@ export function BotRowMenuItems({
       ) : null}
       <ContextMenuItem
         disabled={offline}
+        blockedReason={stopped}
         onSelect={() => run(updateBot(bot, { paused: !bot.paused }))}
       >
         {bot.paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}

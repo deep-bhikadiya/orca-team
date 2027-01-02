@@ -116,6 +116,44 @@ describe('TeamProjectFolders', () => {
     }
   })
 
+  it("opens a bot's home to its person and its own account, and shows only admins whose bots there are", async () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-bots-')))
+    dirs.push(home)
+    const root = join(home, 'orca')
+    const bots = join(root, 'bots')
+    const made = [join(bots, 'pip'), join(bots, 'kit')]
+    made.forEach((path) => mkdirSync(path, { recursive: true }))
+    const [admin, mia, ben] = [20_001, 20_002, 20_003]
+    const rights: string[] = []
+    await new TeamProjectFolders({
+      folders: async () => made.map((path) => ({ project: path, path, own: true })),
+      accountsFor: (project) => [admin, project === made[0] ? mia : ben],
+      peopleFor: () => [],
+      kept: { load: async () => [], keep: async () => {} },
+      listers: () => ({ all: [admin], people: [admin, mia, ben] }),
+      projectAccount: async (project) => (project === made[0] ? 30_001 : 30_002),
+      list: async () => {},
+      ended: async () => {},
+      opened: () => {},
+      roots: [root],
+      shelves: [bots],
+      serverHome: home,
+      run: async (_file, args) => {
+        const given = args.join(' ').match(/(?<!d:)\bu:\d+:\S\S\S/g) ?? []
+        if (given.length > 0) {
+          rights.push(`${args.at(-1)?.slice(root.length)} ${given.join(' ')}`)
+        }
+        return ''
+      }
+    }).sync()
+    expect(rights).toEqual([
+      '/bots/pip u:20001:rwx u:20002:rwx u:30001:rwx',
+      '/bots/kit u:20001:rwx u:20003:rwx u:30002:rwx',
+      '/bots u:20001:r-x',
+      ' u:20001:r-x'
+    ])
+  })
+
   it('shuts a new folder before opening what is in it, then follows who has access', async () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-folders-')))
     dirs.push(home)

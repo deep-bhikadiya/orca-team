@@ -3,11 +3,14 @@
 // theirs or was shared with them.
 import type { RuntimeParts } from '../../runtime/parts/runtime-part-list'
 import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
-import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
+import {
+  botGroupIdOfRoomPaneKey,
+  botItemUidOfPaneKey
+} from '#shared/bots/chats/bot-notification-pane-keys'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
 import { projectOfChat } from './team-named-projects'
 import { terminalOfPane, type PaneRuntime } from './team-pane-person'
-import { projectOfWorktree } from './team-project-ids'
+import { projectOfAutomation, projectOfWorktree } from './team-project-ids'
 import type { TerminalReach } from './team-terminal-scope'
 
 type Row = Record<string, unknown>
@@ -100,15 +103,11 @@ export function admitSessionContent(
   }
   if (AUTOMATION_BY_ID.test(method)) {
     const id = text(params.automationId) ?? text(params.id)
-    return !id || member.has(automationProject(runtime.parts.commands.automations.show(id)))
+    return !id || member.has(projectOfAutomation(runtime.parts.commands.automations.show(id)))
       ? { params }
       : { refusal: 'That automation belongs to a project you do not have.' }
   }
   return { params }
-}
-
-function automationProject(automation: Parameters<typeof getAutomationRunRepoId>[0]): string {
-  return getAutomationRunRepoId(automation)
 }
 
 /** A run says which project it was for; an older one is its automation's, or its workspace's once that is gone. */
@@ -118,7 +117,7 @@ function projectOfRun(run: Row, runtime: SessionRuntime): string | undefined {
     return context
   }
   try {
-    return automationProject(runtime.parts.commands.automations.show(String(run.automationId)))
+    return projectOfAutomation(runtime.parts.commands.automations.show(String(run.automationId)))
   } catch {
     return projectOfWorktree(text(run.workspaceId))
   }
@@ -155,6 +154,10 @@ function noteNotice(id: string, event: Row): void {
   }
 }
 
+/** A bot's item or group room is no session: who has the bot's home sees all of it. */
+const isBotsPlace = (paneKey: string): boolean =>
+  botItemUidOfPaneKey(paneKey) !== null || botGroupIdOfRoomPaneKey(paneKey) !== null
+
 /** A notice quotes the session it is about; one that names no workspace is news for the server's owner. */
 export function maySeeNotice(event: unknown, runtime: PaneRuntime, member: SessionReach): boolean {
   if (!isRow(event) || (event.type !== 'notification' && event.type !== 'dismiss')) {
@@ -168,7 +171,7 @@ export function maySeeNotice(event: unknown, runtime: PaneRuntime, member: Sessi
   const paneKey = text(place?.paneKey)
   return (
     member.has(projectOfWorktree(text(place?.worktreeId))) &&
-    (paneKey === undefined || seesPane(paneKey, runtime, member))
+    (paneKey === undefined || isBotsPlace(paneKey) || seesPane(paneKey, runtime, member))
   )
 }
 
@@ -209,7 +212,7 @@ const NARROWED: Readonly<Record<string, Narrow>> = {
   'automation.list': (result, _runtime, member) => {
     const own = keep(result, 'automations', (row) =>
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method's own rows; the helper reads optional fields.
-      member.has(automationProject(row as Parameters<typeof automationProject>[0]))
+      member.has(projectOfAutomation(row as Parameters<typeof projectOfAutomation>[0]))
     )
     const listed = isRow(own) && Array.isArray(own.automations) ? own.automations : []
     const ids = new Set(listed.map((row) => (isRow(row) ? row.id : undefined)))

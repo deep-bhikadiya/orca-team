@@ -30,7 +30,7 @@ export function setTeamOpenFolders(value: OpenFolders | null): void {
 
 type Member = Reach & { projects: () => ReadonlySet<string> }
 
-const PATH_FIELD = /(?:path|cwd|file|folder|dir)s?$|paths?(?:text|restore|base)$/i
+const PATH_FIELD = /(?:path|cwd|file|folder|dir)s?$|paths?(?:text|restore|base)$|^images$/i
 /** What a window shows, and history whose files the server looks up itself. The folder
  *  picker has limits of its own. */
 const NOT_FILES = /^(?:(?:session|layout|ui|nativeChat|aiVault)\.|files\.browseServerDir$)/

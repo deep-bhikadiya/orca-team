@@ -58,6 +58,9 @@ import { useDeleteBot } from '../core/use-delete-bot'
 import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { BotShareFlow } from '../sharing/BotShareFlow'
 import { BotSharedFromLine } from './BotSharedFromLine'
+import { isTeamBotStopped, TeamBotSettingsOwner } from '@/components/team-people/TeamBotOwner'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
+import { botTarget } from '@/lib/bot-hosts'
 import { BotSharingGroup } from './BotSharingPage'
 import { useBotComputerName } from './BotComputerPage'
 import type { BotSettingsPage } from '@/lib/bots/settings/bot-settings-place'
@@ -297,6 +300,7 @@ export function BotSettingsRoot({
   const controlsOff = useContext(SettingsControlsOffContext)
   const shareLabel = t('bots.settingsView.shareAction', 'Share')
   const sharingOffered = useTeamSharingOffered()
+  const sharingAdminsOnly = useTeamAdminsOnlyNote({ target: botTarget(bot), onServer: true })
   const [sharingCopy, setSharingCopy] = useState(false)
   const picture = useBotPictureSetting(bot, update)
   return (
@@ -320,6 +324,7 @@ export function BotSettingsRoot({
                 className="text-sm font-semibold leading-5"
               />
             </fieldset>
+            <TeamBotSettingsOwner listed={bot} />
             <BotSharedFromLine bot={bot} />
           </div>
           <div data-slot="bot-settings-actions" className="flex shrink-0 items-center gap-0.5">
@@ -332,14 +337,14 @@ export function BotSettingsRoot({
                     size="icon-sm"
                     className="size-7"
                     aria-label={shareLabel}
-                    disabled={controlsOff}
+                    disabled={controlsOff || sharingAdminsOnly !== null}
                     onClick={() => (sharingOffered ? open('sharing') : setSharingCopy(true))}
                   >
                     <Share2 className="size-3.5" />
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="bottom">{shareLabel}</TooltipContent>
+              <TooltipContent side="bottom">{sharingAdminsOnly ?? shareLabel}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -372,6 +377,7 @@ export function BotSettingsRoot({
           end={
             <BotSettingsSwitch
               checked={!bot.paused}
+              disabled={isTeamBotStopped(bot)}
               aria-label={t('settings.bots.active', 'Active')}
               onCheckedChange={() => void update({ paused: !bot.paused })}
             />

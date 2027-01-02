@@ -43,6 +43,7 @@ import {
 import type { AgentCard } from '../../shared/bots/sharing/agent-card-contract'
 import { agentCardOf } from '../../shared/bots/shared-with-me/shared-agent-card'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
+import { isBotStopped } from '../team/bots/team-bot-people'
 
 const Place = lazyZodSchema(() => z.tuple([z.enum(['bot', 'bot-chat']), z.string().min(1)]))
 type Place = z.infer<typeof Place>
@@ -274,7 +275,7 @@ export function connectorBots(
       // The cloud reads these as Slack user ids; another source's people go in their workspace below.
       members: memberIds(botMembersFrom(bot.members, 'slack'), maxBotMemberIdLength, maxBotMembers),
       // Bots off reads as every bot paused: the cloud keeps the bot, so a running turn's Stop still arrives.
-      paused: bot.paused || !botsEnabled,
+      paused: bot.paused || isBotStopped(bot) || !botsEnabled,
       ...(plain(bot.folder, maxBotHandleLength) ? { handle: bot.folder } : {}),
       sharedAppWorkspaces: [
         ...withSlackFirst(slackWorkspaces(bot), [

@@ -144,6 +144,17 @@ it.skipIf(platform === 'win32')(
 )
 
 it.skipIf(platform === 'win32')(
+  "gives no account a say in the folder that everyone's bots are in",
+  async () => {
+    places.closed.push(shelf)
+    expect(await openToAccount(shelf, 30_001)).toBe(false)
+    expect(await openToAccount(join(shelf, 'new'), 30_001)).toBe(false)
+    places.closed.pop()
+    expect([existsSync(join(base, 'log')), existsSync(join(shelf, 'new'))]).toEqual([false, false])
+  }
+)
+
+it.skipIf(platform === 'win32')(
   "opens no place among people's chats without a project, also not through a link",
   async () => {
     mkdirSync(join(base, 'no-project'))

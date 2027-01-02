@@ -32,6 +32,7 @@ import { hostBotFoldKey } from './host-bot-fold-key'
 import { botListsUnderRow } from '../../../src/shared/bots/sidebar/bot-sidebar-tree'
 import { hostBotsKey } from './core/host-bots-read'
 import { hostBotTreeKey } from './chat-tree/bot-chat-tree-reads'
+import { teamBotMark } from '../team/team-bot-owner'
 
 import {
   isLiveStatus,
@@ -237,7 +238,8 @@ export function drawHostBotEntries(
       statusLine: botStatusLine(dot, bot.paused, inputs.t),
       ...(purposeMatch ? { searchPurpose: purposeMatch } : {}),
       paused: bot.paused,
-      ...(host ? { host } : {})
+      ...(host ? { host } : {}),
+      ...teamBotMark(bot, hostKey)
     }
     const botRow: WorkspaceListItem = {
       row: { ...drawnHome.row, displayName: bot.name },

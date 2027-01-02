@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { nativeChatScratchRootFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
 import { SETFACL, letPeopleThrough, runAccountCommand } from './account-commands'
 import {
+  BOT_SKILLS,
   GIVEN_FILES,
   ORCA_AS,
   PEOPLE_ROOT,
@@ -56,17 +57,40 @@ without a project.
 - A chat without a project can only read public repositories. For others, suggest a chat in their project.
 `
 
-// Notes that are there already may have been changed on purpose.
+/** The same for a bot, whose home is a folder of its own. */
+export const BOT_NOTES = `# Working on this server
+
+You run under an account of your own. Only your person and this server's admins can open your home folder.
+
+- Save your files in your home folder. Projects, other bots' homes and people's home folders are closed to you.
+- Work in a project goes to a worker that you start in that project with \`orca\`. It runs under the
+  project's account, and you read its report. The skills of projects that you were given are copies.
+- \`git\` and \`gh\` use the GitHub account of your person. They need no sign-in, and there is no token to
+  look for or to set.
+- If GitHub refuses, say so to your person. They connect their account in Orca, under Settings > Your
+  account, and it needs access to the repository.
+`
+
+let isBots: (account: number) => boolean = () => false
+
+/** Says which accounts are bots'. */
+export function setBotAccounts(next: typeof isBots): void {
+  isBots = next
+}
+
+// Notes that are there already may have been changed on purpose, unless they still are those of a project.
 const WRITE_NOTES = `set -eu
 umask 077
 for file in "$1/.claude/CLAUDE.md" "$1/.codex/AGENTS.md"; do
-  [ -e "$file" ] || [ -L "$file" ] || printf '%s' "$2" > "$file"
+  [ ! -L "$file" ] || continue
+  [ ! -e "$file" ] || [ "$(cat -- "$file")" = "$3" ] || continue
+  printf '%s' "$2" > "$file"
 done`
 
 /** The way to everyone's own folders. None of these can be listed, only passed through. */
 export async function openWayToHomes(): Promise<void> {
   await letPeopleThrough(SERVER_HOME, (child) => child === PEOPLE_ROOT)
-  for (const folder of [PEOPLE_ROOT, chatFilesRoot(''), nativeChatScratchRootFor('')]) {
+  for (const folder of [PEOPLE_ROOT, BOT_SKILLS, chatFilesRoot(''), nativeChatScratchRootFor('')]) {
     await mkdir(folder, { recursive: true, mode: 0o711 })
     await chmod(folder, 0o711)
   }
@@ -115,7 +139,8 @@ export async function preparePersonHome(
     isProjectAccount(uid) ? 'project' : ''
   ])
   if (isProjectAccount(uid) && uid !== QUESTIONS_ACCOUNT) {
-    await asPerson(uid, WRITE_NOTES, [personHome(uid), PROJECT_NOTES])
+    const notes = isBots(uid) ? BOT_NOTES : PROJECT_NOTES
+    await asPerson(uid, WRITE_NOTES, [personHome(uid), notes, PROJECT_NOTES.trimEnd()])
   }
   await prepareCodexAccounts(uid, codexAccounts)
   return { isNew: made !== undefined }

@@ -17,6 +17,7 @@ import type { BotGroup } from '../../../../../../shared/bots/groups/bot-group'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from '../../avatars/BotAvatar'
+import { TeamBotHoverOwner, TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 import { useFolderAttention, type BotAskPanes } from '../../folders/bot-folder-attention'
 import { BotNeedsYouBadge } from '../../needs-you/BotNeedsYouBadge'
 import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActivityLine'
@@ -112,6 +113,7 @@ export function BotGroupRow({
         <BotGroupFaces faces={botGroupFaces(members, botRefKey)} className="size-8" slot={32} />
       }
       name={group.name}
+      nameMark={<TeamBotOwnerFace listed={group} group />}
       windowBadge={
         windowMarkerKey ? <WindowMarkerBadge windowKey={windowMarkerKey} variant="icon" /> : null
       }
@@ -212,6 +214,7 @@ function BotGroupHoverDetails({
           </div>
         ))}
       </div>
+      <TeamBotHoverOwner listed={group} group />
       {latest}
     </div>
   )
