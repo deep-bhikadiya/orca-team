@@ -151,6 +151,7 @@
       "showAllSessions": "すべてのスレッドタイプを表示",
       "needsNewerOrca": "Agent 履歴を使用するには Orca の更新が必要です。",
       "missingResumeId": "このスレッドには再開用の ID がありません。",
+      "noChatTakesOver": "この {{agent}} スレッドはチャットで引き継げません。代わりに「Agent に引き継ぐ」を使ってください。",
       "noSearchResults": "検索に一致するスレッドはありません。",
       "noSessions": "Agent スレッドはありません",
       "placeholder": "検索",

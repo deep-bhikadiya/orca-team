@@ -74,6 +74,7 @@
     "panel": {
       "all": "Tümü",
       "missingResumeId": "Bu ileti dizisinin devam ettirme kimliği eksik.",
+      "noChatTakesOver": "Bir sohbet bu {{agent}} ileti dizisini devralamaz. Bunun yerine \"Ajana devret\" seçeneğini kullanın.",
       "noSearchResults": "Aramanızla eşleşen ileti dizisi yok.",
       "noSessions": "Ajan ileti dizisi yok",
       "placeholder": "Ara",

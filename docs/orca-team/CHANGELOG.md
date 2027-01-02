@@ -3,15 +3,20 @@
 ## Unreleased
 
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
-  on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat, under
-  the project's account.
-- Typing `claude`, `codex` or the command of another agent in a terminal ends it within a second or two, also when it is
+  on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat,
+  with separate accounts on under the project's account.
+- Typing `claude`, `codex` or the command of another agent in a terminal ends it within a few seconds, also when it is
   your own copy with your own subscription. Everything else in terminals works as before. What this can't stop:
   [agents-in-chats.md](agents-in-chats.md#what-it-cant-stop).
-- The team's API keys no longer reach terminals, and with separate accounts on, the team's Claude and Codex sign-ins
-  don't either.
-- Agents that only work in a terminal, such as Aider and Amp, can't be used on a team server any more. To go on with a
-  conversation from a terminal, choose **Resume in New Chat** in the history.
+- Terminals no longer get the team's API keys. With separate accounts on, they can't open the files with the keys and
+  the team's Claude and Codex sign-ins either, and Git hooks and the check commands of automations don't get the keys.
+- Agents that only work in a terminal, such as Aider and Amp, can't be used on a team server any more. In projects on
+  an SSH host of the server, Orca can't start any agent, because chats run on the server itself.
+- With separate accounts on, agents can't use your own Claude and Codex settings, memory, skills and MCP servers, and
+  can't work across several projects. Only agents in terminals could:
+  [what chats can't use](separate-accounts.md#what-chats-cant-use).
+- To go on with a conversation from a terminal, choose **Resume in New Chat** in the history, or tap it in the phone's
+  history. [It works for most agents](agents-in-chats.md#what-this-means).
 - Fixed: with separate accounts on, a chat without a project now works, on the desktop and the phone, for everyone.
   Before, members were refused and the owner and admins got no answer. It runs in a private folder that only the person
   who started it, the owner and admins can open, and its agent can't reach any project
@@ -21,6 +26,8 @@
 - Fixed in the Mac apps: a Linux computer under **SSH Hosts**, such as a VPS, signed in and then failed with "This SSH
   host isn't supported by this version of Orca". Update the app and choose **Connect**, even while the host's settings
   still say so: [which computers work](desktop-apps.md#servers-over-ssh).
+- Security: `ws`, the library behind Orca's live connections, is updated. Somebody who could reach such a connection
+  could keep the program behind it so busy that it stopped answering (CVE-2026-162250 and CVE-2026-162251).
 
 ## v0.1.17
 

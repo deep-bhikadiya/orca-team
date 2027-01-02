@@ -151,6 +151,7 @@
       "showAllSessions": "Afficher tous les types de discussion",
       "needsNewerOrca": "L’historique des agents nécessite une version plus récente.",
       "missingResumeId": "Cette discussion n'a pas d'identifiant de reprise.",
+      "noChatTakesOver": "Un chat ne peut pas reprendre cette discussion {{agent}}. Utilisez plutôt « Transférer à un agent ».",
       "noSearchResults": "Aucune discussion ne correspond à votre recherche.",
       "noSessions": "Aucune discussion d'agent",
       "placeholder": "Rechercher",
