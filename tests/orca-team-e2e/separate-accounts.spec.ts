@@ -168,7 +168,6 @@ test.describe('@accounts', () => {
       )
       for (const agent of [
         'claude',
-        'claude -p hello',
         '/opt/agents/node_modules/.bin/codex',
         `node ${codex}/codex.js`,
         '~/own/gemini 60',

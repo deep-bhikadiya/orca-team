@@ -1,13 +1,12 @@
 // Orca Team: the AI agents that run in people's terminals. With separate accounts, every program under a person's
 // own account came from one of their terminals. Without, chats run under the same account, so this goes by the
 // terminal a program came from.
-import { execFile } from 'node:child_process'
-import { readFile, readdir, stat } from 'node:fs/promises'
-import { promisify } from 'node:util'
+import { readFile } from 'node:fs/promises'
+import { runProcess } from '@orca/process-host'
 import { listRegisteredPtys } from '../../memory/pty-registry'
 import { ORCA_STRUCTURED_SESSION_ENV } from '#shared/agent-launch/environment/structured-session-marker'
-import type { ProcessTableRow } from '#shared/process-observation/tables/process-table-snapshot'
 import { getProcessTableSnapshot } from '#shared/process-observation/tables/process-table-snapshot-reader'
+import { runAccountCommand } from '../accounts/account-commands'
 import { areTeamAccountsEnabled, isPersonAccount } from '../accounts/account-launch'
 import { isAgentProgram } from './agent-programs'
 
@@ -39,7 +38,7 @@ async function agentsOfShells(): Promise<TerminalAgent[]> {
   return found.filter((agent) => agent !== null)
 }
 
-const deviceOf = (row: ProcessTableRow | undefined): string | null =>
+const deviceOf = (row: { tty?: string } | undefined): string | null =>
   row?.tty && /^(?:pts\/|tty)\w+$/.test(row.tty) ? `/dev/${row.tty}` : null
 
 /** In a terminal of this server: the same computer may run someone's own Orca, whose terminals are theirs. */
@@ -60,7 +59,7 @@ async function environmentOf(pid: number): Promise<string> {
     return readFile(`/proc/${pid}/environ`, 'utf8')
   }
   return process.platform === 'darwin'
-    ? (await promisify(execFile)('ps', ['-Eww', '-o', 'command=', '-p', String(pid)])).stdout
+    ? runAccountCommand('ps', ['-Eww', '-o', 'command=', '-p', String(pid)])
     : ''
 }
 
@@ -76,48 +75,27 @@ function ancestors<Row extends { ppid: number }>(
   return [...found]
 }
 
-type PersonProgram = TerminalAgent & { ppid: number; command: string; name: string }
+const COLUMNS = ['pid=', 'ppid=', 'ruid=', 'stat=', 'tty=', 'comm:20=', 'args=']
+const PROGRAM = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+([^\sZX]\S*)\s+(\S+)\s+(.{1,20}) ?(.*)$/
 
 async function agentsOfPeople(): Promise<TerminalAgent[]> {
-  const pids = (await readdir('/proc')).filter((name) => /^\d+$/.test(name))
-  const read = await Promise.all(pids.map((pid) => programOfPerson(pid).catch(() => null)))
-  const programs = new Map(read.flatMap((program) => (program ? [[program.pid, program]] : [])))
+  // `ps` and not `/proc`: with hundreds of programs, reading their files takes the server ten times the work.
+  // Its `ruid` is also right for Codex, which closes itself to other programs and then seems to be root's.
+  const { stdout } = await runProcess({
+    program: 'ps',
+    args: ['--cols', '8000', '-eo', COLUMNS.join()],
+    timeoutMs: 10_000,
+    maxOutputBytes: 32 * 1024 * 1024
+  })
+  const programs = new Map(
+    stdout.split('\n').flatMap((line) => {
+      const [, pid, ppid, account, , tty, name, command] = PROGRAM.exec(line) ?? []
+      return pid && isPersonAccount(Number(account))
+        ? [[Number(pid), { pid: Number(pid), ppid: Number(ppid), tty, name: name.trim(), command }]]
+        : []
+    })
+  )
   return [...programs.values()]
     .filter(({ command, name }) => isAgentProgram(command, name))
-    .map((agent) => ({ pid: agent.pid, tty: ancestors(agent, programs).at(-1)?.tty ?? null }))
-}
-
-async function programOfPerson(pid: string): Promise<PersonProgram | null> {
-  const at = `/proc/${pid}`
-  const { uid: owner } = await stat(at)
-  // Codex closes itself to other programs, and then belongs to root here; only its status says whose it is.
-  const uid = owner === 0 ? accountIn(await readFile(`${at}/status`, 'utf8')) : owner
-  if (!isPersonAccount(uid)) {
-    return null
-  }
-  const [command, line] = await Promise.all([
-    readFile(`${at}/cmdline`, 'utf8'),
-    readFile(`${at}/stat`, 'utf8')
-  ])
-  const end = line.lastIndexOf(')')
-  const [state, ppid, , , device] = line.slice(end + 2).split(' ')
-  if (state === 'Z' || state === 'X') {
-    return null
-  }
-  return {
-    pid: Number(pid),
-    ppid: Number(ppid),
-    command: command.replaceAll('\0', ' ').trim(),
-    name: line.slice(line.indexOf('(') + 1, end),
-    tty: terminalNamed(Number(device))
-  }
-}
-
-const accountIn = (status: string): number => Number(/^Uid:\s+(\d+)/m.exec(status)?.[1])
-
-/** The kernel's number for a terminal; 136 is the first of its kind that Orca's have. */
-function terminalNamed(device: number): string | null {
-  const kind = (device >> 8) & 0xfff
-  const number = (device & 0xff) | ((device >>> 12) & 0xfff00)
-  return kind === 136 ? `/dev/pts/${number}` : null
+    .map((agent) => ({ pid: agent.pid, tty: deviceOf(ancestors(agent, programs).at(-1)) }))
 }
