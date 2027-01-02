@@ -13,5 +13,5 @@ allowBuilds:
   workerd: false
 
 overrides:
-  # miniflare pins ws@8.21.0 (GHSA-37g9-w4hg-h9qr fixed in 8.23.0; GHSA-rx28-c24h-x234 & GHSA-w7p6-25gg-jppr fixed in 8.23.2).
-  'ws@>=8 <8.23.2': ^8.23.2
+  # miniflare pins ws@8.23.1; GHSA-8862-65x6-997w & GHSA-25qv-j4h4-x525 are fixed in 8.23.4, earlier ws advisories in 8.23.0 and 8.23.2.
+  'ws@>=8 <8.23.4': ^8.23.4
