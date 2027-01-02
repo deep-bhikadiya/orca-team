@@ -82,7 +82,7 @@ export async function gitTextWithinLimits(
   const choice = choiceOf(params)
   const settled = await settle(agent, limit, choice)
   const blocked = 'blocked' in settled ? settled.blocked : settled.slowed
-  const allowed = { params: withChoice(params, await replaceBlocked(agent, limit, choice)) }
+  const allowed = { params: withChoice(params, limit, await replaceBlocked(agent, limit, choice)) }
   if (!blocked) {
     return allowed
   }
@@ -127,7 +127,11 @@ const choiceOf = ({ model, thinkingLevel }: Params): AgentChoice => ({
   ...(thinkingLevel && { effort: thinkingLevel })
 })
 
-function withChoice(params: Params, { model = params.model, effort }: AgentChoice): Params {
+function withChoice(
+  params: Params,
+  limit: TeamAgentLimit,
+  { model = params.model, effort }: AgentChoice
+): Params {
   const { thinkingLevel: _sent, usesOrcaDefaultModel, ...rest } = params
   const agent = params.agentId
   // Some agents take no level here, whatever their chats take.
@@ -138,7 +142,7 @@ function withChoice(params: Params, { model = params.model, effort }: AgentChoic
   return {
     ...rest,
     model,
-    noOtherModel: true,
+    ...((limit.models || limit.efforts) && { noOtherModel: true }),
     ...(effort && levels && { thinkingLevel: effort }),
     ...(usesOrcaDefaultModel && model === params.model && { usesOrcaDefaultModel })
   }

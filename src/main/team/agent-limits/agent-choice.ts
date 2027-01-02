@@ -108,8 +108,8 @@ function settleLevel(
   return { choice: settled }
 }
 
-/** A blocked one is replaced and not refused: the answers stay the same. Where nobody picked one, the standard one
- *  is named, or an agent would run at what its own settings say. */
+/** A blocked one is replaced and not refused: the answers stay the same. Where nobody picked one, an allowed one is
+ *  named, or an agent would run at what its own settings say. */
 function settleSpeed(
   agent: string,
   limit: TeamAgentLimit,

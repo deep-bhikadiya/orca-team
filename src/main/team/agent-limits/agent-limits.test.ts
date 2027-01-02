@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentJournalTypedBy } from '#shared/agent-session/journal/agent-journal-typed-by'
 import type { AgentMessageSource } from '#shared/agent-session/journal/agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '#shared/agent-session/options/protocol/agent-session-execution-options'
+import type { AgentLaunchParams } from '#shared/rpc-contract/agent-launch/agent-launch-params'
 import type { TeamAgentLimit } from '#shared/team/agent-limits'
 import type { StructuredAgentSessionDispatchInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
 import {
@@ -33,7 +34,7 @@ import type { Repo } from '#shared/repository/repo-types'
 import { resolveCommitMessageSettings } from '../../text-generation/commit-message-text-generation'
 import { gitTextWithinLimits } from './git-text-limits'
 import { goalWithinLimits } from './chat-limits'
-import { refuseBlockedAutomation } from './launch-limits'
+import { refuseBlockedAutomation, refuseBlockedLaunch } from './launch-limits'
 import { isWriterLimited, noteLimitedWriter, noteSender } from './limited-people'
 import { allowedModels, settleChoice, type AgentChoice, type AgentModel } from './agent-choice'
 
@@ -429,6 +430,24 @@ describe('what a chat does by itself', () => {
     await edit(MIAS_CHAT, daily.prompt)
     await edit(SAMS_CHAT, 'Fix the logout')
     vi.unstubAllEnvs()
+  })
+})
+
+describe('a new chat', () => {
+  afterEach(() => setActiveTeamDirectory(null))
+
+  it('with a saved setup, such as an automation, stops on a blocked model but not on a speed', async () => {
+    signInTeam({ limits: { claude: { models: only('claude-sonnet-5'), speeds: [] } } })
+    const launch = (options: Pick<AgentLaunchParams, 'chatOptions' | 'sessionOptions'>) =>
+      runWithActiveRpcCaller({ kind: 'paired-device', deviceId: 'mia-laptop' }, () =>
+        refuseBlockedLaunch({ agent: 'claude', ...options }, Error)
+      )
+    const fast = { model: 'claude-sonnet-5', fastMode: 'true' }
+    await launch({ chatOptions: fast })
+    await expect(launch({ sessionOptions: fast })).rejects.toThrow("can't use Fast in Claude")
+    await expect(launch({ chatOptions: { model: 'claude-opus-5' } })).rejects.toThrow(
+      'claude-opus-5'
+    )
   })
 })
 

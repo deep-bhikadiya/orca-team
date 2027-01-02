@@ -74,11 +74,16 @@ export async function callerPickRefusal(
 /** The same for everything that an agent would start with. */
 export async function callerChoiceRefusal(
   agent: string,
-  choice: AgentChoice
+  choice: AgentChoice,
+  { saved = false }: { saved?: boolean } = {}
 ): Promise<string | undefined> {
   const limit = await callerLimit(agent)
   const settled = limit && (await settle(agent, limit, choice))
-  const blocked = settled && ('blocked' in settled ? settled.blocked : settled.slowed)
+  if (!settled) {
+    return undefined
+  }
+  const slowed = 'slowed' in settled && !saved ? settled.slowed : undefined
+  const blocked = 'blocked' in settled ? settled.blocked : slowed
   return blocked && blockedWords(agent, limit, blocked)
 }
 

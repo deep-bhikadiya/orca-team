@@ -30,10 +30,11 @@ export async function refuseBlockedLaunch(
   params: Pick<AgentLaunchParams, 'agent' | 'chatOptions' | 'sessionOptions'>,
   Refusal: new (message: string) => Error
 ): Promise<void> {
-  const refusal = await callerChoiceRefusal(
-    params.agent,
-    params.chatOptions ?? params.sessionOptions ?? {}
-  )
+  const { agent, chatOptions, sessionOptions } = params
+  // `chatOptions` are saved ones, such as an automation's: nobody picked them just now.
+  const refusal = await callerChoiceRefusal(agent, chatOptions ?? sessionOptions ?? {}, {
+    saved: chatOptions !== undefined
+  })
   if (refusal) {
     throw new Refusal(refusal)
   }

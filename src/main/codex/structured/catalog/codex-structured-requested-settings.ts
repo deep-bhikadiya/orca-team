@@ -5,7 +5,7 @@ import type { CodexSession } from '../session-lifecycle/codex-structured-session
 import type { CodexAppliedSettings } from './codex-structured-applied-settings'
 import { codexTurnRequestOptions } from './codex-structured-service-tier'
 
-/** Work that starts without turn/start must install the picked model and effort itself. */
+/** Work that starts without turn/start must install the picked model, effort and speed itself. */
 export async function installCodexRequestedSettings(
   session: CodexSession,
   input: { fence: number; executionOptions?: AgentSessionExecutionOptions; signal?: AbortSignal },
@@ -14,12 +14,16 @@ export async function installCodexRequestedSettings(
   awaitEcho = true
 ): ReturnType<CodexAppliedSettings['install']> {
   const generation = session.acquisitionGeneration
-  const { model, effort } = input.executionOptions ?? {}
+  const { model, effort, serviceTier } = input.executionOptions ?? {}
   const picked = {
     ...(model !== undefined ? { model } : {}),
-    ...(effort !== undefined ? { effort } : {})
+    ...(effort !== undefined ? { effort } : {}),
+    ...(serviceTier !== undefined ? { serviceTier } : {})
   }
   const requested = codexTurnRequestOptions(session, picked)
+  if (requested.serviceTier === session.appliedTurnOptions?.serviceTier) {
+    delete requested.serviceTier
+  }
   let previousApplied = session.appliedTurnOptions
   let previousInput = session.appliedTurnInputOptions
   let invalidatedApplied: CodexSession['appliedTurnOptions']
@@ -64,7 +68,7 @@ export async function installCodexRequestedSettings(
         previousInput = session.appliedTurnInputOptions
         const known = { ...previousApplied }
         const knownInput = { ...previousInput }
-        for (const key of ['model', 'effort'] as const) {
+        for (const key of ['model', 'effort', 'serviceTier'] as const) {
           if (requested[key] !== undefined && requested[key] !== known[key]) {
             delete known[key]
           }

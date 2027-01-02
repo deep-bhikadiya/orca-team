@@ -57,11 +57,14 @@ arguments that a project's settings add don't count for members, because members
 and ask for an allowed one. Orca doesn't switch them by itself, so nobody is surprised by other answers than they are
 used to. Until somebody picks another, such a chat still shows the one it is on.
 
-A blocked speed stops nothing, because the answers stay the same: everything goes on at the standard speed. In a chat
+**A blocked speed stops none of them,** because the answers stay the same: they go on at the standard speed. In a chat
 that an admin set to **Fast**, the admin's messages run fast and a member's don't.
 
-In a shared chat where nobody has picked a model yet, the first message decides. If a member writes it, the chat stays on
-the allowed model it got until somebody picks another, for admins too.
+In a shared chat where nobody has picked a model, a level or a speed yet, a member's message can decide it. The chat then
+stays on the allowed one it got until somebody picks another, for admins too.
+
+While an admin's turn runs on a blocked model, level or speed, a member's message can't join it. It waits in the queue, or
+Orca asks the member to send it again when the agent is done.
 
 ## What the limits don't cover
 
