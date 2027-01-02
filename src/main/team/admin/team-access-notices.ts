@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/team/team-access'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import type { StoppedTeamWork } from '../accounts/ended-access'
+import { isOwnChats } from '../accounts/own-chats'
 import type { TeamRuntime } from './team-runtime'
 
 const KEEP_MS = 24 * 60 * 60_000
@@ -59,7 +60,7 @@ export function teamProjectName(runtime: ProjectNames, projectId: string): strin
   return (
     runtime.parts.catalog.listRepos().find((repo) => repo.id === projectId)?.displayName ??
     runtime.listFolderWorkspaces().find((folder) => `folder:${folder.id}` === projectId)?.name ??
-    null
+    (isOwnChats(projectId) ? 'Chats without a project' : null)
   )
 }
 

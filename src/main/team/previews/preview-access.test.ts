@@ -110,7 +110,7 @@ beforeEach(async () => {
   const apps = new PreviewApps({
     accounts: {
       accountOf: (id) => ACCOUNTS[id],
-      projectOfAccount: (uid) => ({ [SHOP_CHATS]: 'shop', [BANK_CHATS]: 'bank' })[uid],
+      accountOfProject: (project) => ({ shop: SHOP_CHATS, bank: BANK_CHATS })[project],
       openFolders: async (project) => FOLDERS[project] ?? []
     },
     listeners: async () => listeners,
@@ -279,6 +279,17 @@ it('ends open connections of someone who loses the project, and the previews the
   signIn({ mia: ['shop'] })
   previews.recheck()
   expect((await visit(url, { cookie })).status).toBe(404)
+})
+
+it('no longer counts a preview as there once what it belongs to is deleted, so its app ends', async () => {
+  const preview = await previews.start(actor('mia'), 'shop', appPort, 'project')
+  const { createdAt } = [...saved.values()].find(({ id }) => id === preview.id)!
+  signIn({})
+  expect(previews.has({ id: preview.id, createdAt })).toBe(true)
+  const { shop } = FOLDERS
+  delete FOLDERS.shop
+  expect(previews.has({ id: preview.id, createdAt })).toBe(false)
+  FOLDERS.shop = shop
 })
 
 it('says why when a page can no longer be shown while the app is still at it', async () => {

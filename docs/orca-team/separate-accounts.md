@@ -4,7 +4,8 @@ By default every terminal and agent on the team server runs as the same Linux ac
 projects a member doesn't have, but a program that member starts can still open them on disk.
 
 With separate accounts on, each person's terminals run under an account of their own. Each project has an
-account too, and its agent chats run under that one. Agents run [in chats only](agents-in-chats.md). A project's folder opens only
+account too, and its agent chats run under that one. So do each person's [chats without a
+project](#chats-without-a-project). Agents run [in chats only](agents-in-chats.md). A project's folder opens only
 for its own account and for the people who have the project. The system refuses everyone else, so it doesn't
 matter what somebody asks an agent to do.
 
@@ -33,6 +34,7 @@ denied".
 - **A project's chats:** everyone who has the project, which the owner and admins always do, and nobody else.
   All of them can read, write, answer, approve, change the model or permission mode, rewind, stop, rename and
   delete.
+- **A chat without a project:** the person who started it, the owner and admins.
 - **A terminal:** the person who started it, the owner and admins, and members an admin
   shared it with.
 - **A file that someone imports into a project with the app:** everyone who has the project, even if it was private on
@@ -127,8 +129,23 @@ For work that needs one of these, run the command yourself in a terminal.
 - `orca` commands that need a person: those an agent in a chat runs stand for nobody. Only
   [`orca-preview`](previews.md#asking-an-agent-for-a-link) counts for whoever wrote last in the chat.
 
-A chat outside a project, or in a folder that spans several, can't run at all: "This chat has no project
-folder of its own". Start it in a project.
+A chat in a folder that spans several projects can't run at all: "This chat has no folder of its own". Start
+it in one of the projects.
+
+### Chats without a project
+
+Choose **Chat** on the start page, or **No project** on the phone. Everyone can, for a question or for work that
+belongs to no project.
+
+- **Where it runs:** in a new folder of its own, under `/home/orca/orca/no-project`. Its agent can't reach any
+  project.
+- **Who can open it:** the person who started it, the owner and admins.
+- **What a person's chats share:** they run under one account and have one home folder. So one of them can read what
+  another left there, and no chat of anyone else can.
+- **GitHub:** no repository is linked to it, so its agent can only read public ones. For more, use a chat in a
+  project.
+- **Older ones:** those started while separate accounts were off, or before this worked, can still be read but
+  can't go on. Start a new one.
 
 ### pnpm
 
@@ -233,7 +250,7 @@ project too; the projects in it open as usual. The server's log names those.
 People keep their Orca accounts, projects, roles and passwords. Their terminals start with a new, empty
 home folder, so tools and shell settings someone installed in the old shared home aren't there. Earlier
 Claude and Codex chats go on with what they know: the next message moves the chat's conversation to its
-project. Of agents that ran in a terminal, only the
+project. Those without a project are the exception: [start a new one](#chats-without-a-project). Of agents that ran in a terminal, only the
 owner's conversations move along. The shared AI sign-ins stay signed in.
 
 Files people attached to a chat before this can't be opened by their agents afterwards. Attach them again.
@@ -380,7 +397,7 @@ on again as above, so that the server sets the access lists anew.
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | "the server does not know whose account to use"                      | The person is suspended, or their account isn't ready yet. Try again after a few seconds, then look at the log.               |
 | "This project's folder is not open yet"                              | The server is still starting, or the folder stays closed. Try again after a moment, then look for the folder in the log.      |
-| "This chat has no project folder of its own"                         | The chat is outside a project, in a folder that spans several, or in one that stays closed. The log names closed folders.     |
+| "This chat has no folder of its own"                                 | It is in a folder that spans several projects or stays closed (see the log), or an [older one](#chats-without-a-project).     |
 | "This chat's saved conversation could not be moved to its project"   | The log says which file. The conversation is still where it was, so try again once that is fixed.                             |
 | "Part of this chat's saved conversation is missing in its project"   | A program in the project removed or replaced it. The chat may still go on in Orca.                                            |
 | "This chat's folder leads out of its project"                        | Someone put a link in place of the chat's folder. Remove the link, or start the chat in another workspace.                    |

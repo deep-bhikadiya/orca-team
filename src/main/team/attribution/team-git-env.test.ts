@@ -141,6 +141,23 @@ it('lets only a push push', async () => {
   expect(mayPush('commit', '-m', 'push')).toBe(false)
 })
 
+it("counts Git in a chat without a project as that chat's, whose repositories are linked to it alone", () => {
+  const chat = '11111111-1111-4111-8111-111111111111'
+  const path = `/home/orca/orca/no-project/mia/threads/${chat}`
+  accounts.list.folders.push({
+    path: '/home/orca/orca/no-project/mia',
+    account: 30_003,
+    env: {},
+    replacedEnv: {}
+  })
+  runWithActiveRpcCaller({ kind: 'paired-device', deviceId: 'laptop' }, () => {
+    const { options, endTeamGit } = withTeamGitEnv(['push'], { cwd: path })
+    const id = /(once-[\w-]+):x@/.exec(JSON.stringify(options))?.[1] ?? ''
+    expect(runningCommand(id)).toMatchObject({ project: `folder:${chat}`, mayPush: true })
+    endTeamGit()
+  })
+})
+
 it('leaves Git elsewhere, and without separate accounts, as it was', async () => {
   expect(await seenIn('outside')).toContain('GH_TOKEN=token-of-mia')
   accounts.on = false

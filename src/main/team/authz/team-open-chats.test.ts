@@ -156,7 +156,7 @@ it('logs who approved a request and who deleted a chat, and nothing that did not
   ])
 })
 
-it('shares terminals but no chats', async () => {
+it("shares terminals but no chats, and gives nobody someone's chat without a project", async () => {
   const grantSessionAccess = vi.fn(async (grant: object) => grant)
   const access = new TeamAccessService({
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a grant reaches nothing else.
@@ -167,7 +167,8 @@ it('shares terminals but no chats', async () => {
     } as unknown as TeamStoreRemote,
     reloadDirectory: () => {},
     noteProjects: () => {},
-    unsavedStarts: () => []
+    unsavedStarts: () => [],
+    isOwnChat: (project) => project === 'folder:own'
   })
   const grant = (terminal: string) =>
     access.grantSessionAccess(user('ben', 'owner'), { userId: 'mia', terminal, level: 'control' })
@@ -175,4 +176,10 @@ it('shares terminals but no chats', async () => {
   expect(grantSessionAccess).not.toHaveBeenCalled()
   await grant('term_1')
   expect(grantSessionAccess).toHaveBeenCalled()
+  const own = { userId: 'mia', projectId: 'folder:own', level: 'use' } as const
+  const refusal = 'only for the person who started it'
+  await expect(access.grantProject(user('ben', 'owner'), own)).rejects.toThrow(refusal)
+  await expect(access.revokeProject(user('ben', 'owner'), 'mia', 'folder:own')).rejects.toThrow(
+    refusal
+  )
 })
