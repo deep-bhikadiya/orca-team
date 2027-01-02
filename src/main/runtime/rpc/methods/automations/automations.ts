@@ -1,4 +1,5 @@
 import { noteAutomationSaved } from '../../../../team/attribution/team-automations'
+import { refuseBlockedAutomation } from '../../../../team/agent-limits/launch-limits'
 import { AUTOMATION_OWNER_FENCING_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type { AutomationListResult } from '#shared/automations/ownership/automation-list-scope'
 import type { AutomationOwnerPrecondition } from '../../../../../shared/automations/ownership/automation-owner-precondition'
@@ -155,6 +156,7 @@ export const AUTOMATION_METHODS = [
       assertBotGroupRoomAutomationCaller(bot, caller, context)
       const { plugin } = context
       const input = { ...params, bot }
+      await refuseBlockedAutomation(params)
       const automation = plugin
         ? await context.runtime.parts.commands.automations.create(
             // Provenance comes from the in-process caller only; params cannot claim it.
@@ -186,6 +188,7 @@ export const AUTOMATION_METHODS = [
       const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
       const current = context.runtime.parts.commands.automations.show(params.id, expectedOwner)
       assertBotGroupRoomAutomationCaller(current.bot, caller, context)
+      await refuseBlockedAutomation(params.updates, current)
       const automation = await context.runtime.parts.commands.automations.update(
         params.id,
         params.updates,

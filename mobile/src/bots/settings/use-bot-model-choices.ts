@@ -47,7 +47,7 @@ export type HostModelChoices = {
   seed: Record<string, string> | undefined
 }
 
-async function readHostCatalog(
+export async function readHostCatalog(
   client: RpcClient,
   agent: string,
   worktree: string | undefined,

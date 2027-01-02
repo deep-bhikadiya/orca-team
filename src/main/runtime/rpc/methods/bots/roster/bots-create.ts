@@ -14,6 +14,7 @@ import {
 } from '../../../../../bots/create/bot-template-create'
 import { botShareCreateDeps } from '../sharing/share-create-deps'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../../core'
+import { refuseBlockedBot } from '../../../../../team/agent-limits/launch-limits'
 import { rememberClientWrite } from '../../client-writes/client-write-answers'
 
 export const BOT_CREATE_METHOD = defineMethod({
@@ -46,6 +47,7 @@ async function createOwnerBot(
     context,
     'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
   )
+  await refuseBlockedBot(params)
   let bot: Bot
   if (fromShare) {
     bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })

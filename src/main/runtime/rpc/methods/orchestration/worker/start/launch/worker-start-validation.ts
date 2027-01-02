@@ -21,6 +21,7 @@ import {
   createWorkerLaunchReceipt,
   resolveWorkerLaunchPreferences
 } from './worker-launch-preferences'
+import { workerLaunchWithinLimits } from '../../../../../../../team/agent-limits/launch-limits'
 import type { WorkerStartInput } from '../worker-start-input'
 
 type WorkerStartLaunch = ReturnType<typeof resolveWorkerLaunchPreferences>
@@ -254,7 +255,7 @@ async function resolveWorkerStartAgent(args: {
   }
   if (agent) {
     args.runtime.parts.workers.validateOrchestrationAgentLauncher(agent)
-    const launch = resolveWorkerLaunchPreferences({
+    const resolved = resolveWorkerLaunchPreferences({
       agent,
       openCodeModelLaunchSupported: args.openCodeModelLaunchSupported,
       createsWorktree: args.createsWorktree,
@@ -264,6 +265,7 @@ async function resolveWorkerStartAgent(args: {
       listedEfforts: args.listedEfforts,
       inheritedLaunchPreferences: args.inheritedLaunchPreferences
     })
+    const launch = await workerLaunchWithinLimits({ ...args, agent }, resolved)
     // The command builder needs the listing that admitted this effort, or it drops the flag.
     const preferences =
       launch.preferences?.effort && args.listedEfforts

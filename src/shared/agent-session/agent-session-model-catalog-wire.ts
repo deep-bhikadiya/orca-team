@@ -21,6 +21,8 @@ export type AgentSessionModelCatalogResult = {
   /** Why no chat can start under the account, as the host's probe last found it. Absent is
    *  unknown, which shows nothing; an older host never sends it. */
   unavailable?: AgentSessionUnavailable
+  /** On a team server: the only effort levels this member may use, whatever the model. */
+  allowedEfforts?: readonly string[]
 } & (
   | { origin: 'unknown' }
   | {

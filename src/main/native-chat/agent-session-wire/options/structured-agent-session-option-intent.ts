@@ -26,6 +26,7 @@ import {
 } from './structured-agent-session-pick-reply'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import { queuedPickApprovalRefusal } from '../operations/structured-agent-session-provider-handoff'
+import { pickRefusal } from '../../../team/agent-limits/chat-limits'
 
 function acceptsOptionPick(
   agents: Pick<StructuredAgentRegistry, 'definition'>,
@@ -108,6 +109,13 @@ export async function recordStructuredAgentSessionOptionIntent(
         { reason: 'optionRejected' },
         `${record?.provider ?? 'This session'} has no session option named ${input.key}`
       )
+    }
+  }
+  const notForMembers = await pickRefusal(sessionId, record.provider, input.key, input.value)
+  if (notForMembers) {
+    return {
+      ok: false,
+      refusal: refuse('agent_session_operation_invalid', { reason: 'notForMembers' }, notForMembers)
     }
   }
   if (!reader.readsWithoutModel && input.key === 'model' && input.value === '') {

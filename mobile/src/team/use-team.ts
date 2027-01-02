@@ -1,24 +1,27 @@
 // Orca Team: who the phone's owner is on this server, and what the team pages read from it.
-import { useMemo, useState } from 'react'
-import type { UseQueryResult } from '@tanstack/react-query'
+import { useCallback, useMemo, useState } from 'react'
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
+import type { AgentSessionModelOption } from '../../../src/shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { FolderWorkspace } from '../../../src/shared/folder-workspaces/folder-workspace-types'
 import { isThreadHomeRequestOrGroup } from '../../../src/shared/folder-workspaces/thread-home'
+import type { TeamAgentLimits } from '../../../src/shared/team/agent-limits'
 import { teamAccessEndedIn, type TeamAccessEnded } from '../../../src/shared/team/team-access'
 import { MAX_TEAM_PICTURES_PER_CALL } from '../../../src/shared/team/team-pictures'
 import {
-  TEAM_ADMIN_CHOICES,
   TEAM_PEOPLE_READERS,
   type TeamRoleChoice
 } from '../../../src/shared/team/team-role-permissions'
+import { readNewBotAgentChoices } from '../bots/create/new-bot-host-reads'
+import { readHostCatalog } from '../bots/settings/use-bot-model-choices'
 import { hostRepoCatalogQuery, NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { mcpFolderWorkspacesRead } from '../mcp-servers/mcp-server-operations'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { defineHostQuery, useHostQuery, type HostQuery } from '../query/host-query'
-import type { HostQueryParams } from '../query/host-query-key'
+import { hostQueryKey, type HostQueryParams, type HostQueryTarget } from '../query/host-query-key'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { RpcRefusedError } from '../transport/rpc/rpc-refused-error'
@@ -123,6 +126,50 @@ export const teamRolesQuery = defineHostQuery({
   family: 'team.roles',
   fetch: async (client) => (await runRpcOperation(client, team.teamRolesRead)).roles
 })
+// Null on an older server, which has no such limits.
+export const teamAgentLimitsQuery = defineHostQuery<
+  typeof NO_HOST_LIST_INPUT,
+  TeamAgentLimits | null
+>({
+  ...FRESH,
+  family: 'team.agentLimits',
+  fetch: async (client) => {
+    try {
+      return (await runRpcOperation(client, team.teamAgentLimitsRead)).limits
+    } catch (error) {
+      if (hasNoTeam(error)) {
+        return null
+      }
+      throw error
+    }
+  }
+})
+/** The agents that are turned on there and can start a chat, which is all a team server runs. Null when it can't say. */
+export const teamUsableAgentsQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.usableAgents',
+  fetch: async (client): Promise<string[] | null> => {
+    const { newChatAgents } = await readNewBotAgentChoices(client)
+    return (
+      newChatAgents
+        ?.filter(({ unavailable }) => !unavailable || unavailable === 'check-failed')
+        .map(({ agent }) => agent) ?? null
+    )
+  }
+})
+/** Every model an agent lists there. None when the server couldn't list them. */
+export const teamAgentModelsQuery = defineHostQuery({
+  ...FRESH,
+  family: 'team.agentModels',
+  fetch: async (
+    client,
+    _target,
+    { agent }: { agent: string }
+  ): Promise<AgentSessionModelOption[]> => {
+    const catalog = await readHostCatalog(client, agent, undefined)
+    return catalog.origin === 'unknown' ? [] : catalog.models
+  }
+})
 export const teamGrantsQuery = defineHostQuery({
   ...FRESH,
   family: 'team.grants',
@@ -168,6 +215,12 @@ export type TeamServer = {
   exec?: ExecutionHostId | undefined
 }
 
+function useTeamTarget(server: TeamServer): HostQueryTarget {
+  const routed = useWorkspaceExecutionHost()
+  const exec = server.exec ?? routed ?? LOCAL_EXECUTION_HOST_ID
+  return useMemo(() => ({ exec }), [exec])
+}
+
 export function useTeamQuery<TInput extends HostQueryParams, TData>(
   query: HostQuery<TInput, TData>,
   server: TeamServer,
@@ -175,10 +228,23 @@ export function useTeamQuery<TInput extends HostQueryParams, TData>(
   enabled = true,
   refetchInterval: number | false = false
 ): UseQueryResult<TData> {
-  const routed = useWorkspaceExecutionHost()
-  const exec = server.exec ?? routed ?? LOCAL_EXECUTION_HOST_ID
-  const target = useMemo(() => ({ exec }), [exec])
+  const target = useTeamTarget(server)
   return useHostQuery(query, server, target, input, { enabled, refetchInterval })
+}
+
+/** Shows what saving a limit answered, without waiting for the next read. */
+export function useShowAgentLimits(server: TeamServer): (limits: TeamAgentLimits) => void {
+  const queryClient = useQueryClient()
+  const target = useTeamTarget(server)
+  const { hostId } = server
+  return useCallback(
+    (limits) =>
+      queryClient.setQueryData<TeamAgentLimits | null>(
+        hostQueryKey(hostId, teamAgentLimitsQuery.family, target, NO_HOST_LIST_INPUT),
+        limits
+      ),
+    [hostId, queryClient, target]
+  )
 }
 
 const NO_PICTURES: TeamPictures['images'] = new Map()
@@ -209,9 +275,9 @@ export const useTeamMe = (
 export const teamAllows = (me: team.PhoneTeamMe, permission: TeamRoleChoice): boolean =>
   me.permissions.includes(permission)
 
-/** Whether there is anything about other people this person may see. */
-export const canManageTeam = (me: team.PhoneTeamMe): boolean =>
-  TEAM_ADMIN_CHOICES.some((permission) => teamAllows(me, permission))
+/** The owner and admins hold it from the start; it is not among the owner's choices for a role. */
+export const canLimitAgents = (me: team.PhoneTeamMe): boolean =>
+  me.permissions.includes('team.settings.manage')
 
 export const canListTeamPeople = (me: team.PhoneTeamMe): boolean =>
   TEAM_PEOPLE_READERS.some((permission) => teamAllows(me, permission))

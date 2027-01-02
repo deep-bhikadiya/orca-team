@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: the owner and admins choose which AI models and effort levels members can use with each agent, under **Settings ›
+  Team** or under **Team** on the phone. Members are offered only those, and the server refuses the rest, also from older
+  apps, the `orca` command, automations, bots and agents. Until you set limits, everything is allowed as before. Chats,
+  automations and bots that are on a model you block stop and ask for an allowed one. More:
+  [model-limits.md](model-limits.md).
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
   on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat,
   with separate accounts on under the project's account.

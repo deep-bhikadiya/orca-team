@@ -21,6 +21,7 @@ import type { AgentJournalMessageItem } from '../../../../shared/agent-session/j
 import { messageWords } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { isBoundProviderChildExitedError } from '../startup/structured-agent-session-acquire-aborts'
 import { dispatchAsWriter } from '../../../team/github/chat-writer'
+import { withinTeamLimits } from '../../../team/agent-limits/chat-limits'
 import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import {
@@ -29,8 +30,12 @@ import {
 } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { errorMessage } from '../../../../shared/errors/error-message'
 
-export const dispatchSafely: typeof dispatchOnce = (ctx, input, body, own, ...rest) =>
-  dispatchAsWriter(ctx.sessionId, own, () => dispatchOnce(ctx, input, body, own, ...rest))
+export const dispatchSafely: typeof dispatchOnce = (ctx, input, body, own, at, options, ...rest) =>
+  withinTeamLimits(ctx, input, own, options, (allowed) =>
+    dispatchAsWriter(ctx.sessionId, own, () =>
+      dispatchOnce(ctx, input, body, own, at, allowed, ...rest)
+    )
+  )
 
 /** Adapter throws may be lost replies; never resend. Only explicit rejection proves non-delivery. */
 async function dispatchOnce(

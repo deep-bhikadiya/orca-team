@@ -1,5 +1,6 @@
 // Orca Team: who did what and when, for people who may read it. Ids are turned into names here, so a
 // reader needs no other permission to understand an entry.
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import type { TeamActivityEntry, TeamActivityPage } from '../../../shared/team/team-records'
 import type { TeamStoreRemote } from '../store/team-store-ops'
 import type { TeamAuditEntry, TeamUser } from '../store/team-store-types'
@@ -40,7 +41,8 @@ export async function listTeamActivity(
     invite: (id) => {
       const email = invites.find((invite) => invite.id === id)?.email
       return email ? { id: null, name: email } : null
-    }
+    },
+    agent: (id) => ({ id: null, name: formatAgentTypeLabel(id) })
   }
   const view = (entry: TeamAuditEntry): TeamActivityEntry => ({
     id: entry.id,
@@ -71,7 +73,10 @@ const SHOWN_DETAIL = new Set([
   'permission',
   'allowed',
   'port',
-  'audience'
+  'audience',
+  'agent',
+  'models',
+  'efforts'
 ])
 
 function detailOf(detail: unknown): Record<string, unknown> {

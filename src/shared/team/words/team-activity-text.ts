@@ -1,7 +1,21 @@
 // Orca Team: one plain sentence for each kind of entry in the activity log.
 import type { TeamActivityEntry } from '../team-records'
+import {
+  nativeChatSessionChoiceLabel,
+  sayNativeChatSessionOptionEnglish
+} from '../../native-chat/input/session-options/native-chat-session-option-labels'
 import { TEAM_ADMIN_CHOICES } from '../team-role-permissions'
 import { teamPermissionLabel, type TeamTranslate } from './team-role-labels'
+
+/** An agent can list hundreds of models. */
+const LISTED_MODELS = 12
+
+const levelName = (level: string): string =>
+  nativeChatSessionChoiceLabel(
+    { value: level, label: level },
+    sayNativeChatSessionOptionEnglish,
+    'effort'
+  )
 
 function permissionName(permission: unknown, t: TeamTranslate): string {
   const known = TEAM_ADMIN_CHOICES.find((choice) => choice === permission)
@@ -231,6 +245,31 @@ export function teamActivityText(
         : t(
             'settings.team.activity.memberOff',
             '{{actor}} turned off for members: {{permission}}',
+            change
+          )
+    }
+    case 'agents.limits.changed': {
+      const listed = (part: unknown): string[] => (Array.isArray(part) ? part.map(String) : [])
+      const models = listed(detail.models)
+      const choices = [
+        ...models.slice(0, LISTED_MODELS),
+        ...(models.length > LISTED_MODELS ? ['…'] : []),
+        ...listed(detail.efforts).map(levelName)
+      ]
+      const change = {
+        ...names,
+        agent: entry.target?.name ?? String(detail.agent),
+        choices: choices.join(', ')
+      }
+      return choices.length > 0
+        ? t(
+            'settings.team.activity.agentLimited',
+            '{{actor}} limited what members can use with {{agent}} to: {{choices}}',
+            change
+          )
+        : t(
+            'settings.team.activity.agentUnlimited',
+            '{{actor}} let members use every model and effort level of {{agent}}',
             change
           )
     }

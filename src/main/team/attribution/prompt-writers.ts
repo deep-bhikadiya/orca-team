@@ -41,12 +41,32 @@ type NamedPrompt = {
   line?: string
 }
 
-/** `prepared` is what the journal found to go with the message, and the queued cards it was made of:
- *  none when they can no longer be told apart. */
+/** What the journal found to go with a message, and the queued cards it was made of: none when they can no
+ *  longer be told apart. */
+type Prepared = { carried: StoppedHistoryDelivery | null; joined?: readonly JoinedCard[] }
+
+const madeOf = new WeakMap<AgentJournalMessageItem, readonly JoinedCard[]>()
+
+/** The queued cards that a message named here was made of. */
+export const cardsOf = (own: AgentJournalMessageItem): readonly JoinedCard[] | undefined =>
+  madeOf.get(own)
+
 export async function namePromptWriters(
   body: AgentJournalMessageItem,
-  prepared: { carried: StoppedHistoryDelivery | null; joined?: readonly JoinedCard[] },
+  prepared: Prepared,
   agent?: string
+): Promise<NamedPrompt> {
+  const named = await nameWriters(body, prepared, agent)
+  if (prepared.joined) {
+    madeOf.set(named.own, prepared.joined)
+  }
+  return named
+}
+
+async function nameWriters(
+  body: AgentJournalMessageItem,
+  prepared: Prepared,
+  agent: string | undefined
 ): Promise<NamedPrompt> {
   const { joined } = prepared
   const carried = prepared.carried?.messages ?? []

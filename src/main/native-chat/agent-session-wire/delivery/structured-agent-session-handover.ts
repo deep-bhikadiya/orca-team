@@ -33,6 +33,7 @@ import {
   buildStructuredAgentSessionProviderHandoffText as buildHandoffText,
   hasProviderHandoffBeenConsumed
 } from '../operations/structured-agent-session-provider-handoff'
+import { compactWithinLimits } from '../../../team/agent-limits/chat-limits'
 import { namePromptWriters, promptForAgent } from '../../../team/attribution/prompt-writers'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
@@ -69,7 +70,13 @@ export async function beginSubmissionHandover(
     await whileStructuredAgentSessionHandingOver(
       ctx.journal,
       clientMessageId,
-      async () => handOverStructuredAgentSessionCommand(ctx, submission, body),
+      async () =>
+        handOverStructuredAgentSessionCommand(
+          ctx,
+          submission,
+          body,
+          await compactWithinLimits(ctx, submission, body)
+        ),
       ctx.workChanged
     )
     return null

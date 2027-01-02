@@ -27,6 +27,7 @@ import {
 import { isAgentSessionAttachmentExpiredError } from '../../agent-session-attachments/agent-session-attachment-claims'
 import { captureStructuredExecutionOptions } from '../options/structured-agent-session-execution-options'
 import { noteCallerWrote } from '../../../team/github/chat-writer'
+import { goalWithinLimits } from '../../../team/agent-limits/chat-limits'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
 import { readContextStructuredAgentSessionTurnScope } from '../observations/structured-agent-session-read-work'
 
@@ -94,6 +95,11 @@ export async function performThreadGoalChange(
   if ('refusal' in captured) {
     return { ok: false, refusal: captured.refusal }
   }
+  const byOrca = change.kind === 'status' && change.onlyFrom !== undefined
+  const allowed = await goalWithinLimits(ctx, captured.options, byOrca)
+  if ('refusal' in allowed) {
+    return refused('notForMembers', allowed.refusal)
+  }
   const identity = objectiveIdentity(input.clientOperationId)
   let replacesGoal = false
   if (change.kind === 'set') {
@@ -150,7 +156,7 @@ export async function performThreadGoalChange(
       fence: ctx.fence,
       change,
       replacesGoal,
-      executionOptions: captured.options,
+      executionOptions: allowed.options,
       signal: input.signal
     })
     await settleWriter?.(result.ok)
@@ -158,6 +164,7 @@ export async function performThreadGoalChange(
       await withdrawObjective()
       return refused(result.goalsDisabled ? 'goalsDisabled' : 'providerRejected', result.rejected)
     }
+    allowed.started()
     return { ok: true, value: { change: change.kind } }
   } finally {
     if (change.kind === 'set') {

@@ -6,7 +6,7 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { launchAgentOnHost } from '../../runtime/rpc/methods/agent-launch/agent-launch'
-import { automationChatSetup, noteUnusedArguments } from './automation-chat-arguments'
+import { automationChatSetup, noteUnusedArguments } from '../../team/automation-chat-arguments'
 import { reuseAutomationChat } from './automation-chat-session-reuse'
 import { AutomationLaunchWithdrawnError, type AutomationLaunchGate } from './automation-launch-gate'
 import { buildHeadlessAutomationWorkspaceNaming } from './automation-workspace-create'

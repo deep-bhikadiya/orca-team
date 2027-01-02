@@ -35,6 +35,7 @@ import {
   AgentLaunchReplay,
   type AgentLaunchParams
 } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
+import { refuseBlockedLaunch } from '../../../../team/agent-limits/launch-limits'
 import { refuseAgentLaunchInStoppedDistro } from './agent-launch-stopped-distro'
 import { agentLaunchSurfaceFactory } from './agent-launch-surfaces'
 import { prepareAgentHandoffCard } from './agent-launch-handoff-card'
@@ -118,10 +119,11 @@ async function resolveCallerIntent(
   return listedEfforts ? { ...resolved, intent: { ...resolved.intent, listedEfforts } } : resolved
 }
 
-function refuseInStoppedDistro(
+async function refuseInStoppedDistro(
   params: AgentLaunchParams,
   context: HostLaunchContext
 ): Promise<void> {
+  await refuseBlockedLaunch(params, AgentLaunchSurfaceUnavailableError)
   return refuseAgentLaunchInStoppedDistro(params, context, async () => {
     const { decidedMode } = await resolveCallerIntent(params, context, null)
     return decidedMode.mode === 'terminal'

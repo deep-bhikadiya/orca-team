@@ -1,5 +1,6 @@
 // Orca Team: who each paired device belongs to, kept in memory so RPC admission can check it on every
 // call without waiting on the store. Devices with no link were paired by the owner (`orca pair`).
+import type { TeamAgentLimits } from '#shared/team/agent-limits'
 import type { TeamAccessEnded } from '../../../shared/team/team-access'
 import { ownChatsOf } from '../accounts/own-chats'
 import type {
@@ -44,6 +45,7 @@ export class TeamDirectory {
   private readonly terminals = new TeamTerminalOwners()
 
   private rolePermissions: RolePermissions = {}
+  private limits: TeamAgentLimits = {}
 
   /** `projectOfTerminal`: undefined for a terminal outside any project, and for one that is gone. */
   constructor(
@@ -52,6 +54,11 @@ export class TeamDirectory {
 
   get isLoaded(): boolean {
     return this.loaded
+  }
+
+  /** What members may use with each agent. It limits nobody else. */
+  get agentLimits(): TeamAgentLimits {
+    return this.limits
   }
 
   /** Takes the store's current state and names the known people whose access it changed. */
@@ -63,10 +70,12 @@ export class TeamDirectory {
       owners?: readonly OwnedTerminal[]
       grants?: readonly TerminalGrant[]
     } = {},
-    rolePermissions: RolePermissions = {}
+    rolePermissions: RolePermissions = {},
+    agentLimits: TeamAgentLimits = {}
   ): string[] {
     const before = new Map([...this.users.keys()].map((id) => [id, this.accessOf(id)]))
     this.rolePermissions = rolePermissions
+    this.limits = agentLimits
     this.users.clear()
     this.links.clear()
     this.projects.clear()
@@ -95,7 +104,8 @@ export class TeamDirectory {
       user?.status,
       user && this.rolePermissions[user.role]?.toSorted(),
       [...this.projectsOf(userId)].toSorted(),
-      this.terminals.grantsOf(userId).toSorted()
+      this.terminals.grantsOf(userId).toSorted(),
+      user?.role === 'member' && this.limits
     ])
   }
 

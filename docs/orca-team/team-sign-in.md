@@ -129,7 +129,8 @@ person paired with their own desktop app works too, and is managed in that app u
 What the app has for the team, once it is connected:
 
 - The server's **⋯** menu has **Team**: your account (picture, password, GitHub, devices, **Log out**) and, for those who may
-  manage them, people and their projects, invites, roles, everyone's devices and the activity list.
+  manage them, people and their projects, invites, roles, everyone's devices, the models and effort levels that members
+  can use, and the activity list.
 - Press and hold a workspace for its project's previews, people and GitHub repositories.
 - The **⋯** menu of an open tab says who started it. The owner and admins can share a terminal there.
 
@@ -179,6 +180,11 @@ keep pairing links to yourself.
 SSH hosts, and the server's Orca and Google accounts, are set up once for everyone on the server. Members use
 what is there; only the owner and admins add, change or remove them. Only they can also clean up workspaces and old
 chats of every project at once, and start work on another server that this one is paired with.
+
+### AI models and effort levels
+
+The owner and admins can choose which models and effort levels members use with each agent, under **Settings › Team**
+(**Models and effort**). What that covers and what it doesn't: [model-limits.md](model-limits.md).
 
 ### MCP servers
 

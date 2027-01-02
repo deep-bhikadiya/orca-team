@@ -2,4 +2,8 @@ import type { AgentJournalMessageItem } from '../agent-session/journal/agent-ses
 
 /** One queued card in a message made of several: where its words start in `messageWords`, and its stamp.
  *  `joined` when the card was itself made of several. */
-export type JoinedCard = Pick<AgentJournalMessageItem, 'typedBy'> & { start: number; joined?: true }
+export type JoinedCard = Pick<AgentJournalMessageItem, 'typedBy'> & {
+  id: string
+  start: number
+  joined?: true
+}

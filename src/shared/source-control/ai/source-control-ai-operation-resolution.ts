@@ -53,6 +53,8 @@ export type ResolvedSourceControlAiGenerationParams = {
   agentArgs?: string
   customAgentCommand?: string
   agentCommandOverride?: string
+  /** Orca Team: the agent's own default doesn't step in for this model, as it may be a blocked one. */
+  noOtherModel?: true
 }
 
 export type ResolvedSourceControlAiOperation = {

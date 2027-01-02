@@ -1,6 +1,8 @@
 // Orca Team: a small team server, asked by its owner mia. sam has one project, ben has none.
+import { mockAgentModels, refusedAgentLimit } from './mock-server-team-agent-limits'
 import type { RpcRequest, RpcRespond, RpcResponse } from './mock-server-rpc-handlers'
 import type { TeamRole } from '../../src/shared/team/team-records'
+import type { TeamAgentLimit, TeamAgentLimits } from '../../src/shared/team/agent-limits'
 import { TEAM_ROLE_CHOICES } from '../../src/shared/team/team-role-permissions'
 
 type Success = (id: string, result: unknown) => RpcResponse
@@ -20,13 +22,23 @@ type State = {
   audience: string
   memberMay: string[]
   invites: { id: string; email: string; role: TeamRole; expiresAt: number }[]
+  limits: TeamAgentLimits
 }
 const freshState = (): State => ({
   grants: [{ userId: 'sam', projectId: 'repo-1' }],
   sharing: [],
   audience: 'project',
   memberMay: [],
-  invites: [{ id: 'invite-1', email: 'lee@example.com', role: 'member', expiresAt: 0 }]
+  invites: [{ id: 'invite-1', email: 'lee@example.com', role: 'member', expiresAt: 0 }],
+  limits: {
+    codex: {
+      models: [
+        { id: 'gpt-5.4', label: 'GPT-5.4' },
+        { id: 'gpt-5.1-codex', label: 'GPT-5.1 Codex' }
+      ],
+      efforts: ['low', 'medium']
+    }
+  }
 })
 let state = freshState()
 
@@ -54,7 +66,7 @@ function answerFor(method: string, params: Record<string, string>): unknown {
     case 'team.me':
       return {
         user: users[0],
-        permissions: TEAM_ROLE_CHOICES.admin,
+        permissions: [...TEAM_ROLE_CHOICES.admin, 'team.settings.manage'],
         linksRepositories: true,
         previewsApps: true,
         keepsPictures: true
@@ -109,6 +121,20 @@ function answerFor(method: string, params: Record<string, string>): unknown {
     case 'team.roles.setPermission':
       state.memberMay = params.allowed ? [params.permission!] : []
       return { roles: { admin: TEAM_ROLE_CHOICES.admin, member: state.memberMay } }
+    case 'team.agentLimits.get':
+      return { limits: state.limits }
+    case 'bots.agentChoices':
+      return {
+        newChatAgents: [
+          { agent: 'claude' },
+          { agent: 'codex' },
+          { agent: 'opencode' },
+          { agent: 'gemini' },
+          { agent: 'cursor', unavailable: 'not-installed' }
+        ]
+      }
+    case 'agentSession.modelCatalog':
+      return mockAgentModels(params.agent!)
     case 'team.projects.list':
       return { grants: state.grants }
     case 'team.projects.grant':
@@ -160,6 +186,11 @@ function answerFor(method: string, params: Record<string, string>): unknown {
   }
 }
 
+function saveAgentLimit({ agent, limit }: { agent: string; limit: TeamAgentLimit | null }): void {
+  const { [agent]: _previous, ...others } = state.limits
+  state.limits = limit?.models || limit?.efforts ? { ...others, [agent]: limit } : others
+}
+
 /** Without `team` this is a host like any other: it refuses to say who somebody is. */
 export function handleMockTeamRequest(
   request: RpcRequest,
@@ -173,6 +204,18 @@ export function handleMockTeamRequest(
       return false
     }
     respond(error(request.id, 'forbidden', 'This server has no team.'))
+    return true
+  }
+  if (request.method === 'team.agentLimits.set') {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the team page sends this.
+    const change = request.params as { agent: string; limit: TeamAgentLimit | null }
+    const refusal = refusedAgentLimit(change.limit)
+    if (refusal) {
+      respond(error(request.id, 'invalid_argument', refusal))
+      return true
+    }
+    saveAgentLimit(change)
+    respond(success(request.id, { limits: state.limits }))
     return true
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the calls answered above carry only texts.

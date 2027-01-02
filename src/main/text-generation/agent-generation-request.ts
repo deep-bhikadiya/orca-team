@@ -215,13 +215,13 @@ export async function runGenerationRequest(input: {
       result = await execute(retry)
     }
   }
-  if (!result.success && input.params.agentId === 'copilot') {
+  if (!result.success && input.params.agentId === 'copilot' && !params.noOtherModel) {
     const retry = copilotUnavailableModelRetryPlan(plan, result.failureOutput)
     if (retry) {
       result = await execute(retry)
     }
   }
-  if (!result.success && input.params.agentId === 'codex') {
+  if (!result.success && input.params.agentId === 'codex' && !params.noOtherModel) {
     const retry = codexUnavailableModelRetryPlan(plan, params, result.failureOutput)
     if (retry) {
       const rerun = await execute(retry.plan)

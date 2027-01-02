@@ -40,6 +40,7 @@ import {
   setClaudeStructuredOption
 } from './claude-structured-options'
 import type { ClaudeSession } from '../claude-structured-session-state'
+import { applyLimitsToClaude } from '../../../team/agent-limits/claude-limits'
 import {
   applyKeptClaudeModeOwed,
   askKeptBypassLeavingPlan,
@@ -281,6 +282,9 @@ export async function dispatchClaudeMessage(
         !session.translator?.commandTurnId &&
         !claudeStartedUnechoedSend(session)
       const messageOptions = freshTurn ? input.executionOptions : undefined
+      if (freshTurn) {
+        await waitForPromiseWithSignal(applyLimitsToClaude(session, input, timeoutMs), input.signal)
+      }
       // Claude's refusal mode is no choice of the chat's, so any input moves it to the fallback.
       await (messageOptions !== undefined
         ? applyClaudeMessageOptions(session, messageOptions, timeoutMs, input.signal)

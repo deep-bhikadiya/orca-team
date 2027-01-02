@@ -347,7 +347,9 @@
         "adminOff": "{{actor}} turned off for admins: {{permission}}",
         "memberOn": "{{actor}} turned on for members: {{permission}}",
         "memberOff": "{{actor}} turned off for members: {{permission}}",
-        "other": "{{actor}}: {{action}}"
+        "other": "{{actor}}: {{action}}",
+        "agentLimited": "{{actor}} limited what members can use with {{agent}} to: {{choices}}",
+        "agentUnlimited": "{{actor}} let members use every model and effort level of {{agent}}"
       },
       "link": {
         "inviteTitle": "Invite link ready",
@@ -402,6 +404,30 @@
         "owner": "Owner",
         "admin": "Admin",
         "member": "Member"
+      },
+      "limits": {
+        "title": "Models and effort",
+        "about": "Choose what members can use with each agent. The owner and admins can always use everything.",
+        "limitModels": "Limit models",
+        "limitModelsHint": "Members can use only the models you tick. New models stay blocked until someone ticks them.",
+        "limitEfforts": "Limit effort levels",
+        "limitEffortsHint": "Members can use only the levels you tick, with every model.",
+        "tickAll": "Tick all",
+        "untickAll": "Untick all",
+        "needsModel": "Tick at least one model.",
+        "needsEffort": "Tick at least one effort level.",
+        "onlyUltracode": "Tick an effort level besides Ultracode.",
+        "gone": "No longer listed by the agent",
+        "noModels": "This server couldn't list the models of this agent. Check that it is installed and signed in there.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Saved. Members see the change right away.",
+        "modelCount": "{{number}} models",
+        "effortCount": "{{number}} effort levels",
+        "everything": "Everything is allowed",
+        "noAgents": "No agent is set up on this server yet. Turn agents on in Settings > Agents.",
+        "unsaved": "Not saved yet",
+        "newest": "Always the newest version"
       }
     },
     "teamAccount": {
@@ -4026,7 +4052,9 @@
       "chatNotFound": "Orca can't find this chat.",
       "startNewChat": "Start a new chat to continue.",
       "tryAgain": "Try again.",
-      "requestLimit": "Orca hit a request limit."
+      "requestLimit": "Orca hit a request limit.",
+      "notForMembers": "Members of this team can't use this model or effort level.",
+      "askAnAdmin": "Pick another one, or ask an admin to allow it."
     },
     "workerAutoClose": {
       "badge": "Worker",
