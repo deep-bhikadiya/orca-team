@@ -1,4 +1,4 @@
-// Team › Models and effort: a switch in an agent's sheet, and what to tick while it is on.
+// Team › Models, effort and speed: a switch in an agent's sheet, and what to tick while it is on.
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { MobileSearchField } from '../components/controls/MobileSearchField'
@@ -36,6 +36,7 @@ type ChecklistProps = {
 export function TeamAgentLimitPart({
   hint,
   ticked,
+  tickedFirst,
   problem,
   onChange,
   ...list
@@ -43,6 +44,8 @@ export function TeamAgentLimitPart({
   hint: string
   /** Undefined while this isn't limited. */
   ticked: readonly string[] | undefined
+  /** As the switch goes on; every row where this is left out. */
+  tickedFirst?: readonly LimitRow[]
   /** Why this can't be saved. */
   problem: string | null
   onChange: (ticked: readonly LimitRow[] | undefined) => void
@@ -58,7 +61,7 @@ export function TeamAgentLimitPart({
               value={ticked !== undefined}
               disabled={list.disabled}
               accessibilityLabel={list.label}
-              onValueChange={(on) => onChange(on ? list.rows : undefined)}
+              onValueChange={(on) => onChange(on ? (tickedFirst ?? list.rows) : undefined)}
             />
           }
         />

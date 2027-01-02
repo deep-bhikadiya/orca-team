@@ -1,4 +1,4 @@
-// Orca Team: keeps chats within the limits on models and effort levels. What counts is who wrote a message, so
+// Orca Team: keeps chats within the limits on models, effort levels and speeds. What counts is who wrote a message, so
 // it is checked as it goes to the agent: then it holds for every way a message can come about.
 import {
   agentSessionFailureFact,
@@ -26,6 +26,7 @@ import {
   callerPickRefusal,
   readyTeamDirectory,
   replaceBlocked,
+  runsOn,
   settle
 } from './limits-in-force'
 import { blockedDetail, blockedWords } from './limit-words'
@@ -115,7 +116,7 @@ async function allowedOptions(
   return readAgentSessionExecutionOptions(settled.choice) ?? options
 }
 
-/** A turn keeps the model and level it started with, whoever writes into it. */
+/** A turn keeps the model, level and speed it started with, whoever writes into it. */
 async function refuseJoining(
   agent: string,
   limit: TeamAgentLimit,
@@ -123,25 +124,23 @@ async function refuseJoining(
   sessionId: string
 ): Promise<void> {
   const settled = await settle(agent, limit, running, sessionId)
-  const same =
-    'choice' in settled &&
-    (['model', 'effort'] as const).every(
-      // A model without levels keeps none, whatever was picked for the model before it.
-      (key) => settled.choice[key] === undefined || settled.choice[key] === running[key]
-    )
-  if (!same) {
+  if ('blocked' in settled || !runsOn(agent, settled.choice, running)) {
     throw notAdmitted(
-      "the agent is at work on a model or effort level that members of this team can't use. Send it again when the agent is done"
+      "the agent is at work on a model, effort level or speed that members of this team can't use. Send it again when the agent is done"
     )
   }
 }
 
 /** Typed to the agent, these change what it runs on without Orca knowing. */
 function refuseTypedPick(own: AgentJournalMessageItem, limit: TeamAgentLimit): void {
-  const command = /^\s*\/(model|effort|advisor)(?!\S)/i.exec(messageWords(own))?.[1]?.toLowerCase()
-  if (command && (command === 'effort' ? limit.efforts : limit.models)) {
+  const command = /^\s*\/(model|effort|advisor|fast)(?!\S)/i
+    .exec(messageWords(own))?.[1]
+    ?.toLowerCase()
+  const isLimited =
+    command === 'fast' ? limit.speeds : command === 'effort' ? limit.efforts : limit.models
+  if (command && isLimited) {
     throw notAdmitted(
-      `members of this team can't use /${command} here. Pick the model or effort level below the message box instead`
+      `members of this team can't use /${command} here. Pick the model, effort level or speed below the message box instead`
     )
   }
 }
@@ -220,7 +219,7 @@ export const pickRefusal = async (
   key: string,
   value: string
 ): Promise<string | undefined> =>
-  ['model', 'effort', ULTRACODE].includes(key)
+  ['model', 'effort', ULTRACODE, 'serviceTier', 'fastMode'].includes(key)
     ? callerPickRefusal(agent, { [key]: value }, sessionId)
     : undefined
 

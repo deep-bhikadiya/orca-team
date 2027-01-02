@@ -6,7 +6,7 @@ import type { TeamTranslate } from './team-role-labels'
 const SUMMARY_NAMES = 3
 
 export const agentLimitWords = (t: TeamTranslate) => ({
-  title: t('settings.team.limits.title', 'Models and effort'),
+  title: t('settings.team.limits.title', 'Models, effort and speed'),
   about: t(
     'settings.team.limits.about',
     'Choose what members can use with each agent. The owner and admins can always use everything.'
@@ -20,6 +20,11 @@ export const agentLimitWords = (t: TeamTranslate) => ({
   limitEffortsHint: t(
     'settings.team.limits.limitEffortsHint',
     'Members can use only the levels you tick, with every model.'
+  ),
+  limitSpeeds: t('settings.team.limits.limitSpeeds', 'Limit speed'),
+  limitSpeedsHint: t(
+    'settings.team.limits.limitSpeedsHint',
+    'Members can always use the standard speed. Of the others, they can use only those you tick.'
   ),
   /** Above a long list; with a search, for what it found. */
   tickAll: t('settings.team.limits.tickAll', 'Tick all'),
@@ -46,6 +51,10 @@ export const agentLimitWords = (t: TeamTranslate) => ({
   saved: t('settings.team.limits.saved', 'Saved. Members see the change right away.')
 })
 
+/** Always allowed, so it has no row of its own. */
+export const standardSpeedName = (t: TeamTranslate): string =>
+  t('settings.team.limits.standardSpeed', 'Standard speed')
+
 /** What there is to know about one row, beside its name. */
 export const limitRowNote = (
   row: LimitRow,
@@ -65,6 +74,7 @@ export function agentLimitSummary(
       : ids.map((id) => from.find((row) => row.id === id)?.label ?? id).join(', ')
   const models = limit?.models
   const efforts = limit?.efforts
+  const speeds = limit?.speeds
   const parts = [
     models &&
       (names(
@@ -78,7 +88,8 @@ export function agentLimitSummary(
       (names(efforts, rows.efforts) ||
         t('settings.team.limits.effortCount', '{{number}} effort levels', {
           number: String(efforts.length)
-        }))
+        })),
+    speeds && [standardSpeedName(t), ...speeds.map(({ id, label }) => label || id)].join(', ')
   ].filter(Boolean)
   return parts.length > 0
     ? parts.join(' · ')

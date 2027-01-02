@@ -1,4 +1,4 @@
-// Orca Team: refuses a blocked model or effort level before anything is made for it: a workspace, a worker, an
+// Orca Team: refuses a blocked model, effort level or speed before anything is made for it: a workspace, a worker, an
 // automation or a bot. Each message is checked as well, so this is only to say it earlier.
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type { Automation } from '#shared/automations/automation-definition'
@@ -19,6 +19,7 @@ import {
   callerChoiceRefusal,
   callerPickRefusal,
   readyTeamDirectory,
+  runsOn,
   settle
 } from './limits-in-force'
 import { leavesAutomationUnlimited } from './limited-people'
@@ -109,13 +110,9 @@ async function refuseUnlimitedPrompt(
     return
   }
   const settled = await settle(agentId, limit, saved)
-  const same =
-    'choice' in settled &&
-    settled.choice.model === saved.model &&
-    settled.choice.effort === saved.effort
-  if (!same) {
+  if ('blocked' in settled || !runsOn(agentId, settled.choice, saved)) {
     throw new InvalidArgumentError(
-      "This automation runs as an owner or admin, on a model or effort level that members of this team can't use. Change it in Orca instead, and it will run as you."
+      "This automation runs as an owner or admin, on a model, effort level or speed that members of this team can't use. Change it in Orca instead, and it will run as you."
     )
   }
 }

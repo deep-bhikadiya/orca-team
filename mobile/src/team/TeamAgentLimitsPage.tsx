@@ -1,4 +1,4 @@
-// Team › Models and effort: what members may use with each agent of this server.
+// Team › Models, effort and speed: what members may use with each agent of this server.
 import { useState } from 'react'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { LIST_LEADING_INSET, ListRow } from '../components/list/ListGroup'
@@ -40,7 +40,7 @@ export function TeamAgentLimitsPage({ page }: { page: TeamPage }) {
           key={agent}
           leading={<MobileAgentIcon agentId={agent} size={18} />}
           title={mobileTuiAgentLabel(agent)}
-          subtitle={agentLimitSummary(limit, agentLimitRows([], limit, t), t)}
+          subtitle={agentLimitSummary(limit, agentLimitRows(agent, [], limit, t), t)}
           navigates
           onPress={() => setOpened(agent)}
         />

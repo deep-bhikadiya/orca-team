@@ -1,13 +1,22 @@
 // Orca Team: what can be ticked where someone limits an agent, the same on desktop and phone.
 import type { AgentSessionModelOption } from '../agent-session/options/model-catalog/agent-session-model-option'
 import { claudeVersionedFamily } from '../agent-session/options/model-catalog/legacy-agent-models'
+import { getAgentSessionOptionLaunchCatalog } from '../agent-session/options/agent-session-option-catalog'
 import { orderEffortLevels } from '../agent-session/options/view/effort-level-order'
 import { nativeChatModelDuplicateNameDetails } from '../native-chat/input/session-options/native-chat-model-duplicate-names'
 import { isNotPicked, type TeamAgentLimit, type TeamLimitModel } from './agent-limits'
+import { FAST, speedsOf } from './agent-speeds'
 
 type ListedModel = Pick<
   AgentSessionModelOption,
-  'id' | 'label' | 'description' | 'efforts' | 'effortsKnown' | 'chatEfforts'
+  | 'id'
+  | 'label'
+  | 'description'
+  | 'efforts'
+  | 'effortsKnown'
+  | 'chatEfforts'
+  | 'serviceTiers'
+  | 'supportsFastMode'
 >
 
 /** Some agents tell a model's levels only once it runs. Then these can be ticked, whether it has them or not. */
@@ -71,6 +80,19 @@ export function limitEffortRows(
     })),
     (limit?.efforts ?? []).map((id) => ({ id, label: id }))
   )
+}
+
+/** Every speed besides the standard one that any of the models has. */
+export function limitSpeedRows(
+  agent: string,
+  listed: readonly ListedModel[],
+  limit: TeamAgentLimit | undefined
+): LimitRow[] {
+  const seed = getAgentSessionOptionLaunchCatalog(agent)?.unknownModelOptions ?? []
+  // The agent's list can lack it for now, such as for an account that can't use it yet.
+  const known = seed.some(({ id }) => id === 'fastMode' || id === 'serviceTier') ? [FAST] : []
+  const speeds = new Map([...known, ...listed.flatMap(speedsOf)].map((speed) => [speed.id, speed]))
+  return withGone([...speeds.values()], limit?.speeds ?? [])
 }
 
 function withGone(

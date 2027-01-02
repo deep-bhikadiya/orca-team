@@ -76,7 +76,8 @@ const SHOWN_DETAIL = new Set([
   'audience',
   'agent',
   'models',
-  'efforts'
+  'efforts',
+  'speeds'
 ])
 
 function detailOf(detail: unknown): Record<string, unknown> {

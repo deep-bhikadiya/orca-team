@@ -110,7 +110,7 @@ describe('team administration', () => {
       store: remote(store),
       reloadDirectory: () => void (reloads += 1)
     })
-    const limit = { models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low'] }
+    const limit = { models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low'], speeds: [] }
     await expect(limits.set(member, { agent: 'claude', limit })).rejects.toThrow('permission')
     await expect(limits.get(member)).rejects.toThrow('permission')
     for (const person of Object.values(people)) {
@@ -130,7 +130,7 @@ describe('team administration', () => {
     ).toEqual(
       [people.admin.id, owner.id].flatMap((id) => [
         [id, 'Claude', { agent: 'claude' }],
-        [id, 'Claude', { agent: 'claude', models: ['Sonnet'], efforts: ['low'] }]
+        [id, 'Claude', { agent: 'claude', models: ['Sonnet'], efforts: ['low'], speeds: [] }]
       ])
     )
   })

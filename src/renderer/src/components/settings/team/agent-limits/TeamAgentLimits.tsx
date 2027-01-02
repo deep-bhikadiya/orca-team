@@ -1,4 +1,4 @@
-// Orca Team: the part of Settings › Team that says which models and effort levels members may use.
+// Orca Team: the part of Settings › Team that says which models, effort levels and speeds members may use.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'

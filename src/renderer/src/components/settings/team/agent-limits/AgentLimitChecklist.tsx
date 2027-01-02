@@ -1,4 +1,4 @@
-// Orca Team: the models or levels of one agent to tick in Settings › Team. A long list scrolls and can be searched.
+// Orca Team: the models, levels or speeds of one agent to tick in Settings › Team. A long list scrolls and can be searched.
 import React, { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'

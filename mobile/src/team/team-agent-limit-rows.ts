@@ -4,6 +4,7 @@ import { nativeChatSessionChoiceLabel } from '../../../src/shared/native-chat/in
 import {
   limitEffortRows,
   limitModelRows,
+  limitSpeedRows,
   type LimitRow
 } from '../../../src/shared/team/agent-limit-rows'
 import type { TeamAgentLimit } from '../../../src/shared/team/agent-limits'
@@ -12,16 +13,18 @@ import { mobileNativeChatSessionOptionSay } from '../session/native-chat/input/s
 
 /** Levels are named as in a chat's picker, also while the agent's own list isn't there. */
 export function agentLimitRows(
+  agent: string,
   listed: readonly AgentSessionModelOption[],
   limit: TeamAgentLimit | undefined,
   t: Translate
-): { models: LimitRow[]; efforts: LimitRow[] } {
+): { models: LimitRow[]; efforts: LimitRow[]; speeds: LimitRow[] } {
   const say = mobileNativeChatSessionOptionSay(t)
   return {
     models: limitModelRows(listed, limit),
     efforts: limitEffortRows(listed, limit).map((row) => ({
       ...row,
       label: nativeChatSessionChoiceLabel({ value: row.id, label: row.label }, say, 'effort')
-    }))
+    })),
+    speeds: limitSpeedRows(agent, listed, limit)
   }
 }

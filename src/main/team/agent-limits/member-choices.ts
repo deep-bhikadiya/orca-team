@@ -1,4 +1,4 @@
-// Orca Team: offers members only the models and effort levels they may use. Every app asks the server for these
+// Orca Team: offers members only the models, effort levels and speeds they may use. Every app asks the server for these
 // lists and for the saved choices it starts on, so older apps get the shorter lists as well.
 import type { AgentSessionModelCatalogResult } from '#shared/agent-session/agent-session-model-catalog-wire'
 import type { AgentSessionModelOption } from '#shared/agent-session/options/model-catalog/agent-session-model-option'
@@ -13,7 +13,13 @@ import { limitOf, type TeamAgentLimit, type TeamAgentLimits } from '#shared/team
 import { requireStructuredHost } from '../../bots/hosts/bot-structured-host'
 import type { RpcContext, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { activeTeamDirectory } from '../authz/team-directory'
-import { allowedModels, builtInModels, withoutBlocked, type AgentChoice } from './agent-choice'
+import {
+  allowedModels,
+  blockedPick,
+  builtInModels,
+  withoutBlocked,
+  type AgentChoice
+} from './agent-choice'
 import { modelsOf, replaceBlocked } from './limits-in-force'
 
 type Row = Record<string, unknown>
@@ -67,7 +73,11 @@ function narrowCatalog(
   if (!limit) {
     return listed
   }
-  const result = { ...listed, ...(limit.efforts && { allowedEfforts: limit.efforts }) }
+  const result = {
+    ...listed,
+    ...(limit.efforts && { allowedEfforts: limit.efforts }),
+    ...(limit.speeds && { allowedSpeeds: limit.speeds.map(({ id }) => id) })
+  }
   if (result.origin !== 'unknown' && result.models.length > 0) {
     return { ...result, models: allowedModels(limit, result.models) }
   }
@@ -93,8 +103,23 @@ async function narrowOptions(
   const listed = result.models.filter(({ id }) => id)
   const models = listed.length > 0 ? allowedModels(limit, listed) : []
   const ids = new Set(models.map(({ id }) => id))
+  const { serviceTier, fastMode } = result.current
+  // What a member writes runs at the standard speed then.
+  const isSlowed = blockedPick(
+    agent,
+    { speeds: limit.speeds },
+    { ...(serviceTier && { serviceTier }), ...(fastMode && { fastMode: 'true' }) },
+    listed
+  )
   return {
     ...result,
+    ...(isSlowed && {
+      current: {
+        ...result.current,
+        ...(serviceTier && { serviceTier: 'default' }),
+        ...(fastMode && { fastMode: false })
+      }
+    }),
     models: [...unnamed, ...models],
     ...(result.listedModelIds && {
       listedModelIds: result.listedModelIds.filter((id) => ids.has(id))
@@ -121,15 +146,27 @@ type TextModels =
     })
   | { success: false }
 
-function narrowTextModels(result: TextModels, limits: TeamAgentLimits, params: Row): TextModels {
-  const limit = limitOf(limits, agentIn(params, 'agentId'))
+async function narrowTextModels(
+  result: TextModels,
+  limits: TeamAgentLimits,
+  params: Row
+): Promise<TextModels> {
+  const agent = agentIn(params, 'agentId')
+  const limit = limitOf(limits, agent)
   if (!limit || !result.success) {
     return result
   }
-  const models = allowedTextModels(limit, result.models, result.defaultModelId)
+  const listed = await modelsOf(agent)
+  const atAllowedSpeed = ({ id }: CommitMessageModelCapability): boolean =>
+    !blockedPick(agent, { speeds: limit.speeds }, { model: id }, listed)
+  const models = allowedTextModels(
+    limit,
+    result.models.filter(atAllowedSpeed),
+    result.defaultModelId
+  )
   const builtIn = allowedTextModels(
     limit,
-    result.capability.models,
+    result.capability.models.filter(atAllowedSpeed),
     result.capability.defaultModelId
   )
   const defaultOf = (rows: readonly CommitMessageModelCapability[], id: string): string =>

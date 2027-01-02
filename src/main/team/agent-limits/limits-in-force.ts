@@ -1,4 +1,5 @@
 // Orca Team: the limits that count for the running call, with what it takes to check a choice against them.
+import { unpickedFastModeIsOff } from '#shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import { limitOf, type TeamAgentLimit } from '#shared/team/agent-limits'
 import { teamDirectoryOnceStarted } from '../authz/team-directory'
 import type { TeamDirectory } from '../authz/team-directory'
@@ -8,7 +9,7 @@ import {
   settleChoice,
   type AgentChoice,
   type AgentModel,
-  type BlockedChoice
+  type Settled
 } from './agent-choice'
 import { blockedWords } from './limit-words'
 import { isCallerLimited } from './limited-people'
@@ -53,7 +54,7 @@ export async function settle(
   limit: TeamAgentLimit,
   choice: AgentChoice,
   sessionId?: string
-): Promise<{ choice: AgentChoice } | { blocked: BlockedChoice }> {
+): Promise<Settled> {
   return settleChoice(agent, limit, choice, await modelsOf(agent, sessionId), (key) =>
     takes(agent, key)
   )
@@ -77,7 +78,8 @@ export async function callerChoiceRefusal(
 ): Promise<string | undefined> {
   const limit = await callerLimit(agent)
   const settled = limit && (await settle(agent, limit, choice))
-  return settled && 'blocked' in settled ? blockedWords(agent, limit, settled.blocked) : undefined
+  const blocked = settled && ('blocked' in settled ? settled.blocked : settled.slowed)
+  return blocked && blockedWords(agent, limit, blocked)
 }
 
 export async function modelsOf(agent: string, sessionId?: string): Promise<readonly AgentModel[]> {
@@ -106,3 +108,14 @@ export async function replaceBlocked(
   const last = await settle(agent, limit, others)
   return 'choice' in last ? last.choice : others
 }
+
+/** Whether an agent that runs on `running` keeps to what `settled` came out as for it. */
+export const runsOn = (agent: string, settled: AgentChoice, running: AgentChoice): boolean =>
+  ['model', 'effort', 'serviceTier', 'fastMode'].every(
+    // A model without levels keeps none, whatever was picked for the model before it.
+    (key) =>
+      settled[key] === undefined ||
+      settled[key] === running[key] ||
+      // Such a chat names it itself.
+      (key === 'fastMode' && running[key] === undefined && unpickedFastModeIsOff(agent))
+  )

@@ -1,6 +1,11 @@
 // Orca Team: who may change what members use with each agent, and what the activity log says of it.
 import { allowsTheSame } from '#shared/team/agent-limit-draft'
-import { limitOf, type TeamAgentLimit, type TeamAgentLimits } from '#shared/team/agent-limits'
+import {
+  limitOf,
+  limitsAnything,
+  type TeamAgentLimit,
+  type TeamAgentLimits
+} from '#shared/team/agent-limits'
 import { optionCatalogAgent } from '#shared/agent-session/options/option-catalog-agent'
 import { TeamAdminError } from '../admin/team-admin-service'
 import type { TeamStoreRemote } from '../store/team-store-ops'
@@ -27,10 +32,10 @@ export class AgentLimitService {
         'Somebody else changed these limits just now. Look at them again, then make your change.'
       )
     }
-    const { models, efforts } = change.limit ?? {}
+    const { models, efforts, speeds } = change.limit ?? {}
     await this.deps.store.setSetting(
       agentLimitSetting(agent),
-      models || efforts ? { models, efforts } : null,
+      limitsAnything({ models, efforts, speeds }) ? { models, efforts, speeds } : null,
       actor.id
     )
     await this.deps.store.appendAudit({
@@ -41,7 +46,8 @@ export class AgentLimitService {
       detail: {
         agent,
         ...(models ? { models: models.map(({ id, label }) => label || id) } : {}),
-        ...(efforts ? { efforts } : {})
+        ...(efforts ? { efforts } : {}),
+        ...(speeds ? { speeds: speeds.map(({ id, label }) => label || id) } : {})
       }
     })
     this.deps.reloadDirectory()

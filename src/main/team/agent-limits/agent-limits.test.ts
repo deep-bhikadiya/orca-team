@@ -1,4 +1,4 @@
-// Members may not get past the limits on models and effort levels, whichever way their words reach an agent.
+// Members may not get past the limits on models, effort levels and speeds, whichever way their words reach an agent.
 // The messages here go through the real chat host.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentJournalTypedBy } from '#shared/agent-session/journal/agent-journal-typed-by'
@@ -137,6 +137,37 @@ describe('what a member picks', () => {
     expect(settle({ model: 'claude-fable-5' }, LIMIT, [])).toHaveProperty('blocked.part', 'model')
     expect(settle({}, LIMIT, [])).toEqual({
       choice: { model: 'claude-opus-5', effort: 'medium', ultracode: 'false' }
+    })
+  })
+
+  const TIERS = [
+    { value: 'priority', label: 'Fast' },
+    { value: 'ultrafast', label: 'Ultrafast' }
+  ]
+  const GPT: AgentModel = { id: 'gpt-5.5', label: 'GPT-5.5', isDefault: true, efforts: [] }
+  it.each<[string, string[], AgentChoice, AgentChoice, string]>([
+    ['codex', [], { serviceTier: 'priority' }, { serviceTier: 'default' }, 'Fast'],
+    ['codex', ['fast'], { serviceTier: 'ultrafast' }, { serviceTier: 'default' }, 'Ultrafast'],
+    ['codex', ['fast'], { serviceTier: 'priority' }, { serviceTier: 'priority' }, ''],
+    // As older apps say it.
+    ['codex', [], { fastMode: 'true' }, { fastMode: 'true', serviceTier: 'default' }, 'Fast'],
+    // Its own settings can name a fast one.
+    ['codex', ['fast'], {}, { serviceTier: 'default' }, ''],
+    ['claude', [], { fastMode: 'true' }, { fastMode: 'false' }, 'Fast'],
+    ['claude', [], {}, { fastMode: 'false' }, ''],
+    [
+      'cursor',
+      [],
+      { model: 'gpt-5.5-high-fast' },
+      { model: 'gpt-5.5-high', fastMode: 'false' },
+      'Fast'
+    ]
+  ])('runs only at an allowed speed: %s with %j, %j', (agent, speeds, choice, runs, slowed) => {
+    const takes = (key: string) => key === (agent === 'codex' ? 'serviceTier' : 'fastMode')
+    const models = [{ ...GPT, ...(agent === 'codex' && { serviceTiers: TIERS }) }]
+    expect(settleChoice(agent, { speeds: only(...speeds) }, choice, models, takes)).toEqual({
+      choice: runs,
+      ...(slowed && { slowed: { part: 'speed', name: slowed } })
     })
   })
 
@@ -325,7 +356,7 @@ describe('a message in a chat', () => {
     listen()
     await write(by('mia'))
     await eventually(async () =>
-      expect(await shown()).toContain("effort level that members of this team can't use")
+      expect(await shown()).toContain("effort level or speed that members of this team can't use")
     )
     await write(by('sam'))
     await eventually(() => expect(ran).toEqual([{}]))

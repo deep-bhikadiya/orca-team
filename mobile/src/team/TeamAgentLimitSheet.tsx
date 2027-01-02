@@ -1,4 +1,4 @@
-// Team › Models and effort: one agent, and what members may use with it. Changes wait for Save, which
+// Team › Models, effort and speed: one agent, and what members may use with it. Changes wait for Save, which
 // reconnects every member's apps for a moment.
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
@@ -14,12 +14,12 @@ import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { runRpcOperation } from '../transport/rpc/rpc-operation'
 import { hostRpcErrorText } from '../transport/rpc/rpc-refusal-message'
 import type { TuiAgent } from '../../../src/shared/agent-launch/catalog/tui-agent'
-import type { TeamAgentLimit } from '../../../src/shared/team/agent-limits'
+import { limitsAnything, type TeamAgentLimit } from '../../../src/shared/team/agent-limits'
 import { agentLimitWords } from '../../../src/shared/team/words/team-agent-limit-words'
 import {
   allowsTheSame,
   limitEffortsOf,
-  limitModelsOf,
+  limitNamesOf,
   limitProblem
 } from '../../../src/shared/team/agent-limit-draft'
 import { agentLimitRows } from './team-agent-limit-rows'
@@ -61,7 +61,7 @@ export function TeamAgentLimitSheet({
 
   const listed = models.data ?? []
   const reading = models.isPending || (models.isFetching && listed.length === 0)
-  const rows = agentLimitRows(listed, limit, t)
+  const rows = agentLimitRows(agent, listed, limit, t)
   const shown = (edit && allowsTheSame(edit.from, limit) ? edit.to : limit) ?? UNLIMITED
   const changed = !allowsTheSame(shown, limit)
   const change = (to: TeamAgentLimit) => setEdit({ to, from: limit })
@@ -78,7 +78,7 @@ export function TeamAgentLimitSheet({
         teamAgentLimitSet,
         {
           agent,
-          limit: shown.models || shown.efforts ? shown : null,
+          limit: limitsAnything(shown) ? shown : null,
           was: limit ?? null
         },
         TEAM_WRITE
@@ -147,7 +147,7 @@ export function TeamAgentLimitSheet({
                 listed={listed.length > 0}
                 disabled={saving}
                 problem={modelsProblem && words[modelsProblem]}
-                onChange={(ticked) => change({ ...shown, models: ticked && limitModelsOf(ticked) })}
+                onChange={(ticked) => change({ ...shown, models: ticked && limitNamesOf(ticked) })}
               />
             ) : null}
             {rows.efforts.length > 0 ? (
@@ -162,6 +162,19 @@ export function TeamAgentLimitSheet({
                 onChange={(ticked) =>
                   change({ ...shown, efforts: ticked && limitEffortsOf(ticked) })
                 }
+              />
+            ) : null}
+            {rows.speeds.length > 0 ? (
+              <TeamAgentLimitPart
+                label={words.limitSpeeds}
+                hint={words.limitSpeedsHint}
+                rows={rows.speeds}
+                ticked={shown.speeds?.map(({ id }) => id)}
+                tickedFirst={[]}
+                listed={listed.length > 0}
+                disabled={saving}
+                problem={null}
+                onChange={(ticked) => change({ ...shown, speeds: ticked && limitNamesOf(ticked) })}
               />
             ) : null}
           </>

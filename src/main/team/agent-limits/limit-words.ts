@@ -1,4 +1,4 @@
-// Orca Team: why a model or an effort level is refused, and what can be picked instead.
+// Orca Team: why a model, an effort level or a speed is refused, and what can be picked instead.
 import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import {
   nativeChatSessionChoiceLabel,
@@ -22,6 +22,8 @@ export function blockedWords(agent: string, limit: TeamAgentLimit, blocked: Bloc
       return `Members of this team can't use the effort level ${levelName(blocked.name)} in ${name}. ${pick((limit.efforts ?? []).map(levelName), 'effort level')}`
     case 'levels':
       return `Members of this team can't use ${blocked.name || 'this model'} in ${name}: it has none of the effort levels they can use. ${models}`
+    case 'speed':
+      return `Members of this team can't use ${blocked.name} in ${name}. ${pick(['Standard', ...(limit.speeds ?? []).map(({ id, label }) => label || id)], 'speed')}`
   }
 }
 

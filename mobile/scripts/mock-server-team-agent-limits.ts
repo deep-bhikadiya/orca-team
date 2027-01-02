@@ -19,17 +19,26 @@ const model = (
 const claudeLevels = levels('low', 'medium', 'high', 'xhigh', 'max')
 const LABS = ['anthropic', 'google', 'openai', 'qwen', 'mistral', 'deepseek']
 
+const TIERS = [
+  { value: 'priority', label: 'Fast' },
+  { value: 'ultrafast', label: 'Ultrafast' }
+]
+
 const MODELS: Record<string, AgentSessionModelOption[]> = {
   claude: [
     {
       ...model('opus', 'Opus', claudeLevels, true),
+      supportsFastMode: true,
       chatEfforts: [...claudeLevels, { value: ULTRACODE, label: 'Ultracode' }]
     },
     model('sonnet', 'Sonnet', levels('low', 'medium', 'high', 'max')),
     model('haiku', 'Haiku')
   ],
   codex: [
-    model('gpt-5.5', 'GPT-5.5', levels('low', 'medium', 'high', 'xhigh'), true),
+    {
+      ...model('gpt-5.5', 'GPT-5.5', levels('low', 'medium', 'high', 'xhigh'), true),
+      serviceTiers: TIERS
+    },
     model('gpt-5.4', 'GPT-5.4', levels('low', 'medium', 'high', 'xhigh')),
     model('gpt-5.4-mini', 'GPT-5.4 Mini', levels('low', 'medium', 'high'))
   ],

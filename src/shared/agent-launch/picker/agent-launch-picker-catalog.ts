@@ -21,7 +21,7 @@ import type { AgentChoicePatch, AgentDedicatedChoices } from '../choices/agent-l
 import type { AgentSessionModelOption } from '../../agent-session/options/model-catalog/agent-session-model-option'
 import { agentChatPermissionModes } from '../permissions/agent-chat-permission-support'
 import type { AgentPickerEntry, AgentPickerModel, AgentPickerSurface } from './agent-launch-picker'
-import { withinTeamEfforts } from '../../team/team-effort-options'
+import { withinTeamChoices } from '../../team/team-option-choices'
 import { classifyAgentModels } from '../../agent-session/options/model-catalog/legacy-agent-models'
 
 type ModelMenuEntry = Pick<AgentPickerEntry, 'agent' | 'catalog'> &
@@ -71,7 +71,7 @@ export function agentPickerEntryOptions(
   }
   if (entry.catalog.origin === 'unknown' || !live) {
     // Options composed into the model id do nothing until there is a model.
-    return withinTeamEfforts(options, entry.catalog).filter(
+    return withinTeamChoices(options, entry.catalog).filter(
       (option) =>
         (option.kind.type !== 'select' || option.kind.choices.length > 0) &&
         (model !== undefined || !option.apply.composedIntoModel)

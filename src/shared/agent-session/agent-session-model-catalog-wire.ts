@@ -23,6 +23,8 @@ export type AgentSessionModelCatalogResult = {
   unavailable?: AgentSessionUnavailable
   /** On a team server: the only effort levels this member may use, whatever the model. */
   allowedEfforts?: readonly string[]
+  /** The same for the speeds besides the standard one: `fast`, or what the agent calls it. */
+  allowedSpeeds?: readonly string[]
 } & (
   | { origin: 'unknown' }
   | {
