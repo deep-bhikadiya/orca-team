@@ -3,7 +3,7 @@ import {
   AGENT_SESSION_ATTACHMENTS_DIR_NAME,
   sanitizeAgentSessionAttachmentName
 } from '../../../shared/agent-session/agent-session-attachments'
-import { givenFiles } from '../../team/accounts/account-launch'
+import { givenFiles } from '../../team/accounts/given-files'
 import type { AgentSessionExpiredAttachment } from '../../../shared/agent-session/failures/agent-session-expired-attachments'
 import { botSentFilesOf } from '#shared/bots/connectors/bot-sent-files'
 import type {

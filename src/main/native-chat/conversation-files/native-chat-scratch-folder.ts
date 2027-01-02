@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { chatFilesRoot } from '../../team/accounts/account-launch'
+import { chatFilesRoot } from '../../team/accounts/given-files'
 
 const NATIVE_CHAT_SCRATCH_DIR_NAME = 'chat-scratch'
 const FOLDER_NAME = /^[0-9a-f]{32}$/

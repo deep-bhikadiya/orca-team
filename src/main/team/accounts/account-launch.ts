@@ -7,29 +7,30 @@ import { join } from 'node:path'
 import { readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { TEAM_PROVIDER_ENV_KEYS } from '#shared/team/provider-env-keys'
 import { isTeamModeEnabled } from '../is-team-mode'
+import { PEOPLE_ROOT, areTeamAccountsEnabled } from './given-files'
 import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
-const TEAM_ACCOUNTS_ENV = 'ORCA_TEAM_ACCOUNTS'
+export {
+  GIVEN_FILES,
+  PEOPLE_CHATS,
+  PEOPLE_ROOT,
+  areTeamAccountsEnabled,
+  chatFilesRoot,
+  givenFiles
+} from './given-files'
+
 /** The account a program is to run as. Set by the server only. */
 export const TEAM_ACCOUNT_ENV = 'ORCA_TEAM_ACCOUNT'
 export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
-/** On the server's own home volume: hard links between the two work, and one backup holds both. */
-export const PEOPLE_ROOT = '/home/orca/people'
 /** Where a project must be for people's own accounts to open it. */
 export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 /** Where Orca puts new projects and worktrees. They hold everyone's, so neither opens as a project itself. */
 export const PROJECT_SHELVES = [`${SERVER_HOME}/orca/projects`, `${SERVER_HOME}/orca/workspaces`]
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
-export const PEOPLE_CHATS = join(PEOPLE_ROOT, '.chats')
-
-/** Where chats keep their scratch folders: people's agents can't reach the server's own data. */
-export function chatFilesRoot(stateDirectory: string): string {
-  return areTeamAccountsEnabled() ? PEOPLE_CHATS : stateDirectory
-}
 
 /** A new folder inside a project that the project's own git can use: it takes the project's rights as it is
  *  made. Changing them afterwards could be aimed at another folder through a link. */
@@ -56,25 +57,6 @@ export function importedFileMode(ownMode: number | undefined): number | undefine
   }
   return ownMode & 0o100 ? 0o777 : 0o666
 }
-
-/** Folders for files that people hand to agents. Nobody can list them, and what is in them has a random
- *  name, so only whoever is told a file's name can open it. */
-export const GIVEN_FILES = {
-  attachments: join(PEOPLE_CHATS, 'agent-session-attachments'),
-  drafts: join(PEOPLE_CHATS, 'drafts'),
-  pastes: join(PEOPLE_CHATS, 'pastes'),
-  handoffs: join(PEOPLE_CHATS, 'handoffs'),
-  launches: join(PEOPLE_CHATS, 'launches')
-}
-
-/** Where such files go, and the modes for ones that are otherwise private to the server. */
-export function givenFiles(kind: keyof typeof GIVEN_FILES, own: string): GivenFiles {
-  return areTeamAccountsEnabled()
-    ? { folder: GIVEN_FILES[kind], fileMode: 0o644, folderMode: 0o711 }
-    : { folder: own, fileMode: 0o600, folderMode: 0o700 }
-}
-
-type GivenFiles = { folder: string; fileMode: number; folderMode: number }
 
 /** What the server's own home stands for in these must become the person's. */
 const HOME_KEYS = [
@@ -107,10 +89,6 @@ export const isPersonAccount = (uid: number): boolean => uid > 20_000 && uid <= 
 export const QUESTIONS_ACCOUNT = 59_999
 
 type Launch = { file: string; args: string[]; env: Record<string, string> }
-
-export function areTeamAccountsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return process.platform === 'linux' && env[TEAM_ACCOUNTS_ENV] === '1'
-}
 
 export const personFolder = (uid: number | string): string => join(PEOPLE_ROOT, String(uid))
 export const personHome = (uid: number | string): string => join(personFolder(uid), 'home')

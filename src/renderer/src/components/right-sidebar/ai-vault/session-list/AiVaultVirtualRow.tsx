@@ -92,6 +92,9 @@ function sameRowProps(previous: AiVaultVirtualRowProps, next: AiVaultVirtualRowP
   return sameRow && shallow(previousRest, nextRest)
 }
 
+const useChatsOnlyForRow = (row: AiVaultListRow | undefined): boolean =>
+  useAgentsOnlyInChatsOnHost(row?.type === 'session' ? row.session.executionHostId : null)
+
 export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   row,
   index,
@@ -132,9 +135,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   onPickSession
 }: AiVaultVirtualRowProps): React.JSX.Element | null {
   const t = useTranslate()
-  const chatsOnly = useAgentsOnlyInChatsOnHost(
-    row?.type === 'session' ? row.session.executionHostId : null
-  )
+  const chatsOnly = useChatsOnlyForRow(row)
   if (!row) {
     return null
   }
@@ -193,6 +194,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   const searchResumeAllowed = searchHit ? canResumeAiVaultSearchHit(searchHit) : true
   const searchPathAllowed = searchHit ? hasAiVaultSearchHitPath(searchHit) : true
   const usesLegacyResumeCommand = row.type === 'session' && !row.session.structuredSession
+  // Orca Team: on a team server a terminal conversation continues in a chat, which has its own button.
+  const continuesOnlyInChat = chatsOnly && usesLegacyResumeCommand
   const canBuildResumeStartup =
     row.type === 'session' &&
     searchResumeAllowed &&
@@ -202,7 +205,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
     ? buildResumeStartup(row.session, resumeState?.worktreeId)
     : { command: '' }
   const visibleResumeActions =
-    searchResumeAllowed && resumeActions && !(chatsOnly && usesLegacyResumeCommand)
+    searchResumeAllowed && resumeActions && !continuesOnlyInChat
       ? resumeActions
       : {
           worktree: { worktreeId: null, disabled: true },
@@ -261,9 +264,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
           onJumpToOriginalPane={
             canJumpToOriginalPane ? () => onJumpToOriginalPane(row.session) : undefined
           }
-          // Orca Team: on a team server a terminal conversation continues in a chat, which has its own button.
-          resumeHidden={structuredSessionOpen || (chatsOnly && !row.session.structuredSession)}
-          continuesOnlyInChat={chatsOnly && usesLegacyResumeCommand}
+          resumeHidden={structuredSessionOpen || continuesOnlyInChat}
+          continuesOnlyInChat={continuesOnlyInChat}
           showJumpToWorktree={showJumpToWorktree}
           onJumpToWorktree={worktreeJumpId ? () => onJumpToWorktree(worktreeJumpId) : undefined}
           subagentResume={{ getState: getSessionResumeState, onResume }}
