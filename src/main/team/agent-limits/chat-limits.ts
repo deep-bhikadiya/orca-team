@@ -187,11 +187,13 @@ type GoalChat = {
 const COMPACTS_AS_IT_RUNS = ['claude', 'pi', 'muse', 'zcode']
 
 /** What a compact command runs on, or why it can't. */
+export type CompactLimits = { options: Options; blocked: SubmissionRejectionFact | null }
+
 export async function compactWithinLimits(
   { sessionId, record }: { sessionId: string; record: () => AgentSessionRecord | null },
   { clientMessageId, queuedMessageId, options }: Submission & { options?: Options },
   body: AgentJournalMessageItem
-): Promise<{ options: Options; blocked: SubmissionRejectionFact | null }> {
+): Promise<CompactLimits> {
   const directory = await readyTeamDirectory()
   const chat = record()
   const limited =
