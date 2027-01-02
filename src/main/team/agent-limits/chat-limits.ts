@@ -149,13 +149,16 @@ function refuseTypedPick(own: AgentJournalMessageItem, limit: TeamAgentLimit): v
  *  `started` once the agent is at work on it. */
 export async function goalWithinLimits(
   { sessionId, agent, persistedOptions }: GoalChat,
-  options: Options,
+  captured: Options,
   byOrca: boolean
 ): Promise<{ options: Options; started: () => void } | { refusal: string }> {
   const directory = await readyTeamDirectory()
-  if (!directory || !agent || !options) {
-    return { options, started: () => {} }
+  if (!directory || !agent || !captured) {
+    return { options: captured, started: () => {} }
   }
+  // Goals come without the chat's speed, and the agent can still be at one that a limit set for somebody else.
+  const speed = persistedOptions?.serviceTier
+  const options = { ...captured, ...(speed && { serviceTier: speed }) }
   const limited = byOrca ? isChatLimited(directory, sessionId) : isCallerLimited(directory)
   const person = currentTeamPerson(directory)
   const limit = limited ? limitOf(directory.agentLimits, agent) : undefined
