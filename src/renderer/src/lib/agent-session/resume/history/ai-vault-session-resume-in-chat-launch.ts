@@ -8,7 +8,10 @@ import { CLI_CONVERSATION_ADOPTING_AGENTS } from '../../../../../../shared/agent
 import type { CliConversationRowAgent } from '../../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
 import { hasRuntimeRpcErrorCode } from '../../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { isLegacySharedCodexHome } from '../../../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
-import { prepareAiVaultSessionForResume } from '@/lib/agent-session/resume/history/ai-vault-session-resume-preparation'
+import {
+  prepareAiVaultSessionForResume,
+  type AiVaultResumableSession
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume-preparation'
 import { adoptAgentSessionLaunchVerdict } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import {
@@ -35,7 +38,6 @@ import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/a
 import { workspaceHasSleepingAgentSessions } from '@/lib/workspace/activation/worktree-agent-activation-gate'
 import { resolveWebSessionVisibleTabId } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 import { watchChatOpenIntent } from '@/lib/agent-session/open/chat-open-intent'
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { StructuredAgentLaunchSettlement } from '@/lib/agent-session/launch/continuation/structured-agent-launch-settlement'
@@ -64,7 +66,9 @@ export function activateAiVaultResumeWorkspace(
 
 /** Adopt through the eligibility verdict; silent terminal fallback would hide actionable refusals. */
 export async function resumeAiVaultSessionInNewChat(
-  session: AiVaultSession | { executionHostId: ExecutionHostId; sessionId: string; prepared: true },
+  session:
+    | AiVaultResumableSession
+    | { executionHostId: ExecutionHostId; sessionId: string; prepared: true },
   rowAgent: CliConversationRowAgent,
   worktreeId: string,
   requestId: string,

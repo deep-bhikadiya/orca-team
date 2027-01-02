@@ -35,7 +35,7 @@ export function useAutomationAgentPickerEntries(
     const label = visibleAgents.find((agent) => agent.id === entry.agent)?.label ?? entry.label
     const defaultSurface = own ? surface : entry.defaultSurface
     const merged =
-      surface === 'terminal' && draft.extraAgentArgs && own
+      (surface === 'terminal' || chatsOnly) && draft.extraAgentArgs && own
         ? mergeExtraAgentArgs({
             agent: entry.agent,
             defaultArgs: entry.arguments,

@@ -28,7 +28,12 @@ describe('a terminal that Orca opens on a team server', () => {
   })
 
   it('still runs everything else, also where an agent ran before', () => {
-    for (const start of [{}, { command: 'npm run dev' }, { launchAgent: 'claude' }]) {
+    const commands = ['npm run dev', 'goose up', 'copilot svc deploy', 'acli jira workitem list']
+    for (const start of [
+      {},
+      { launchAgent: 'claude' },
+      ...commands.map((command) => ({ command }))
+    ]) {
       expect(() => refuseAgentInTerminal(start)).not.toThrow()
     }
     expect(() => refuseAgentInNewWorkspace({ startupDraft: ' ' })).not.toThrow()

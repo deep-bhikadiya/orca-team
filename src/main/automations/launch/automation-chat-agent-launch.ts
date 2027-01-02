@@ -1,4 +1,3 @@
-import { automationCanonicalLaunchSetup } from '../../../shared/automations/launch/automation-canonical-launch-setup'
 import {
   automationArgumentChoices,
   automationLaunchInputs
@@ -7,6 +6,7 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { launchAgentOnHost } from '../../runtime/rpc/methods/agent-launch/agent-launch'
+import { automationChatSetup, noteUnusedArguments } from './automation-chat-arguments'
 import { reuseAutomationChat } from './automation-chat-session-reuse'
 import { AutomationLaunchWithdrawnError, type AutomationLaunchGate } from './automation-launch-gate'
 import { buildHeadlessAutomationWorkspaceNaming } from './automation-workspace-create'
@@ -59,6 +59,7 @@ export async function launchAutomationChatAgent(
     const accepted = await launchChat(runtime, request)
     // Display lookups after this never fail a run whose prompt the agent took.
     request.gate.accept({ ...accepted })
+    void noteUnusedArguments(runtime, request.automation, request.run.id, accepted.chatSessionId)
     return await enrichAutomationRunTarget(runtime, accepted)
   } catch (error) {
     // A disabled agent refuses before anything starts, so its own words say what to change.
@@ -119,7 +120,7 @@ async function launchChat(
       return reused
     }
   }
-  const setup = automationCanonicalLaunchSetup(automation)
+  const { setup } = automationChatSetup(automation)
   const views = automationLaunchInputs(automation.agentId, setup)
   const operationId = automationRunOperationId(run, 'fresh-launch')
   gate.check()

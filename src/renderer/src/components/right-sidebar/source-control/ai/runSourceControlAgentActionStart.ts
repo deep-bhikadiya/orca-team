@@ -18,6 +18,7 @@ import {
 } from '../../../../../../shared/source-control/ai/settings/source-control-ai-recipe-save'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
+import { agentsOnlyInChatsIn } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import {
   canLaunchSourceControlSectionAgentInPlace,
   showSourceControlAgentStartedIn
@@ -61,6 +62,8 @@ export async function runSourceControlAgentActionStart(
   const inPlaceWorkspaceId =
     placementWorkspaceId &&
     worktreeId &&
+    // Orca Team: a chat works in its workspace's own folder, so a team server starts it in the repo's workspace.
+    !agentsOnlyInChatsIn(store, worktreeId) &&
     canLaunchSourceControlSectionAgentInPlace(store, worktreeId, placementWorkspaceId)
       ? placementWorkspaceId
       : undefined

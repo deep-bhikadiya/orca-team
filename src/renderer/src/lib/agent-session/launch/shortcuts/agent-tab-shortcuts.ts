@@ -15,8 +15,10 @@ import { loadDetectedAgentsForWorktree } from '@/lib/agent-session/launch/invent
 import {
   type AgentLaunchRouteStore,
   type ProspectiveWorkspace,
+  resolveAgentLaunchHost,
   worktreeLaunchWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { agentsHostCanStart } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import {
   ensureAgentLaunchPreferences,
@@ -73,12 +75,20 @@ export function resolveDefaultAgentForWorkspace(args: {
   chatIn?: { store: AgentLaunchRouteStore; workspace: ProspectiveWorkspace }
 }): TuiAgent | null {
   const { chatIn } = args
+  // Orca Team: a team server starts only agents that have a chat there.
+  const detectedAgentIds =
+    chatIn && args.detectedAgentIds
+      ? agentsHostCanStart(
+          resolveAgentLaunchHost(chatIn.store, chatIn.workspace).executionHostId,
+          args.detectedAgentIds
+        )
+      : args.detectedAgentIds
   const chosenUsable = (agent: TuiAgent): boolean =>
     !!chatIn &&
-    agentChoiceMayOpenAsChat(chatIn.store, agent, chatIn.workspace, args.detectedAgentIds ?? null)
+    agentChoiceMayOpenAsChat(chatIn.store, agent, chatIn.workspace, detectedAgentIds ?? null)
   return pickTuiAgent(
     args.defaultTuiAgent,
-    args.detectedAgentIds ?? [],
+    detectedAgentIds ?? [],
     args.disabledTuiAgents,
     chosenUsable
   )

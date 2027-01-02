@@ -3,10 +3,16 @@ import type { AutomationAuthorityRef } from '../../../../../shared/automations/o
 import React from 'react'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectAgentLaunchRouteView } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { useChatProgramFacts } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
+import {
+  useChatProgramFacts,
+  useChatProgramFactsVersion
+} from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
+import { agentWithoutChatMessage } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { recomputeOn } from '@/lib/recompute-on'
 import {
   automationChatSupport,
   automationChatsOnly,
+  automationDefaultChatAgent,
   automationDraftSurface,
   automationLaunchWorkspace
 } from './automation-launch-surface'
@@ -232,10 +238,24 @@ export function AutomationEditorDialog({
   const launchWorkspace = automationLaunchWorkspace(draft, destination?.resolution)
   useChatProgramFacts(launchWorkspace, open)
   const routeState = useAppStoreWithHostStatuses(selectAgentLaunchRouteView)
-  const chatSupported = automationChatSupport(routeState, draft, launchWorkspace)
-  const surface = automationChatsOnly(routeState, launchWorkspace)
-    ? 'chat'
-    : automationDraftSurface(draft, settings, chatSupported)
+  const chatFacts = useChatProgramFactsVersion()
+  const chatSupported = recomputeOn([chatFacts], () =>
+    automationChatSupport(routeState, draft, launchWorkspace)
+  )
+  const chatsOnly = automationChatsOnly(routeState, launchWorkspace)
+  const surface = chatsOnly ? 'chat' : automationDraftSurface(draft, settings, chatSupported)
+  const agentRefused = chatsOnly && chatSupported === false
+  // Orca Team: a new automation on a team server starts with an agent that has a chat there.
+  const chatAgent = recomputeOn([chatFacts], () =>
+    open && isCreateMode && agentRefused
+      ? automationDefaultChatAgent(routeState, draft, launchWorkspace, settings)
+      : null
+  )
+  React.useEffect(() => {
+    if (chatAgent) {
+      onDraftChange((current) => ({ ...current, agentId: chatAgent }))
+    }
+  }, [chatAgent, onDraftChange])
   const visibleAgents = React.useMemo(() => {
     const catalog = getAgentCatalog()
     const enabledIds = new Set(
@@ -320,6 +340,7 @@ export function AutomationEditorDialog({
             destination={destination}
             surface={surface}
             chatSupported={chatSupported}
+            agentRefusal={agentRefused && !chatAgent ? agentWithoutChatMessage() : undefined}
             repos={repos}
             projectHostSetups={projectHostSetups}
             automationYamlHooksByRepoKey={automationYamlHooksByRepoKey}

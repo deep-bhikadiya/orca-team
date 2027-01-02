@@ -21,6 +21,10 @@ import {
 import { buildAiVaultPreparedDropStartup } from '@/lib/agent-session/resume/history/ai-vault-resume-command'
 import { getAiVaultAgentProviderSession } from '../../../../../shared/ai-vault/resume/ai-vault-resume-startup'
 import { launchAiVaultSessionInNewTab } from '@/lib/agent-session/resume/history/launch-ai-vault-session'
+import { resumeAiVaultSessionInNewChat } from '@/lib/agent-session/resume/history/ai-vault-session-resume-in-chat-launch'
+import { agentsOnlyInChatsIn } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { adoptsCliConversations } from '#shared/agent-session/view/structured-agent-cli-conversation-adoption'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import { prepareAiVaultTerminalResumeRequest } from '@/lib/agent-session/resume/history/ai-vault-session-resume-preparation'
 import { describeAiVaultResumeFailure } from '@/lib/agent-session/resume/history/ai-vault-resume-refusal'
 import { useAppStore } from '@/store/index'
@@ -236,13 +240,25 @@ export default function AiVaultSessionDropLayer({
         )
         return true
       }
-      const preparation = prepareAiVaultTerminalResumeRequest({
+      const session = {
         agent: payload.agent,
         sessionId: payload.sessionId,
         filePath: payload.sessionFilePath,
         executionHostId: payload.sessionExecutionHostId,
         codexHome: payload.codexHome ?? null
-      })
+      }
+      // Orca Team: a team server continues a terminal conversation in a chat, which opens in the focused group.
+      if (agentsOnlyInChatsIn(state, worktreeId) && adoptsCliConversations(payload.agent)) {
+        state.focusGroup(worktreeId, dropTarget.groupId)
+        void resumeAiVaultSessionInNewChat(
+          session,
+          payload.agent,
+          worktreeId,
+          createNonSecureContextUuid()
+        )
+        return true
+      }
+      const preparation = prepareAiVaultTerminalResumeRequest(session)
       void preparation
         .then((result) => {
           const startup = result.useRealCodexHome

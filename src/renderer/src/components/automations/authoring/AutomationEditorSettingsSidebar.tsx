@@ -38,6 +38,8 @@ type AutomationEditorSettingsSidebarProps = {
   launchAuthority?: AutomationAuthorityRef
   surface: 'chat' | 'terminal'
   chatSupported: boolean | null
+  /** Orca Team: why the picked agent can't run on this host. */
+  agentRefusal?: string
   destination?: AutomationCreateDestinationControl
   repos: readonly Repo[]
   projectHostSetups: readonly ProjectHostSetup[]
@@ -69,6 +71,7 @@ export function AutomationEditorSettingsSidebar({
   launchAuthority,
   surface,
   chatSupported,
+  agentRefusal,
   repos,
   projectHostSetups,
   automationYamlHooksByRepoKey,
@@ -257,6 +260,11 @@ export function AutomationEditorSettingsSidebar({
               chatSupported={chatSupported}
               onDraftChange={onDraftChange}
             />
+            {agentRefusal ? (
+              <p role="status" className="text-xs text-destructive">
+                {agentRefusal}
+              </p>
+            ) : null}
           </Field>
         </div>
         {destination ? (

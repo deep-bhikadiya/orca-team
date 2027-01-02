@@ -25,11 +25,15 @@ describe('isAgentProgram', () => {
     'goose',
     'goose session',
     'goose run -t clean up',
+    'goose run -t why does goose up fail',
+    'claude -p why does python scripts/pi.py fail',
     'acli rovodev run',
     'hermes',
     `bun ${modules}/@openai/codex/bin/codex.js`,
     `agent --use-system-ca ${modules}/cursor-agent/versions/2026.12.01/index.js`,
-    'copilot -p hello'
+    'copilot -p hello',
+    `node --no-warnings ${modules}/@anthropic-ai/claude-code/cli.js`,
+    'node /home/orca/people/20001/home/.local/bin/copilot'
   ])('finds an agent: %s', (command) => {
     expect(isAgentProgram(command)).toBe(true)
   })
@@ -49,7 +53,10 @@ describe('isAgentProgram', () => {
     ['goose -dir migrations postgres dsn up', 'goose'],
     ['goose up', 'goose'],
     ['copilot svc deploy', 'copilot'],
+    ['copilot init --app shop --name api', 'copilot'],
+    ['/workspaces/copilot/bin/copilot run local', 'copilot'],
     ['hermes -emit-binary -out app.hbc app.js', 'hermes'],
+    ['/workspaces/shop/node_modules/hermes-engine/linux64-bin/hermes app.js', 'hermes'],
     ['bun run dev', 'bun'],
     ['acli jira workitem list', 'acli'],
     ['python3 /workspaces/shop/scripts/pi.py', 'python3'],

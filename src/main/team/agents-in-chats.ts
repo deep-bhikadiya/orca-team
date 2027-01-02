@@ -2,10 +2,14 @@
 // terminal is one person's own shell. One that somebody starts by typing is ended: see terminal-agents/.
 import { AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE } from '#shared/agent-launch/contracts/agent-launch-surface'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
-import { recognizeAgentLaunchCommand } from '#shared/agent-launch/startup/agent-command-line-intent'
+import {
+  extractAgentLaunchCommand,
+  recognizeAgentLaunchCommand
+} from '#shared/agent-launch/startup/agent-command-line-intent'
 import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '#shared/agent-launch/startup/setup-agent-sequencing'
 import type { Automation } from '#shared/automations/automation-definition'
 import { isTeamModeEnabled } from './is-team-mode'
+import { isOrdinaryUse } from './terminal-agents/agent-programs'
 
 export const ONLY_IN_CHATS = 'On this server, agents run in chats, not in terminals.'
 
@@ -18,13 +22,15 @@ type TerminalStart = {
   env?: Readonly<Record<string, string>>
 }
 
-const startsAgent = ({ command, launchAgent, env }: TerminalStart): boolean =>
-  [command, env?.[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]].some(
-    (line) =>
-      Boolean(line?.trim()) &&
-      (Boolean(launchAgent) ||
-        recognizeAgentLaunchCommand(line, { includeHeadlessOneShot: true }) !== null)
-  )
+const startsAgent = ({ command: first, launchAgent, env }: TerminalStart): boolean =>
+  [first, env?.[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]].some((line) => {
+    const command = extractAgentLaunchCommand(line ?? '').trim()
+    if (!command || launchAgent) {
+      return Boolean(command)
+    }
+    const agent = recognizeAgentLaunchCommand(command, { includeHeadlessOneShot: true })?.agent
+    return Boolean(agent && !isOrdinaryUse(agent, command))
+  })
 
 /** Refuses a terminal that Orca would open with an agent in it, before anything is made for it. */
 export function refuseAgentInTerminal(start: TerminalStart = {}): void {

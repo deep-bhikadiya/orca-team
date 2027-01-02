@@ -6,6 +6,7 @@ import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { TEAM_PROVIDER_ENV_KEYS } from '#shared/team/provider-env-keys'
+import { isTeamModeEnabled } from '../is-team-mode'
 import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
@@ -123,7 +124,9 @@ export async function launchAsPerson(launch: Launch): Promise<Launch> {
 /** The same for starts that can't wait: asked for beforehand, it changes each launch at once. */
 export async function personLauncher(): Promise<(launch: Launch) => Launch> {
   if (!areTeamAccountsEnabled()) {
-    return (launch) => launch
+    return isTeamModeEnabled()
+      ? (launch) => ({ ...launch, env: withoutProviderKeys(launch.env) })
+      : (launch) => launch
   }
   // This process's own setting: a client can set the launch's, and everyone runs these tools.
   const userDataPath = process.env.ORCA_USER_DATA_PATH ?? ''
@@ -164,18 +167,26 @@ export function personLaunch(launch: Launch, userDataPath: string): Launch {
   }
 }
 
+/** The team's subscriptions are for chats only. A key of someone's own stays. */
+const withoutProviderKeys = (env: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(env).filter(
+      ([key, value]) => !TEAM_PROVIDER_ENV_KEYS.has(key) || value !== process.env[key]
+    )
+  )
+
 function personEnv(
   env: Record<string, string>,
   uid: string,
   userDataPath: string
 ): Record<string, string> {
+  const isProject = isProjectAccount(Number(uid))
   const own: Record<string, string> = {}
-  for (const [key, value] of Object.entries(env)) {
+  for (const [key, value] of Object.entries(isProject ? env : withoutProviderKeys(env))) {
     if (!key.startsWith('ORCA_TEAM_') || KEPT_TEAM_KEYS.has(key)) {
       own[key] = value
     }
   }
-  const isProject = isProjectAccount(Number(uid))
   // The server's own gh setup is closed to people; theirs is in their home. A chat's is made for it.
   if (!isProject || !own.GH_CONFIG_DIR?.startsWith(`${PEOPLE_ROOT}/`)) {
     delete own.GH_CONFIG_DIR
@@ -211,13 +222,7 @@ function personEnv(
   own.CLAUDE_SECURESTORAGE_CONFIG_DIR = join(SHARED_SIGN_INS, 'claude')
   applyAddedAccounts(own, home, userDataPath, isProject)
   if (!isProject) {
-    // The team's subscriptions are for chats only.
     delete own.CLAUDE_SECURESTORAGE_CONFIG_DIR
-    for (const key of TEAM_PROVIDER_ENV_KEYS) {
-      if (own[key] === process.env[key]) {
-        delete own[key]
-      }
-    }
   }
   const name = `p${uid}`
   return { ...own, HOME: home, USER: name, LOGNAME: name, TMPDIR: personTmp(uid) }

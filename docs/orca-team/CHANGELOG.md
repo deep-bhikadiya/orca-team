@@ -8,7 +8,8 @@
 - Typing `claude`, `codex` or the command of another agent in a terminal ends it within a second or two, also when it is
   your own copy with your own subscription. Everything else in terminals works as before. What this can't stop:
   [agents-in-chats.md](agents-in-chats.md#what-it-cant-stop).
-- With separate accounts on, the team's Claude and Codex sign-ins and API keys can no longer be read from a terminal.
+- The team's API keys no longer reach terminals, and with separate accounts on, the team's Claude and Codex sign-ins
+  don't either.
 - Agents that only work in a terminal, such as Aider and Amp, can't be used on a team server any more. To go on with a
   conversation from a terminal, choose **Resume in New Chat** in the history.
 

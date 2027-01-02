@@ -36,6 +36,7 @@ export function StartPageNotices({
   | 'canReuseSelectedBranch'
   | 'reuseEligibleBranch'
   | 'onOpenSelectedBranchWorkspace'
+  | 'agentRefusal'
   | 'createError'
 > &
   Pick<StartPageComposerProps, 'startsThread' | 'noProject' | 'contact'> & {
@@ -57,6 +58,7 @@ export function StartPageNotices({
       {props.noProject?.blockedReason && !contact ? (
         <Hint status>{props.noProject.blockedReason}</Hint>
       ) : null}
+      {props.agentRefusal && !contact ? <Hint status>{props.agentRefusal}</Hint> : null}
       {props.projectError && !projectless ? (
         <Hint id={projectErrorId} tone="error">
           {props.projectError}

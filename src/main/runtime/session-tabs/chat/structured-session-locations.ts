@@ -18,6 +18,12 @@ function workspaceIdOfSelector(selector: string): string {
   return selector.startsWith('id:') ? selector.slice('id:'.length) : selector
 }
 
+/** Orca Team: a folder that a workspace is about to be created for. */
+export type NewFolderPlace = {
+  folderPath: string
+  executionHostId: AgentSessionExecutionLocation['executionHostId']
+}
+
 export type StructuredSessionLocationsHost = {
   getStore(): RuntimeStore | null
   requireStore(): RuntimeStore
@@ -122,6 +128,16 @@ export class StructuredSessionLocations {
       workspaceId: workspace?.id ?? '',
       workspacePath: workspace?.path ?? repo.path,
       folderWorkspace: workspace ? parseWorkspaceKey(workspace.id)?.type === 'folder' : false
+    })
+  }
+
+  ofNewFolder({ folderPath, executionHostId }: NewFolderPlace): AgentSessionExecutionLocation {
+    return this.locate({
+      repo: null,
+      executionHostId,
+      workspaceId: '',
+      workspacePath: folderPath,
+      folderWorkspace: true
     })
   }
 

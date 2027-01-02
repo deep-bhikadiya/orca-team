@@ -54,10 +54,11 @@ describe('what programs see of the server', () => {
     }
   })
 
-  it("holds the team's sign-ins for chats only, not for people's terminals", () => {
+  it("holds the team's sign-ins for chats only, not for people's terminals or Git hooks", () => {
     const signIns = '/home/orca/people/.sign-ins'
     expect(views()['30001']).toContain(signIns)
     expect(views()['20002']).not.toContain(signIns)
+    expect(gitView(30_001)).not.toContain(signIns)
   })
 
   it('is the whole server for the owner, and refused for an account the server has not listed', () => {

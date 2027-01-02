@@ -1,6 +1,10 @@
 import type { AppState } from '@/store/types'
 import type { AgentLaunchPreferences } from '@/runtime/agent-launch-settings/host-agent-launch-preferences-resource'
-import type { ProspectiveWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  resolveAgentLaunchHost,
+  type ProspectiveWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { agentsHostCanStart } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { readAgentLaunchChoice } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import { resolveSourceControlActionRecipe } from '../../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import type {
@@ -103,10 +107,13 @@ export function resolveChecksActionAgent(
   actionId: SourceControlActionId,
   repoId: string | undefined,
   workspace: ProspectiveWorkspace,
-  detected: readonly TuiAgent[] | null,
+  found: readonly TuiAgent[] | null,
   preferences?: AgentLaunchPreferences,
   capturedRecipe?: SourceControlActionRecipe
 ): TuiAgent | null {
+  // Orca Team: a team server starts only agents that have a chat there.
+  const detected =
+    found && agentsHostCanStart(resolveAgentLaunchHost(state, workspace).executionHostId, found)
   const policy = preferences ?? state.settings
   const repo = state.repos.find((entry) => entry.id === repoId)
   const recipe =

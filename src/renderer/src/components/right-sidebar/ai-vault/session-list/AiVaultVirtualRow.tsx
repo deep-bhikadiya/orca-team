@@ -263,6 +263,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
           }
           // Orca Team: on a team server a terminal conversation continues in a chat, which has its own button.
           resumeHidden={structuredSessionOpen || (chatsOnly && !row.session.structuredSession)}
+          continuesOnlyInChat={chatsOnly && usesLegacyResumeCommand}
           showJumpToWorktree={showJumpToWorktree}
           onJumpToWorktree={worktreeJumpId ? () => onJumpToWorktree(worktreeJumpId) : undefined}
           subagentResume={{ getState: getSessionResumeState, onResume }}
@@ -297,7 +298,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
             }
           }}
           onCopyResume={
-            searchResumeAllowed && resumeGating.canCopyResumeCommand
+            searchResumeAllowed && resumeGating.canCopyResumeCommand && !chatsOnly
               ? () => onCopyResume(row.session, resumeState?.worktreeId)
               : undefined
           }

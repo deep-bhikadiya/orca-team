@@ -86,6 +86,15 @@ describe('starting a program as a person', () => {
     expect(started('30001').ANTHROPIC_API_KEY).toBe('team-key')
   })
 
+  it("keeps the team's keys out of terminals without separate accounts too", async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'team-key')
+    const env = { ANTHROPIC_API_KEY: 'team-key', OPENAI_API_KEY: 'own-key' }
+    const started = async () => (await launchAsPerson({ file: 'sh', args: [], env })).env
+    expect(await started()).toEqual(env)
+    vi.stubEnv('ORCA_TEAM_MODE', '1')
+    expect(await started()).toEqual({ OPENAI_API_KEY: 'own-key' })
+  })
+
   it("keeps the gh folder and the Git name that a project's chat gets, and no other", () => {
     const started = (GH_CONFIG_DIR: string, account = '30001') =>
       personLaunch(

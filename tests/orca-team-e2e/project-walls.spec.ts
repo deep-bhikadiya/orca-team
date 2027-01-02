@@ -162,14 +162,26 @@ test('an agent never opens in a terminal, for the owner either', async () => {
       expect(refused).toContain('agents run in chats, not in terminals')
     }
     const terminal = await openTerminal(person, shared)
-    expect(await runInTerminal(person, terminal, 'echo still-a-shell')).toBe('still-a-shell')
+    const key = 'echo "key=[$ANTHROPIC_API_KEY$ANTHROPIC_BASE_URL]"'
+    expect(await runInTerminal(person, terminal, key)).toBe('key=[]')
     // One that somebody installed themselves, and starts by typing.
     const own = `$(mktemp -d)/node_modules/@openai/codex/bin`
-    const wait = 'setTimeout(() => {}, 60_000)'
-    const typed = `own=${own}; mkdir -p $own; echo '${wait}' > $own/codex.js; node $own/codex.js; echo ended`
+    const wait =
+      'process.stdin.isTTY && process.stdin.setRawMode(true); setTimeout(() => {}, 60_000)'
+    const made = `own=${own}; mkdir -p $own; echo '${wait}' > $own/codex.js`
+    const typed = `${made}; sh -c "node $own/codex.js; stty -a"; echo ended`
     expect(await runInTerminal(person, terminal, typed)).toMatch(
-      /agents run in chats, not in terminals[^]*ended/
+      /agents run in chats, not in terminals[^]* icanon[^]*ended/
     )
+    // Sent to the background, where it no longer belongs to the shell.
+    for (const away of ['(node $own/codex.js &)', 'setsid -f node $own/codex.js']) {
+      const shown = await runInTerminal(
+        person,
+        terminal,
+        `${away}; sleep 8; echo left=$(pgrep -fc $own/codex.js)`
+      )
+      expect(shown, away).toContain('left=0')
+    }
   }
 })
 

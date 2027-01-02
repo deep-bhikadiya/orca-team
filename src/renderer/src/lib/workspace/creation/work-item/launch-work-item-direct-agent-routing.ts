@@ -14,6 +14,7 @@ import {
 } from '@/lib/workspace/creation/work-item/launch-work-item-direct-agent'
 import { acquireAgentLaunchChoices } from '../../../agent-session/launch/inventory/host-chat-program-acquisition'
 import { useAppStore } from '@/store/index'
+import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AppState } from '@/store/types'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -21,6 +22,7 @@ import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog
 import { resolveDefaultAgentForWorkspace } from '../../../agent-session/launch/shortcuts/agent-tab-shortcuts'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
+import { startableDirectAgents } from '@/lib/workspace/creation/work-item/launch-work-item-direct-preflight'
 import type { AgentSessionLaunchPlan } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import {
   resolveExecutionHostAgentStartupShell,
@@ -90,11 +92,15 @@ export async function resolveDirectWorkItemAgent(args: {
     wanted && wanted !== 'blank' && !ids.includes(wanted)
       ? await acquireAgentLaunchChoices(workspace, async () => ids)
       : null
+  // A new workspace may not be in the store yet; its own detection answers then.
+  const detected = await startableDirectAgents(
+    getRepoExecutionHostId(args.repoHost),
+    workspace,
+    choices?.detected ?? ids
+  )
   const store = useAppStore.getState()
   const preferences =
     args.agentLaunchPreferences ?? readAgentLaunchPreferencesForWorkspace(store, workspace)
-  // A new workspace may not be in the store yet; its own detection answers then.
-  const detected = [...(choices?.detected ?? ids)]
   // A chosen agent may open as a chat without its CLI; the automatic pick stays on detected ones.
   if (args.agentOverride !== undefined) {
     return {

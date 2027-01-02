@@ -1,6 +1,14 @@
 import { useAgentPickerDraftScope } from '../agent/AgentLaunchSetupButton'
 import { agentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  agentLaunchRouteStoreFor,
+  worktreeLaunchWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  agentsOnlyInChatsIn,
+  noAgentCanChatMessage
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
@@ -101,8 +109,15 @@ export function AgentSessionContinuationDialog({
   const starting = open && startingFor?.request === request
   const [showStarting, setShowStarting] = useState(false)
 
+  const chatsOnly = useAppStateValueWithHostStatuses(
+    (state, statuses) =>
+      !!request &&
+      agentsOnlyInChatsIn(agentLaunchRouteStoreFor(state, statuses), request.worktreeId)
+  )
+  // Orca Team: a chat starts at the workspace's root; the handoff text names the conversation's own folder.
+  const initialCwd = chatsOnly ? undefined : request?.initialCwd
   const observation = useAgentMenuObservation(
-    workspace ? { workspace, launchCwd: request?.initialCwd } : null,
+    workspace ? { workspace, launchCwd: initialCwd } : null,
     open && Boolean(request),
     detectionTarget
   )
@@ -215,7 +230,7 @@ export function AgentSessionContinuationDialog({
       prompt,
       worktreeId: request.worktreeId,
       groupId: request.groupId,
-      initialCwd: request.initialCwd,
+      initialCwd,
       launchChoice: selection.choice,
       ...(currentPick?.draft
         ? agentPickerFreshLaunchInputs(
@@ -269,7 +284,9 @@ export function AgentSessionContinuationDialog({
               'components.agentSessionContinuation.noAgents',
               'No enabled agents were detected on this workspace host.'
             )
-        : null
+        : chatsOnly && destinationModel.state === 'settled' && pickable.length === 0
+          ? noAgentCanChatMessage()
+          : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

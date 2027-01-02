@@ -124,12 +124,12 @@ export function declinedTerminalCanOpen(
   host: ExecutionHostId,
   opensCallerSurface?: true
 ): boolean {
+  if (opensCallerSurface) {
+    return true
+  }
   // Orca Team: a team server has no terminal for an agent.
   if (agentsOnlyInChatsOnHost(host)) {
     return false
-  }
-  if (opensCallerSurface) {
-    return true
   }
   const parsed = parseExecutionHostId(host)
   const inventory = readAgentInventoryForTarget(

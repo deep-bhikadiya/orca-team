@@ -35,7 +35,7 @@ import {
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { StructuredAgentAccountHomes } from './structured-session-account-home'
 import type { StructuredSessionCliWriterGuard } from './structured-session-cli-writer-guard'
-import type { StructuredSessionLocations } from './structured-session-locations'
+import type { NewFolderPlace, StructuredSessionLocations } from './structured-session-locations'
 
 export type StructuredSessionCreatesHost = {
   readonly workspaces: {
@@ -63,9 +63,9 @@ export type StructuredSessionCreatesHost = {
 export class StructuredSessionCreates {
   constructor(private readonly host: StructuredSessionCreatesHost) {}
 
-  /** A workspace, or a repo a workspace is about to be created in, which runs where the repo does. */
+  /** A workspace, or a repo or folder a workspace is about to be created in, which runs where that does. */
   async support(
-    place: string | { repo: string },
+    place: string | { repo: string } | NewFolderPlace,
     agent: StructuredAgentId,
     options?: StructuredAgentCreateSupportOptions
   ): ReturnType<typeof structuredAgentCreateSupportAt> {
@@ -79,6 +79,11 @@ export class StructuredSessionCreates {
         location,
         workspacePath: async () => (await target()).worktree.path
       })
+    }
+    if ('folderPath' in place) {
+      const location = this.host.workspaces.locations.ofNewFolder(place)
+      const workspacePath = async () => place.folderPath
+      return structuredAgentCreateSupportAt({ ...at, location, workspacePath })
     }
     const repo = await this.host.workspaces.resolveRepo(place.repo)
     const location = this.host.workspaces.locations.ofRepo(repo)

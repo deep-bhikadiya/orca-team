@@ -60,6 +60,7 @@ export function SessionInlineDetails({
   worktreeInfo,
   vaultScope,
   resumeActions,
+  continuesOnlyInChat = false,
   onResumeInWorktree,
   onResumeInNewTab,
   subagentResume,
@@ -77,6 +78,8 @@ export function SessionInlineDetails({
     worktree: { worktreeId: string | null; disabled: boolean }
     newTab: { worktreeId: string | null; disabled: boolean }
   }
+  /** Orca Team: the terminal resumes are left out, not greyed out. */
+  continuesOnlyInChat?: boolean
   onResumeInWorktree: () => void
   onResumeInNewTab: () => void
   subagentResume?: AiVaultSubagentResumeActions | null
@@ -95,6 +98,7 @@ export function SessionInlineDetails({
   // Native resume ignores the target and opens the chat in its owning workspace.
   const showResumeInNewTab =
     hasResumableContent &&
+    !continuesOnlyInChat &&
     (!resumeActions.worktree.worktreeId ||
       (!session.structuredSession && Boolean(resumeActions.newTab.worktreeId)))
   // Native activation ignores terminal target eligibility, so either resumable target is enough.

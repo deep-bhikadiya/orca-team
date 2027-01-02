@@ -448,7 +448,7 @@ export default function NewWorkspaceComposerCard(
                       'auto.components.NewWorkspaceComposerCard.unsavedPresetCreateHint',
                       'Unsaved preset changes. Save or cancel in Advanced to create.'
                     )
-                  : undefined
+                  : props.agentRefusal
               }
               submitShortcutModifierLabel={getScreenSubmitModifierLabel()}
             />

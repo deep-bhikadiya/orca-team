@@ -9,17 +9,34 @@ import {
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { recomputeOn } from '@/lib/recompute-on'
 import {
+  chatProviderAgents,
+  useHostStructuredAgentsVersion
+} from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
+import {
   readLocalRuntimeCapabilitiesOrUnknown,
   subscribeLocalRuntimeCapabilityObservation
 } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 
 export const agentsOnlyInChatsMessage = (): string =>
   translate(
     'components.team.agentsInChats.reason',
     'On this server, agents run in chats, not in terminals.'
+  )
+
+export const agentWithoutChatMessage = (): string =>
+  translate(
+    'components.team.agentsInChats.noChat',
+    'This agent has no chat on this server. Choose another agent.'
+  )
+
+export const noAgentCanChatMessage = (): string =>
+  translate(
+    'components.team.agentsInChats.noneCanChat',
+    'No agent can start a chat in this workspace.'
   )
 
 export const agentsOnlyInChatsOnHost = (executionHostId: string): boolean =>
@@ -41,5 +58,30 @@ export function useAgentsOnlyInChatsOnHost(executionHostId: string | null | unde
     () =>
       !!executionHostId &&
       hostRunsAgentsInChatsOnly(hostCapabilitiesFrom(statuses, executionHostId))
+  )
+}
+
+/** Which of these agents that host can start: on a team server, only those with a chat there. */
+export function agentsHostCanStart(
+  executionHostId: string,
+  agents: readonly TuiAgent[]
+): readonly TuiAgent[] {
+  if (!agentsOnlyInChatsOnHost(executionHostId)) {
+    return agents
+  }
+  const withChat = chatProviderAgents(executionHostId, readRuntimeStatuses())
+  return agents.filter((agent) => withChat.includes(agent))
+}
+
+/** `agentsHostCanStart`, again whenever the host or its list of chats answers. */
+export function useAgentsHostCanStart(
+  executionHostId: string | null | undefined,
+  agents: readonly TuiAgent[]
+): readonly TuiAgent[] {
+  const chatsOnly = useAgentsOnlyInChatsOnHost(executionHostId)
+  const catalog = useHostStructuredAgentsVersion()
+  const statuses = useRuntimeStatusByEnvironmentId()
+  return recomputeOn([catalog, statuses], () =>
+    executionHostId && chatsOnly ? agentsHostCanStart(executionHostId, agents) : agents
   )
 }

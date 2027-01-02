@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExecutionHostId } from '../../../../../src/shared/execution-host/execution-host'
 import { translate } from '../../../i18n/mobile-i18n'
 import { defineHostQuery, useHostQuery } from '../../../query/host-query'
+import { useMobileRegisteredAgentsState } from '../../../session/native-chat/agent-session/use-mobile-registered-agent'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
+import { hostRunsAgentsInChatsOnly } from '../../../../../src/shared/team/agents-in-chats'
 import {
   localAgentDetectionRead,
   remoteAgentDetectionRead,
@@ -76,6 +78,7 @@ export function useNewWorkspaceExecutionTarget(args: {
   repoId?: string | null
   /** Gate initial agent detection until repo auto-selection settles so it runs once with repoId. */
   ready?: boolean
+  hostCapabilities: readonly string[] | undefined
 }): {
   sshGate: WorkspaceSshGate
   agentDetection: WorkspaceAgentDetection
@@ -103,12 +106,23 @@ export function useNewWorkspaceExecutionTarget(args: {
     { connectionId },
     { enabled: visible && canDetect }
   )
-  // React Query retains the last successful answer when the same target's refresh fails.
-  const detectedAgents = canDetect ? detection.data : undefined
-  const detectedAgentIds = useMemo(
-    () => (detectedAgents ? new Set(detectedAgents) : null),
-    [detectedAgents]
+  // Orca Team: a team server starts only agents that have a chat there, and a chat doesn't run over SSH.
+  const chatsOnly = hostRunsAgentsInChatsOnly(args.hostCapabilities)
+  const chats = useMobileRegisteredAgentsState(
+    client,
+    visible && canDetect && chatsOnly && !connectionId
   )
+  const chatsKnown = !chatsOnly || Boolean(connectionId || chats.rows)
+  // React Query retains the last successful answer when the same target's refresh fails.
+  const detectedAgents = canDetect && chatsKnown ? detection.data : undefined
+  const detectedAgentIds = useMemo(() => {
+    const startable = chatsOnly
+      ? detectedAgents?.filter(
+          (id) => !connectionId && chats.rows?.some((row) => row.agent === id) === true
+        )
+      : detectedAgents
+    return startable ? new Set(startable) : null
+  }, [chats.rows, chatsOnly, connectionId, detectedAgents])
 
   const settle = useCallback((request: SshRequest, state: WorkspaceSshRecord) => {
     if (active.current === request) {
@@ -191,10 +205,13 @@ export function useNewWorkspaceExecutionTarget(args: {
     sshGate,
     agentDetection: {
       ids: detectedAgentIds,
-      failed: canDetect && detection.isError && !detection.isFetching,
+      failed: canDetect && ((detection.isError && !detection.isFetching) || chats.failed),
       // Retry resets an answerless query to pending, so read the last outcome from its timestamps.
       unconfirmed: canDetect && detection.errorUpdatedAt > detection.dataUpdatedAt,
-      retry: () => void detection.refetch()
+      retry: () => {
+        void detection.refetch()
+        chats.retry()
+      }
     },
     connect
   }

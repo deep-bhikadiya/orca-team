@@ -395,6 +395,7 @@ export function NewWorkspaceComposerBody(props: ComposerBodyProps): React.JSX.El
         nameInputRef={nameInputRef}
         quickAgent={quickAgent}
         agentPickerDraft={pickerDraft}
+        agentRefusal={agent.agentRefusal}
         {...agentPreferences}
         agentSetupDisabled={
           observation.model.state !== 'settled' ||

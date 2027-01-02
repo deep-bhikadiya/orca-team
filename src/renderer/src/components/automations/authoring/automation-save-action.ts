@@ -5,6 +5,7 @@ import {
   automationDraftSurface,
   automationLaunchWorkspace
 } from './automation-launch-surface'
+import { agentWithoutChatMessage } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { toast } from 'sonner'
 import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
@@ -132,10 +133,13 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
         : destination.createDestination.control.resolution
     const workspace = automationLaunchWorkspace(draft, resolution)
     const chatSupported = automationChatSupport(useAppStore.getState(), draft, workspace)
-    const surface = automationChatsOnly(useAppStore.getState(), workspace)
-      ? 'chat'
-      : automationDraftSurface(draft, settings, chatSupported)
+    const chatsOnly = automationChatsOnly(useAppStore.getState(), workspace)
+    const surface = chatsOnly ? 'chat' : automationDraftSurface(draft, settings, chatSupported)
     if (surface === 'chat' && chatSupported !== true) {
+      // Orca Team: moving an automation to a team server saves without the form that says this.
+      if (chatsOnly && chatSupported === false) {
+        showAutomationValidationError(local, agentWithoutChatMessage())
+      }
       return
     }
     const effectiveDraft = { ...draft, surface }

@@ -84,12 +84,13 @@ test.describe('@accounts', () => {
     await runInTerminal(
       mia,
       terminal,
-      `printf '#!/bin/sh\\nid -u > "$PWD/who.txt"\\n' > .git/hooks/post-commit && chmod +x .git/hooks/post-commit`
+      `printf '#!/bin/sh\\n{ id -u; env; } > "$PWD/who.txt"\\n' > .git/hooks/post-commit && chmod +x .git/hooks/post-commit`
     )
     await runInTerminal(mia, terminal, `ln -s ${beta.folder} other`)
     await mia.call('git.bulkStage', { worktree: alpha.worktree, filePaths: ['made.txt'] })
     await mia.call('git.commit', { worktree: alpha.worktree, message: 'from the app' })
-    expect(await runInTerminal(mia, terminal, 'cat who.txt')).toMatch(PROJECT_ACCOUNT)
+    expect(await runInTerminal(mia, terminal, 'head -n 1 who.txt')).toMatch(PROJECT_ACCOUNT)
+    expect(await runInTerminal(mia, terminal, 'grep -c -e _API_KEY -e _TOKEN who.txt')).toBe('0')
 
     const search = { worktree: alpha.worktree, query: 'secret of' }
     const found = JSON.stringify(await mia.call('files.search', search))

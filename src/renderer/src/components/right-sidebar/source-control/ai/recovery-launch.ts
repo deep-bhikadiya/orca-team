@@ -37,7 +37,14 @@ import type { SourceControlLaunchActionId } from '../../../../../../shared/sourc
 import { buildSourceControlRecoveryAgentCommandInput } from '../../../../../../shared/source-control/recovery/source-control-recovery-agent-command'
 import { translate } from '@/i18n/i18n'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  resolveAgentLaunchHost,
+  worktreeLaunchWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  agentsHostCanStart,
+  agentsOnlyInChatsIn
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 
 type SourceControlAiLaunchStoreSnapshot = Pick<AppState, 'settings'> & WorktreeAgentInventoryState
 
@@ -148,7 +155,12 @@ export async function launchSourceControlRecoveryAgentWithDefault({
     return false
   }
   const [choices, preferences] = inventory
-  const detectedAgents = [...(choices.detected ?? [])]
+  const detectedAgents = [
+    ...agentsHostCanStart(
+      resolveAgentLaunchHost(useAppStore.getState(), workspace).executionHostId,
+      choices.detected ?? []
+    )
+  ]
   const store = getStoreState()
   if (!basePrompt) {
     toast.error(copy.promptUnavailable)
@@ -166,15 +178,18 @@ export async function launchSourceControlRecoveryAgentWithDefault({
   }
 
   const liveStore = useAppStore.getState()
+  // Orca Team: a chat works in its workspace's own folder, so a team server starts it in the repo's workspace.
+  const chatsOnly = agentsOnlyInChatsIn(liveStore, activeWorktreeId)
   const inPlace =
     placementWorkspaceId &&
+    !chatsOnly &&
     canLaunchSourceControlSectionAgentInPlace(liveStore, activeWorktreeId, placementWorkspaceId)
       ? placementWorkspaceId
       : undefined
 
   // A saved or default agent may open as a chat without its CLI.
   const opensAsChat = (agent: TuiAgent): boolean =>
-    !placementWorkspaceId &&
+    (!placementWorkspaceId || chatsOnly) &&
     agentChoiceMayOpenAsChat(
       useAppStore.getState(),
       agent,
@@ -212,7 +227,9 @@ export async function launchSourceControlRecoveryAgentWithDefault({
   )
   const result = launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
-    ...(placementWorkspaceId && !inPlace ? { activate: false } : {}),
+    ...(placementWorkspaceId && !inPlace
+      ? { activate: false, opensChatBehind: true as const }
+      : {}),
     agent,
     worktreeId: inPlace ?? activeWorktreeId,
     ...(inPlace && inPlace !== activeWorktreeId ? { trustWorktreeId: activeWorktreeId } : {}),

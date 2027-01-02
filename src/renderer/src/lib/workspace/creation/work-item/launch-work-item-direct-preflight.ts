@@ -10,6 +10,12 @@ import {
   ensureDetectedAgentsForRepo,
   loadProjectLaunchContext
 } from '../../../agent-session/launch/inventory/agent-detection-target-inventory'
+import { acquireAgentLaunchChoices } from '../../../agent-session/launch/inventory/host-chat-program-acquisition'
+import type { ProspectiveWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  agentsHostCanStart,
+  agentsOnlyInChatsOnHost
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { resolveRepoExecutionHostLaunch } from '../../../agent-session/launch/new-tab/launch-agent-execution-context'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { resolveDefaultAgentForWorkspace } from '../../../agent-session/launch/shortcuts/agent-tab-shortcuts'
@@ -167,6 +173,19 @@ export function directLaunchSurfaceRequest(
   }
 }
 
+/** Orca Team: a team server starts only agents that have a chat there, so its list is read first. */
+export async function startableDirectAgents(
+  executionHostId: ExecutionHostId,
+  workspace: ProspectiveWorkspace,
+  detected: readonly TuiAgent[]
+): Promise<readonly TuiAgent[]> {
+  if (!agentsOnlyInChatsOnHost(executionHostId)) {
+    return detected
+  }
+  await acquireAgentLaunchChoices(workspace, async () => detected).catch(() => undefined)
+  return agentsHostCanStart(executionHostId, detected)
+}
+
 export async function resolveDirectProspectiveAgent(
   store: AppState,
   repo: Repo,
@@ -193,7 +212,11 @@ export async function resolveDirectProspectiveAgent(
     agentOverride ??
     resolveDefaultAgentForWorkspace({
       defaultTuiAgent: preferences?.defaultTuiAgent,
-      detectedAgentIds,
+      detectedAgentIds: await startableDirectAgents(
+        workspace.executionHostId,
+        workspace,
+        detectedAgentIds
+      ),
       disabledTuiAgents: preferences?.disabledTuiAgents,
       chatIn: { store: current, workspace }
     })

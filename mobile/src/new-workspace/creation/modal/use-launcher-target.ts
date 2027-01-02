@@ -183,6 +183,7 @@ function useFormExecution(
     connectionId: selectedRepoConnectionId,
     repoId: isGroup ? undefined : selectedRepo?.id,
     ready: isGroup || repoCatalog.selectionSettled,
+    hostCapabilities: repoRuntime.hostCapabilities,
     visible
   })
   const setupScript = useNewWorkspaceSetupScript({

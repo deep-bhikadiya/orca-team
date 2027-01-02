@@ -6,6 +6,10 @@ import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/
 import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import {
+  agentWithoutChatMessage,
+  useAgentsHostCanStart
+} from '@/lib/agent-session/launch/routing/team-agents-in-chats'
+import {
   composerLaunchWorkspace,
   pickerDraftForOtherProject,
   pickerInputsForOtherProject,
@@ -26,6 +30,7 @@ import {
   resolveQuickWorkspaceAgentSelection
 } from '#shared/agent-launch/catalog/quick-workspace-agent-selection'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import { hostRunsAgentsInChatsOnly } from '#shared/team/agents-in-chats'
 import type { ComposerAgentPick, ComposerModalData } from './composer-modal-data'
 import { useComposerAgentPreferences } from './use-composer-agent-preferences'
 
@@ -80,9 +85,15 @@ export function useComposerQuickAgent(
     Boolean(agentRows),
     agentRows?.detectionTarget
   )
-  const detectedAgentIds = noProject.active
+  const foundAgentIds = noProject.active
     ? listedAgents(observation.model)
     : cardProps.detectedAgentIds
+  // Orca Team: an agent a team server can't start is never the default, nor kept from an old draft.
+  const startableAgentIds = useAgentsHostCanStart(
+    agentRows?.target.workspace.executionHostId,
+    foundAgentIds ? [...foundAgentIds] : []
+  )
+  const detectedAgentIds = foundAgentIds && new Set(startableAgentIds)
   // The picker rows' workspace when known, so the offered list and the rows read one host.
   const launchWorkspace = agentRows?.target.workspace ?? composerLaunchWorkspace(cardProps)
   const offeredAgentIds = useAgentsOfferedForLaunch(launchWorkspace, detectedAgentIds)
@@ -177,6 +188,13 @@ export function useComposerQuickAgent(
   const activePick = scopedPick?.agent === quickAgent ? scopedPick : undefined
   const quickAgentSurface = activePick?.surface
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
+  // Orca Team: an agent without a chat there can't start on a team server, so Create is off.
+  const agentRefusal =
+    observation.model.state === 'settled' &&
+    hostRunsAgentsInChatsOnly(observation.hostCapabilities) &&
+    launchSelection.choice?.route === 'terminal-tui'
+      ? agentWithoutChatMessage()
+      : undefined
   const readPickerInputs = useCallback(
     (): ReturnType<typeof quickWorkspacePickerInputs> => activePick?.launch ?? {},
     [activePick]
@@ -221,6 +239,7 @@ export function useComposerQuickAgent(
     pickerDraft: activePick?.draft,
     readPickerInputs,
     launchSelection,
+    agentRefusal,
     handleQuickAgentChange,
     agentSurfaceRows: agentRows
       ? {

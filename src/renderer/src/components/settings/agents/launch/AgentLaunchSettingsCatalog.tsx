@@ -50,6 +50,7 @@ import {
   resolveChatProgramContext
 } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import { agentLaunchRouteStoreFor } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { useAgentsHostCanStart } from '@/lib/agent-session/launch/routing/team-agents-in-chats'
 import { readNativeDetectedAgents } from '@/store/slices/agent-inventory/local-detected-agent-store-state'
 import {
   useDetectedAgents,
@@ -71,7 +72,10 @@ import {
   managedRuntimeChatAgents,
   useHostStructuredAgentsVersion
 } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { ResetUndoSessionContext, useResetUndoSession } from '@/lib/notifications/reset-undo'
 import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
@@ -159,6 +163,15 @@ export function AgentLaunchSettingsCatalog({
   const catalog = getAgentCatalog()
   const installedAgents = catalog.filter(
     (agent) => detectedIds?.has(agent.id) || chatOnly.has(agent.id)
+  )
+  // Orca Team: a team server's default is an agent with a chat there; a saved one without is Auto.
+  const startableAgents = useAgentsHostCanStart(
+    detectionTarget.kind === 'ssh'
+      ? null
+      : detectionTarget.kind === 'runtime'
+        ? toRuntimeExecutionHostId(detectionTarget.environmentId)
+        : LOCAL_EXECUTION_HOST_ID,
+    catalog.map((agent) => agent.id)
   )
   const undetectedAgents = catalog.filter(
     (agent) =>
@@ -341,8 +354,10 @@ export function AgentLaunchSettingsCatalog({
       <AgentLaunchDefaultsGroup
         defaultAgent={
           <DefaultAgentSetting
-            value={chosen}
-            agents={installedAgents}
+            value={
+              chosen && chosen !== 'blank' && !startableAgents.includes(chosen) ? null : chosen
+            }
+            agents={installedAgents.filter((agent) => startableAgents.includes(agent.id))}
             disabledTuiAgents={settings.disabledTuiAgents}
             catalog={catalog}
             onChange={(agent) => save({ type: 'default', agent })}
