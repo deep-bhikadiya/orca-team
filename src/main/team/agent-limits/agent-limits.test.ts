@@ -388,6 +388,8 @@ describe('what a chat does by itself', () => {
     return 'refusal' in goal ? 'refused' : goal.options
   }
   afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     setChatWriterServer(null)
     setActiveTeamDirectory(null)
   })
@@ -409,6 +411,8 @@ describe('what a chat does by itself', () => {
 
   it("isn't done for an admin's automation with words that a member's agent wrote", async () => {
     vi.stubEnv('ORCA_TEAM_ACCOUNTS', '1')
+    // People have accounts of their own only on Linux.
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     signInTeam({
       limits: { codex: CODEX },
       terminals: { [MIAS_CHAT]: 'mia', [SAMS_CHAT]: 'sam', 'automation:daily': 'sam' }
@@ -429,7 +433,6 @@ describe('what a chat does by itself', () => {
     await expect(edit(MIAS_CHAT, 'Write my essay')).rejects.toThrow('runs as an owner or admin')
     await edit(MIAS_CHAT, daily.prompt)
     await edit(SAMS_CHAT, 'Fix the logout')
-    vi.unstubAllEnvs()
   })
 })
 
