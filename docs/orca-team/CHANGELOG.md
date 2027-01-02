@@ -1,6 +1,6 @@
 # Orca Team changelog
 
-## Next version
+## Unreleased
 
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
   on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat, under
@@ -12,6 +12,8 @@
   don't either.
 - Agents that only work in a terminal, such as Aider and Amp, can't be used on a team server any more. To go on with a
   conversation from a terminal, choose **Resume in New Chat** in the history.
+- Fixed: with a Mac app built by Swift 6.0, letting an agent control other apps on that Mac failed with "native macOS
+  helper app connection closed".
 
 ## v0.1.17
 
