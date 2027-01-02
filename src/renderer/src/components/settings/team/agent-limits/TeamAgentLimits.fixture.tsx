@@ -20,6 +20,7 @@ const CLAUDE: AgentSessionModelOption[] = [
     ...model('opus', 'Opus'),
     chatEfforts: [...efforts, { value: 'ultracode', label: 'Ultracode' }]
   },
+  model('claude-opus-5-6', 'Opus 5.6'),
   model('sonnet', 'Sonnet'),
   model('haiku', 'Haiku', [])
 ]

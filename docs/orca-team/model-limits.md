@@ -17,7 +17,7 @@ agent, and to what. To allow everything again, turn both switches off and save.
 
 - **New models stay blocked.** Once you limit an agent's models, one that comes out later is blocked until you tick it.
 - **Names without a version follow the newest one.** In Claude, **Sonnet** is always the newest Sonnet, while
-  **Sonnet 5.6** stays that one.
+  **Sonnet 5.6** stays that one. If you tick **Sonnet**, members get each new Sonnet as soon as it comes out.
 - **Ultracode** is a level of its own in this list. It can't be the only one.
 - **The levels you tick count for every model.** A model that has levels, but none of the ticked ones, isn't offered.
   Models without levels, such as Haiku, still are.

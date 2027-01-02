@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import type { LimitRow } from '#shared/team/agent-limit-rows'
-import { agentLimitWords } from '#shared/team/words/team-agent-limit-words'
+import { agentLimitWords, limitRowNote } from '#shared/team/words/team-agent-limit-words'
 import {
   SETTINGS_GROUP_LIST_CLASS,
   SettingsGroupInsetList
@@ -43,7 +43,7 @@ export function AgentLimitChecklist(props: ChecklistProps): React.JSX.Element {
       key={row.id}
       label={row.label}
       detail={row.detail}
-      note={row.gone && listed ? words.gone : null}
+      note={limitRowNote(row, listed, words)}
       ticked={ticked.has(row.id)}
       onChange={(on) => tick([row], on)}
     />

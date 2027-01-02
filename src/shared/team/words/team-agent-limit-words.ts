@@ -28,6 +28,8 @@ export const agentLimitWords = (t: TeamTranslate) => ({
   needsEffort: t('settings.team.limits.needsEffort', 'Tick at least one effort level.'),
   onlyUltracode: t('settings.team.limits.onlyUltracode', 'Tick an effort level besides Ultracode.'),
   gone: t('settings.team.limits.gone', 'No longer listed by the agent'),
+  /** Beside a name without a version, such as Sonnet, where Sonnet 5.6 is listed too. */
+  newest: t('settings.team.limits.newest', 'Always the newest version'),
   noModels: t(
     'settings.team.limits.noModels',
     "This server couldn't list the models of this agent. Check that it is installed and signed in there."
@@ -43,6 +45,13 @@ export const agentLimitWords = (t: TeamTranslate) => ({
   /** Saving drops members' connections for a moment, so their apps show the change at once. */
   saved: t('settings.team.limits.saved', 'Saved. Members see the change right away.')
 })
+
+/** What there is to know about one row, beside its name. */
+export const limitRowNote = (
+  row: LimitRow,
+  listed: boolean,
+  words: ReturnType<typeof agentLimitWords>
+): string | null => (row.gone && listed ? words.gone : row.newest ? words.newest : null)
 
 /** What stands beside an agent's name while its choices are closed. */
 export function agentLimitSummary(

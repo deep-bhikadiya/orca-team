@@ -15,7 +15,10 @@ import {
   nativeChatModelSearchText
 } from '../../../src/shared/native-chat/input/session-options/native-chat-model-search'
 import type { LimitRow } from '../../../src/shared/team/agent-limit-rows'
-import { agentLimitWords } from '../../../src/shared/team/words/team-agent-limit-words'
+import {
+  agentLimitWords,
+  limitRowNote
+} from '../../../src/shared/team/words/team-agent-limit-words'
 
 const SEARCH_FROM = 13
 
@@ -101,8 +104,7 @@ function Checklist({ label, rows, ticked, listed, disabled, onChange }: Checklis
           title={row.label}
           wrapTitle
           subtitle={
-            [row.detail, row.gone && listed ? words.gone : undefined].filter(Boolean).join(' · ') ||
-            undefined
+            [row.detail, limitRowNote(row, listed, words)].filter(Boolean).join(' · ') || undefined
           }
           selected={on.has(row.id)}
           accessibilityRole="checkbox"

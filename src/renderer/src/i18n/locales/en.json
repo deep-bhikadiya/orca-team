@@ -3899,7 +3899,8 @@
         "effortCount": "{{number}} effort levels",
         "everything": "Everything is allowed",
         "noAgents": "No agent is set up on this server yet. Turn agents on in Settings > Agents.",
-        "unsaved": "Not saved yet"
+        "unsaved": "Not saved yet",
+        "newest": "Always the newest version"
       }
     },
     "teamAccount": {

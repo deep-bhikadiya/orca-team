@@ -1,5 +1,6 @@
 // Orca Team: what can be ticked where someone limits an agent, the same on desktop and phone.
 import type { AgentSessionModelOption } from '../agent-session/options/model-catalog/agent-session-model-option'
+import { claudeVersionedFamily } from '../agent-session/options/model-catalog/legacy-agent-models'
 import { orderEffortLevels } from '../agent-session/options/view/effort-level-order'
 import { nativeChatModelDuplicateNameDetails } from '../native-chat/input/session-options/native-chat-model-duplicate-names'
 import { isNotPicked, type TeamAgentLimit, type TeamLimitModel } from './agent-limits'
@@ -13,8 +14,9 @@ type ListedModel = Pick<
 const USUAL_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 /** `gone`: allowed, but the agent no longer lists it. Left ticked, it is allowed again once it is back.
+ *  `newest`: a name without a version, such as Sonnet beside Sonnet 5.6, that moves on to each new one.
  *  `detail` tells it from another one with the same name. */
-export type LimitRow = TeamLimitModel & { gone?: true; detail?: string }
+export type LimitRow = TeamLimitModel & { gone?: true; newest?: true; detail?: string }
 
 export function limitModelRows(
   listed: readonly ListedModel[],
@@ -32,9 +34,14 @@ export function limitModelRows(
     }),
     ({ label }) => label
   )
+  const families = new Set(listed.map(({ id }) => claudeVersionedFamily(id)))
   return rows.map((row) => {
     const detail = details.get(row.id)
-    return detail ? { ...row, detail } : row
+    return {
+      ...row,
+      ...(families.has(row.id) && { newest: true as const }),
+      ...(detail && { detail })
+    }
   })
 }
 
