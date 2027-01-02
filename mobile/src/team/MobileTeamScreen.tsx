@@ -25,7 +25,9 @@ import { hostScopeKey } from '../query/host-query-key'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useForceReconnect } from '../transport/connection/host-client-hooks'
 import { useWorkspaceClient } from '../worktree/execution-hosts/use-workspace-client'
+import { agentLimitWords } from '../../../src/shared/team/words/team-agent-limit-words'
 import { TeamActivityPage } from './TeamActivityPage'
+import { TeamAgentLimitsPage } from './TeamAgentLimitsPage'
 import { TeamHomePage, type TeamSubpage } from './TeamHomePage'
 import type { PhoneTeamUser } from './team-operations'
 import { TeamOtherDevicesPage } from './TeamOtherDevicesPage'
@@ -236,6 +238,8 @@ export function MobileTeamScreen() {
             pager.close,
             <TeamRolesPage page={page} />
           )
+        ) : pager.page === 'limits' ? (
+          frame(agentLimitWords(t).title, pager.close, <TeamAgentLimitsPage page={page} />)
         ) : pager.page === 'devices' ? (
           frame(
             t('settings.team.devices.others', "Everyone else's devices"),

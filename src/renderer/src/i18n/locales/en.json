@@ -3763,7 +3763,11 @@
         "activity": "activity",
         "auditLog": "audit log",
         "permissions": "permissions",
-        "roles": "roles"
+        "roles": "roles",
+        "agents": "agents",
+        "models": "models",
+        "effort": "effort",
+        "limits": "limits"
       },
       "devices": {
         "this": "This device",
@@ -3837,7 +3841,9 @@
         "chatDeleted": "{{actor}} deleted a chat of {{project}}",
         "previewEveryone": "{{actor}} let everyone with the link see a preview of {{project}} (port {{port}})",
         "previewProject": "{{actor}} let people with {{project}} see a preview of it (port {{port}})",
-        "previewStopped": "{{actor}} stopped a preview of {{project}} (port {{port}})"
+        "previewStopped": "{{actor}} stopped a preview of {{project}} (port {{port}})",
+        "agentLimited": "{{actor}} limited what members can use with {{agent}} to: {{choices}}",
+        "agentUnlimited": "{{actor}} let members use every model and effort level of {{agent}}"
       },
       "noInvites": "Nobody is waiting to join.",
       "roles": {
@@ -3871,7 +3877,30 @@
         "accountDescription": "The link you opened is for this account. Cancel if it isn't yours. The person it belongs to could see what you do on this server.",
         "signIn": "Sign in"
       },
-      "pageServer": "This page is about {{server}}."
+      "pageServer": "This page is about {{server}}.",
+      "limits": {
+        "title": "Models and effort",
+        "about": "Choose what members can use with each agent. The owner and admins can always use everything.",
+        "limitModels": "Limit models",
+        "limitModelsHint": "Members can use only the models you tick. New models stay blocked until someone ticks them.",
+        "limitEfforts": "Limit effort levels",
+        "limitEffortsHint": "Members can use only the levels you tick, with every model.",
+        "tickAll": "Tick all",
+        "untickAll": "Untick all",
+        "needsModel": "Tick at least one model.",
+        "needsEffort": "Tick at least one effort level.",
+        "onlyUltracode": "Tick an effort level besides Ultracode.",
+        "gone": "No longer listed by the agent",
+        "noModels": "This server couldn't list the models of this agent. Check that it is installed and signed in there.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Saved. Members see the change right away.",
+        "modelCount": "{{number}} models",
+        "effortCount": "{{number}} effort levels",
+        "everything": "Everything is allowed",
+        "noAgents": "No agent is set up on this server yet. Turn agents on in Settings > Agents.",
+        "unsaved": "Not saved yet"
+      }
     },
     "teamAccount": {
       "title": "Your account",
@@ -23915,6 +23944,8 @@
         "messageTooLarge": "It is over the 256 KB limit for one message.",
         "shortenMessage": "Shorten or split it, then send it again.",
         "optionRejected": "The agent didn't accept this setting.",
+        "notForMembers": "Members of this team can't use this model or effort level.",
+        "askAnAdmin": "Pick another one, or ask an admin to allow it.",
         "pickDropsApprovals": "That agent can't ask before it acts, and this chat asks for approval, so the chat stays on its agent.",
         "pickUnavailable": "That agent isn't available on the computer running this chat, so this chat stays on its agent. Install it there or pick another agent.",
         "goalsUnsupported": "This agent doesn't support goals.",

@@ -4,6 +4,7 @@ import { TEAM_STORE_OPS, type TeamStoreRemote } from '../store/team-store-ops'
 import { TeamSignInService } from '../auth/team-sign-in'
 import { TeamAdminService } from './team-admin-service'
 import type { TeamPairedDevice } from './team-paired-devices'
+import { AgentLimitService } from '../agent-limits/agent-limit-service'
 import { listTeamActivity, TEAM_ACTIVITY_PAGE } from './team-audit-service'
 import { TEAM_ADMIN_METHODS } from './team-admin-methods'
 import { TeamRoleService } from './team-role-service'
@@ -98,6 +99,40 @@ describe('team administration', () => {
     await expect(admin.setStatus(member, other.id, 'suspended')).rejects.toThrow('permission')
     await expect(admin.listMembers(member)).rejects.toThrow('permission')
     await expect(admin.setSetting(member, 'x', 1)).rejects.toThrow('permission')
+  })
+
+  it('lets the owner and admins limit what members may use, and nobody else', async () => {
+    const { store, owner, join } = await setUp()
+    const people = { owner, admin: await join('admin', 'admin@example.com') }
+    const member = await join('member', 'member@example.com')
+    let reloads = 0
+    const limits = new AgentLimitService({
+      store: remote(store),
+      reloadDirectory: () => void (reloads += 1)
+    })
+    const limit = { models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low'] }
+    await expect(limits.set(member, { agent: 'claude', limit })).rejects.toThrow('permission')
+    await expect(limits.get(member)).rejects.toThrow('permission')
+    for (const person of Object.values(people)) {
+      expect(await limits.set(person, { agent: 'claude', limit })).toEqual({ claude: limit })
+      // Someone else changed it since this page was read.
+      await expect(
+        limits.set(person, { agent: 'claude', limit: { efforts: ['high'] }, was: null })
+      ).rejects.toThrow('Somebody else changed')
+      expect(await limits.set(person, { agent: 'claude', limit: null, was: limit })).toEqual({})
+    }
+    expect(reloads).toBe(4)
+    const { entries } = await listTeamActivity(remote(store), owner, {})
+    expect(
+      entries
+        .filter(({ action }) => action === 'agents.limits.changed')
+        .map(({ actor, target, detail }) => [actor?.id, target?.name, detail])
+    ).toEqual(
+      [people.admin.id, owner.id].flatMap((id) => [
+        [id, 'Claude', { agent: 'claude' }],
+        [id, 'Claude', { agent: 'claude', models: ['Sonnet'], efforts: ['low'] }]
+      ])
+    )
   })
 
   it('lets admins manage members but never the owner or their own access', async () => {

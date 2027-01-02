@@ -4,6 +4,8 @@ export const MOBILE_TEAM_RPC_METHODS = [
   'team.account.removePicture',
   'team.account.setPicture',
   'team.account.signOut',
+  'team.agentLimits.get',
+  'team.agentLimits.set',
   'team.audit.list',
   'team.devices.list',
   'team.devices.revoke',

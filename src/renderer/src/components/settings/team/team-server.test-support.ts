@@ -43,7 +43,8 @@ const me = (role: TeamRole): TeamMe => ({
     updatedAt: 1,
     lastSignInAt: null
   },
-  permissions: role === 'member' ? [] : [...TEAM_ADMIN_CHOICES]
+  permissions: role === 'member' ? [] : ['team.settings.manage', ...TEAM_ADMIN_CHOICES],
+  limitsAgents: true
 })
 
 export const status = () => {

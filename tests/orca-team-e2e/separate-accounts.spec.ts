@@ -140,6 +140,22 @@ test.describe('@accounts', () => {
     expect(await sam.refusal('agentSession.create', newChat(shared))).toContain('that project')
   })
 
+  test('a chat keeps to the models that its writer may use, and so do its helpers', async () => {
+    const limitClaude = (limit: object | null): Promise<unknown> =>
+      owner.call('team.agentLimits.set', { agent: 'claude', limit })
+    const chat = await startChat(mia, shared)
+    await limitClaude({ models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low', 'medium'] })
+    try {
+      await expect.poll(() => mia.call('team.me').then(() => 'back', String)).toBe('back')
+      await say(mia, chat, 'MODEL?', /^DONE claude-sonnet/)
+      await say(mia, chat, 'MODEL?', /can't use Opus in Claude. Pick Sonnet/, { model: 'opus' })
+      await say(mia, chat, 'HELPER: opus', /^DONE [^]*DONE claude-sonnet/)
+      await say(owner, chat, 'HELPER: opus', /^DONE [^]*DONE claude-opus/, { model: 'sonnet' })
+    } finally {
+      await limitClaude(null)
+    }
+  })
+
   test("the team's AI sign-ins and keys reach chats, and no terminal", async () => {
     const signIns = '/home/orca/people/.sign-ins'
     await server.shell(`echo opened > ${signIns}/claude/probe && chmod 666 ${signIns}/claude/probe`)

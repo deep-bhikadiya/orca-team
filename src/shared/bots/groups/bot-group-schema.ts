@@ -137,6 +137,8 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
       z.object({ kind: z.literal('owner') }),
       z.object({ kind: z.literal('bot'), id: z.string(), name: z.string() })
     ]),
+    /** On a team server: whether its sender's AI models and effort levels are limited. */
+    limited: z.boolean().optional().catch(undefined),
     text: z.string(),
     /** Keep the sender's choice across remote delivery and pending-send recovery. */
     followUps: z.enum(['steer', 'queue']).optional().catch(undefined),

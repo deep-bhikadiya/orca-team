@@ -233,6 +233,13 @@ function baseWriteNoticeSentences(
       t('session.writeNotice.shortenMessage', 'Shorten or split it, then send it again.'),
     optionRejected: () =>
       t('session.writeNotice.optionRejected', "The agent didn't accept this setting."),
+    notForMembers: () =>
+      t(
+        'session.writeNotice.notForMembers',
+        "Members of this team can't use this model or effort level."
+      ),
+    askAnAdmin: () =>
+      t('session.writeNotice.askAnAdmin', 'Pick another one, or ask an admin to allow it.'),
     pickDropsApprovals: () =>
       t(
         'session.writeNotice.pickDropsApprovals',

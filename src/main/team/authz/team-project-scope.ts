@@ -24,6 +24,7 @@ import { withChatRecords } from './team-chat-records'
 import { withTeamPathScope } from './team-path-scope'
 import { checkingFirst } from './team-first-checks'
 import { withTeamRestartOffers } from './team-restart-offers'
+import { withAllowedChoices } from '../agent-limits/member-choices'
 import { withPaneMakers } from '../attribution/team-made-panes'
 import { withProjectFolderPicker } from './team-project-places'
 import { withTeamOrchestration } from './team-orchestration-scope'
@@ -274,7 +275,7 @@ export function admitTeamProjectCall<M extends RpcMethod | RpcStreamingMethod>(
     return { refusal: 'Name the workspace or the page this is for.' }
   }
   const answered = withChatRecords(withTeamRestartOffers(withPaneMakers(called), member), scope)
-  const content = withSessionContent(answered, member)
+  const content = withSessionContent(withAllowedChoices(answered), member)
   const scoped = withServerWideCalls(withTeamPathScope(content, member), member)
   const method = checkedFirst(withTeamOrchestration(scoped, member), params, named, member)
   const handle = isRow(params) ? text(params.terminal) : undefined

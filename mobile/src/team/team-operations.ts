@@ -130,6 +130,15 @@ const RolesSchema = z.looseObject({
     member: z.array(z.enum(TEAM_ADMIN_CHOICES))
   })
 })
+const AgentLimitsSchema = z.looseObject({
+  limits: z.record(
+    z.string(),
+    z.looseObject({
+      models: z.array(z.looseObject({ id: z.string(), label: z.string() })).optional(),
+      efforts: z.array(z.string()).optional()
+    })
+  )
+})
 const Done = z.unknown()
 
 export const teamMe = operation('team.me', MeSchema)
@@ -168,6 +177,8 @@ export const teamStatusSet = operation('team.members.setStatus', Done)
 export const teamAccessReset = operation('team.members.resetAccess', InviteLinkSchema)
 export const teamRolesRead = operation('team.roles.get', RolesSchema)
 export const teamRolePermissionSet = operation('team.roles.setPermission', RolesSchema)
+export const teamAgentLimitsRead = operation('team.agentLimits.get', AgentLimitsSchema)
+export const teamAgentLimitSet = operation('team.agentLimits.set', AgentLimitsSchema)
 export const teamInvitesRead = operation(
   'team.invites.list',
   z.looseObject({ invites: z.array(InviteSchema) })

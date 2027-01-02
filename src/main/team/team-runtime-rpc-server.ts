@@ -1,5 +1,7 @@
 // Orca Team: Orca's RPC server plus the connection actions team administration needs.
 import { teamProjectName } from './admin/team-access-notices'
+import { agentFactsOf } from './agent-limits/agent-facts'
+import type { AgentFacts } from './agent-limits/limits-in-force'
 import type { TeamProjectFolder } from './accounts/team-folder-plan'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -124,6 +126,10 @@ export class TeamRuntimeRpcServer extends OrcaRuntimeRpcServer {
 
   teamProjectName(projectId: string): string | null {
     return teamProjectName(this.runtime, projectId)
+  }
+
+  agentFacts(): AgentFacts {
+    return agentFactsOf(this.runtime)
   }
 
   terminalOfPane(paneKey: string): string | null {

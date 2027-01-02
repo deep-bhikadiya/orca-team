@@ -2,6 +2,7 @@
 // members Mia and Ben.
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { remoteRuntimeClientCapabilities } from '../../../shared/remote-runtime/remote-runtime-client-capabilities'
+import type { TeamAgentLimits } from '#shared/team/agent-limits'
 import type { RpcDispatchStreamingOptions } from '../../runtime/rpc/dispatch/dispatcher-stream-options'
 import { TeamDirectory, setActiveTeamDirectory } from '../authz/team-directory'
 import type { TeamUser } from '../store/team-store-types'
@@ -31,12 +32,15 @@ const TEAM = [
 /** Turns team mode on with these people. A test ends it with `setActiveTeamDirectory(null)`. */
 export function signInTeam({
   projects = {},
-  terminals = {}
+  terminals = {},
+  limits
 }: {
   /** The projects each member may use. */
   projects?: Partial<Record<Person, readonly string[]>>
   /** Whose each terminal is. */
   terminals?: Readonly<Record<string, Person>>
+  /** What members may use with each agent. */
+  limits?: TeamAgentLimits
 } = {}): TeamDirectory {
   const directory = new TeamDirectory()
   directory.replace(
@@ -52,7 +56,9 @@ export function signInTeam({
     Object.entries(projects).flatMap(([userId, ids]) =>
       ids.map((projectId) => ({ userId, projectId }))
     ),
-    { owners: Object.entries(terminals).map(([handle, userId]) => ({ handle, userId })) }
+    { owners: Object.entries(terminals).map(([handle, userId]) => ({ handle, userId })) },
+    {},
+    limits
   )
   setActiveTeamDirectory(directory)
   return directory

@@ -15,6 +15,7 @@ import {
   isBareStructuredAgentSessionCompactCommand
 } from '../../../shared/agent-session/view/structured-agent-session-composer'
 import { structuredAgentSessionCompactBody } from '../../native-chat/agent-session-wire/operations/structured-agent-session-command-turn'
+import { noteSender } from '../../team/agent-limits/limited-people'
 import { withActingTypist } from '../../team/attribution/team-typist'
 import { agentTriggeredStartRefusal } from '../agent-session/records/agent-triggered-start-refusal'
 import type { RpcContext } from '../rpc/core'
@@ -65,6 +66,7 @@ export async function sendToAgentConversation(
     checkpoint(target)
   }
   ctx.markMutationEffectPossible?.()
+  noteSender(sessionId, target.chat.operationId)
   const outcome = await sendAgentTurn({
     kind: 'structured-session',
     host,

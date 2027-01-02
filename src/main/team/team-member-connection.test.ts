@@ -127,6 +127,58 @@ describe('a person connected to the team server', () => {
     /* It starts a whole server. */ 120_000
   )
 
+  it(
+    'keeps to the models and effort levels that members may use, and an admin does not',
+    async () => {
+      const mia = await team.connect(MIA)
+      const sam = await team.connect(SAM)
+      team.setPeople([OLIVIA, SAM, MIA, BEN], team.gardenIds, {
+        claude: { models: [{ id: 'sonnet', label: 'Sonnet' }], efforts: ['low', 'medium'] }
+      })
+      const offered = async (by: Connection) =>
+        JSON.stringify(await by.call('agentSession.modelCatalog', { agent: 'claude' }))
+      expect(await offered(mia)).toContain('"id":"sonnet"')
+      expect(await offered(mia)).not.toMatch(/opus|xhigh|ultracode/i)
+
+      const { workspace, repoId } = garden()
+      const automation = {
+        name: 'Nightly',
+        prompt: 'Look for bugs',
+        agentId: 'claude',
+        repo: `id:${repoId}`,
+        workspaceMode: 'new_per_run',
+        rrule: 'FREQ=DAILY',
+        dtstart: Date.UTC(2026, 0, 5),
+        enabled: false,
+        launchSetupPatch: { choices: { model: 'opus' } }
+      }
+      const text = {
+        worktree: `id:${workspace}`,
+        sourceControlAiResolvedParams: { agentId: 'claude', model: 'opus' }
+      }
+      const CALLS: Record<string, [string, unknown]> = {
+        'an automation': ['automation.create', automation],
+        'a bot': ['bots.create', { name: 'Scout', agent: 'claude', launch: { model: 'opus' } }],
+        'a commit message': ['git.generateCommitMessage', text]
+      }
+      const answers: Record<string, string> = {}
+      for (const [what, [method, params]] of Object.entries(CALLS)) {
+        answers[what] = JSON.stringify(await mia.request(method, params))
+      }
+      const REFUSED = "Members of this team can't use Opus in Claude. Pick Sonnet."
+      expect(answers).toEqual(
+        Object.fromEntries(
+          Object.keys(CALLS).map((what) => [what, expect.stringContaining(REFUSED)])
+        )
+      )
+      expect(await sam.refusal('automation.create', automation)).toBeNull()
+      expect(JSON.stringify(await sam.request('git.generateCommitMessage', text))).not.toContain(
+        REFUSED
+      )
+    },
+    /* It starts a whole server. */ 120_000
+  )
+
   it('gets a sign-in link of their own, also when two people sign in at the same moment', () => {
     // Neither has connected yet: upstream hands out one unused link again and again.
     const [mias, bens] = [team.offer('Orca app'), team.offer('Orca app')]

@@ -31,6 +31,7 @@ export function joinedCards(
   return parts.map(({ messageId: id, body: { typedBy } }, index) => {
     const from = index ? messageWords(combinedQueueBody(parts.slice(0, index))).length : 0
     return {
+      id,
       start: words.indexOf(`Queued ${index + 1}`, from),
       ...(typedBy ? { typedBy } : {}),
       ...(sourcesOf(db, target, id) ? { joined: true as const } : {})

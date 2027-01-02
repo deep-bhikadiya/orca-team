@@ -1428,6 +1428,8 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'team.account.setPicture': CALLERS_1,
   'team.account.signOut': CALLERS_1,
   'team.account.watchAccess': CALLERS_0,
+  'team.agentLimits.get': CALLERS_1,
+  'team.agentLimits.set': CALLERS_1,
   'team.audit.list': CALLERS_1,
   'team.devices.list': CALLERS_1,
   'team.devices.revoke': CALLERS_1,
