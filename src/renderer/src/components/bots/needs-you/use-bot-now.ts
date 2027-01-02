@@ -1,4 +1,5 @@
 import { botMemberReason } from '@/lib/workspace/ownership/bot-member-limit'
+import { isTeamMembersConnector, useTeamMembersBot } from '@/components/settings/team/TeamBotLimits'
 import { botRefKey, botHostTarget } from '@/lib/bot-hosts'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import type { AppStateView } from '@/store/retained-views/app-state-view'
@@ -70,9 +71,15 @@ export function useBotNow(bot: Bot | null): BotNowView {
   const entries = useBotConnectorEntries(bot)
   // A Member signs in to none, so none waits on them.
   const member = botMemberReason(bot) !== null
+  const teamMember = useTeamMembersBot({ hostId: agentHostId })
   const connectors = useMemo(
-    () => (member ? [] : entries.filter((entry) => entry.needsOwner)),
-    [entries, member]
+    () =>
+      member
+        ? []
+        : entries.filter(
+            (entry) => entry.needsOwner && (!teamMember || isTeamMembersConnector(entry.kind))
+          ),
+    [entries, member, teamMember]
   )
   const requests = useAccessRequests(bot !== null)
   const botId = bot?.id ?? null

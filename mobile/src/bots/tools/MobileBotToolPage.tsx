@@ -33,6 +33,7 @@ import {
 import { useBotToolPhoneSignIn } from './use-bot-tool-phone-sign-in'
 import { botMcpAppLine } from '../../../../src/shared/bots/connectors/bot-app-lines'
 import { PushLevels } from '../../components/bottom-drawer/BottomDrawer'
+import { useTeamBotLock } from '../../team/TeamBotLock'
 
 export function MobileBotToolPage(props: {
   client: RpcClient | null
@@ -61,6 +62,10 @@ export function MobileBotToolPage(props: {
   const [readingProblem, setReadingProblem] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const url = /^https?:\/\//i.test(tool.detail)
+  // A command runs as the server itself, so a team member can't edit one.
+  const adminsOnly = useTeamBotLock()
+  const editLock = url ? null : adminsOnly
   const signIn = useBotToolPhoneSignIn({
     client,
     botId: bot.id,
@@ -245,11 +250,7 @@ export function MobileBotToolPage(props: {
           ) : null}
           <ListRow
             key="address"
-            title={
-              /^https?:\/\//i.test(tool.detail)
-                ? t('bots.tools.address', 'Address')
-                : t('bots.tools.runs', 'Runs')
-            }
+            title={url ? t('bots.tools.address', 'Address') : t('bots.tools.runs', 'Runs')}
             subtitle={tool.detail}
             subtitleMono
             subtitleLines={4}
@@ -282,8 +283,9 @@ export function MobileBotToolPage(props: {
             <ListRow
               key="edit"
               title={t('bots.tools.edit', 'Edit')}
+              subtitle={editLock ?? undefined}
               navigates
-              disabled={locked}
+              disabled={locked || editLock !== null}
               onPress={props.onEdit}
             />
           ) : null}

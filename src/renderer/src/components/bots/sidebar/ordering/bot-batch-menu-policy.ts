@@ -1,3 +1,4 @@
+import { isTeamBotStopped } from '@/components/team-people/TeamBotOwner'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
@@ -177,10 +178,10 @@ export function resolveBotBatchMenuPlan(args: {
     const shared = isSharedHost(bot.hostId)
 
     if (!offline && !shared) {
-      if (bot.paused) {
-        resumableBots.push(bot)
-      } else {
+      if (!bot.paused) {
         pausableBots.push(bot)
+      } else if (!isTeamBotStopped(bot)) {
+        resumableBots.push(bot)
       }
       const target: BotBatchReadTarget = { workspaceId, hostId: bot.hostId }
       readToggleTargets.push(target)

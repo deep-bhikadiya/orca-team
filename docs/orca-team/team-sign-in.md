@@ -193,6 +193,11 @@ chats of every project at once, and start work on another server that this one i
 - Orca can't sign in to a server that doesn't let apps register themselves. It says "This app isn't supported yet".
 - `claude mcp login` can't be used: [agents don't run in terminals](agents-in-chats.md). Add the server in Orca.
 
+### Bots
+
+Everyone makes their own bots and sees only those. The owner and admins see everyone's, and connect them to Slack, GitHub
+and other services: [bots.md](bots.md).
+
 ## Rolling back
 
 Remove `ORCA_TEAM_MODE` from the LaunchDaemon and restart. Accounts stay in

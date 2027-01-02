@@ -143,7 +143,7 @@ function partyRunId(
 }
 
 /** The Run of the newest Dispatch a terminal, pane or session was given. */
-function assigneeRunId(db: OrchestrationDb, subject: string): string | undefined {
+export function assigneeRunId(db: OrchestrationDb, subject: string): string | undefined {
   const session = parseOrcaSessionAddress(subject) ?? subject
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: SELECT of one column returns exactly that column.
   const row = db.db

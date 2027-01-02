@@ -1,5 +1,4 @@
 // The runtime's one Tidy-up runner, ticked with Look around's on the automation scheduler.
-import { open, readdir, readFile } from 'node:fs/promises'
 import { isBotBackgroundRun } from '../automations/bot-background-run-records'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
@@ -20,6 +19,7 @@ import { writeInChat } from '../chats/bot-chat-status-line'
 import { tidyUpOffNoteBody } from '#shared/bots/look-around/bot-look-around-off-note'
 import { botRunFailure } from '../runs/bot-run-failure-code'
 import { botHomeFolder, localBotHomeFilesystem } from '../workspaces/bot-home'
+import { openOwnFile, readOwnText } from '../../team/accounts/files-in-folders'
 import { LOOK_FAILURES_TO_TURN_OFF } from '../look-around/bot-look-around-failures'
 import {
   chatsSpokenInSince,
@@ -52,7 +52,7 @@ function botSessions(bot: Bot) {
 
 /** A file's text, or just enough of its start or end to hold `chars` of its trimmed text. */
 async function readMemoryFile(path: string, chars: number, from: 'start' | 'end'): Promise<string> {
-  const handle = await open(path, 'r')
+  const handle = await openOwnFile(path)
   try {
     const { size } = await handle.stat()
     // A UTF-16 unit is at most 3 UTF-8 bytes, and the cut may split one character.
@@ -75,7 +75,7 @@ async function readMemoryFile(path: string, chars: number, from: 'start' | 'end'
         ? new StringDecoder('utf8').write(buffer.subarray(0, bytesRead))
         : buffer.toString('utf8', skip, bytesRead)
     // Mostly whitespace near the cut: the window is short, so read it all.
-    return text.trim().length >= chars ? text : await readFile(path, 'utf8')
+    return text.trim().length >= chars ? text : await readOwnText(path)
   } finally {
     await handle.close()
   }
@@ -84,7 +84,7 @@ async function readMemoryFile(path: string, chars: number, from: 'start' | 'end'
 /** The memory files as far as the prompt reads them: topics in name order until their budget is
  *  used, and the archive's end. */
 async function memoryFiles(folder: string): Promise<TidyUpMemoryFile[]> {
-  const names = await readdir(join(folder, 'memory')).catch(() => [])
+  const names = await localBotHomeFilesystem.listNames(join(folder, 'memory'))
   const files: TidyUpMemoryFile[] = []
   let topicChars = 0
   for (const file of names.filter((name) => name.endsWith('.md')).toSorted()) {

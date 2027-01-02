@@ -185,11 +185,11 @@ const NO_PICTURES: TeamPictures['images'] = new Map()
 
 /** The pictures of these people. Someone without one, or not answered yet, is left out. */
 export function useTeamPictures(
-  { server, me }: { server: TeamServer; me: team.PhoneTeamMe },
+  { server, me }: { server: TeamServer; me: team.PhoneTeamMe | null | undefined },
   userIds: readonly (string | null | undefined)[]
 ): TeamPictures['images'] {
   const people = [...new Set(userIds.filter(Boolean))].toSorted().join(',')
-  const isAsked = me.keepsPictures === true && people !== ''
+  const isAsked = me?.keepsPictures === true && people !== ''
   const images = useTeamQuery(teamPicturesQuery, server, { people }, isAsked).data?.images
   // A list that grows is a new question. Those already shown keep their pictures until it is answered.
   const [last, setLast] = useState(NO_PICTURES)
@@ -225,6 +225,8 @@ export type PhoneTeamProject = {
   folder: string
   /** A chat without a project: it has a folder on the server, and nobody chooses who opens it. */
   isThread?: boolean
+  /** The project group a folder is in. */
+  groupId?: string
 }
 
 /** Every project this person can open on the server, by name. */
@@ -247,7 +249,8 @@ export function useTeamProjects(server: TeamServer): {
             id: teamFolderProjectId(folder.id),
             name: folder.name ?? folder.folderPath,
             folder: folder.folderPath,
-            isThread: isThreadHomeRequestOrGroup(String(folder.projectGroupId))
+            isThread: isThreadHomeRequestOrGroup(String(folder.projectGroupId)),
+            ...(typeof folder.projectGroupId === 'string' ? { groupId: folder.projectGroupId } : {})
           }))
         ].toSorted((a, b) => a.name.localeCompare(b.name))
       : undefined

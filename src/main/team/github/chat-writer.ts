@@ -16,8 +16,10 @@ import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../shared/native
 import { StructuredAgentSessionInputNotAdmitted } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { teamPersonWriting } from '../attribution/team-attribution'
+import { BOT_STOPPED } from '../bots/team-bot-people'
 import {
   activeTeamDirectory,
+  loadedTeamDirectory,
   type TeamDirectory,
   type TeamDirectoryUser
 } from '../authz/team-directory'
@@ -77,18 +79,21 @@ export async function dispatchAsWriter<T extends { state: string }>(
   }
 }
 
-/** Refuses a message whose writer may no longer use the chat. */
+/** Refuses a message whose writer may no longer use the chat, and any to a bot that has stopped. */
 export async function noteChatWriter(
   sessionId: string,
   message: AgentJournalMessageItem
 ): Promise<SettleWriter> {
+  // Queued messages go out as the server starts, to agents that outlived it, before it knows its team.
+  const team = await loadedTeamDirectory()
+  const botPerson = botAtWork(team, sessionId)
   const directory = directoryWithAccounts()
   if (!directory || isOrcasContinue(message)) {
     return nothingNoted
   }
-  // Queued messages go out as the server starts, before the team list has loaded.
-  await directory.ready
-  const person = stampedPerson(directory, message.typedBy)
+  const person = botPerson
+    ? botWriter(directory, botPerson, message)
+    : stampedPerson(directory, message.typedBy)
   if (person && !mayUseChat(directory, person, sessionId)) {
     throw notAdmitted('providerRejected', 'the person who wrote it can no longer use this project')
   }
@@ -115,8 +120,23 @@ export async function noteAnswerWords(
 
 /** For words that reach the agent without being a message: whoever makes the running call wrote them. */
 export async function noteCallerWrote(sessionId: string): Promise<SettleWriter> {
+  const botPerson = botAtWork(activeTeamDirectory(), sessionId)
   const directory = directoryWithAccounts()
-  return directory ? setWriter(sessionId, teamPersonWriting(directory)?.id ?? null) : nothingNoted
+  if (!directory) {
+    return nothingNoted
+  }
+  const person = teamPersonWriting(directory)?.id ?? null
+  // An admin's answer to someone else's bot lends it no more than their message does.
+  return setWriter(sessionId, botPerson && botPerson.id !== person ? null : person)
+}
+
+/** The person whose bot has this chat, if one has. Refuses what is for a bot that has stopped. */
+function botAtWork(team: TeamDirectory | null, sessionId: string): TeamDirectoryUser | undefined {
+  const person = team?.personOfBotChat(sessionId)
+  if (person && person.status !== 'active') {
+    throw notAdmitted('providerRejected', BOT_STOPPED)
+  }
+  return person
 }
 
 /** GitHub follows the writer only where chats have accounts of their own. */
@@ -144,6 +164,19 @@ function stampedPerson(
   return typedBy?.by === 'device' && typedBy.accountId?.startsWith(TEAM_TYPIST)
     ? directory.user(typedBy.accountId.slice(TEAM_TYPIST.length))
     : undefined
+}
+
+/** A bot's GitHub is its person's, for what they wrote and for its automations. An admin who writes to it lends it
+ *  nothing: the bot is not theirs. */
+function botWriter(
+  directory: TeamDirectory,
+  person: TeamDirectoryUser,
+  message: AgentJournalMessageItem
+): TeamDirectoryUser | undefined {
+  const isTheirs =
+    message.origin === 'automation-run' ||
+    stampedPerson(directory, message.typedBy)?.id === person.id
+  return isTheirs ? person : undefined
 }
 
 function mayUseChat(

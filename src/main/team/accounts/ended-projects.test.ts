@@ -44,6 +44,7 @@ let people: string[]
 let calls: string[]
 let fails: string
 let open: string[]
+let bots: string[]
 
 /** The server, started again: only what is on disk is left. The scripts really run, as this account. */
 function started(): { known: ProjectPeople; folderPeople: FolderPeople; ended: EndedProjects } {
@@ -53,6 +54,7 @@ function started(): { known: ProjectPeople; folderPeople: FolderPeople; ended: E
     people: known,
     folderPeople,
     accountOf: () => 30_001,
+    isBot: (project) => bots.includes(project),
     openFolders: () => open.map(at),
     codexAccounts: () => [],
     run: async (_as, [, dashes, file = '', ...args]) => {
@@ -75,6 +77,7 @@ beforeEach(async () => {
   calls = []
   fails = ''
   open = ['app']
+  bots = []
   await put('app/readme')
   await put('person/home/.claude/projects/-app/chat.jsonl')
   await put('person/home/.claude/projects/-app/chat/subagents/one.jsonl')
@@ -150,6 +153,18 @@ describe.skipIf(process.platform === 'win32')('when somebody loses a project', (
     await ended.finish({ listed: new Set(), unsettled: new Set() })
     await ended.finish({ listed: new Set(), unsettled: new Set() })
     expect(calls).toEqual(['stop'])
+  })
+
+  it('leaves nothing of a deleted bot working, and does that only once', async () => {
+    bots = ['pip']
+    const { known, ended } = started()
+    await known.note('pip')
+    const gone = { listed: new Set<string>(), unsettled: new Set<string>() }
+    await ended.finish(gone)
+    expect(calls).toEqual(['stop', 'home', 'stop'])
+    expect(await readdir(home('.claude'))).toEqual(['projects'])
+    await started().ended.finish(gone)
+    expect(calls).toHaveLength(3)
   })
 
   it('clears every project when it no longer knows who had it', async () => {

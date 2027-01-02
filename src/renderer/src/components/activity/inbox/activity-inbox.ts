@@ -19,6 +19,7 @@ import {
 import { botRefKey } from '@/lib/bot-hosts'
 import { reportingAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import type { HostAccessRequest } from '@/lib/bot-access-requests'
+import { otherTeamBotOwner } from '#shared/team/team-bots'
 import { readBotItemsSeen, subscribeBotItemsSeen } from '@/lib/bot-items-seen'
 import {
   freshActivityLiveAgentState,
@@ -189,6 +190,10 @@ export type ActivityInboxBot = { bot: Bot; count: number }
 // A paused bot shows nothing on its own row either; an offline host's counts are stale.
 function botNeedsYou(bot: Bot): number {
   if (bot.paused || readBotHostState(bot.hostId) !== 'live') {
+    return 0
+  }
+  // A team server takes no seen or cleared mark on somebody else's bot, so it would stay listed.
+  if (otherTeamBotOwner(bot)) {
     return 0
   }
   return readBotItemsNeedingOwner(bot) ?? 0

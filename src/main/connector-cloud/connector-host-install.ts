@@ -29,6 +29,7 @@ import { imessageConnectorOn } from '../imessage/imessage-switch'
 import { installLocalThreadMute } from '../local-connectors/admission'
 import { installTelegramHost } from '../telegram/telegram-host-install'
 import { installLarkHost } from '../lark/lark-host-install'
+import { botsAtWork } from '../team/bots/team-bot-people'
 import { localLinkThreadMute } from './connector-thread-mute-saves'
 import { splitBotsByOlderBuildSupport } from '../../shared/bots/sharing/bot-older-build-support'
 import { createPhoneAccountAccess } from '../phone-account-access/phone-account-access-install'
@@ -116,7 +117,7 @@ export function installConnectorHost({
     botExists: (botId) => store.getBots().some((entry) => entry.id === botId),
     newerAgentBotIds: () =>
       new Set(splitBotsByOlderBuildSupport(store.getBots()).newer.map((bot) => bot.id)),
-    bot: (botId) => store.getBots().find((entry) => entry.id === botId),
+    bot: (botId) => botsAtWork(store.getBots()).find((entry) => entry.id === botId),
     notifyOwner: (bot, automation, notice) =>
       notifyBotCouldNotFinish(runtimeBotOwnerNotice(runtime), bot, automation, notice),
     runForEvent: (automationId, event, gate) =>
@@ -254,7 +255,7 @@ export function installConnectorHost({
   const telegramInstall = installTelegramHost({
     deps: {
       userDataPath,
-      getBots: () => store.getBots(),
+      getBots: () => botsAtWork(store.getBots()),
       seam: () => runtime.parts.bots.getExternalConversationSeam(),
       host: () => runtimeConversationHost(runtime),
       updateBot: (id, updater) => runtime.parts.bots.records.update(id, updater),
@@ -273,7 +274,7 @@ export function installConnectorHost({
   const larkInstall = installLarkHost({
     deps: {
       userDataPath,
-      getBots: () => store.getBots(),
+      getBots: () => botsAtWork(store.getBots()),
       seam: () => runtime.parts.bots.getExternalConversationSeam(),
       host: () => runtimeConversationHost(runtime),
       messageTriggers,

@@ -4,6 +4,7 @@
 // no more rights for it. Folder rights stay as they are: a view hides, they refuse.
 import { dirname, join } from 'node:path'
 import {
+  BOT_SKILLS,
   PEOPLE_ROOT,
   PROJECT_ROOTS,
   PROJECT_SHELVES,
@@ -29,7 +30,10 @@ function view(
   const shared = [...(hasSignIns ? ['.sign-ins'] : []), '.chats'].map((name) =>
     join(PEOPLE_ROOT, name)
   )
-  const given = ['.tools', join('.github', String(account))].map((name) => join(PEOPLE_ROOT, name))
+  const given = [
+    ...['.tools', join('.github', String(account))].map((name) => join(PEOPLE_ROOT, name)),
+    BOT_SKILLS
+  ]
   return [
     BWRAP,
     '--unshare-user',

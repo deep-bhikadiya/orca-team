@@ -1,11 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Project, ProjectHostSetup } from '#shared/project/project-types'
 import { ProjectSecretResolver } from '../../credentials/project-secrets/project-secret-resolver'
 import type {
   ProjectRuntimeContextStore,
   ResolveProjectRuntimeContextArgs
 } from '../../runtime/project-context/project-runtime-context-resolver'
-import { resolveBotProjectRuntimeEnv } from './bot-project-runtime-env'
+import { TeamDirectory, setActiveTeamDirectory } from '../../team/authz/team-directory'
+import type { TeamUser } from '../../team/store/team-store-types'
+import {
+  mergeBotEffectiveSkillRepoIds,
+  resolveBotProjectRuntimeEnv
+} from './bot-project-runtime-env'
+import { buildBotBoundProjectInstructions } from './bot-project-session-context'
 
 const sampleProject: Project = {
   id: 'proj_bot',
@@ -111,5 +117,69 @@ describe('resolveBotProjectRuntimeEnv', () => {
         resolveSecrets
       })
     ).rejects.toThrow(/UNBOUND_SECRET/)
+  })
+})
+
+describe("a bot's launch on a team server", () => {
+  afterEach(() => setActiveTeamDirectory(null))
+
+  it('has nothing of a project that its person lost, and the saved bot still names it', async () => {
+    const directory = new TeamDirectory()
+    const bot = {
+      id: 'bot-2',
+      folderWorkspaceId: 'scout',
+      projectId: 'proj_bot',
+      projectSecretGrants: ['API_KEY'],
+      skillProjects: ['repo-extra', 'repo-other']
+    }
+    const launchOf = async (role: TeamUser['role'], projects: readonly string[]) => {
+      const mia = { id: 'mia', email: 'mia@example.com', displayName: 'Mia', role }
+      directory.replace(
+        [
+          {
+            ...mia,
+            gitName: null,
+            gitEmail: null,
+            status: 'active',
+            hasPassword: true,
+            createdAt: 0,
+            updatedAt: 0,
+            lastSignInAt: null
+          }
+        ],
+        [],
+        projects.map((projectId) => ({ userId: 'mia', projectId })),
+        {},
+        {},
+        [{ projectId: 'folder:scout', userId: 'mia' }]
+      )
+      setActiveTeamDirectory(directory)
+      const store = makeStore()
+      const resolveSecrets = makeSecretResolver()
+      const runtime = { bot, store, isOwnerTurn: true, resolveSecrets }
+      return {
+        env: (await resolveBotProjectRuntimeEnv(runtime)).env,
+        skills: mergeBotEffectiveSkillRepoIds(bot, store),
+        prompt: (await buildBotBoundProjectInstructions(bot, store)) !== null
+      }
+    }
+    const env = { APP_ENV: 'staging', API_KEY: 'secret-api-value' }
+    expect(await launchOf('member', ['repo-api', 'repo-docs', 'repo-extra'])).toEqual({
+      env,
+      skills: ['repo-api', 'repo-docs', 'repo-extra'],
+      prompt: true
+    })
+    // One of the project's two repositories is not enough.
+    expect(await launchOf('member', ['repo-api', 'repo-other'])).toEqual({
+      env: {},
+      skills: ['repo-other'],
+      prompt: false
+    })
+    expect(bot.projectId).toBe('proj_bot')
+    expect(await launchOf('admin', [])).toEqual({
+      env,
+      skills: ['repo-api', 'repo-docs', 'repo-extra', 'repo-other'],
+      prompt: true
+    })
   })
 })

@@ -10,13 +10,16 @@ import { BotGroupReplyPosition } from '../../../src/shared/bots/groups/bot-group
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
+// A team server says whose each group is.
+const ownedGroup = BotGroupSchema.extend({ teamOwner: z.unknown().optional() })
+
 export const groupList = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'bot-groups.list',
     method: 'bots.groups.list',
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
-    read: rpcResultVariant('groups', z.object({ groups: z.array(BotGroupSchema) }))
+    read: rpcResultVariant('groups', z.object({ groups: z.array(ownedGroup) }))
   })
 )
 export const groupRead = bindDeferredRpcOperation(
@@ -28,7 +31,7 @@ export const groupRead = bindDeferredRpcOperation(
     read: rpcResultVariant(
       'group',
       z.object({
-        group: BotGroupSchema,
+        group: ownedGroup,
         messages: z.array(BotGroupMessageSchema),
         replies: z.array(BotGroupPostedReplySchema).optional(),
         nextReply: BotGroupReplyPosition.optional(),
@@ -67,7 +70,7 @@ export const groupUpdate = bindDeferredRpcOperation(
     method: 'bots.groups.update',
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
-    read: rpcResultVariant('group-updated', z.object({ group: BotGroupSchema }))
+    read: rpcResultVariant('group-updated', z.object({ group: ownedGroup }))
   })
 )
 export const groupSend = bindDeferredRpcOperation(

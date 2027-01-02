@@ -6,6 +6,7 @@ import type { BotCreateParams } from '#shared/rpc-contract/bots-params'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import type { BotControllerDependencies } from './bot-controller'
 import type { BotAllocationCheckpoint } from './bot-controller-store'
+import { noteBotHomeMade } from '../../team/bots/team-bot-homes'
 import { botHomeFolder, isBotsProjectGroup, writeBotHome } from '../workspaces/bot-home'
 
 export type HomeStore = Required<Pick<RuntimeStore, 'getProjectGroups' | 'createProjectGroup'>>
@@ -74,6 +75,7 @@ export async function makeBotsHome(
     const workspace = await deps.createFolderWorkspace(
       botsHomeCreateInput(store, botsRoot, { name, folderPath: path, agent })
     )
+    noteBotHomeMade(workspace.id)
     return { folder, folderWorkspaceId: workspace.id }
   } catch (error) {
     await deps.filesystem.removeTree(path)

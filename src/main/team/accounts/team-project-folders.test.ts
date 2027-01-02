@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CLOSED_SHELVES } from './account-launch'
 import { FolderLists, planFolderLists } from './folder-lists'
 import type { KeptFolder } from './kept-folders'
 import { planTeamFolders } from './team-folder-plan'
@@ -114,6 +115,46 @@ describe('TeamProjectFolders', () => {
     for (const dir of dirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
+    CLOSED_SHELVES.splice(1)
+  })
+
+  it("opens a bot's home to its person and its own account, and shows nobody whose bots there are", async () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-bots-')))
+    dirs.push(home)
+    const root = join(home, 'orca')
+    const bots = join(root, 'bots')
+    CLOSED_SHELVES.push(bots)
+    const made = [join(bots, 'pip'), join(bots, 'kit')]
+    made.forEach((path) => mkdirSync(path, { recursive: true }))
+    const [admin, mia, ben] = [20_001, 20_002, 20_003]
+    const rights: string[] = []
+    await new TeamProjectFolders({
+      folders: async () => made.map((path) => ({ project: path, path, own: true })),
+      accountsFor: (project) => [admin, project === made[0] ? mia : ben],
+      peopleFor: () => [],
+      kept: { load: async () => [], keep: async () => {} },
+      listers: () => ({ all: [admin], people: [admin, mia, ben] }),
+      projectAccount: async (project) => (project === made[0] ? 30_001 : 30_002),
+      list: async () => {},
+      ended: async () => {},
+      opened: () => {},
+      roots: [root],
+      shelves: [bots],
+      serverHome: home,
+      run: async (_file, args) => {
+        const given = args.join(' ').match(/(?<!d:)\bu:\d+:\S\S\S/g) ?? []
+        if (given.length > 0) {
+          rights.push(`${args.at(-1)?.slice(root.length)} ${given.join(' ')}`)
+        }
+        return ''
+      }
+    }).sync()
+    expect(rights).toEqual([
+      '/bots/pip u:20001:rwx u:20002:rwx u:30001:rwx',
+      '/bots/kit u:20001:rwx u:20003:rwx u:30002:rwx',
+      ' u:20001:r-x'
+    ])
+    expect(statSync(bots).mode & 0o777).toBe(0o711)
   })
 
   it('shuts a new folder before opening what is in it, then follows who has access', async () => {

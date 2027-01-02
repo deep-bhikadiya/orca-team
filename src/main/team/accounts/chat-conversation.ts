@@ -11,6 +11,7 @@ import { agentSessionProviderHandleChainHead } from '../../../shared/agent-sessi
 import { claudeProjectBuckets } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
 import { activeTeamDirectory } from '../authz/team-directory'
 import { SERVER_HOME, TEAM_ACCOUNT_ENV, areTeamAccountsEnabled } from './account-launch'
+import { hasMovedWithBot } from './bot-homes-place'
 import { activeChatMoves, type ChatOwners } from './chat-moves'
 import { codexChatFiles, type CodexFile } from './codex-chat-files'
 import { chatProjectAccount } from './project-chats'
@@ -142,6 +143,7 @@ export async function conversationFiles(
         (fork.owner === server ? andServers : theirs).includes(owner) || lent.has(inHome(path)),
       isHere: async (folder) =>
         folder === cwd ||
+        hasMovedWithBot(folder, cwd) ||
         ((await moves?.isSameProject(folder, cwd)) ?? isPathInsideOrEqual(cwd, resolve(folder))),
       isThere: ({ path, owner }) => owner === reader || there.has(inHome(path))
     })

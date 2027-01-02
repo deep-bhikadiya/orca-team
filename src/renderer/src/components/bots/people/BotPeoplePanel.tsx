@@ -38,6 +38,7 @@ import {
   viewTeammateWorkspace
 } from '@/runtime/teammate-view/teammate-view-owner'
 import { useTeammateTabChanges } from '@/runtime/teammate-view/teammate-tab-changes'
+import { useTeamMembersBot } from '@/components/settings/team/TeamBotLimits'
 
 /** Search shows once the list outgrows the panel's first screen. */
 const SEARCH_FROM = 9
@@ -101,6 +102,7 @@ function teammateOf(
 function OwnersPeople({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   const { sharing, setSharing, sharingOffered } = useBotPanelSharing()
+  const sharingLocked = useTeamMembersBot(bot)
   const lastActive = useLastActive(bot)
   const teammates = useMemo(
     () =>
@@ -131,7 +133,7 @@ function OwnersPeople({ bot }: { bot: Bot }): React.JSX.Element {
         list,
         // Asked, not in yet, or declined: the Share dialog's rows, with its actions.
         waiting: list.people.filter(teamSharePersonWaiting),
-        onShare: sharingOffered ? () => setSharing('people') : null,
+        onShare: sharingOffered && !sharingLocked ? () => setSharing('people') : null,
         dialog:
           sharing === 'people' ? (
             <BotTeamShareDialogHost bot={bot} onClose={() => setSharing(null)} />

@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
+import { useTeamAdminsOnlyNote } from '@/runtime/team/team-admins-only'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
 import { changed } from '@/lib/bots/settings/bot-tools-revision'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -107,6 +108,7 @@ export function BotHostMcpServersRow({
   const target = useStableMcpTarget(botTarget(bot))
   const [saving, setSaving] = useState(false)
   const title = t('settings.bots.tools.hostMcp', 'Your MCP servers')
+  const adminsOnly = useTeamAdminsOnlyNote({ target, onServer: true })
   const set = (next: boolean): void => {
     setSaving(true)
     void callBotRpc(bot, 'bots.tools.setHostMcpServers', { botId: bot.id, enabled: next })
@@ -122,6 +124,9 @@ export function BotHostMcpServersRow({
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{title}</span>
         <HostServerNames bot={bot} workspaceKey={workspaceKey} />
+        {adminsOnly ? (
+          <span className="block text-xs text-muted-foreground">{adminsOnly}</span>
+        ) : null}
       </span>
       <Button
         type="button"
@@ -140,7 +145,7 @@ export function BotHostMcpServersRow({
       <Switch
         className={refreshing ? 'hidden' : undefined}
         checked={enabled}
-        disabled={saving || refreshing}
+        disabled={saving || refreshing || adminsOnly !== null}
         pending={saving ? 'saving' : undefined}
         aria-label={title}
         onCheckedChange={set}

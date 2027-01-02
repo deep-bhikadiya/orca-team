@@ -160,13 +160,29 @@ async function listTeamProjects(target: RuntimeClientTarget): Promise<TeamProjec
   ].toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Every project on the server, and the ids this person was granted. */
+/** The homes of bots and of groups of bots, as projects: each belongs to one person, so nobody hands them out. */
+async function readBotHomes(target: RuntimeClientTarget): Promise<ReadonlySet<string>> {
+  const homes = await Promise.all([
+    callRuntimeRpc(target, 'bots.list', undefined, TIMEOUT).then(
+      ({ bots }) => bots,
+      () => []
+    ),
+    callRuntimeRpc(target, 'bots.groups.list', undefined, TIMEOUT).then(
+      ({ groups }) => groups,
+      () => []
+    )
+  ])
+  return new Set(homes.flat().map((home) => `folder:${home.folderWorkspaceId}`))
+}
+
+/** Every project on the server that can be given to people, and the ids this person was granted. */
 export async function readTeamProjects(
   target: RuntimeClientTarget,
   userId: string
 ): Promise<{ projects: TeamProject[]; granted: ReadonlySet<string> }> {
-  const [projects, { grants }] = await Promise.all([
+  const [projects, botHomes, { grants }] = await Promise.all([
     listTeamProjects(target),
+    readBotHomes(target),
     callRuntimeRpc<{ grants: TeamProjectAccess[] }>(
       target,
       'team.projects.list',
@@ -175,7 +191,7 @@ export async function readTeamProjects(
     )
   ])
   return {
-    projects: projects.filter((project) => !project.isThread),
+    projects: projects.filter((project) => !project.isThread && !botHomes.has(project.id)),
     granted: new Set(grants.map((grant) => grant.projectId))
   }
 }

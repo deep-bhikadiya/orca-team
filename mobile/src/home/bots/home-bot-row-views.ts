@@ -40,6 +40,7 @@ import type { Worktree } from '../../worktree/workspace-list/workspace-list-type
 import { resolveWorktreeHostId } from '../../worktree/row-presentation/worktree-host-context-labels'
 import { composeWorktreeHostIdentity } from '../../../../src/shared/worktree/host-qualified-identity'
 import type { HomeSharedAgentRow } from './use-home-shared-agent-rows'
+import { otherTeamBotOwner } from '../../../../src/shared/team/team-bots'
 
 export type HomeRowBase = {
   /** Unique across computers, and the same whichever computer relays a server's bot. */
@@ -79,7 +80,8 @@ export type HomeBotRow =
       asking: boolean
       /** What its line says without that list, for a list that says the asks in words instead. */
       lineText?: string
-      /** Its items in Needs you, as its computer counts them; absent on a kept row. */
+      /** Its items in Needs you, as its computer counts them, and none for someone else's bot on a team
+       *  server; absent on a kept row. */
       itemsNeedingYou?: number
       /** The people asking it for access; absent on a kept row. */
       accessRequests?: readonly ConnectorAccessRequest[]
@@ -249,7 +251,7 @@ export function botRow(
     line,
     ...(asks.own?.chats ? { chats: asks.own.chats } : {}),
     asking,
-    itemsNeedingYou: answer.needsYou[bot.id] ?? 0,
+    itemsNeedingYou: otherTeamBotOwner(bot) ? 0 : (answer.needsYou[bot.id] ?? 0),
     accessRequests,
     preview: asking
       ? waitsLine(

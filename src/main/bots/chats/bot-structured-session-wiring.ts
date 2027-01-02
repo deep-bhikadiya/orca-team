@@ -62,6 +62,7 @@ import {
 } from '../workspaces/bot-project-runtime-env'
 import { getBotMcpWorkspaceKey } from '../workspaces/bot-project-session-context'
 import type { SessionPartyReader } from '../../runtime/orchestration/addressing/session-party-reader'
+import { teamBotsKnown } from '../../team/bots/team-bot-launch'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -204,7 +205,12 @@ export function botStructuredSessionWiring(
         }
         const { codeWork } = owner.choices
         const list = async () => {
-          const linked = await linkedSkillListing(projects, store.getRepos(), disabled)
+          const linked = await linkedSkillListing(
+            projects,
+            store.getRepos(),
+            disabled,
+            botLinkedSkillsFolder(botId)
+          )
           return linkedSkillsSection({ projects: linked, forWorker, codeWork }, linked)
         }
         if (!liveSkills.has(sessionId)) {
@@ -278,7 +284,11 @@ export function botStructuredSessionWiring(
       }
     },
     // Every launch of a bot's chat, Look around too: a copy left in its config would be readable by it.
-    prepareSessionLaunch: ownSkills.prepareSessionLaunch,
+    // The first step of a launch: what its bot may use on a team server must be known before the rest.
+    prepareSessionLaunch: async (record) => {
+      await teamBotsKnown()
+      await ownSkills.prepareSessionLaunch(record)
+    },
     ...createBotProviderSwitchWiring({
       ...deps,
       botOfRecord,
@@ -327,6 +337,7 @@ export function botStructuredSessionWiring(
         : []
     },
     prepareSessionLinkedSkills: async (record) => {
+      await teamBotsKnown()
       const bot = botOfRecord(record)
       return bot ? (await syncLinkedSkills(bot)).linked : NO_LINKED_SKILLS
     },

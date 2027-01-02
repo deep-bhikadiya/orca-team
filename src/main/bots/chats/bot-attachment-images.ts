@@ -20,6 +20,7 @@ import { parseAgentSessionAttachmentStorePath } from '../../native-chat/agent-se
 import { isAgentSessionAttachmentExpiredError } from '../../native-chat/agent-session-attachments/agent-session-attachment-claims'
 import type { AgentSessionAttachmentClaimer } from '../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import type { AgentSessionAttachmentStore } from '../../native-chat/agent-session-attachments/agent-session-attachment-store'
+import { onOwnFile } from '../../team/accounts/files-in-folders'
 
 const MB = 1024 * 1024
 // Any chat-attachment store path, this host's or not: with no store to read, none can be told apart.
@@ -65,14 +66,16 @@ export async function copyLocalAttachmentToStore(
   ) {
     return path
   }
-  const info = await stat(path).catch(() => null)
-  if (!info?.isFile()) {
-    throw refused(botFailure('attachmentUnreadable', { name: basename(path) }))
-  }
-  if (info.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES) {
-    throw refused(botFailure('attachmentTooLarge', { name: basename(path), maxMb: MAX_MB }))
-  }
-  return store.storeWith(basename(path), (part) => copyFile(path, part))
+  return onOwnFile(path, async (at) => {
+    const info = await stat(at).catch(() => null)
+    if (!info?.isFile()) {
+      throw refused(botFailure('attachmentUnreadable', { name: basename(path) }))
+    }
+    if (info.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES) {
+      throw refused(botFailure('attachmentTooLarge', { name: basename(path), maxMb: MAX_MB }))
+    }
+    return store.storeWith(basename(path), (part) => copyFile(at, part))
+  })
 }
 
 /** Refuses, before any image is copied in, a count or total over the chat limits: each outside image

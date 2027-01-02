@@ -182,6 +182,15 @@ export const teamGrantsRead = operation(
     grants: z.array(z.looseObject({ userId: z.string(), projectId: z.string() }))
   })
 )
+// Bots' other reader lists none while bots are turned off, and their homes are there all the same.
+export const teamBotHomesRead = operation(
+  'bots.list',
+  z.looseObject({ bots: z.array(z.looseObject({ folderWorkspaceId: z.string() })) })
+)
+export const teamBotGroupHomesRead = operation(
+  'bots.groups.list',
+  z.looseObject({ groups: z.array(z.looseObject({ folderWorkspaceId: z.string().optional() })) })
+)
 export const teamProjectGrant = operation('team.projects.grant', Done)
 export const teamProjectRevoke = operation('team.projects.revoke', Done)
 export const teamRepositoriesRead = operation('team.projects.github.list', RepositoriesSchema)

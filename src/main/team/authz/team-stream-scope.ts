@@ -36,12 +36,13 @@ export function narrowLayoutFrame(frame: unknown, has: Has): unknown {
 }
 
 type EventOf<T extends RuntimeClientEvent['type']> = Extract<RuntimeClientEvent, { type: T }>
-/** What a member hears of an event: always, never, only about sessions they may see (settled in
- *  team-session-status.ts), or only about their projects. `undefined` is an event that names none. */
+/** What a member hears of an event: always, never, only about sessions they may see or bots of theirs (both settled
+ *  in team-session-status.ts), or only about their projects. `undefined` is an event that names none. */
 type EventScope<T extends RuntimeClientEvent['type']> =
   | 'everyone'
   | 'withheld'
   | 'their sessions'
+  | 'their bots'
   | ((event: EventOf<T>) => string | undefined)
 const ofWorktree = (event: { worktreeId: string }): string | undefined =>
   projectOfWorktree(event.worktreeId)
@@ -51,13 +52,13 @@ const ofRepo = (event: { repoId: string }): string => event.repoId
 export const TEAM_CLIENT_EVENTS: { [T in RuntimeClientEvent['type']]: EventScope<T> } = {
   // Only say that something changed: what the app then reads again is kept to the member's projects.
   reposChanged: 'everyone',
-  agentListChanged: 'everyone',
   worktreeRowsChanged: 'everyone',
   automationsChanged: 'everyone',
   agentOrchestrationChanged: 'everyone',
-  botsChanged: 'everyone',
   peerMailReturned: 'everyone',
   activityMarksChanged: 'everyone',
+  agentListChanged: 'their bots',
+  botsChanged: 'their bots',
   // Settings and tools that all who use the server share.
   settingsChanged: 'everyone',
   workspaceViewChanged: 'everyone',

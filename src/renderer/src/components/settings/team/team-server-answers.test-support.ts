@@ -119,6 +119,7 @@ export const SERVER_ANSWERS: Record<string, unknown> = {
   'settings.update': { settings: SERVER_SETTINGS },
   'aiVault.searchStatus': { enabled: false },
   'bots.list': { bots: [], threadReplies: true },
+  'bots.composio.key': { key: 'none', hint: null },
   'bots.linear.state': {
     ok: true,
     value: {

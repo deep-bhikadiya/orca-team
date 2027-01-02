@@ -10,7 +10,12 @@ import type {
 import type { TeamPermission } from '../store/team-permissions'
 import type { TeamTerminalStart } from '../store/team-store-terminals'
 import { isTerminalHandle } from '../../../shared/terminal/terminal-handle-prefix'
+import { activeTeamDirectory } from '../authz/team-directory'
 import { TeamAdminError } from './team-admin-service'
+
+/** Whose a bot is decides who may use it: a grant of its home would open nothing. */
+const isBotHome = (projectId: string): boolean =>
+  activeTeamDirectory()?.isBotHome(projectId) === true
 
 export class TeamAccessService {
   constructor(
@@ -26,7 +31,8 @@ export class TeamAccessService {
     if (userId !== actor.id) {
       await this.require(actor, 'access.projects.manage')
     }
-    return this.deps.store.listProjectAccess(userId ? { userId } : {})
+    const grants = await this.deps.store.listProjectAccess(userId ? { userId } : {})
+    return grants.filter(({ projectId }) => !isBotHome(projectId))
   }
 
   async grantProject(
@@ -34,6 +40,12 @@ export class TeamAccessService {
     input: { userId: string; projectId: string; level: TeamProjectAccessLevel }
   ): Promise<TeamProjectAccess> {
     await this.require(actor, 'access.projects.manage')
+    if (isBotHome(input.projectId)) {
+      throw new TeamAdminError(
+        'invalid_argument',
+        "A bot belongs to one person and can't be shared with others."
+      )
+    }
     const grant = await this.deps.store.grantProjectAccess({ ...input, grantedBy: actor.id })
     await this.audit(actor, 'access.project.granted', 'user', input.userId, {
       projectId: input.projectId,

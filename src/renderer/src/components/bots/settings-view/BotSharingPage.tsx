@@ -46,6 +46,7 @@ import { botSharingState, botSharingValue } from './bot-sharing-state'
 import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotCopyLinkOnlySharingView } from './BotCopyLinkOnlySharingView'
 import { appStoreActions } from '@/store/actions'
+import { useTeamMembersBot } from '@/components/settings/team/TeamBotLimits'
 
 /** The agent's sharing as a row: its teammates' names, else On or Off, opening Settings › Sharing. */
 export function BotSharingGroup({
@@ -77,7 +78,10 @@ export function BotSharingGroup({
 }
 
 export function BotSharingPage({ bot }: { bot: Bot }): React.JSX.Element {
-  const linkState = useBotShareLink(bot, undefined, useOrcaCloudSignedOut(bot.hostId))
+  const signedOut = useOrcaCloudSignedOut(bot.hostId)
+  // A team server refuses the link to a member, which would show as a failed read.
+  const sharingLocked = useTeamMembersBot(bot)
+  const linkState = useBotShareLink(bot, undefined, signedOut || sharingLocked)
   const [open, setOpen] = useState<'dialog' | 'stop' | null>(null)
   // The link was just updated in place, so its caption says just now.
   const mounted = useMountedRef()

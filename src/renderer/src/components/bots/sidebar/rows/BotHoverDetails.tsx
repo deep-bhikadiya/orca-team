@@ -28,6 +28,8 @@ import { BotHoverLatestLine, botHostDownText, useBotRowLine } from './BotRowActi
 import { useBotSoulDescription } from '../../settings-view/bot-soul-description'
 import { useBotHostLabel } from '../../hosts/use-bot-host-label'
 import { BotHoverShareLine, useBotShareLine } from '../../sharing/BotShareMark'
+import { TeamBotHoverOwner } from '@/components/team-people/TeamBotOwner'
+import { otherTeamBotOwner } from '#shared/team/team-bots'
 import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 
 /** Shared row facts. The collapsed preview reads them only while the card is open. */
@@ -163,10 +165,15 @@ export function BotHoverDetails({
           <TooltipContent side="top">{homeLabel}</TooltipContent>
         </Tooltip>
       </div>
+      <TeamBotHoverOwner listed={bot} />
       {shareLine ? <BotHoverShareLine line={shareLine} /> : null}
       {/* Needs you names its asks below, so the bare count line would repeat it. */}
       {line?.kind === 'needYouElsewhere' ? null : (
-        <BotHoverLatestLine line={line} now={now} belowShareLine={shareLine !== null} />
+        <BotHoverLatestLine
+          line={line}
+          now={now}
+          belowShareLine={shareLine !== null || otherTeamBotOwner(bot) !== null}
+        />
       )}
       {down || bot.paused || windowKey ? null : (
         <BotHoverNeedsYou bot={bot} onReview={onOpenHome} />

@@ -13,6 +13,7 @@ import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
 
 export {
+  BOT_HOMES,
   GIVEN_FILES,
   PEOPLE_CHATS,
   PEOPLE_ROOT,
@@ -28,7 +29,15 @@ export const SERVER_HOME = '/home/orca'
 /** Where a project must be for people's own accounts to open it. */
 export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
 /** Where Orca puts new projects and worktrees. They hold everyone's, so neither opens as a project itself. */
-export const PROJECT_SHELVES = [`${SERVER_HOME}/orca/projects`, `${SERVER_HOME}/orca/workspaces`]
+export const PROJECT_SHELVES = [
+  `${SERVER_HOME}/orca/projects`,
+  `${SERVER_HOME}/orca/workspaces`,
+  `${SERVER_HOME}/orca/bots`
+]
+/** Shelves that only the server may look around and make things in. What is on one opens like a project. */
+export const CLOSED_SHELVES = [`${SERVER_HOME}/orca/bots`]
+/** Copies of project skills, a folder for each bot. */
+export const BOT_SKILLS = join(PEOPLE_ROOT, '.skills')
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
 export const SHARED_SIGN_INS = join(PEOPLE_ROOT, '.sign-ins')
 

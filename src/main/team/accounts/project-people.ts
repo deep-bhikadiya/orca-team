@@ -49,6 +49,13 @@ export class ProjectPeople {
     await this.save(known)
   }
 
+  /** One that never comes back. */
+  async forget(project: string): Promise<void> {
+    const known = await this.load()
+    known.delete(project)
+    await this.save(known)
+  }
+
   private async save(known: ReadonlyMap<string, readonly string[]>): Promise<void> {
     const saving = this.saving.then(async () => {
       const text = JSON.stringify(Object.fromEntries(known))

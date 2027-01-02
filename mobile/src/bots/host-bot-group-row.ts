@@ -13,6 +13,7 @@ import { getWorktreeDotStatus } from '../worktree/workspace-list/workspace-list-
 import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { mobileBotGroupFaces } from './host-bot-row-facts'
 import type { ListedBot } from './core/host-bots-operations'
+import { teamBotMark } from '../team/team-bot-owner'
 
 type AgentRow = NonNullable<Worktree['agents']>[number]
 
@@ -105,6 +106,7 @@ export function hostBotGroupRow(input: {
         dot: input.offline
           ? null
           : botGroupStatusOf(group, (paneKey) => input.agentByPaneKey.get(paneKey)),
+        ...teamBotMark(group, input.hostKey, true),
         ...(input.hostId === LOCAL_EXECUTION_HOST_ID
           ? {}
           : {

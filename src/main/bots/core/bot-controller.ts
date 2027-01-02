@@ -51,6 +51,8 @@ import {
   knownBotPicture,
   readBotHomePicture
 } from '../avatars/bot-avatar-revision'
+import { removeSkillCopies } from '../../team/accounts/bot-skill-copies'
+import { botsAtWork } from '../../team/bots/team-bot-people'
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-allocation'
 import { withoutBotHandover } from '../runs/bot-side-chat-handover'
 import { suspendBotOwnSkillsSync } from '../skills/bot-own-skills-suspend'
@@ -140,7 +142,7 @@ export class BotController {
   }
 
   list(): Bot[] {
-    return this.deps.getStore()?.getBots() ?? []
+    return botsAtWork(this.deps.getStore()?.getBots() ?? [])
   }
 
   /** A fresh Generate can recover a lost profile save. A concurrent catalog change keeps its original guard. */
@@ -418,6 +420,7 @@ export class BotController {
           // Before the record goes, so a failed removal can be retried.
           await this.deps.filesystem.removeTree(folderPath)
         }
+        await removeSkillCopies(botId)
         store.removeBot(bot)
       })
       this.specialties.delete(bot.id)

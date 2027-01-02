@@ -1,6 +1,7 @@
 // Orca Team: who each paired device belongs to, kept in memory so RPC admission can check it on every
 // call without waiting on the store. Devices with no link were paired by the owner (`orca pair`).
 import type { TeamAccessEnded } from '../../../shared/team/team-access'
+import type { TeamBotHome } from '../store/team-store-bot-homes'
 import type {
   TeamDeviceLink,
   TeamProjectAccess,
@@ -39,13 +40,18 @@ export class TeamDirectory {
   /** A device that forked from (or is a child of) a linked one: its own id → the ids that decide it. */
   private readonly aliases = new Map<string, readonly (string | undefined)[]>()
   private readonly projects = new Map<string, Set<string>>()
+  /** The project of each bot's home, and of each group of bots, with the person it belongs to. */
+  private readonly botHomes = new Map<string, string | null>()
+  /** What `projectsOf` answered since any of this last changed. */
+  private readonly openTo = new Map<string, ReadonlySet<string>>()
   private readonly terminals = new TeamTerminalOwners()
 
   private rolePermissions: RolePermissions = {}
 
   /** `projectOfTerminal`: undefined for a terminal outside any project, and for one that is gone. */
   constructor(
-    private readonly projectOfTerminal: (handle: string) => string | undefined = () => undefined
+    private readonly projectOfTerminal: (handle: string) => string | undefined = () => undefined,
+    private readonly projectOfChat: (sessionId: string) => string | undefined = () => undefined
   ) {}
 
   get isLoaded(): boolean {
@@ -61,14 +67,19 @@ export class TeamDirectory {
       owners?: readonly OwnedTerminal[]
       grants?: readonly TerminalGrant[]
     } = {},
-    rolePermissions: RolePermissions = {}
+    rolePermissions: RolePermissions = {},
+    botHomes: readonly TeamBotHome[] = []
   ): string[] {
     const before = new Map([...this.users.keys()].map((id) => [id, this.accessOf(id)]))
     this.rolePermissions = rolePermissions
     this.users.clear()
     this.links.clear()
     this.projects.clear()
+    this.openTo.clear()
     this.terminals.load(terminals.owners ?? [], terminals.grants ?? [])
+    for (const { projectId, userId } of botHomes) {
+      this.noteBotHome(projectId, userId)
+    }
     for (const grant of projectAccess) {
       const granted = this.projects.get(grant.userId) ?? new Set<string>()
       granted.add(grant.projectId)
@@ -123,9 +134,47 @@ export class TeamDirectory {
     return [...this.users.values()]
   }
 
-  /** The projects (repo ids, or `folder:<id>`) a member was granted. */
+  /** The projects (repo ids, or `folder:<id>`) a member was granted, and the homes of their bots. */
   projectsOf(userId: string): ReadonlySet<string> {
-    return this.projects.get(userId) ?? new Set()
+    const known = this.openTo.get(userId)
+    if (known) {
+      return known
+    }
+    const projects = new Set(this.projects.get(userId))
+    for (const home of this.botHomes.keys()) {
+      // A bot acts as its person, so a grant never opens someone else's.
+      if (this.botPerson(home)?.id === userId) {
+        projects.add(home)
+      } else {
+        projects.delete(home)
+      }
+    }
+    this.openTo.set(userId, projects)
+    return projects
+  }
+
+  /** Records whose bot's home a project is. The first person stays. */
+  noteBotHome(projectId: string, userId: string | null): void {
+    this.botHomes.set(projectId, this.botHomes.get(projectId) ?? userId)
+    this.openTo.clear()
+  }
+
+  isBotHome(projectId: string | undefined): boolean {
+    return projectId !== undefined && this.botHomes.has(projectId)
+  }
+
+  /** The person whose bot has this home. One from before anyone noted who made it is the server owner's. */
+  botPerson(projectId: string | undefined): TeamDirectoryUser | undefined {
+    if (projectId === undefined || !this.botHomes.has(projectId)) {
+      return undefined
+    }
+    const userId = this.botHomes.get(projectId)
+    return userId ? this.users.get(userId) : this.owner()
+  }
+
+  /** The person whose bot has this chat; undefined for a chat that is not a bot's. */
+  personOfBotChat(sessionId: string): TeamDirectoryUser | undefined {
+    return this.botPerson(this.projectOfChat(sessionId))
   }
 
   /** Everyone who may work in a project now: the owner, admins, and the members who were granted it. */
@@ -140,7 +189,8 @@ export class TeamDirectory {
 
   /** Adds projects a person just created, before the next full reload. */
   noteProjects(userId: string, projectIds: readonly string[]): void {
-    this.projects.set(userId, new Set([...this.projectsOf(userId), ...projectIds]))
+    this.projects.set(userId, new Set([...(this.projects.get(userId) ?? []), ...projectIds]))
+    this.openTo.clear()
   }
 
   noteTerminalOwner(
@@ -255,8 +305,13 @@ export function expectTeamDirectory(): void {
   expected ??= Promise.withResolvers()
 }
 
-/** The same as `activeTeamDirectory`, once a server that is still starting has it. */
-export async function teamDirectoryOnceStarted(): Promise<TeamDirectory | null> {
+/** Whether this server runs in team mode and doesn't know its people yet. */
+export const isTeamLoading = (): boolean =>
+  expected !== undefined || (directory !== null && !directory.isLoaded)
+
+/** The same as `activeTeamDirectory`, once a server that is still starting has it and it is loaded. */
+export async function loadedTeamDirectory(): Promise<TeamDirectory | null> {
   await expected?.promise
+  await directory?.ready
   return directory
 }

@@ -44,13 +44,16 @@ const upstreamSays = (name: string): string =>
   `upstream's own rule for people an agent is shared with: ${teammateMethodClass(name)}`
 
 const REFERENCE =
-  /(worktree|workspace|repo|project|folder|session|chat|terminal|handle|pane|pty|tab|leaf|group|page)(s|ids?|keys?|uuid)?$|(setup|automation|hook)ids?$/i
+  /(worktree|workspace|repo|project|folder|session|chat|terminal|handle|pane|pty|tab|leaf|group|page|bot)(s|ids?|keys?|uuid)?$|(setup|automation|hook)ids?$/i
+/** Everywhere else an item is a part of a chat. */
+const BOTS_ITEM = /^bots\..*: items?$/
 
 /** Let in only with a session, MCP server or open page that the server knows by its id, or answered with
  *  nothing. The tests of those rules have some; no other field of these calls names anything of somebody. */
 const NEEDS_A_KNOWN_ID = names(
   `nativeChat.readSession nativeChat.subscribe aiVault.deleteSession aiVault.prepareSession* mcpServers.*
-  browser.screencast.reclaimForDesktop mobileRelay.hosts.list mobileRelay.projectSections`
+  browser.screencast.reclaimForDesktop mobileRelay.hosts.list mobileRelay.projectSections
+  bots.chats.seen bots.import.sources bots.tools.update`
 )
 
 it(
@@ -88,7 +91,7 @@ it(
         const steps = field.split('.').filter((step) => step !== '[]' && step !== '{}')
         // `worktree.selector` names the workspace.
         const key = steps.at(steps.length > 1 && steps.at(-1) === 'selector' ? -2 : -1) ?? ''
-        if (!REFERENCE.test(key)) {
+        if (!REFERENCE.test(key) && !BOTS_ITEM.test(`${method.name}: ${key}`)) {
           continue
         }
         const reasons = rows.filter((row) => row.calls.has(method.name) && row.keys.has(key))
@@ -133,8 +136,9 @@ const ENDS_SOMETHING =
 /** By hand as well. What these end are chats, bots, runs, open pages and records, which belong to a project and not
  *  to one person. The last line names the calls with a rule of their own, or that name the terminal. */
 const ENDS_NO_TERMINAL_OF_OTHERS = names(
-  `agentActivity.clear agentSession.* aiVault.deleteSession artifacts.delete automation.* bots.* browser.*
+  `agentActivity.clear agentSession.* aiVault.deleteSession artifacts.delete automation.* browser.*
   emulator.closeTab emulator.kill files.delete git.cancelGenerate* github.* jira.cancelGenerateIssueSummary
+  bots.chats.close bots.chat.reset bots.delete bots.groups.delete bots.groups.stop bots.items.cancel bots.tools.*
   linear.commentDelete mcpServers.* mobileWeb.bundle.packStream.cancel project.deleteSecretBinding repo.cloneCancel repo.removeSparsePreset skills.previewDelete
   speech.dictation.cancel speech.models.delete team.* updater.restartImpact webhooks.delete workspaceSpace.cancel
   worktree.forceDeleteBranch

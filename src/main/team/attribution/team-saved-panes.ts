@@ -4,7 +4,7 @@ import type { AgentProviderSessionMetadata } from '../../../shared/agent-session
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { splitWorktreeIdForFilesystem } from '../../../shared/worktree/id'
-import { activeTeamDirectory, teamDirectoryOnceStarted } from '../authz/team-directory'
+import { activeTeamDirectory, loadedTeamDirectory } from '../authz/team-directory'
 import { mayUsePane, personOfPane } from '../authz/team-pane-person'
 import {
   currentTeamPerson,
@@ -19,11 +19,10 @@ export async function startSavedPane<T>(
   start: (opener: { mayUse: boolean }) => Promise<T>
 ): Promise<T> {
   // The server starts panes by itself when it starts, before it knows its team.
-  const directory = await teamDirectoryOnceStarted()
+  const directory = await loadedTeamDirectory()
   if (!directory) {
     return start({ mayUse: true })
   }
-  await directory.ready
   const person = personOfPane(directory, pane)
   if (!person) {
     refuseWithoutItsPerson(directory, pane)

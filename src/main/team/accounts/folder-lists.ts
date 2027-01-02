@@ -4,6 +4,7 @@ import type { Stats } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { SETFACL, type AccountCommand } from './account-commands'
+import { CLOSED_SHELVES } from './account-launch'
 import { folderIdentity } from './folder-gate'
 import type { TeamFolderPlan } from './team-folder-plan'
 
@@ -33,6 +34,9 @@ export async function planFolderLists(
   }
   const lists = new Map<string, readonly number[]>()
   for (const folder of folders) {
+    if (CLOSED_SHELVES.includes(folder)) {
+      continue
+    }
     const only = shelves.includes(dirname(folder)) ? await onlyProject(folder, projects) : undefined
     lists.set(folder, only === undefined ? all : [...new Set([...all, ...accountsFor(only)])])
   }

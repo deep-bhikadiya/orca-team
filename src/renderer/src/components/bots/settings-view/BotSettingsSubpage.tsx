@@ -78,13 +78,17 @@ export function BotSettingsSubpage({
         <NoHome bot={bot} />
       )
     case 'connectors':
+      return <BotConnectorsSection bot={bot} />
+    case 'who-can-ask':
       return (
-        <TeamAdminOnly target={botHostTarget(bot.hostId)}>
-          <BotConnectorsSection bot={bot} />
+        <TeamAdminOnly
+          target={botHostTarget(bot.hostId)}
+          onServer
+          className="flex flex-col gap-[18px]"
+        >
+          <BotWhoCanAskPage bot={bot} />
         </TeamAdminOnly>
       )
-    case 'who-can-ask':
-      return <BotWhoCanAskPage bot={bot} />
     case 'tools':
       return <BotToolsSection bot={bot} />
     case 'skills':
@@ -93,6 +97,14 @@ export function BotSettingsSubpage({
       )
     case 'sharing':
       // Keyed, so an update or picks in flight for one agent never land on the next.
-      return <BotSharingPage key={bot.id} bot={bot} />
+      return (
+        <TeamAdminOnly
+          target={botHostTarget(bot.hostId)}
+          onServer
+          className="flex flex-col gap-[18px]"
+        >
+          <BotSharingPage key={bot.id} bot={bot} />
+        </TeamAdminOnly>
+      )
   }
 }

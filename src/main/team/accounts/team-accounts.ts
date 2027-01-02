@@ -10,6 +10,7 @@ import { EndedAccess, type StoppedTeamWork } from './ended-access'
 import { EndedProjects } from './ended-projects'
 import { TeamProjectFolders } from './team-project-folders'
 import {
+  BOT_HOMES,
   PEOPLE_TOOLS,
   PROJECT_ROOTS,
   PROJECT_SHELVES,
@@ -25,7 +26,12 @@ import { AddedAccounts } from './added-accounts'
 import { publishServerTools } from './server-tools'
 import { openToReadersSoon } from './shared-file-rights'
 import { shareSignIns } from './shared-sign-ins'
-import { openWayToHomes, prepareCodexAccounts, preparePersonHome } from './team-homes'
+import {
+  openWayToHomes,
+  prepareCodexAccounts,
+  preparePersonHome,
+  setBotAccounts
+} from './team-homes'
 import { adoptServerTranscripts, mirrorTranscripts } from './transcript-mirror'
 
 const FOLDERS = 'could not update project folders'
@@ -60,7 +66,13 @@ export class TeamAccounts {
       >
       directory: Pick<
         TeamDirectory,
-        'activeUserIdsFor' | 'owner' | 'ready' | 'terminalOwner' | 'user'
+        | 'activeUserIdsFor'
+        | 'botPerson'
+        | 'isBotHome'
+        | 'owner'
+        | 'ready'
+        | 'terminalOwner'
+        | 'user'
       >
       projectFolders: () => Promise<TeamProjectFolder[]>
       userDataPath: string
@@ -87,19 +99,21 @@ export class TeamAccounts {
     )
     this.people = new ProjectPeople(
       join(deps.userDataPath, 'orca-team', 'project-people.json'),
-      (project) => deps.directory.activeUserIdsFor(project)
+      (project) => this.usersOf(project)
     )
     this.folderPeople = new FolderPeople(
       join(deps.userDataPath, 'orca-team', 'folder-people.json'),
       (account) => {
         const project = this.projectOfAccount(account)
-        return project === undefined ? [] : deps.directory.activeUserIdsFor(project)
+        return project === undefined ? [] : this.usersOf(project)
       }
     )
+    setBotAccounts((account) => this.isBot(this.projectOfAccount(account)))
     this.endedProjects = new EndedProjects({
       people: this.people,
       folderPeople: this.folderPeople,
       accountOf: (project) => this.savedProjectUids.get(project),
+      isBot: (project) => this.isBot(project),
       openFolders: (project) => this.folders.openFor(project),
       codexAccounts: () => this.added.codexIds()
     })
@@ -154,6 +168,25 @@ export class TeamAccounts {
 
   projectOfAccount(account: number): string | undefined {
     return [...this.savedProjectUids].find(([, uid]) => uid === account)?.[0]
+  }
+
+  /** Also one so new that nobody noted yet whose it is. */
+  private isBot(project: string | undefined): boolean {
+    return (
+      this.deps.directory.isBotHome(project) ||
+      this.listed.some((it) => it.project === project && it.path.startsWith(`${BOT_HOMES}/`))
+    )
+  }
+
+  /** Whose leaving ends what the project's account runs. A bot works for one person. Admins can open its home
+   *  too, but it goes on when one of them comes or goes: every bot would start anew each time. */
+  private usersOf(project: string): string[] {
+    const { directory } = this.deps
+    if (!this.isBot(project)) {
+      return directory.activeUserIdsFor(project)
+    }
+    const person = directory.botPerson(project)
+    return person?.status === 'active' ? [person.id] : []
   }
 
   private accountsFor(project: string): number[] {

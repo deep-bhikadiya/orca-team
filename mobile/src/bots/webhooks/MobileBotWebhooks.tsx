@@ -43,6 +43,7 @@ import {
   type PhoneWebhook
 } from './mobile-webhook-operations'
 import { usePhoneWebhooks } from './use-phone-webhooks'
+import { useTeamBotLock } from '../../team/TeamBotLock'
 
 function lastCallLower(at: number | undefined, now: number, t: Translate): string {
   return at
@@ -112,6 +113,8 @@ function WebhooksRow(props: { hooks: readonly PhoneWebhook[]; onOpen: () => void
   const t = useMobileTranslation()
   const now = useNow(30_000)
   const { hooks } = props
+  // A team member has this row among Settings' own, which have no icon.
+  const inSettings = useTeamBotLock() !== null
   const lastAt = Math.max(0, ...hooks.map((hook) => hook.lastCall?.at ?? 0))
   const count = t('bots.webhooks.hookCount', '{{count}} hooks', {
     count: hooks.length,
@@ -124,7 +127,7 @@ function WebhooksRow(props: { hooks: readonly PhoneWebhook[]; onOpen: () => void
       : t('bots.webhooks.status.noCalls', 'No calls yet')
   return (
     <ListRow
-      leading={<Webhook size={20} color={colors.textSecondary} />}
+      leading={inSettings ? undefined : <Webhook size={20} color={colors.textSecondary} />}
       title={t('bots.webhooks.name', 'Webhooks')}
       subtitle={`${count} · ${lastCallLower(lastAt, now, t)}`}
       value={status}
@@ -161,6 +164,7 @@ function WebhooksPage(props: WebhooksPageProps) {
   const t = useMobileTranslation()
   const now = useNow(30_000)
   const { changed } = props
+  const fromSettings = useTeamBotLock() !== null
   // Like the desktop's 30 s fallback, for what botsChanged doesn't cover, such as a call the cloud holds.
   useEffect(changed, [changed, now])
   const [open, setOpen] = useState<{ hookId: string; step: HookStep } | null>(null)
@@ -203,7 +207,9 @@ function WebhooksPage(props: WebhooksPageProps) {
       <SheetHeader
         title={t('bots.webhooks.name', 'Webhooks')}
         onBack={{
-          label: t('bots.connectors.back', 'Back to Connectors'),
+          label: fromSettings
+            ? t('bots.lookAround.back', 'Back to Settings')
+            : t('bots.connectors.back', 'Back to Connectors'),
           onPress: props.onBack
         }}
       />

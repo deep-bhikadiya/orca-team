@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New: everyone on the team can make their own bots, in the browser, the desktop app and the phone app. Each person sees
+  only theirs. The owner and admins see all of them, and whose each one is. Before, only the owner and admins could use
+  bots: [bots.md](bots.md).
+- A bot works in the projects that its person has, and its automations run for that person. It stops when they are
+  suspended or removed. Connections such as Slack, GitHub and Linear stay with the owner and admins.
+- New, with separate accounts on: bots work too, each under an account of its own. Bots that you have already move from
+  `/data/profile/bots` to `/home/orca/orca/bots` at the first start: [separate-accounts.md](separate-accounts.md#bots).
+- New, with separate accounts on: an agent in a project's chat that was given work by another one can report back.
 - AI agents such as Claude and Codex now run in chats only, for everyone. The menus no longer offer them for a terminal,
   on desktop, web and the phone, and the server refuses them there. Automations that opened a terminal open a chat, under
   the project's account.

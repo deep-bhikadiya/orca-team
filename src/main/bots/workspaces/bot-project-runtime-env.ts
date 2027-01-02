@@ -3,6 +3,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { claudeAutoMemoryInUse } from '../../claude/configuration/claude-auto-memory-use'
 import type { SessionEnvLaunch } from '../../runtime/agent-session/launch/structured-session-env-resolver'
+import { botAtLaunch } from '../../team/bots/team-bot-launch'
 import {
   resolveProjectRuntimeContext,
   type ProjectRuntimeContextStore,
@@ -10,6 +11,9 @@ import {
 } from '../../runtime/project-context/project-runtime-context-resolver'
 
 export type BotProjectRuntimeEnvStore = Partial<ProjectRuntimeContextStore>
+
+/** Whose bot it is decides what of this it may use on a team server. */
+type HomeOfBot = Partial<Pick<Bot, 'folderWorkspaceId'>>
 
 export type ResolvedBotProjectRuntimeEnv = {
   env: Record<string, string>
@@ -23,9 +27,10 @@ function hasProjectStoreMethods(
 }
 
 export function mergeBotEffectiveSkillRepoIds(
-  bot: Pick<Bot, 'projectId' | 'skillProjects'>,
+  saved: Pick<Bot, 'projectId' | 'skillProjects'> & HomeOfBot,
   store: BotProjectRuntimeEnvStore | undefined
 ): string[] {
+  const bot = botAtLaunch(saved, store)
   const base = [...(bot.skillProjects ?? [])]
   if (!bot.projectId || !hasProjectStoreMethods(store)) {
     return base
@@ -59,9 +64,10 @@ export function mergeBotEffectiveSkillRepoIds(
 
 /** Returns the set of skill names explicitly disabled by the bot's bound Project config. */
 export function getBotProjectDisabledSkills(
-  bot: Pick<Bot, 'projectId'>,
+  saved: Pick<Bot, 'projectId'> & HomeOfBot,
   store: BotProjectRuntimeEnvStore | undefined
 ): ReadonlySet<string> {
+  const bot = botAtLaunch(saved, store)
   if (!bot.projectId || !store?.getProjects) {
     return new Set()
   }
@@ -82,7 +88,7 @@ const DISABLE_AUTO_MEMORY_ENV = 'CLAUDE_CODE_DISABLE_AUTO_MEMORY'
 /** Resolves a bot session's project envVars, and keeps a Claude bot to Orca's memory unless Claude's
  *  own is in use. Never seals owner secrets into long-lived bot processes. */
 export async function resolveBotSessionEnv(
-  bot: Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'> | null,
+  bot: (Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'> & HomeOfBot) | null,
   store: BotProjectRuntimeEnvStore | undefined,
   provider: AgentSessionRecord['provider'],
   launch: SessionEnvLaunch | undefined,
@@ -105,12 +111,13 @@ export async function resolveBotSessionEnv(
 
 /** Resolves a Bot's Project envVars and granted secrets. Fails closed if an owner-turn granted secret is unbound or fails resolution. */
 export async function resolveBotProjectRuntimeEnv(args: {
-  bot: Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'>
+  bot: Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'> & HomeOfBot
   store: BotProjectRuntimeEnvStore | undefined
   isOwnerTurn: boolean
   resolveSecrets?: ResolveProjectRuntimeContextArgs['resolveSecrets']
 }): Promise<ResolvedBotProjectRuntimeEnv> {
-  const { bot, store, isOwnerTurn } = args
+  const { store, isOwnerTurn } = args
+  const bot = botAtLaunch(args.bot, store)
   if (!bot.projectId || !hasProjectStoreMethods(store)) {
     return {
       env: {},

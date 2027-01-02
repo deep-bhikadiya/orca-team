@@ -21,12 +21,18 @@ import { moveWorktree } from '../../git/worktrees/movement/worktree-move'
 import { runTaskFolderGit } from '../../runtime/workspaces/task-folder/task-folder-git'
 import type * as AccountLaunch from './account-launch'
 import type * as AccountCommands from './account-commands'
+import { openToAccount } from './worktree-place'
 
-const places = vi.hoisted(() => ({ roots: new Array<string>(), shelves: new Array<string>() }))
+const places = vi.hoisted(() => ({
+  roots: new Array<string>(),
+  shelves: new Array<string>(),
+  closed: new Array<string>()
+}))
 vi.mock('./account-launch', async (original) => ({
   ...(await original<typeof AccountLaunch>()),
   PROJECT_ROOTS: places.roots,
-  PROJECT_SHELVES: places.shelves
+  PROJECT_SHELVES: places.shelves,
+  CLOSED_SHELVES: places.closed
 }))
 // Changing accounts and rights needs a real server. This notes who would do what, and makes the folder.
 vi.mock('./account-commands', async (original) => ({
@@ -132,5 +138,16 @@ it.skipIf(platform === 'win32')(
     await moveWorktree(shop, from, to)
     expect(steps()).toEqual([`server setfacl ${join(shelf, 'renamed')}`, '30001 git worktree move'])
     expect(existsSync(join(to, '.git'))).toBe(true)
+  }
+)
+
+it.skipIf(platform === 'win32')(
+  "gives no account a say in the folder that everyone's bots are in",
+  async () => {
+    places.closed.push(shelf)
+    expect(await openToAccount(shelf, 30_001)).toBe(false)
+    expect(await openToAccount(join(shelf, 'new'), 30_001)).toBe(false)
+    places.closed.pop()
+    expect([existsSync(join(base, 'log')), existsSync(join(shelf, 'new'))]).toEqual([false, false])
   }
 )

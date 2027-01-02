@@ -159,6 +159,10 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
   // Only on a host that serves MCP servers; a host that hasn't answered yet lists nothing.
   const mcpServers = useRouteCapability(MCP_SERVERS_RUNTIME_CAPABILITY)
   const team = useTeamMe({ hostId, client: controller.client }, !disconnected).data
+  const adminsOnly =
+    team?.user.role === 'member'
+      ? t('components.settings.team.adminsOnly', 'Only team admins can change this.')
+      : undefined
   const hostPath = `/h/${encodeURIComponent(hostId)}`
 
   const navigationGroup: ActionSheetAction[] = [
@@ -194,11 +198,8 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
       id: 'accounts',
       label: t('hostScreen.hostScreenHeader.accounts', 'Accounts'),
       icon: UserCircle,
-      hint:
-        team?.user.role === 'member'
-          ? t('components.settings.team.adminsOnly', 'Only team admins can change this.')
-          : undefined,
-      disabled: disconnected || team?.user.role === 'member',
+      hint: adminsOnly,
+      disabled: disconnected || adminsOnly !== undefined,
       closeBeforePress: true,
       onPress: () => actions.navigateFromHostList(`${hostPath}/accounts`)
     },
@@ -220,7 +221,8 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
             id: 'shared-links',
             label: t('hostScreen.hostScreenHeader.sharedLinks', 'Shared links'),
             icon: Link,
-            disabled: disconnected,
+            hint: adminsOnly,
+            disabled: disconnected || adminsOnly !== undefined,
             closeBeforePress: true,
             onPress: () => setSharedLinksOpen(true)
           }

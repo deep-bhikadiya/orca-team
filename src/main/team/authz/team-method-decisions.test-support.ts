@@ -24,8 +24,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
   {
     about: 'their projects',
     why: 'Its answer is narrowed or its rule is for the whole group, in team-server-wide.ts and team-stream-scope.ts.',
-    calls:
-      'webhooks.list projectGroup.list projectGroup.create session.tabs.listAll session.tabs.subscribeAll'
+    calls: 'projectGroup.list projectGroup.create session.tabs.listAll session.tabs.subscribeAll'
   },
   {
     about: 'their own things',
@@ -44,10 +43,21 @@ export const CALL_DECISIONS: readonly Decision[] = [
     why: 'Goes on with something this person started, by a long id only they were given.',
     calls: `agent.wait agentSessionAttachment.* clientWrite.answer clipboard.* files.saveChunk
       files.saveCommit files.uploadCommit files.saveAbort repo.cloneProgress repo.cloneCancel mcpServers.signIn.wait
-      mcpServers.signIn.finish mcpServers.signIn.cancel mcpServers.cancelProblems browser.pagePromptAnswer
+      mcpServers.signIn.finish mcpServers.signIn.cancel bots.tools.signIn.* mcpServers.cancelProblems browser.pagePromptAnswer
       browser.fileChooserAnswer browser.readPrintPdf browser.releasePrintPdf browser.downloadCopyStream
       browser.releaseDownloadCopy terminal.ensureAgentSession project.readInlineIcons
-      sidebarInputs.repoIcons worktree.releaseBotHome`
+      sidebarInputs.repoIcons`
+  },
+  {
+    about: 'their own things',
+    why: 'Names no bot. What lists bots is cut to theirs in team-bot-calls.ts, which refuses every call about bots that it does not know.',
+    calls: `bots.list bots.groups.list bots.roster bots.create bots.agentChoices bots.chats.unseen bots.chats.own
+      bots.upNext.unseen bots.request.outcome bots.templates.suggest bots.skillProjects.scan`
+  },
+  {
+    about: 'their own things',
+    why: 'Only for a bot, from one of its chats.',
+    calls: 'bots.asks bots.items.add bots.composio.setup bots.composio.events'
   },
   {
     about: 'their own things',
@@ -73,9 +83,9 @@ export const CALL_DECISIONS: readonly Decision[] = [
       accounts.deepseekCredentialsStatus agentCliUpdate.subscribe
       agentHooks.getClaudeSideloadPolicy agentHooks.status agentSession.agents
       agentSession.subscribeAvailability agentSession.modelCatalog aiVault.searchStatus computer.*
-      google.status host.platform host.wsl.* host.pwsh.* host.gitBash.* host.peerDesktops linkPreview.*
+      host.platform host.wsl.* host.pwsh.* host.gitBash.* host.peerDesktops linkPreview.*
       managedRuntime.subscribe managedServer.status mcpServers.previewPaste mobileWeb.* orcaAccount.status
-      orcaAccount.subscribe pairedServerAsks.list pairedServerAsks.servers plugins.list
+      orcaAccount.subscribe pairedServerAsks.servers plugins.list
       plugins.readPanelEntry preflight.* repo.defaultCreateParent repo.gitAvailable
       runtimeEnvironment.wakeRecipeVm settings.getAgentLaunch
       skills.planBundledOrca skills.getInstallProgress
@@ -94,7 +104,7 @@ export const CALL_DECISIONS: readonly Decision[] = [
     why: "Services the server is signed in to once, and its shared agents, phones and browser. The person's own GitHub account decides what GitHub answers.",
     calls: `artifacts.mobileAvailability artifacts.mobileList artifacts.list artifacts.getPublishedLink
       artifacts.share artifacts.publish artifacts.update artifacts.unshare artifacts.delete bitbucket.*
-      bots.* browser.profileList browser.profileCreate browser.profileDelete browser.profileSetDefault
+      browser.profileList browser.profileCreate browser.profileDelete browser.profileSetDefault
       browser.profileDetectBrowsers browser.profileImportFromBrowser browser.profileImportSitesFromBrowser
       browser.profileListSourceSites browser.profileCookieRefreshSource browser.profileRefreshCookies
       browser.profileClearGoogleCookies browser.profileClearDefaultCookies browser.profileClearCookies
@@ -167,7 +177,7 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
   {
     why: "These services' own projects, repositories, pages and chats.",
     keys: '*',
-    calls: 'bots.* github.project.* gitlab.* jira.* linear.*'
+    calls: 'github.project.* gitlab.* jira.* linear.*'
   },
   {
     why: 'A project or workspace of GitHub, Jira or Linear, or one Orca compares with `repo`.',
@@ -178,8 +188,28 @@ export const KEY_DECISIONS: readonly KeyDecision[] = [
   },
   {
     why: 'The heading a project is listed under.',
-    keys: 'projectGroupId botGroupId',
-    calls: `repo.update folderWorkspace.getPathStatus layout.apply agent.launch agent.launchReplay`
+    keys: 'projectGroupId',
+    calls: `repo.update folderWorkspace.getPathStatus agent.launch agent.launchReplay`
+  },
+  {
+    why: 'Its answer leaves out every project the member does not have.',
+    keys: 'repoIds',
+    calls: 'bots.skillProjects.scan'
+  },
+  {
+    why: 'The name of a project, to tell the bot about.',
+    keys: 'project',
+    calls: 'bots.takeOver'
+  },
+  {
+    why: 'Counts only for a bot shared with people outside the team.',
+    keys: 'newChatId',
+    calls: 'bots.session.start'
+  },
+  {
+    why: 'Orca takes only webhooks of the bot that makes the call.',
+    keys: 'hookId',
+    calls: 'bots.composio.events'
   },
   {
     why: "A page on the member's own computer.",

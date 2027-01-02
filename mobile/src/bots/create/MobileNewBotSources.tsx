@@ -13,6 +13,8 @@ export function MobileNewBotSources(props: {
   creating: boolean
   template: BotTemplate | null
   importRead: BotImportSourcesRead
+  /** They are a member of the computer's team, who can't bring bots in from elsewhere. */
+  teamMember: boolean
   onTemplate: () => void
   onRemove: () => void
   onImport: () => void
@@ -57,6 +59,18 @@ export function MobileNewBotSources(props: {
           count: nudge.count,
           app: nudge.label
         })
+  const lockedLine = props.teamMember
+    ? {
+        import: t(
+          'team.bots.importAdminsOnly',
+          'Only team admins can import bots from other apps.'
+        ),
+        link: t(
+          'team.bots.fromLinkAdminsOnly',
+          'Only team admins can make a bot from a shared link.'
+        )
+      }
+    : undefined
   return (
     <SettingsSection separatorInset={LIST_LEADING_INSET}>
       <ListRow
@@ -68,14 +82,15 @@ export function MobileNewBotSources(props: {
         busy={creating}
         onPress={props.onTemplate}
       />
-      {importRead.status === 'ready' ? (
+      {lockedLine || importRead.status === 'ready' ? (
         <ListRow
           key="import"
           leading={<FolderInput size={18} color={colors.textSecondary} />}
           title={t('bots.import.title', 'Import from another app')}
-          subtitle={subtitle}
+          subtitle={lockedLine?.import ?? subtitle}
           wrapTitle
           navigates
+          disabled={lockedLine !== undefined}
           busy={creating}
           onPress={props.onImport}
         />
@@ -85,8 +100,10 @@ export function MobileNewBotSources(props: {
           key="link"
           leading={<Link2 size={18} color={colors.textSecondary} />}
           title={t('bots.share.receive.fromLink', 'From a link')}
+          subtitle={lockedLine?.link}
           wrapTitle
           navigates
+          disabled={lockedLine !== undefined}
           busy={creating}
           onPress={props.onReceive}
         />

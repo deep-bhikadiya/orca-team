@@ -39,6 +39,7 @@ import { BotUpNextCount } from '../../automations/BotUpNextCount'
 import { setBotPurpose } from '../../create/bot-purpose-cache'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
 import { BotShareMark, useBotShareLine } from '../../sharing/BotShareMark'
+import { TeamBotOwnerFace } from '@/components/team-people/TeamBotOwner'
 import {
   dialSharedBotHostNow,
   useSharedBotHostOf
@@ -142,7 +143,12 @@ export function BotRow({
         entryKey={purposeKey}
         avatar={<BotAvatar bot={bot} className="size-8 rounded-md text-sm" />}
         name={bot.name}
-        nameMark={shareLine ? <BotShareMark line={shareLine} /> : null}
+        nameMark={
+          <>
+            <TeamBotOwnerFace listed={bot} />
+            {shareLine ? <BotShareMark line={shareLine} /> : null}
+          </>
+        }
         windowBadge={
           isMarker && windowMarkerKey ? (
             <WindowMarkerBadge windowKey={windowMarkerKey} variant="icon" />

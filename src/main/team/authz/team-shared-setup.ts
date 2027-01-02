@@ -1,6 +1,8 @@
 // Orca Team: remote hosts, the server's own accounts and what MCP servers do for the whole server are set up
 // once for everyone. Orca lets every paired device change them; here members use what is there, and the owner
 // and admins change it. What members may do with single MCP servers is settled in team-mcp-servers.ts.
+import { isAdminsBotCall } from '../bots/team-bot-call-rules'
+
 const SHARED_SETUP: ReadonlySet<string> = new Set([
   'mcpServers.setSharedProcess',
   'mcpServers.move',
@@ -47,5 +49,9 @@ const SHARED_GROUPS = [
 ]
 
 export function changesSharedSetup(methodName: string): boolean {
-  return SHARED_SETUP.has(methodName) || SHARED_GROUPS.some((group) => group.test(methodName))
+  return (
+    SHARED_SETUP.has(methodName) ||
+    isAdminsBotCall(methodName) ||
+    SHARED_GROUPS.some((group) => group.test(methodName))
+  )
 }

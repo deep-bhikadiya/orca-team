@@ -129,6 +129,10 @@ export async function activateBackendRuntime(
   const { startOrcadDesktopPushService } = await import('../orcad/host-runtime/orcad-desktop-push')
 
   const runtimeUserDataPath = getAppEnvironment().getPath('userData')
+  // orca-team: before anything asks where a bot's home is.
+  const { usualBotsRoot } = await import('../bots/workspaces/bot-home')
+  const { findBotHomes } = await import('../team/accounts/bot-homes-place')
+  await findBotHomes(usualBotsRoot())
   const { startEventLoopDelayProbe } = await import('../diagnostics/event-loop-delay-probe')
   startEventLoopDelayProbe('orcad', runtimeUserDataPath)
   await timed('cli-launcher', () => host.prepareCliLauncher()).catch((error: unknown) => {

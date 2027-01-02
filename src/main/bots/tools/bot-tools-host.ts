@@ -34,6 +34,7 @@ import {
 } from './bot-tools-home'
 import { readBotToolCredentialsReader } from './bot-tool-credentials-async'
 import { lostBotToolLoginProblems, lostBotToolLogins } from '../tool-oauth/bot-tool-lost-login'
+import { toolsOffProblems } from '../../team/bots/team-bot-tools'
 
 export {
   hasBotToolsCli,
@@ -128,7 +129,11 @@ export async function botToolProblems(
   const reader = await readBotToolCredentialsReader(cli.folder, scoped)
   const lost = lostBotToolLoginProblems(scoped, await lostBotToolLogins(reader, scoped, signal))
   signal?.throwIfAborted()
-  const taken = { ...lost, ...codexTakenToolProblems(scoped, ownerStdioNames) }
+  const taken = {
+    ...lost,
+    ...codexTakenToolProblems(scoped, ownerStdioNames),
+    ...toolsOffProblems(cli.botId, own)
+  }
   const skipCred = (id: string | undefined) =>
     Boolean(id && (reader.oauth(id) || reader.unreadable(id)))
   const servers = scoped.filter(

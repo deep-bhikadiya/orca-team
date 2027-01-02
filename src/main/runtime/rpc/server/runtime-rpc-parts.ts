@@ -137,8 +137,7 @@ export function createRuntimeRpcParts({
 
   const dispatchAborts = new WebSocketDispatchAborts()
   const stagedReplies = new RuntimeRpcStagedReplies(() => runtime.parts.host.getRuntimeId())
-  const localRequests = new LocalRpcRequests({
-    authToken,
+  const localHost = {
     admission,
     longPolls,
     dispatcher,
@@ -152,7 +151,8 @@ export function createRuntimeRpcParts({
           identity.deviceRegistry?.setOriginClientInstance(deviceId, id),
         onOfferCreated: (notification) => notices.notifyDesktop(notification)
       })
-  })
+  }
+  const localRequests = new LocalRpcRequests({ authToken, ...localHost })
   const deviceRequests = new DeviceRequests({
     dispatcher,
     longPolls,
@@ -240,6 +240,7 @@ export function createRuntimeRpcParts({
     dispatcher,
     lifecycle,
     listener,
+    localHost,
     metadata,
     pairedDeviceContexts,
     shareRequests,

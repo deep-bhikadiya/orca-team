@@ -27,6 +27,7 @@ import type { BotPermissionIntent } from '../settings-view/use-bot-agent-setup'
 import { useWslHostDistro } from '@/components/wsl-host-mark/WslHostMark'
 import { BotWslSetupCard } from '../hosts/BotWslSetupCard'
 import { BotWslNoAgentHint } from '../create/BotWslNoAgentHint'
+import { teamBotHostBlockedHint } from '@/components/settings/team/team-bot-hosts'
 
 function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: Translate): string {
   switch (blocked) {
@@ -38,6 +39,8 @@ function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: 
         : t('bots.new.validation.botsUnavailable', 'Bots unavailable')
     case 'needs-server':
       return t('bots.new.hostNeedsServer', 'Needs Orca server')
+    default:
+      return teamBotHostBlockedHint(blocked, t)
   }
 }
 

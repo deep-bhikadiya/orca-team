@@ -33,6 +33,7 @@ import {
   NativeChatOfferActions,
   useNativeChatOffer
 } from './NativeChatOfferActions'
+import { useTeamConnectFooter } from './TeamConnectFooter'
 import { googleOfferFace, googleOfferSignedInAnswer } from './google-offer-face'
 import { NativeChatBotKickoffContext } from './native-chat-bot-kickoff-view'
 
@@ -179,7 +180,7 @@ export function NativeChatGoogleOfferCard({
           ? t('bots.google.account', 'Google · {{email}}', { email: shown })
           : label
       }
-      footer={footer}
+      footer={useTeamConnectFooter(bot, answering, face.kind === 'connected', footer)}
     >
       {face.kind === 'connected' ? (
         added && defaultAccount && added !== defaultAccount ? (

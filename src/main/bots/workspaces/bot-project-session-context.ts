@@ -10,14 +10,18 @@ import type { Repo } from '../../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { isCanonicalPathContained } from '../../runtime/workspaces/task-folder/task-folder-symlink'
 import type { WorkspaceLookupsPart } from '../../runtime/workspaces/catalog/workspace-lookups-part'
+import { botAtLaunch } from '../../team/bots/team-bot-launch'
 import type { BotProjectRuntimeEnvStore } from './bot-project-runtime-env'
 
 const MAX_PROJECT_INSTRUCTIONS_BYTES = 32_768
 
+type BoundBot = Pick<Bot, 'projectId'> & Partial<Pick<Bot, 'folderWorkspaceId'>>
+
 function findBoundProject(
-  bot: Pick<Bot, 'projectId'>,
+  saved: BoundBot,
   store: BotProjectRuntimeEnvStore | undefined
 ): Project | null {
+  const bot = botAtLaunch(saved, store)
   if (!bot.projectId || !store?.getProjects) {
     return null
   }
@@ -60,7 +64,7 @@ function collectProjectLocalRepos(
 
 /** Primary local repo ID of a bot's bound Project (used for project-scoped MCP server lookup). */
 export function getBotPrimaryProjectRepoId(
-  bot: Pick<Bot, 'projectId'>,
+  bot: BoundBot,
   store: BotProjectRuntimeEnvStore | undefined
 ): string | null {
   const project = findBoundProject(bot, store)
@@ -220,7 +224,7 @@ async function readBoundedProjectInstructions(
 
 /** Builds a concise Bound Project section (+ optional fenced instructionsPath content) for a bot session's instructions. */
 export async function buildBotBoundProjectInstructions(
-  bot: Pick<Bot, 'projectId'>,
+  bot: BoundBot,
   store: BotProjectRuntimeEnvStore | undefined
 ): Promise<string | null> {
   const project = findBoundProject(bot, store)
@@ -277,7 +281,7 @@ export async function buildBotBoundProjectInstructions(
 
 export async function appendBotBoundProjectInstructions(
   base: string | null,
-  bot: Pick<Bot, 'projectId'> | null,
+  bot: BoundBot | null,
   store: BotProjectRuntimeEnvStore | undefined
 ): Promise<string | null> {
   if (!base || !bot?.projectId) {

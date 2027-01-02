@@ -19,6 +19,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { useRouteRelaysCapability } from '../../worktree/execution-hosts/workspace-server-context'
 import { botToolSetHostMcpServers } from './bot-tool-operations'
+import { useTeamBotLock } from '../../team/TeamBotLock'
 
 export function MobileBotHostMcpServersRow(props: {
   client: RpcClient | null
@@ -36,6 +37,7 @@ export function MobileBotHostMcpServersRow(props: {
   const relayed = useRouteRelaysCapability(MCP_SERVERS_RUNTIME_CAPABILITY)
   const { client, workspaceKey } = props
   const canonicalAgent = normalizeMcpAgentId(props.agent)
+  const adminsOnly = useTeamBotLock()
   const [loaded, setLoaded] = useState<{
     client: RpcClient
     agent: string
@@ -100,18 +102,19 @@ export function MobileBotHostMcpServersRow(props: {
     <ListRow
       title={label}
       subtitle={
-        names === null
+        adminsOnly ??
+        (names === null
           ? undefined
           : names.length === 0
             ? t('bots.tools.none', 'None')
-            : formatList(t, names, intlLocale, { type: 'unit', style: 'short' })
+            : formatList(t, names, intlLocale, { type: 'unit', style: 'short' }))
       }
       subtitleLines={1}
       leading={<Server size={17} color={colors.textMuted} />}
       accessory={
         <MobileSwitch
           value={pending ?? props.enabled}
-          disabled={!props.online || pending !== null}
+          disabled={!props.online || pending !== null || adminsOnly !== null}
           accessibilityLabel={label}
           onValueChange={set}
         />

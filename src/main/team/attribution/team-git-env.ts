@@ -6,7 +6,12 @@ import {
   classifyGitCommand,
   findGitSubcommandIndex
 } from '../../../shared/git/commands/git-command-classification'
-import { teamAttributionEnv, teamPersonEnv, teamPersonForCaller } from './team-attribution'
+import {
+  botActing,
+  teamAttributionEnv,
+  teamPersonEnv,
+  teamPersonForCaller
+} from './team-attribution'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import { activeTeamDirectory } from '../authz/team-directory'
 import { oneTimeGitEnv, projectOfAccount } from '../github/go-between-config'
@@ -25,8 +30,12 @@ export function withTeamGitEnv<T extends GitOptions>(
   const unchanged = { options, endTeamGit: () => {} }
   const directory = activeTeamDirectory()
   const caller = getActiveRpcCaller()
-  // Background work and this host's CLI keep the server's own setup: they name no signed-in person.
-  if (!directory || caller?.kind !== 'paired-device' || classifyGitCommand(args) === 'read') {
+  // Background work and this host's CLI, unless it is a bot's, keep the server's own setup: they name no signed-in person.
+  if (
+    !directory ||
+    (caller?.kind !== 'paired-device' && !botActing()) ||
+    classifyGitCommand(args) === 'read'
+  ) {
     return unchanged
   }
   const person = teamPersonForCaller(directory, caller)

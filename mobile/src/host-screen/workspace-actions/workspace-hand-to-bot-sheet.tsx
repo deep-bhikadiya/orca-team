@@ -22,6 +22,7 @@ import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import type { ListedHostBots } from '../../bots/host-bot-listing'
 import type { ListedBot } from '../../bots/core/host-bots-operations'
 import { useBotPurposes } from '../../bots/create/use-bot-purposes'
+import { teamBotDetail } from '../../team/team-bot-owner'
 import {
   handToBotFailureLine,
   handToBotName,
@@ -139,7 +140,7 @@ export function WorkspaceHandToBotSheet({
               <ListRow
                 key={bot.id}
                 title={bot.name}
-                subtitle={purposes.get(bot.id)}
+                subtitle={teamBotDetail(t, bot, purposes.get(bot.id))}
                 subtitleLines={1}
                 leading={<MobileBotAvatar avatar={mobileBotAvatarSource(bot)} size={28} />}
                 value={has ? t('bots.handToBot.hasIt', 'Has it now') : undefined}

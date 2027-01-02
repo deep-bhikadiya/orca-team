@@ -7,13 +7,14 @@ import { prepareCodexAccounts, preparePersonHome } from './team-homes'
 import { mirrorTranscripts } from './transcript-mirror'
 
 const opened = vi.hoisted(() => ({ folders: Array.of<string>(), closed: '', runs: 0 }))
-const team = vi.hoisted(() => ({ people: ['u1'] }))
+const team = vi.hoisted(() => ({ people: ['u1'], bots: Array.of<string>(), isActive: true }))
 const codex = vi.hoisted(() => ({ ids: ['one'], onAdded: async () => {} }))
 
 vi.mock('./team-homes', () => ({
   openWayToHomes: async () => {},
   prepareCodexAccounts: vi.fn(async () => {}),
-  preparePersonHome: vi.fn(async () => ({ isNew: false }))
+  preparePersonHome: vi.fn(async () => ({ isNew: false })),
+  setBotAccounts: () => {}
 }))
 vi.mock('./transcript-mirror', () => ({
   adoptServerTranscripts: async () => {},
@@ -91,6 +92,8 @@ function teamAccounts(): TeamAccounts {
     },
     directory: {
       activeUserIdsFor: () => team.people,
+      isBotHome: (project) => project !== undefined && team.bots.includes(project),
+      botPerson: () => ({ ...mia, status: team.isActive ? 'active' : 'suspended' }),
       ready: Promise.resolve(),
       owner: () => undefined,
       terminalOwner: (handle) => (handle === 'chat' ? mia : undefined),
@@ -168,6 +171,23 @@ it('lets no chat start with what somebody who lost the project may have left in 
   await accounts.readyFolder(folder, 30_001)
   expect(resetProjectHome).toHaveBeenCalledTimes(3)
   team.people = ['u1']
+})
+
+it('leaves a bot at work when an admin comes or goes, and ends its work when its person does', async () => {
+  const accounts = teamAccounts()
+  opened.folders = ['/home/orca/orca/bots/pip']
+  team.bots = ['p1']
+  team.people = ['u1', 'admin']
+  await accounts.sync()
+  team.people = ['u1']
+  await accounts.sync()
+  team.people = ['u1', 'another']
+  await accounts.sync()
+  expect(resetProjectHome).not.toHaveBeenCalled()
+  team.isActive = false
+  await accounts.sync()
+  expect(resetProjectHome).toHaveBeenCalledTimes(1)
+  Object.assign(team, { people: ['u1'], bots: [], isActive: true })
 })
 
 it('says at once that the folder of a chat never opens', async () => {

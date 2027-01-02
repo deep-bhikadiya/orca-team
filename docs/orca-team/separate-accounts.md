@@ -17,6 +17,7 @@ This needs the [Docker setup](docker.md). It is off until you turn it on.
 | Member, in a terminal         | yes            | read and change    | no             | no                          | no                    |
 | Owner or admin, in a terminal | yes            | every project      | –              | no                          | no                    |
 | Agent chat, whoever writes    | –              | only the chat's    | no             | no                          | no                    |
+| Bot                           | its own home   | no                 | no             | no                          | no                    |
 
 This covers terminals, chats with Claude, Codex and other agents, everything those start, and worktrees. Orca's own
 file and Git actions in a project run under an account that belongs to that project, so a link, a Git
@@ -124,8 +125,9 @@ For work that needs one of these, run the command yourself in a terminal.
 - A dev server that runs in a terminal: a chat can open it, but not stop it or give a preview link to it. The other
   way round, everyone with the project can preview what a chat started, and end it if it was started with
   `orca-preview`.
-- `orca` commands that need a person: those an agent in a chat runs stand for nobody. Only
-  [`orca-preview`](previews.md#asking-an-agent-for-a-link) counts for whoever wrote last in the chat.
+- `orca` commands: an agent in a project's chat stands for nobody, so there they can only report on work that the chat
+  was given, such as by a [bot](#bots). Only [`orca-preview`](previews.md#asking-an-agent-for-a-link) counts for whoever
+  wrote last in the chat. A bot's own chats can use `orca` for the bot's person.
 
 A chat outside a project, or in a folder that spans several, can't run at all: "This chat has no project
 folder of its own". Start it in a project.
@@ -148,6 +150,29 @@ the conversation to the project, where everyone who has the
 project can read it. You can do that with your own conversations only, and with a Codex conversation only in
 the project it was held in. Your old copy of a Claude conversation gets another name, ending in
 `.jsonl.moved`.
+
+## Bots
+
+What bots may do on any team server is in [bots.md](bots.md). Here each bot has an account of its own, like a project,
+and so does each group of bots. Its home is a folder in `/home/orca/orca/bots`. Only the bot's person, the owner and
+admins can open that, and nobody can list whose bots there are.
+
+- **Work in a project** goes to a worker that the bot starts there, which runs under the project's account. The
+  bot itself can't open projects.
+- **Skills from a project** reach the bot as copies that only it can read. They follow the project: a changed
+  skill is there with the next message. Links that lead out of the project are left out.
+- **Links out of the home don't work for Orca.** If a bot replaces its `MEMORY.md` or another of its files with a
+  link to somewhere else, Orca leaves that alone and says so.
+- **When an admin is added or demoted,** bots work on. A former admin can't open them any more, except their own. What
+  an admin had somebody's bot set up before stays with the bot.
+- **When the bot's person is suspended or removed,** what the bot has running is stopped. Its account's own home
+  folder is cleared, except for the conversations. Its `SOUL.md`, memory and other files stay.
+- **When a bot is deleted,** the same happens, and its files go too if you choose that.
+
+Bots from before you turned separate accounts on move to `/home/orca/orca/bots` at the first start, with their
+files, tools and chats. Their old folders are kept in `/data/profile/bots-moved`, and you can delete those once the bots
+work. If a bot can't be moved, it stays where it was and can't work. The log says why, and the next start tries again.
+If you go back to v0.1.18 or older, bots don't find their memory and skills until you update again.
 
 ## Hiding the rest of the server
 
@@ -361,7 +386,7 @@ more, with what was said in between.
 
 Work in the projects, conversations and the shared AI sign-ins stay. What people kept in their own home
 folders stays on disk under `/home/orca/people`, but their terminals use the shared home again. You can
-turn separate accounts on again later in the same way as the first time.
+turn separate accounts on again later in the same way as the first time. Bots stay in `/home/orca/orca/bots`.
 
 Everything under [What the shared service account means for trust](team-sign-in.md#what-the-shared-service-account-means-for-trust)
 applies again while they are off.
@@ -381,6 +406,8 @@ on again as above, so that the server sets the access lists anew.
 | "the server does not know whose account to use"                      | The person is suspended, or their account isn't ready yet. Try again after a few seconds, then look at the log.               |
 | "This project's folder is not open yet"                              | The server is still starting, or the folder stays closed. Try again after a moment, then look for the folder in the log.      |
 | "This chat has no project folder of its own"                         | The chat is outside a project, in a folder that spans several, or in one that stays closed. The log names closed folders.     |
+| "This bot's folder could not be moved to where its own account …"    | The log says why. Restart the server once that is fixed.                                                                      |
+| "… is a link that leads out of its folder"                           | A program put a link in place of that file or folder. Remove the link.                                                        |
 | "This chat's saved conversation could not be moved to its project"   | The log says which file. The conversation is still where it was, so try again once that is fixed.                             |
 | "Part of this chat's saved conversation is missing in its project"   | A program in the project removed or replaced it. The chat may still go on in Orca.                                            |
 | "This chat's folder leads out of its project"                        | Someone put a link in place of the chat's folder. Remove the link, or start the chat in another workspace.                    |

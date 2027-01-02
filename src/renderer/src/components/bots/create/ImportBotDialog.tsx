@@ -34,6 +34,7 @@ import { BotNameSuggestion, takeSuggestionOnTab } from './BotNameSuggestion'
 import { BotRunsOnPicker } from '../chats/BotRunsOnPicker'
 import { openCreatedBot } from './bot-create-open'
 import { useBotImportSources } from './bot-import-sources'
+import { useTeamBotImportNote } from '@/components/settings/team/TeamBotLimits'
 import {
   exportImportPaths,
   ImportBotExportFields,
@@ -112,14 +113,16 @@ export function ImportBotDialog({
   const suggestion = exportName && sliceAtCodeUnitLimit(exportName, BOT_NAME_MAX_LENGTH)
 
   // The export's folder is picked on this computer, which a server can't read.
+  const adminsOnly = useTeamBotImportNote(hostId)
   const notOnServer =
-    exporting && !hostChoice.host.own
+    adminsOnly ??
+    (exporting && !hostChoice.host.own
       ? t(
           'bots.import.exportNotOnServer',
           'Export folders on this computer can’t go to {{host}} yet. Copy the folder to {{host}}, or create the bot here.',
           { host: hostChoice.host.label }
         )
-      : null
+      : null)
   const [attempted, setAttempted] = useSubmitAttempt(open)
   const nameField = useBotNameError(hostId, trimmedName, attempted)
   const ready = !notOnServer && (exporting || pick !== null)
@@ -354,7 +357,7 @@ export function ImportBotDialog({
       ) : null}
       {exporting ? (
         <div className="space-y-2">
-          {nothingFound && read.status === 'ready' ? (
+          {nothingFound && read.status === 'ready' && !adminsOnly ? (
             <p className="text-xs text-muted-foreground">
               {t(
                 'bots.import.noneFoundNote',
@@ -362,12 +365,14 @@ export function ImportBotDialog({
               )}
             </p>
           ) : null}
-          <ImportBotExportFields
-            attempted={attempted}
-            disabled={creating}
-            value={exported}
-            onChange={setExported}
-          />
+          {adminsOnly ? null : (
+            <ImportBotExportFields
+              attempted={attempted}
+              disabled={creating}
+              value={exported}
+              onChange={setExported}
+            />
+          )}
           {notOnServer ? <p className="text-xs text-muted-foreground">{notOnServer}</p> : null}
         </div>
       ) : null}

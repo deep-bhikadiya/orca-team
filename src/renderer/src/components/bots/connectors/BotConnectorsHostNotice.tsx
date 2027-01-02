@@ -6,6 +6,8 @@ import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
 import { copyLinkText } from '@/lib/clipboard/copy-link-text'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { TeamAdminOnly } from '@/components/settings/team/TeamAdminOnly'
+import { botHostTarget } from '@/lib/bot-hosts'
 import { readHostBots, useBotHostConnectorStatus } from '@/lib/bot-catalog'
 import type { BotHostConnectorStatus } from '@/lib/bot-catalog-snapshot'
 import {
@@ -273,13 +275,15 @@ function ServerNotice({
     signInFromHere === null ? null : signInFromHere !== 'start' ? (
       <BotHostSignInBlocked hostId={hostId} host={host} why={signInFromHere} />
     ) : (
-      <BotHostSignInControl
-        hostId={hostId}
-        host={host}
-        bot={bot}
-        label={label}
-        firstSignIn={state.kind === 'signed-out'}
-      />
+      <TeamAdminOnly target={botHostTarget(hostId)} onServer>
+        <BotHostSignInControl
+          hostId={hostId}
+          host={host}
+          bot={bot}
+          label={label}
+          firstSignIn={state.kind === 'signed-out'}
+        />
+      </TeamAdminOnly>
     )
   const body = ((): React.JSX.Element => {
     switch (state.kind) {

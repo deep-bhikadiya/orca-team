@@ -11,6 +11,7 @@ import {
   botOnSetup
 } from '#shared/bots/settings/bot-agent-setup'
 import { botsBlockedByTeam } from '../bots/access/bot-team-policy'
+import { isBotStopped } from '../team/bots/team-bot-people'
 import {
   AUTOMATION_RUN_FAILURE_COPY,
   automationRunFailure,
@@ -50,7 +51,7 @@ export function resolveBotAutomationRunTarget(
     return { ok: false, ...automationRunFailure('botMissing') }
   }
   // Paused first: a folder deleted while paused is told once the bot is unpaused, not folded into a quiet skip.
-  if (bot.paused) {
+  if (bot.paused || isBotStopped(bot)) {
     return { ok: false, ...automationRunFailure('botPaused', { bot: bot.name }) }
   }
   const folder = store.getFolderWorkspaces().find((entry) => entry.id === bot.folderWorkspaceId)

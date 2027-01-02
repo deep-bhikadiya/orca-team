@@ -3,9 +3,11 @@
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
 import {
   activeTeamDirectory,
+  loadedTeamDirectory,
   type TeamDirectory,
   type TeamDirectoryUser
 } from '../authz/team-directory'
+import { BOT_STOPPED } from '../bots/team-bot-people'
 import { currentTeamPerson, runAsAutomation } from './team-attribution'
 
 let record: ((key: string, userId: string) => void) | null = null
@@ -34,17 +36,17 @@ export function noteAutomationSaved(automationId: string): void {
   }
 }
 
-/** `project` is empty for a bot's automation, which runs in the bot's own home. `run` gets the access check
- *  to repeat after a wait: the person can lose the project while a precheck runs. */
+/** One of a bot's runs as the bot's person, whoever saved it. `run` gets the access check to repeat after a wait: the
+ *  person can lose the project while a precheck runs. */
 export async function runAsAutomationPerson<T>(
   automationId: string,
   run: (assertAccess: () => void) => Promise<T>,
   project?: string
 ): Promise<T> {
-  const directory = activeTeamDirectory()
-  // Schedules start with the server, before the team list has loaded.
-  await directory?.ready
-  const person = directory ? automationPerson(directory, automationId) : undefined
+  // Schedules start with the server, before it knows its team.
+  const directory = await loadedTeamDirectory()
+  const botPerson = directory?.botPerson(project)
+  const person = botPerson ?? (directory ? automationPerson(directory, automationId) : undefined)
   if (directory && person) {
     const assertAccess = (): void => {
       const allowed = project
@@ -52,7 +54,9 @@ export async function runAsAutomationPerson<T>(
         : directory.user(person.id)?.status === 'active'
       if (!allowed) {
         throw new Error(
-          'The person this automation runs as no longer has access to it. Save it again to run it as you.'
+          botPerson
+            ? BOT_STOPPED
+            : 'The person this automation runs as no longer has access to it. Save it again to run it as you.'
         )
       }
     }

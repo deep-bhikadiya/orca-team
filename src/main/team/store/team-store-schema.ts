@@ -244,6 +244,16 @@ const TEAM_STORE_V11 = `
   END;
 `
 
+/** Whose each bot is, by the project of its home folder: `folder:<id>`. A group of bots has such a home too. Without a
+ *  person it was made before anyone noted who made it. */
+const TEAM_STORE_V12 = `
+  CREATE TABLE bot_homes (
+    project_id TEXT PRIMARY KEY,
+    user_id TEXT REFERENCES users(id),
+    created_at INTEGER NOT NULL
+  );
+`
+
 export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: true, sql: TEAM_STORE_V1, apply: applyTeamStoreV1 },
   { raisesWriteFloor: false, sql: TEAM_STORE_V2, apply: (db) => db.exec(TEAM_STORE_V2) },
@@ -255,5 +265,6 @@ export const TEAM_STORE_MIGRATIONS: readonly SqliteMigration[] = [
   { raisesWriteFloor: false, sql: TEAM_STORE_V8, apply: (db) => db.exec(TEAM_STORE_V8) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V9, apply: (db) => db.exec(TEAM_STORE_V9) },
   { raisesWriteFloor: false, sql: TEAM_STORE_V10, apply: (db) => db.exec(TEAM_STORE_V10) },
-  { raisesWriteFloor: false, sql: TEAM_STORE_V11, apply: (db) => db.exec(TEAM_STORE_V11) }
+  { raisesWriteFloor: false, sql: TEAM_STORE_V11, apply: (db) => db.exec(TEAM_STORE_V11) },
+  { raisesWriteFloor: false, sql: TEAM_STORE_V12, apply: (db) => db.exec(TEAM_STORE_V12) }
 ]

@@ -18,6 +18,7 @@ import { hostEndpointLabel } from '../../transport/hosts/host-endpoint-label'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { HomeBots } from './home-bot-rows'
+import { teamBotsForGroup } from '../../../../src/shared/team/team-bots'
 
 type GroupHostCandidate = {
   key: string
@@ -47,7 +48,7 @@ function groupHostCandidates(
       !computer.answer.enabled ||
       !canCreateBotGroup({
         takesGroups: computer.answer.takesGroups === true,
-        botCount: computer.answer.bots.length
+        botCount: teamBotsForGroup(computer.answer.bots).length
       })
     ) {
       continue

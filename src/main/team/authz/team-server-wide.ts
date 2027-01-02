@@ -1,7 +1,6 @@
 // Orca Team: calls that Orca answers for the whole server, or that name a webhook, group, setup, port or pane
 // without saying whose project it is in. A member gets what is about their projects; the rest is refused.
 import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
-import { getAutomationRunRepoId } from '../../../shared/automations/history/automation-run-identity'
 import { BROWSER_NETWORK_TUNNEL_RUNTIME_CAPABILITY } from '../../../shared/browser/runtime/browser-runtime-capabilities'
 import { isThreadHomeRequestOrGroup } from '../../../shared/folder-workspaces/thread-home'
 import { TEAM_OTHERS_SESSION } from '../../../shared/team/team-records'
@@ -14,6 +13,8 @@ import { resolveGitHubApiRepositoryCandidates } from '../../github/repositories/
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { TeamAdminError } from '../admin/team-admin-service'
+import { botHomeProject } from '../bots/team-bot-people'
+import { activeTeamDirectory } from './team-directory'
 import { endsAnothersSession, workspacesInUse } from './team-ended-sessions'
 import {
   GITHUB_CALL,
@@ -22,7 +23,7 @@ import {
   namesOtherProject
 } from './team-named-projects'
 import { terminalOfPane } from './team-pane-person'
-import { projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
+import { projectOfAutomation, projectOfWorkspaceKey, projectOfWorktree } from './team-project-ids'
 import { withoutOtherProjects, type SessionReach } from './team-session-content'
 import type { TerminalReach } from './team-terminal-scope'
 
@@ -63,7 +64,7 @@ const projectOf = (id: string | undefined): string | undefined =>
 function ownsWebhook(hookId: unknown, runtime: OrcaRuntimeService, member: SessionReach): boolean {
   const service = runtime.parts.commands.automations.getWebhooks()
   // Without webhooks here the call says so itself, as it does for one that is gone.
-  return !service || member.has(getAutomationRunRepoId(service.automationOf(String(hookId))))
+  return !service || member.has(projectOfAutomation(service.automationOf(String(hookId))))
 }
 
 const WEBHOOK: Rule = {
@@ -124,6 +125,7 @@ function groupHolders(runtime: OrcaRuntimeService, member: SessionReach) {
     }
     return found
   }
+  const directory = activeTeamDirectory()
   const theirs = new Set<string>()
   const others = new Set<string>()
   const folders: { project: string; groups: Set<string> }[] = []
@@ -133,6 +135,11 @@ function groupHolders(runtime: OrcaRuntimeService, member: SessionReach) {
       .listFolderWorkspaces()
       .map((workspace) => [`folder:${workspace.id}`, workspace.projectGroupId] as const)
   ]) {
+    if (directory?.isBotHome(project)) {
+      // Everyone's bots live in one hidden group: nobody's to change, and no sign of projects above it.
+      others.add(group ?? '')
+      continue
+    }
     const groups = withParents(group ?? '')
     groups.forEach((id) => (member.has(project) ? theirs : others).add(id))
     folders.push(...(project.startsWith('folder:') ? [{ project, groups }] : []))
@@ -281,6 +288,16 @@ const RULES: Readonly<Record<string, Rule>> = {
   },
   // Only the owner and admins can update the server's agents, so nobody else is offered it.
   'agentCliUpdate.check': { keeps: (result) => ({ ...result, updates: [] }) },
+  // It names every bot that an admin connected to Google, with its accounts.
+  'google.status': {
+    keeps: (result, runtime, member) => {
+      const own = runtime.parts.bots.records.list().filter((bot) => member.has(botHomeProject(bot)))
+      return {
+        ...result,
+        bots: rows(result.bots).filter(({ id }) => own.some((bot) => bot.id === id))
+      }
+    }
+  },
   // What each session and project used, and the switch that turns the counting on. Sums say nothing about either.
   'usage.call': {
     refuses: ({ method }) =>

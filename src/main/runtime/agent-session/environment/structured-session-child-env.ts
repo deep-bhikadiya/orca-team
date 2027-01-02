@@ -32,6 +32,7 @@ import {
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { TEAM_ACCOUNT_ENV } from '../../../team/accounts/account-launch'
 import { teamChatEnv } from '../../../team/attribution/team-attribution'
+import { chatCommandEnv } from '../../../team/bots/team-chat-doors'
 import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 
 /** Remove inherited pane identity so hooks and the CLI cannot attribute the chat to the host's launching pane; the seal keeps a worker's own handle. */
@@ -110,7 +111,8 @@ function childIdentity(
     [ORCA_STRUCTURED_SESSION_ENV]: '1'
   }
   const env = { ...childEnv, ...named }
-  return { env, commandEnv: { ...named, ...applyThisAppCli(env) } }
+  const commandEnv = chatCommandEnv(sessionId, { ...named, ...applyThisAppCli(env) })
+  return { env: { ...env, ...commandEnv }, commandEnv }
 }
 
 /** Without an installed app environment, no user-data root is known; inventing one would write the CLI shim into the wrong directory. */
