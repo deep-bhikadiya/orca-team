@@ -15,8 +15,8 @@ type ProjectChats = {
   githubEnv: (sessionId: string, account: number) => Promise<Record<string, string>>
 }
 
-const NO_PROJECT =
-  "This chat has no project folder of its own, so it can't run on this server. Start it in a project."
+const CLOSED =
+  "This chat has no folder of its own, so it can't run on this server. Start a new one, in a project or without one."
 const GITHUB_WAIT_MS = 500
 const GITHUB_TRIES = 20
 
@@ -31,7 +31,7 @@ export async function chatProjectAccount(sessionId: string): Promise<number> {
   const project = chats?.projectOf(sessionId)
   const account = project === undefined ? 'closed' : await chats?.accountFor(project)
   if (account === 'closed') {
-    throw new Error(NO_PROJECT)
+    throw new Error(CLOSED)
   }
   if (account === undefined) {
     throw new Error("This project's folder is not open yet. Try again in a moment.")

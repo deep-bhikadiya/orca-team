@@ -6,6 +6,7 @@ import { runAsBot } from '../attribution/team-attribution'
 import { activeTeamDirectory, isTeamLoading } from '../authz/team-directory'
 import { projectOfChat } from '../authz/team-named-projects'
 import { STILL_LOADING, teamRefusalCode } from '../authz/team-rpc-gate'
+import { doorOfChat } from './team-chat-doors'
 
 type Admitted =
   | { request: RpcRequest; callerScope: RpcCallerScope }
@@ -52,7 +53,7 @@ export function admitLocalCall(
   const agentSessionId = request.orchestrationCompatibilityEvidence?.agentSessionId
   if (
     (!agentSessionId && request.method.startsWith('orchestration.')) ||
-    chats.some((chat) => projectOfChat(chat) !== door)
+    chats.some((chat) => doorOfChat(chat) !== door)
   ) {
     return refused('This command has to run in a chat, and to name no other.')
   }

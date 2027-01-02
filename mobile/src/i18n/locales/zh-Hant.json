@@ -80,6 +80,7 @@
       "showAllSessions": "顯示所有討論串類型",
       "needsNewerOrca": "代理程式歷史記錄需要較新版本的 Orca。",
       "missingResumeId": "此討論串缺少恢復識別碼。",
+      "noChatTakesOver": "聊天無法接續此 {{agent}} 討論串。請改用「交接給代理程式」。",
       "noSearchResults": "沒有符合搜尋條件的討論串。",
       "noSessions": "沒有代理程式討論串",
       "placeholder": "搜尋",

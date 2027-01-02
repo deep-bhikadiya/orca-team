@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -73,6 +74,7 @@ beforeEach(() => {
   shelf = join(base, 'workspaces')
   places.roots.splice(0, 1, base)
   places.shelves.splice(0, 1, shelf)
+  places.closed.splice(0, 1, join(base, 'no-project'))
   mkdirSync(join(shop, 'src'), { recursive: true })
   writeFileSync(join(shop, 'src', 'index.ts'), 'export {}\n')
   git('init', '-q', '-b', 'main')
@@ -149,5 +151,18 @@ it.skipIf(platform === 'win32')(
     expect(await openToAccount(join(shelf, 'new'), 30_001)).toBe(false)
     places.closed.pop()
     expect([existsSync(join(base, 'log')), existsSync(join(shelf, 'new'))]).toEqual([false, false])
+  }
+)
+
+it.skipIf(platform === 'win32')(
+  "opens no place among people's chats without a project, also not through a link",
+  async () => {
+    mkdirSync(join(base, 'no-project'))
+    mkdirSync(shelf)
+    symlinkSync(join(base, 'no-project'), join(shelf, 'link'))
+    for (const place of [join(base, 'no-project', 'ben'), join(shelf, 'link', 'ben')]) {
+      expect(await openToAccount(place, 30_001)).toBe(false)
+    }
+    expect(existsSync(join(base, 'no-project', 'ben'))).toBe(false)
   }
 )

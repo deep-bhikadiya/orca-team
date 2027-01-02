@@ -1,6 +1,7 @@
 // Orca Team: who each paired device belongs to, kept in memory so RPC admission can check it on every
 // call without waiting on the store. Devices with no link were paired by the owner (`orca pair`).
 import type { TeamAccessEnded } from '../../../shared/team/team-access'
+import { ownChatsOf } from '../accounts/own-chats'
 import type { TeamBotHome } from '../store/team-store-bot-homes'
 import type {
   TeamDeviceLink,
@@ -44,6 +45,7 @@ export class TeamDirectory {
   private readonly botHomes = new Map<string, string | null>()
   /** What `projectsOf` answered since any of this last changed. */
   private readonly openTo = new Map<string, ReadonlySet<string>>()
+  private ownChats: ReadonlyMap<string, ReadonlySet<string>> = new Map()
   private readonly terminals = new TeamTerminalOwners()
 
   private rolePermissions: RolePermissions = {}
@@ -134,13 +136,17 @@ export class TeamDirectory {
     return [...this.users.values()]
   }
 
-  /** The projects (repo ids, or `folder:<id>`) a member was granted, and the homes of their bots. */
+  /** The projects (repo ids, or `folder:<id>`) a member was granted, the homes of their bots, and their chats
+   *  without a project. */
   projectsOf(userId: string): ReadonlySet<string> {
     const known = this.openTo.get(userId)
     if (known) {
       return known
     }
-    const projects = new Set(this.projects.get(userId))
+    const projects = new Set([
+      ...(this.projects.get(userId) ?? []),
+      ...(this.ownChats.get(userId) ?? [])
+    ])
     for (const home of this.botHomes.keys()) {
       // A bot acts as its person, so a grant never opens someone else's.
       if (this.botPerson(home)?.id === userId) {
@@ -177,12 +183,24 @@ export class TeamDirectory {
     return this.botPerson(this.projectOfChat(sessionId))
   }
 
+  /** Their folder says whose they are, so they stay someone's without a grant, whatever becomes of the role. */
+  noteOwnChats(chats: ReadonlyMap<string, ReadonlySet<string>>): void {
+    this.ownChats = chats
+    this.openTo.clear()
+  }
+
+  /** Whether this is somebody's chat without a project, which nobody else can be given. */
+  isOwnChat(projectId: string): boolean {
+    return [...this.ownChats.values()].some((chats) => chats.has(projectId))
+  }
+
   /** Everyone who may work in a project now: the owner, admins, and the members who were granted it. */
   activeUserIdsFor(projectId: string): string[] {
     return [...this.users.values()]
       .filter(
         ({ id, role, status }) =>
-          status === 'active' && (role !== 'member' || this.projectsOf(id).has(projectId))
+          status === 'active' &&
+          (role !== 'member' || this.projectsOf(id).has(projectId) || projectId === ownChatsOf(id))
       )
       .map(({ id }) => id)
   }

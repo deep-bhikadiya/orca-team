@@ -145,6 +145,7 @@
     "panel": {
       "all": "Todos",
       "missingResumeId": "Esta thread não tem um ID de retomada.",
+      "noChatTakesOver": "Um chat não pode continuar esta thread do {{agent}}. Use \"Transferir para um agente\".",
       "noSearchResults": "Nenhuma thread corresponde à sua busca.",
       "noSessions": "Nenhuma thread de agente",
       "placeholder": "Buscar",

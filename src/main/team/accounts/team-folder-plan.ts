@@ -1,6 +1,7 @@
 // Orca Team: which project folders open for whom, worked out before anything on disk changes.
 import { dirname } from 'node:path'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
+import { isMisplaced } from './own-chats'
 
 export type TeamProjectFolder = {
   project: string
@@ -20,7 +21,7 @@ export type TeamFolderGate = {
 
 export type ClosedFolder<F = TeamProjectFolder> = F & {
   /** Around everyone's projects, outside the places for them, mixed up with another project, or a stray
-   *  worktree: one that lies in or around another project's folder. */
+   *  worktree: one that lies in or around another project's folder, or where only the server makes folders. */
   reason: 'around' | 'outside' | 'mixed' | 'stray'
 }
 
@@ -51,14 +52,15 @@ export function planTeamFolders<F extends TeamProjectFolder>(
 ): TeamFolderPlan<F> {
   const places = [...roots, ...shelves]
   const holdsProjects = ({ path }: TeamProjectFolder): boolean => holdsPlaces(path, places)
-  const own = added.filter((folder) => folder.own && !holdsProjects(folder))
-  const isStray = ({ project, path, account }: TeamProjectFolder): boolean =>
-    !own.some((folder) => folder.project === project && isPathInsideOrEqual(folder.path, path)) &&
-    (own.some((folder) => folder.project !== project && overlap(folder.path, path)) ||
-      kept.some(
-        (folder) =>
-          account !== undefined && folder.account !== account && overlap(folder.path, path)
-      ))
+  const own = added.filter((folder) => folder.own && !holdsProjects(folder) && !isMisplaced(folder))
+  const isStray = ({ project, path, account, own: isOwn }: TeamProjectFolder): boolean =>
+    isMisplaced({ project, path, own: isOwn }) ||
+    (!own.some((folder) => folder.project === project && isPathInsideOrEqual(folder.path, path)) &&
+      (own.some((folder) => folder.project !== project && overlap(folder.path, path)) ||
+        kept.some(
+          (folder) =>
+            account !== undefined && folder.account !== account && overlap(folder.path, path)
+        )))
   const plan: TeamFolderPlan<F> = { gates: [], closed: [] }
   const folders: F[] = []
   for (const folder of added) {

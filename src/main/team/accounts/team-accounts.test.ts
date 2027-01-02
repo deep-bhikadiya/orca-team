@@ -65,6 +65,9 @@ vi.mock('./team-project-folders', () => ({
   }
 }))
 
+const MIAS_CHATS = '/home/orca/orca/no-project/u1/threads'
+const CHAT = '11111111-1111-4111-8111-111111111111'
+
 const mia = {
   id: 'u1',
   role: 'owner' as const,
@@ -88,18 +91,24 @@ function teamAccounts(): TeamAccounts {
     store: {
       ensureUserAccounts: async () => [{ userId: 'u1', uid: 20_001 }],
       ensureProjectAccount: async () => 30_001,
-      listProjectAccounts: async () => [{ projectId: 'app', uid: 30_002 }]
+      listProjectAccounts: async () => [
+        { projectId: 'app', uid: 30_002 },
+        { projectId: 'no-project:u1', uid: 30_003 }
+      ]
     },
     directory: {
       activeUserIdsFor: () => team.people,
       isBotHome: (project) => project !== undefined && team.bots.includes(project),
       botPerson: () => ({ ...mia, status: team.isActive ? 'active' : 'suspended' }),
+      noteOwnChats: () => {},
       ready: Promise.resolve(),
       owner: () => undefined,
       terminalOwner: (handle) => (handle === 'chat' ? mia : undefined),
       user: () => mia
     },
     projectFolders: async () => [],
+    workspaceFolder: (project) =>
+      project === `folder:${CHAT}` ? `${MIAS_CHATS}/${CHAT}` : undefined,
     userDataPath: '/nowhere',
     onStopped: () => {},
     onFolderOpened: () => {}
@@ -130,6 +139,16 @@ it("knows whose account Git runs under before the project's home is ready", asyn
   expect(accounts.projectOfAccount(30_002)).toBe('app')
   expect(accounts.accountOfProject('app')).toBe(30_002)
   expect(preparePersonHome).not.toHaveBeenCalled()
+})
+
+it("gives a chat without a project its person's account for those, and only its own folder", async () => {
+  const accounts = teamAccounts()
+  await accounts.loadProjectAccounts()
+  expect(accounts.accountOfProject(`folder:${CHAT}`)).toBe(30_003)
+  opened.folders = []
+  expect(await accounts.openFolders(`folder:${CHAT}`)).toEqual([])
+  opened.folders = ['/home/orca/orca/no-project/u1']
+  expect(await accounts.openFolders(`folder:${CHAT}`)).toEqual([`${MIAS_CHATS}/${CHAT}`])
 })
 
 it('gives a chat its account once the home and the folder of its project are ready', async () => {

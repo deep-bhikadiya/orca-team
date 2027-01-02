@@ -61,11 +61,12 @@ async function readyPlace(cwd: string, target: string, isNew: boolean): Promise<
  *  projects keep theirs, each can rename or remove only its own. Says whether it is such a folder. */
 export async function openToAccount(parent: string, account: number): Promise<boolean> {
   const accounts = readFolderAccounts()
-  if (!accounts || isInClosedShelf(parent)) {
+  if (!accounts || isInClosedShelf(realPath(parent))) {
     return false
   }
   await mkdir(parent, { recursive: true, mode: 0o711 })
   const real = realPath(parent)
+  // Again: a link may have been put there in the meantime.
   if (
     isInClosedShelf(real) ||
     folderAccountOf(real, accounts) ||

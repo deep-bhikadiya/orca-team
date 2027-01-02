@@ -19,6 +19,7 @@ import {
 } from './account-launch'
 import { listedFolderAccounts } from './folder-account-list'
 import { KeptFolders, type KeptFolder } from './kept-folders'
+import { chatsByPerson, sharedProject, withOwnChats } from './own-chats'
 import { ProgramAccounts } from './program-accounts'
 import { FolderPeople, ProjectPeople } from './project-people'
 import { RetryWait } from './retry-wait'
@@ -69,12 +70,15 @@ export class TeamAccounts {
         | 'activeUserIdsFor'
         | 'botPerson'
         | 'isBotHome'
+        | 'noteOwnChats'
         | 'owner'
         | 'ready'
         | 'terminalOwner'
         | 'user'
       >
       projectFolders: () => Promise<TeamProjectFolder[]>
+      /** The folder of a project that is one workspace, such as a chat without a project. */
+      workspaceFolder: (project: string) => string | undefined
       userDataPath: string
       /** Work of a person's that was stopped because they lost its project. */
       onStopped: (userId: string, work: readonly StoppedTeamWork[]) => void
@@ -163,7 +167,12 @@ export class TeamAccounts {
 
   /** Its number, also while its home is not ready. */
   accountOfProject(project: string): number | undefined {
-    return this.savedProjectUids.get(project)
+    return this.savedProjectUids.get(this.sharedBy(project))
+  }
+
+  /** The project whose account and folder a project has: a person's chats without one share theirs. */
+  sharedBy(project: string): string {
+    return sharedProject(project, this.deps.workspaceFolder(project))
   }
 
   projectOfAccount(account: number): string | undefined {
@@ -197,7 +206,9 @@ export class TeamAccounts {
   }
 
   private async listFolders(): Promise<TeamProjectFolder[]> {
-    const folders = await this.deps.projectFolders()
+    const each = await this.deps.projectFolders()
+    this.deps.directory.noteOwnChats(chatsByPerson(each))
+    const folders = withOwnChats(each)
     this.listed = folders
     const situation = folders.map(({ project, path }) =>
       [path, project, ...this.accountsFor(project)].join(' ')
@@ -225,7 +236,10 @@ export class TeamAccounts {
   /** The folders open to a project's people, once they match the access there is now. */
   async openFolders(project: string): Promise<readonly string[]> {
     await this.folders.settled()
-    return this.folders.openFor(project)
+    const shared = this.sharedBy(project)
+    const open = this.folders.openFor(shared)
+    const own = shared === project ? undefined : this.deps.workspaceFolder(project)
+    return own && open.length > 0 ? [own] : open
   }
 
   /** Every folder that has or had a project's account, removed projects' included. */
@@ -235,7 +249,8 @@ export class TeamAccounts {
 
   /** The account a project's chats run under, or undefined while its home or its folder is not ready.
    *  'closed' for a folder that never opens as it is, such as one that spans several projects. */
-  async chatAccount(project: string): Promise<number | 'closed' | undefined> {
+  async chatAccount(asked: string): Promise<number | 'closed' | undefined> {
+    const project = this.sharedBy(asked)
     const ready = async (): Promise<number | undefined> =>
       this.folders.openFor(project).length > 0 && !(await this.endedProjects.isEnding(project))
         ? this.projectUids.get(project)

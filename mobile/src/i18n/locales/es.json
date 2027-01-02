@@ -145,6 +145,7 @@
     "panel": {
       "all": "Todo",
       "missingResumeId": "Este hilo no tiene un identificador de reanudación.",
+      "noChatTakesOver": "Un chat no puede continuar este hilo de {{agent}}. Usa «Delegar a agente» en su lugar.",
       "noSearchResults": "No hay hilos que coincidan con tu búsqueda.",
       "noSessions": "No hay hilos de agentes",
       "placeholder": "Buscar",

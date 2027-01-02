@@ -24,6 +24,8 @@ export class TeamAccessService {
       reloadDirectory: () => void
       noteProjects: (userId: string, projectIds: readonly string[]) => void
       unsavedStarts: () => TeamTerminalStart[]
+      /** Somebody's chat without a project. */
+      isOwnChat: (projectId: string) => boolean
     }
   ) {}
 
@@ -46,6 +48,7 @@ export class TeamAccessService {
         "A bot belongs to one person and can't be shared with others."
       )
     }
+    this.refuseOwnChat(input.projectId)
     const grant = await this.deps.store.grantProjectAccess({ ...input, grantedBy: actor.id })
     await this.audit(actor, 'access.project.granted', 'user', input.userId, {
       projectId: input.projectId,
@@ -80,6 +83,7 @@ export class TeamAccessService {
 
   async revokeProject(actor: TeamUser, userId: string, projectId: string): Promise<void> {
     await this.require(actor, 'access.projects.manage')
+    this.refuseOwnChat(projectId)
     await this.deps.store.revokeProjectAccess(userId, projectId)
     await this.audit(actor, 'access.project.revoked', 'user', userId, { projectId })
     this.deps.reloadDirectory()
@@ -135,6 +139,16 @@ export class TeamAccessService {
       if (start) {
         await this.deps.store.recordTerminalOwner(start)
       }
+    }
+  }
+
+  /** Its agent can read what the person's other chats without a project left behind. */
+  private refuseOwnChat(projectId: string): void {
+    if (this.deps.isOwnChat(projectId)) {
+      throw new TeamAdminError(
+        'forbidden',
+        'A chat without a project is only for the person who started it, the owner and admins. To share one, start it in a project.'
+      )
     }
   }
 

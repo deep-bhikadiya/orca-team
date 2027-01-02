@@ -14,6 +14,8 @@ import { PEOPLE_ROOT, areTeamAccountsEnabled } from '../accounts/given-files'
 import { projectOfChat } from '../authz/team-named-projects'
 
 type DoorServer = {
+  /** The project whose account a project's chats run under: a person's chats without one share theirs. */
+  sharedBy: (project: string) => string
   runtime: () => Pick<RuntimeMetadata, 'runtimeId' | 'startedAt'>
   /** What answers the calls that come in through the door of this project or bot's home. */
   listen: (project: string, authToken: string) => Parameters<UnixSocketTransport['onMessage']>[0]
@@ -34,9 +36,15 @@ export function setChatDoorServer(next: DoorServer | null): void {
 const doorFolder = (account: number | string): string =>
   join(ACCOUNT_FOLDERS, String(account), 'orca')
 
+/** The project whose door the commands of this chat go through. */
+export function doorOfChat(sessionId: string): string | undefined {
+  const project = projectOfChat(sessionId)
+  return project && server ? server.sharedBy(project) : project
+}
+
 /** Opens the door of this chat's project. Call after the account's own folder in `.github` is there. */
 export async function openChatDoor(sessionId: string, account: number): Promise<void> {
-  const project = projectOfChat(sessionId)
+  const project = doorOfChat(sessionId)
   if (project) {
     await openDoor(project, account)
   }
@@ -139,7 +147,7 @@ export function chatCommandEnv(
   if (!areTeamAccountsEnabled()) {
     return { ...env }
   }
-  const project = projectOfChat(sessionId)
+  const project = doorOfChat(sessionId)
   const door = project ? doors.get(project) : undefined
   return {
     ...env,

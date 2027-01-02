@@ -13,6 +13,7 @@ import {
   teamPersonForCaller
 } from './team-attribution'
 import { areTeamAccountsEnabled } from '../accounts/account-launch'
+import { chatAround } from '../accounts/own-chats'
 import { activeTeamDirectory } from '../authz/team-directory'
 import { oneTimeGitEnv, projectOfAccount } from '../github/go-between-config'
 
@@ -51,7 +52,7 @@ export function withTeamGitEnv<T extends GitOptions>(
     }
   }
   // Everyone in the project can read what this Git gets, so it never gets the person's token.
-  const project = projectOfAccount(account)
+  const project = chatAround(options.cwd ?? '') ?? projectOfAccount(account)
   if (!project && !Number.isNaN(account) && classifyGitCommand(args) === 'network') {
     return { ...unchanged, options: { ...options, beforeStart: notReady } }
   }

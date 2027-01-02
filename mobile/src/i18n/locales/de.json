@@ -151,6 +151,7 @@
       "showAllSessions": "Alle Thread-Typen anzeigen",
       "needsNewerOrca": "Der Agentenverlauf erfordert eine neuere Version.",
       "missingResumeId": "Diesem Thread fehlt eine ID zum Fortsetzen.",
+      "noChatTakesOver": "Ein Chat kann diesen {{agent}}-Thread nicht übernehmen. Nutze stattdessen „An Agenten übergeben“.",
       "noSearchResults": "Keine Threads entsprechen der Suche.",
       "noSessions": "Keine Agenten-Threads",
       "placeholder": "Suchen",

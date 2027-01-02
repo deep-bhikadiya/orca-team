@@ -73,6 +73,7 @@ export function startOrcaTeamMode(
     | 'terminalOfPane'
     | 'projectOfTerminal'
     | 'listTeamProjectFolders'
+    | 'folderOfWorkspace'
     | 'rescanTeamProject'
     | 'onTeamProjectsChanged'
     | 'onWorkspaceMade'
@@ -133,6 +134,7 @@ export function startOrcaTeamMode(
         store,
         directory,
         projectFolders: () => rpc.listTeamProjectFolders(),
+        workspaceFolder: (project) => rpc.folderOfWorkspace(project),
         userDataPath,
         onStopped: (userId, work) =>
           addStoppedNotices(notices, userId, work, (project) => rpc.teamProjectName(project)),
@@ -164,7 +166,10 @@ export function startOrcaTeamMode(
     rpc.onTeamProjectsChanged(syncAccounts)
     setTeamOpenFolders((project) => serverAccounts.openFolders(project))
     readyProjectFolders(serverAccounts)
-    setChatDoorServer(rpc.chatDoorServer())
+    setChatDoorServer({
+      ...rpc.chatDoorServer(),
+      sharedBy: (project) => serverAccounts.sharedBy(project)
+    })
     setProjectChats({
       projectOf: projectOfChat,
       accountFor: (project) => serverAccounts.chatAccount(project),
@@ -207,7 +212,8 @@ export function startOrcaTeamMode(
     store,
     reloadDirectory: requestTeamDirectoryReload,
     noteProjects: (userId, projectIds) => directory.noteProjects(userId, projectIds),
-    unsavedStarts: () => directory.unsavedStarts()
+    unsavedStarts: () => directory.unsavedStarts(),
+    isOwnChat: (projectId) => directory.isOwnChat(projectId)
   })
   const account = new TeamAccountService({
     store,

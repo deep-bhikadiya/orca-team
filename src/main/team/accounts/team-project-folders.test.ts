@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CLOSED_SHELVES } from './account-launch'
 import { FolderLists, planFolderLists } from './folder-lists'
 import type { KeptFolder } from './kept-folders'
 import { planTeamFolders } from './team-folder-plan'
@@ -115,15 +114,13 @@ describe('TeamProjectFolders', () => {
     for (const dir of dirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
-    CLOSED_SHELVES.splice(1)
   })
 
-  it("opens a bot's home to its person and its own account, and shows nobody whose bots there are", async () => {
+  it("opens a bot's home to its person and its own account, and shows only admins whose bots there are", async () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'orca-team-bots-')))
     dirs.push(home)
     const root = join(home, 'orca')
     const bots = join(root, 'bots')
-    CLOSED_SHELVES.push(bots)
     const made = [join(bots, 'pip'), join(bots, 'kit')]
     made.forEach((path) => mkdirSync(path, { recursive: true }))
     const [admin, mia, ben] = [20_001, 20_002, 20_003]
@@ -152,9 +149,9 @@ describe('TeamProjectFolders', () => {
     expect(rights).toEqual([
       '/bots/pip u:20001:rwx u:20002:rwx u:30001:rwx',
       '/bots/kit u:20001:rwx u:20003:rwx u:30002:rwx',
+      '/bots u:20001:r-x',
       ' u:20001:r-x'
     ])
-    expect(statSync(bots).mode & 0o777).toBe(0o711)
   })
 
   it('shuts a new folder before opening what is in it, then follows who has access', async () => {

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { readFolderAccounts } from '@orca/process-host/folder-accounts'
 import { TEAM_PROVIDER_ENV_KEYS } from '#shared/team/provider-env-keys'
 import { isTeamModeEnabled } from '../is-team-mode'
-import { PEOPLE_ROOT, areTeamAccountsEnabled } from './given-files'
+import { BOT_HOMES, PEOPLE_ROOT, areTeamAccountsEnabled } from './given-files'
 import { viewFor } from './own-view-launch'
 import { applyAddedAccounts, withPersonHookFile } from './added-account-launch'
 import { publishServerTools, withPublishedTools } from './server-tools'
@@ -28,14 +28,16 @@ export const ORCA_AS = '/usr/local/lib/orca-team/orca-as'
 export const SERVER_HOME = '/home/orca'
 /** Where a project must be for people's own accounts to open it. */
 export const PROJECT_ROOTS = ['/workspaces', `${SERVER_HOME}/orca`]
-/** Where Orca puts new projects and worktrees. They hold everyone's, so neither opens as a project itself. */
+/** Where people's chats without a project are. */
+export const NO_PROJECT_SHELF = `${SERVER_HOME}/orca/no-project`
+/** Only the server makes folders in these. */
+export const CLOSED_SHELVES = [NO_PROJECT_SHELF, BOT_HOMES]
+/** Where Orca puts new projects and worktrees. They hold everyone's, so none opens as a project itself. */
 export const PROJECT_SHELVES = [
   `${SERVER_HOME}/orca/projects`,
   `${SERVER_HOME}/orca/workspaces`,
-  `${SERVER_HOME}/orca/bots`
+  ...CLOSED_SHELVES
 ]
-/** Shelves that only the server may look around and make things in. What is on one opens like a project. */
-export const CLOSED_SHELVES = [`${SERVER_HOME}/orca/bots`]
 /** Copies of project skills, a folder for each bot. */
 export const BOT_SKILLS = join(PEOPLE_ROOT, '.skills')
 export const PEOPLE_TOOLS = join(PEOPLE_ROOT, '.tools')
